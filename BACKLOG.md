@@ -148,3 +148,20 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
 - **Motor**: a medida de ms por quadro (HUD) e o erro de shader por arquivo só foram testados de forma estática — conferir abrindo o app.
 - **Limpeza de disco** (fora do git, só apagar à mão): `build/` (536 MB, gerado), `dist/prisma_0.60+9358291_amd64.deb` (27 MB, de 23/09).
 
+
+## Câmera do palco (pesquisa: `pesquisa/camera-palco.md`; decisão 2026-11-28: webcam USB C920/C922, palco pequeno, 30 fps bastam)
+- **MJPEG em alta**: `plat.cam_input_args` pede `yuyv422` 640×480 e SÓ força o formato em `/dev/video0` (a C922 ao lado da webcam
+  do notebook vira `/dev/video2` = formato que a câmera quiser). Pedir MJPEG 720p/1080p em qualquer câmera; a textura
+  (`WIDTH/HEIGHT` 640×480) também precisa subir, senão a resolução extra some.
+- **Zoom da câmera** (zoom falso, no lugar da lente varifocal): recorte por câmera, `zoom` + posição (x, y), feito NA ENTRADA
+  (ffmpeg `crop` antes do `scale`) pra usar todos os pixels do sensor. O átomo Rodar já tem `zoom`, mas só no centro e amplia
+  a imagem já reduzida. Depende do MJPEG em alta.
+- **Aperfeiçoar o rastreio** (`src/rastreio.py`, `track_thread`/`_track_smooth` no native) — SINCRONIA, DETALHE, DETECÇÃO:
+  - Sincronia: o resultado é de um quadro VELHO (tempo do detector + `sleep(0.03)`) desenhado sobre o quadro NOVO — a máscara
+    anda atrás do corpo. Medir ms por detector; carimbar o resultado com a hora do quadro e PREVER até a hora do render
+    (velocidade). Trocar a média fixa (`TRACK_SMOOTH` 0.5 por detecção = atraso) por filtro One Euro (liso parado, rápido
+    em movimento). Suavização e o sumir (`on -= 0.15` por volta) são por VOLTA do laço, não por tempo: mudam com o PC e o detector.
+  - Detalhe: os detectores leem o quadro inteiro em 640×480; rosto/olho/corpo pequenos e longe perdem pontos. Recortar a
+    região (rosto, caixa do corpo) do quadro em ALTA (depende do MJPEG em alta) antes do detector fino.
+  - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
+    câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
