@@ -1275,7 +1275,7 @@ def t6_midi_learn_claro(c):
     time.sleep(0.2)
     r = c.js("return [midiMap()['cc/1/16'], document.getElementById('midi-bar').textContent, document.getElementById('midi-bar').className]")
     assert r[0] == kid and 'CC 16' in r[1] and lab in r[1] and r[2] == 'ok', f'o CC devia mapear e a barra confirmar: {r}'
-    assert 'chegou: CC 16' in r[1], f'a barra devia mostrar a ultima mensagem que chegou: {r[1]}'
+    assert 'chegou: knob 1 de cima (CC 16)' in r[1] and '✓ knob 1 de cima →' in r[1], f'a barra devia mostrar a ultima mensagem que chegou, com o nome da PECA do MIDI Mix: {r[1]}'
     c.js("midiArm('blackout'); midiMsg({ data: [0xB0, 17, 64] }); return 1")   # o caso real: knob encostado com o BLACKOUT armado
     time.sleep(0.2)
     r = c.js("return [midiMap()['cc/1/17'] || null, MIDI.armed, document.getElementById('midi-bar').textContent]")
@@ -1425,8 +1425,9 @@ def t6_rec_arm_e_banco(c):
     # DESENHO DO MIDI MIX (Equipamento › Controle): o alvo de cada controle agora, LEDs iguais ao aparelho, o controle mexido pisca
     c.js("openDrawer('eq', 'controle'); cueScene('st-a'); return 1"); time.sleep(0.8)
     r = c.js("""const d = document.querySelector('#midi-box .mixdraw'); if (!d) return null; const C = MXD.cells;
-      return [C['note/1/3'].textContent, C['note/1/6'].textContent, C['note/1/9'].textContent, C['note/1/12'].textContent, C['note/1/4'].textContent,
-        C['note/1/25'].textContent, C['sendall/0/0'].classList.contains('on'), d.getBoundingClientRect().width <= document.getElementById('eq').getBoundingClientRect().width,
+      const T = k => C[k].querySelector('span').textContent;
+      return [T('note/1/3'), T('note/1/6'), T('note/1/9'), T('note/1/12'), T('note/1/4'),
+        T('note/1/25'), C['sendall/0/0'].classList.contains('on'), d.getBoundingClientRect().width <= document.getElementById('eq').getBoundingClientRect().width,
         document.querySelector('#eq').scrollWidth <= document.querySelector('#eq').clientWidth + 1]""")
     assert r and r[:4] == ['st-c', 'st-a', 'st-b', '—'] and r[4] == 'st-a' and r[6:] == [False, True, True], f'o desenho devia mostrar o alvo de cada botao (REC ARM = a cena da posicao): {r}'
     time.sleep(1.1)
@@ -1437,6 +1438,46 @@ def t6_rec_arm_e_banco(c):
         open(os.environ['SHOT'], 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
     c.js("midiMsg({ data: [0xB0, 46, 10] }); return 1")
     assert c.js("return MXD.cells['cc/1/46'].classList.contains('hit')"), 'o knob mexido (CC 46 = coluna 5) devia piscar no desenho'
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    # DIGITAL = FISICO: o desenho fica na posicao do aparelho; o ponto azul = o valor do app; longe = anel laranja (soft takeover)
+    c.js("MIDI.takeover = true; midiMsg({ data: [0xB0, 19, 0] }); midiMsg({ data: [0xB0, 20, 127] }); return 1"); time.sleep(0.3)
+    r = c.js("""const C = MXD.cells, i = k => C[k].querySelector('i');
+      return [i('cc/1/19').style.getPropertyValue('--f'), i('cc/1/20').style.getPropertyValue('--a'), C['cc/1/19'].classList.contains('unk'), C['cc/1/21'].classList.contains('unk') || MIDI.phys['cc/1/21'] != null]""")
+    assert r == ['40px', '135deg', False, True], f'o fader 1 (CC 19 = 0) devia ficar embaixo e o knob 2 (CC 20 = 127) todo pra direita: {r}'
+    c.js(f"MIDI.scenes[activeScene] = {{ 'cc/1/47': {json.dumps(kid)} }}; saveMidi(); return 1"); time.sleep(0.2)
+    av = c.js(f"return CTRL[{json.dumps(kid)}].get()")
+    far_v = 0 if av > 0.5 else 1
+    c.js(f"MIDI.pick = {{}}; midiMsg({{ data: [0xB0, 47, {far_v * 127}] }}); return 1"); time.sleep(0.3)
+    r = c.js("const el = MXD.cells['cc/1/47']; return [el.classList.contains('tv'), el.classList.contains('off'), el.querySelector('span').dataset.why]")
+    assert r[0] and r[1] and 'pegar' in r[2], f'knob fisico longe do valor do app: ponto azul + anel laranja + dica de pegar: {r}'
+    c.js(f"midiMsg({{ data: [0xB0, 47, {round(av * 127)}] }}); return 1"); time.sleep(0.3)
+    assert not c.js("return MXD.cells['cc/1/47'].classList.contains('off')"), 'passou pelo valor: pegou, o anel laranja sai'
+    c.js("MIDI.scenes[activeScene] = {}; saveMidi(); return 1")
+    # fiel ao aparelho: a coluna da direita = SEND ALL, BANK LEFT, BANK RIGHT, SOLO; os nomes impressos; 9 colunas
+    r = c.js("""const d = document.querySelector('.mixdraw'), C = MXD.cells, col = k => [...d.children].indexOf(C[k]) - 1;
+      return [getComputedStyle(d).gridTemplateColumns.split(' ').length, col('sendall/0/0') % 9, col('note/1/25') % 9, col('note/1/27') % 9, col('cc/1/62') % 9,
+        C['note/1/3'].querySelector('em').textContent, C['note/1/1'].querySelector('em').textContent]""")
+    assert r == [9, 8, 8, 8, 8, 'REC ARM', 'MUTE'], f'o desenho devia seguir o aparelho (coluna da direita, rotulos): {r}'
+    # NOME FISICO de cada mensagem + o selo nas listas
+    r = c.js("return [hwName('cc/1/19'), hwName('cc/1/47'), hwName('cc/1/16'), hwName('note/1/9'), hwName('note/1/4'), hwName('note/1/26'), hwName('cc/1/62'), hwName('sendall/0/0')]")
+    assert r == ['fader 1', 'knob 5 do meio', 'knob 1 de cima', 'REC ARM 3', 'MUTE 2', 'BANK RIGHT', 'fader MASTER', 'SEND ALL'], f'nomes das pecas do MIDI Mix: {r}'
+    r = c.js("const m = [...document.querySelectorAll('#midi-box .mrow .hw')]; return [m.length, m.length ? m[0].querySelector('img').naturalWidth > 0 : false, m.map(x => x.textContent)]")
+    assert r[0] >= 1 and r[1] and 'MUTE 2' in r[2], f'as listas de mapas deviam mostrar o selo + o nome da peca: {r}'
+    # LED configuravel: PROXIMA = aceso (sem piscar)
+    c.js("cueScene('st-a'); return 1"); time.sleep(0.5)
+    c.js("const s = [...document.querySelectorAll('.led-cfg select')][2]; window._sent = []; s.value = 'aceso'; s.onchange(); return 1"); time.sleep(0.8)
+    r = c.js("return [...new Set(window._sent.filter(m => m[2] === 6).map(m => m[3]))]")
+    assert r == [127], f'PROXIMA configurada como ACESO nao devia piscar: {r}'
+    c.js("LEDCFG.cue = 'rapido'; LS.set('v6recLed', {}); return 1")
+    # DE LONGE: os selos das pecas ligadas aparecem embaixo do modulo
+    c.js(f"MIDI.scenes[activeScene] = {{ 'cc/1/47': {json.dumps(kid)} }}; saveMidi(); document.querySelector('#eq-x, #eq .x') && 0; openDrawer(''); window._hw = []; const o = hwImg; window._hwo = o; hwImg = k => (window._hw.push(k), o(k)); G6.fit(true); G6.zoom(0.3); return 1")
+    time.sleep(0.8)
+    if os.environ.get('SHOT2'):
+        c.js("MIDI.scenes[activeScene]['note/1/1'] = 'blackout'; saveMidi(); return 1"); time.sleep(0.4)
+        open(os.environ['SHOT2'], 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+    r = c.js("const r = [...new Set(window._hw)]; hwImg = window._hwo; return r")
+    assert 'cc/1/47' in r, f'de longe o selo do knob 5 do meio devia aparecer no modulo: {r}'
+    c.js("G6.zoom(1); return 1")
     c.js("cueScene(''); openDrawer(''); return 1"); time.sleep(0.3)
     # mais de 8: paginas (SOLO + BANK troca a pagina, sem trocar de banco)
     r = c.js("""const keep = lastScenes; lastScenes = Array.from({ length: 11 }, (_, i) => ({ name: 'f' + i })); MIDI.page = 0;

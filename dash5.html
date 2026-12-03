@@ -1334,21 +1334,37 @@
   #pvw-back { top: auto; bottom: 58px; }
   /* Equipamento › Controle: CENAS NO MIDI */
   .mscenes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-  .mixdraw { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)) 72px; gap: 4px; margin-top: 6px; padding: 8px 6px; border-radius: 8px;
-    background: linear-gradient(180deg, #2a2d33, #1d1f24); border: 1px solid #0008; box-shadow: inset 0 1px 0 #ffffff14; }
-  .mx-st, .mx-side { display: grid; gap: 4px; align-content: start; min-width: 0; }
-  .mx-side { border-left: 1px solid #ffffff14; padding-left: 6px; }
-  .mixdraw b { font: 700 9.5px var(--mono, monospace); color: #8a9099; text-align: center; height: 12px; }
-  .mx-c { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+  .mixdraw { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px 4px; margin-top: 6px; padding: 10px 8px 12px; border-radius: 10px;
+    background: linear-gradient(180deg, #222326, #18191b); border: 1px solid #000; box-shadow: inset 0 1px 0 #ffffff12, 0 6px 16px #0007; }
+  .mx-logo { grid-column: 1 / -1; text-align: right; font: 800 15px/1 var(--sans); letter-spacing: .06em; color: #e9ecef; padding: 0 4px 2px; }
+  .mx-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; }
+  .mx-c em { font: 700 8px/1 var(--sans); font-style: normal; letter-spacing: .02em; color: #e2e5e9; white-space: nowrap; }
   .mx-c span { font: 500 9.5px/1.15 var(--sans); color: #6d727b; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mx-c.on span { color: var(--midi); font-weight: 650; }
-  .mx-c i { display: block; background: #3a3e46; border: 1px solid #0009; box-shadow: inset 0 1px 0 #ffffff1f; transition: background-color .06s, box-shadow .06s; }
-  .mx-c.kn i { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #555b64, #2b2e34); }
-  .mx-c.bt i { width: 26px; height: 11px; border-radius: 3px; }
-  .mx-c.fd i { width: 7px; height: 34px; border-radius: 3px; background: #111316; box-shadow: inset 0 -12px 0 -4px #9aa0a8; }
-  .mx-c.mute.lit i { background: #ffb02e; box-shadow: 0 0 8px #ffb02e99; }
-  .mx-c.rec.lit i { background: #ff4a3a; box-shadow: 0 0 8px #ff4a3a99; }
-  .mx-c.hit i { outline: 2px solid var(--sel); outline-offset: 1px; }
+  .mx-c i { display: block; position: relative; transition: background-color .06s, box-shadow .06s; }
+  .mx-c.kn i { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #34363b, #0c0c0d 70%); border: 2px solid #050505;
+    box-shadow: 0 0 0 3px #1d1e21, 0 0 0 4px #ffffff30; }
+  .mx-c.kn i::after { content: ''; position: absolute; left: 50%; top: 2px; width: 3px; height: 9px; margin-left: -1.5px; border-radius: 2px; background: #f4f5f6; }
+  .mx-c.bt i { width: 30px; height: 13px; border-radius: 3px; border: 1px solid #000; box-shadow: inset 0 1px 0 #ffffff2a; }
+  .mx-c.wht i { background: linear-gradient(180deg, #f2f3f4, #c9ccd0); }
+  .mx-c.org i { background: linear-gradient(180deg, #ffb98a, #f08a4b); }
+  .mx-c.mute i { background: #5b3b24; } .mx-c.rec i { background: #5a2330; }
+  .mx-c.mute.lit i { background: #ffa863; box-shadow: 0 0 9px #ff9a4d, inset 0 1px 0 #fff6; }
+  .mx-c.rec.lit i { background: #ff5470; box-shadow: 0 0 9px #ff3d5e, inset 0 1px 0 #fff6; }
+  .mx-c.fd i { width: 26px; height: 54px; border-radius: 3px; background: linear-gradient(90deg, transparent 11px, #050506 11px, #050506 15px, transparent 15px), #141517; border: 1px solid #000; }
+  .mx-c.fd i::after { content: ''; position: absolute; left: 1px; right: 1px; top: 21px; height: 11px; border-radius: 2px; background: linear-gradient(180deg, #45484d, #222427);
+    box-shadow: inset 0 5px 0 -4px #ffffffd0, 0 2px 3px #000a; }
+  .mx-n { font: 700 9.5px/1 var(--sans); color: #e2e5e9; text-align: center; align-self: center; }
+  .mx-c.kn i::after { transform: rotate(var(--a, 0deg)); transform-origin: 50% 9px; }   /* o ponteiro = a posicao do knob FISICO */
+  .mx-c.fd i::after { top: var(--f, 21px); }                                             /* o fader = a posicao do fader FISICO */
+  .mx-c.unk i::after { opacity: .3; }                                                    /* posicao ainda nao lida (mexa ou SEND ALL) */
+  .mx-c.kn.tv i::before { content: ''; position: absolute; left: 50%; top: -7px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%;
+    background: var(--midi); transform: rotate(var(--b, 0deg)); transform-origin: 50% 18px; z-index: 1; }             /* o VALOR do app */
+  .mx-c.fd.tv i::before { content: ''; position: absolute; left: -6px; top: var(--g, 26px); width: 5px; height: 3px; border-radius: 1px; background: var(--midi); }
+  .mx-c.off i { outline: 2px solid #ffa24a; outline-offset: 2px; }
+  .mx-c.off span[data-why]:not([data-why=""])::before { content: attr(data-why) ' · '; color: #ffa24a; font-weight: 700; }
+  .mx-c.hit i { outline: 2px solid var(--sel); outline-offset: 2px; }
+  .hw { display: inline-flex; align-items: center; gap: 5px; } .hw img { height: 16px; display: block; }
   .mscenes .btn.mapped { border-color: var(--midi); color: var(--midi); } .mscenes small { color: var(--tx3); font-weight: 500; }
 
   /* ================= PELES (2026-11-27; tokens em SKINS, decisao no topo: "PELES") ================= */
@@ -2596,7 +2612,7 @@ function midiBar(){
     : MIDI.armed ? ['armed', ((k_ => k_ === 'trig' ? 'agora APERTE o botão do controlador pra: ' : k_ === 'rel' ? 'agora GIRE um knob ou APERTE um botão (cada toque avança 1) pra: '
           : 'agora GIRE o knob ou MEXA o fader do controlador pra: ')((CTRL[MIDI.armed] || {}).kind)),
         midiLabel(MIDI.armed), MIDI.miss ? ' · ⚠ ' + MIDI.miss : '']
-    : MIDI.done ? ['ok', '✓ ' + msgName(MIDI.done[0]) + ' → ', midiLabel(MIDI.done[1]), ' · ' + midiWhere(MIDI.done[1]) + ' · clique em outro controle pra mapear mais']
+    : MIDI.done ? ['ok', '✓ ' + hwName(MIDI.done[0]) + ' → ', midiLabel(MIDI.done[1]), ' · ' + midiWhere(MIDI.done[1]) + ' · clique em outro controle pra mapear mais']
     : ['', 'MIDI LEARN: clique no controle da tela que você quer comandar (knob, fader, botão, cena…)'];
   b.className = step[0]; b.innerHTML = '';
   b.append(h('span', { class: 'mb-ico', text: 'MIDI' }), h('span', { class: 'mb-t' }, step[1], step[2] ? h('b', { text: step[2] }) : '', step[3] || ''),
@@ -2617,7 +2633,7 @@ function midiLeds(force){
     const c = CTRL[id]; let on = true;
     if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = activeScene === id.slice(6);
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1), t = performance.now();   // REC ARM: vazio · tem · no ar · PROXIMA
-      on = !sc ? false : sc.name === lastCue ? t % 320 < 160 : sc.name === activeScene ? t % 1000 < 500 : true; }
+      on = !sc ? false : ledPat(sc.name === lastCue ? LEDCFG.cue : sc.name === activeScene ? LEDCFG.air : LEDCFG.has, t); }
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = typeof v === 'number' ? v >= 0.5 : !!v; }
     if (LED.flash[k] && performance.now() < LED.flash[k]) on = !on;
     want[k] = on;
@@ -2673,11 +2689,12 @@ function midiBurst(cc){
 function midiMsg(e){
   const [st, d1, d2] = e.data, type = st & 0xf0, ch = (st & 0x0f) + 1;
   let key, v = 0, on = false;
+  if (type === 0xB0) physSet(`cc/${ch}/${d1}`, d2 / 127);   // a POSICAO do knob/fader fisico (o desenho acompanha; a rajada do SEND ALL le todos)
   if (type === 0xB0 && midiBurst(d1)){ key = 'sendall/0/0'; on = true; clearTimeout(MIDI.pendT); }
   else if (type === 0xB0){ if (performance.now() - BURST.fired < 150) return; key = `cc/${ch}/${d1}`; v = d2 / 127; }   // o resto da rajada nao mexe em nada
   else if (type === 0x90 || type === 0x80){ key = `note/${ch}/${d1}`; on = type === 0x90 && d2 > 0; }
   else return;
-  MIDI.last = msgName(key) + (key.startsWith('cc') ? ' = ' + d2 : on ? ' apertada' : ' solta'); if (MIDI.learn) midiBar();
+  MIDI.last = hwName(key) + (hwOf(key) ? ' (' + midiShort(key) + ')' : '') + (key.startsWith('cc') ? ' = ' + d2 : on ? ' apertado' : ' solto'); if (MIDI.learn) midiBar();
   mixHit(key);
   $('#eq-btn').classList.add('learn'); clearTimeout(midiDotT); midiDotT = setTimeout(() => { if (!MIDI.learn) $('#eq-btn').classList.remove('learn'); }, 90);
   if (MIDI.learn && MIDI.armed){
@@ -2702,7 +2719,7 @@ function midiAssign(key){
     for (const k in L) if (L[k] === MIDI.armed) delete L[k];
     for (const lay of ['global', 'set', 'scene']) delete midiLayerMap(lay)[key];
     L[key] = MIDI.armed; MIDI.done = [key, MIDI.armed];
-    toast(`${msgName(key)} → ${midiLabel(MIDI.armed)}`, 'midi');
+    toast(`${hwName(key)} → ${midiLabel(MIDI.armed)}`, 'midi');
     MIDI.armed = ''; saveMidi(); return;
   }
 }
@@ -2762,30 +2779,104 @@ document.addEventListener('dblclick', e => { if (MIDI.learn && e.target.closest(
 // mensagem que chega pisca o controle (mixHit). CCs = o padrao de fabrica do MIDI Mix (knobs 16–31 e 46–61, fader = 4o de cada coluna, master 62).
 let MXD = null;
 const MIX_CC = i => i < 4 ? 16 + 4 * i : 46 + 4 * (i - 4);
+// IDENTIFICACAO FISICA (2026-12-03, pedido: "identificar pra qual knob ou parte do MIDI a atribuicao se refere"): a mensagem vira a PECA
+// do MIDI Mix ("fader 1", "knob 2 do meio", "REC ARM 3") e um SELO desenhado = o numero da coluna + a peca na cor da mesa (knob: as 3
+// bolinhas com a da fileira acesa; fader: a fenda; MUTE laranja; REC ARM vermelho). O mesmo selo nas listas, no learn e no canvas de longe.
+function hwOf(key){
+  if (!key || !isMix()) return null;
+  const [t, c, n_] = key.split('/'), n = +n_;
+  if (t === 'sendall') return { t: 'sendall', name: 'SEND ALL' };
+  if (c !== '1') return null;
+  if (t === 'cc'){ if (n === 62) return { t: 'master', name: 'fader MASTER' };
+    for (let i = 0; i < 8; i++){ const d = n - MIX_CC(i);
+      if (d >= 0 && d <= 3) return d === 3 ? { t: 'fader', col: i + 1, name: `fader ${i + 1}` } : { t: 'knob', col: i + 1, row: d + 1, name: `knob ${i + 1} ${['de cima', 'do meio', 'de baixo'][d]}` }; }
+    return null; }
+  if (n === 25 || n === 26) return { t: 'bank', dir: n === 25 ? -1 : 1, name: n === 25 ? 'BANK LEFT' : 'BANK RIGHT' };
+  if (n === 27) return { t: 'solo', name: 'SOLO' };
+  if (n >= 1 && n <= 24){ const col = Math.floor((n - 1) / 3) + 1, k = (n - 1) % 3;
+    return { t: ['mute', 'msolo', 'rec'][k], col, name: [`MUTE ${col}`, `MUTE ${col} (com SOLO)`, `REC ARM ${col}`][k] }; }
+  return null;
+}
+const hwName = key => (hwOf(key) || {}).name || msgName(key);
+const HW_IMG = {};
+function hwImg(key){   // o selo pronto (canvas 2x, guardado): o canvas desenha com drawImage, o HTML usa o dataURL
+  if (HW_IMG[key]) return HW_IMG[key];
+  const hw = hwOf(key); if (!hw) return null;
+  const txt = hw.col ? String(hw.col) : ({ sendall: 'SEND ALL', bank: hw.dir < 0 ? 'BANK ◀' : 'BANK ▶', solo: 'SOLO', master: 'M' })[hw.t] || '';
+  const gw = hw.t === 'knob' ? 8 : hw.t === 'fader' || hw.t === 'master' ? 7 : hw.col ? 12 : 0, H = 18, S = 2;
+  const ms = document.createElement('canvas').getContext('2d'); ms.font = '800 11px system-ui, sans-serif';
+  const W = Math.ceil(6 + ms.measureText(txt).width + (gw ? 4 + gw : 0) + 6);
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; const g = cv.getContext('2d'); g.scale(S, S);
+  const box = (x, y, w, hh, r) => { g.beginPath(); g.roundRect(x, y, w, hh, r); };
+  box(0, 0, W, H, 5); g.fillStyle = '#121418f2'; g.fill(); box(0.5, 0.5, W - 1, H - 1, 5); g.strokeStyle = '#5eb0ffaa'; g.lineWidth = 1; g.stroke();
+  g.font = '800 11px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillStyle = '#f2f5f8'; g.fillText(txt, 6, H / 2 + 0.5);
+  const gx = 6 + ms.measureText(txt).width + 4;
+  if (hw.t === 'knob') for (let r = 0; r < 3; r++){ g.beginPath(); g.arc(gx + 4, 4 + r * 5, 2.1, 0, 7);
+    if (r === hw.row - 1){ g.fillStyle = '#ffffff'; g.fill(); } else { g.strokeStyle = '#ffffff70'; g.lineWidth = 1; g.stroke(); } }
+  else if (hw.t === 'fader' || hw.t === 'master'){ g.fillStyle = '#000'; box(gx + 2.5, 2.5, 2, 13, 1); g.fill(); g.fillStyle = '#d3d7dc'; box(gx, 7, 7, 4, 1); g.fill(); }
+  else if (hw.col){ g.fillStyle = hw.t === 'rec' ? '#ff5470' : '#ffa863'; box(gx, 5.5, 12, 7, 2); g.fill(); }
+  return (HW_IMG[key] = cv);
+}
+function hwTag(key){   // HTML: o selo + o nome da peca (sem MIDI Mix: "CC 19 · ch1")
+  const im = hwImg(key); if (!im) return h('span', { class: 'mk', text: msgName(key) });
+  if (!im._url) im._url = im.toDataURL();
+  return h('span', { class: 'mk hw', title: msgName(key) }, h('img', { src: im._url, alt: '' }), hwName(key));
+}
+// LEDs DO REC ARM CONFIGURAVEIS (2026-12-03, pedido: "ele fica piscando, podemos configurar isso?"): cada estado escolhe o seu jeito
+const LED_MODOS = [['lento', 'pisca lento'], ['rapido', 'pisca rápido'], ['aceso', 'aceso'], ['apagado', 'apagado']];
+const LEDCFG = Object.assign({ air: 'lento', cue: 'rapido', has: 'aceso' }, LS.get('v6recLed', {}));
+const ledPat = (m, t) => m === 'rapido' ? t % 320 < 160 : m === 'lento' ? t % 1000 < 500 : m === 'aceso';
+const ledTxt = () => `LED: tem cena = ${(LED_MODOS.find(x => x[0] === LEDCFG.has) || [])[1]}, no ar = ${(LED_MODOS.find(x => x[0] === LEDCFG.air) || [])[1]}, PRÓXIMA = ${(LED_MODOS.find(x => x[0] === LEDCFG.cue) || [])[1]}`;
 function mixShort(id){
   if (!id) return '';
   if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); return sc ? sc.name : '—'; }
   if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') return id.slice(6);
   return ({ 'set:prev': '« banco', 'set:next': 'banco »', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
 }
-function mixDraw(){
+function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colunas; knobs x3 | SEND ALL, BANK LEFT, BANK RIGHT; MUTE | SOLO; REC ARM; 1–8 | MASTER; faders
   const M = midiMap(), MX = { cells: {} };
-  const cell = (k, cls, name, dflt) => { const id = M[k], lab = mixShort(id);
-    const el = h('div', { class: 'mx-c ' + cls + (id ? ' on' : ''), title: `${name} · ${msgName(k)}` + (id ? ' → ' + midiLabel(id) : k === 'note/1/27' ? ' · segure + BANK ◀ ▶ = página dos REC ARM' : ' · livre (MIDI learn)') },
-      h('i'), h('span', { text: lab || dflt || '·' }));
+  const cell = (k, cls, name, print, dflt) => { const id = M[k], lab = mixShort(id);
+    const el = h('div', { class: 'mx-c ' + cls + (id ? ' on' : ''), title: `${name} · ${msgName(k)}` + (id ? ' → ' + midiLabel(id) : k === MIX_SOLO ? ' · segure + BANK ◀ ▶ = página dos REC ARM' : ' · livre (MIDI learn)') },
+      print ? h('em', { text: print }) : null, h('i'), h('span', { text: lab || dflt || '·' }));
     MX.cells[k] = el; return el; };
-  const strips = [];
-  for (let i = 0; i < 8; i++){ const cc = MIX_CC(i), n = 3 * i + 1;
-    strips.push(h('div', { class: 'mx-st' }, h('b', { text: String(i + 1) }),
-      cell(`cc/1/${cc}`, 'kn', `knob ${i + 1} (1ª fileira)`), cell(`cc/1/${cc + 1}`, 'kn', `knob ${i + 1} (2ª fileira)`), cell(`cc/1/${cc + 2}`, 'kn', `knob ${i + 1} (3ª fileira)`),
-      cell(`note/1/${n}`, 'bt mxled mute', `MUTE ${i + 1}`), cell(`note/1/${n + 2}`, 'bt mxled rec', `REC ARM ${i + 1}`), cell(`cc/1/${cc + 3}`, 'fd', `fader ${i + 1}`))); }
-  const side = h('div', { class: 'mx-side' }, h('b', { text: ' ' }),
-    cell('note/1/25', 'bt', 'BANK LEFT', 'BANK ◀'), cell('note/1/26', 'bt', 'BANK RIGHT', 'BANK ▶'), cell('note/1/27', 'bt', 'SOLO', 'SOLO (shift)'),
-    cell('sendall/0/0', 'bt', 'SEND ALL', 'SEND ALL'), cell('cc/1/62', 'fd', 'MASTER', 'MASTER'));
-  MX.el = h('div', { class: 'mixdraw' }, ...strips, side); MXD = MX; return MX.el;
+  const cells = [], ROW = ['de cima', 'do meio', 'de baixo'];
+  for (let r = 0; r < 3; r++){
+    for (let i = 0; i < 8; i++) cells.push(cell(`cc/1/${MIX_CC(i) + r}`, 'kn', `knob ${i + 1} ${ROW[r]}`));
+    cells.push([() => cell('sendall/0/0', 'bt wht', 'SEND ALL', 'SEND ALL'), () => cell('note/1/25', 'bt org', 'BANK LEFT', 'BANK LEFT'), () => cell('note/1/26', 'bt org', 'BANK RIGHT', 'BANK RIGHT')][r]()); }
+  for (let i = 0; i < 8; i++) cells.push(cell(`note/1/${3 * i + 1}`, 'bt mxled mute', `MUTE ${i + 1}`, 'MUTE'));
+  cells.push(cell(MIX_SOLO, 'bt wht', 'SOLO', 'SOLO', 'shift'));
+  for (let i = 0; i < 8; i++) cells.push(cell(`note/1/${3 * i + 3}`, 'bt mxled rec', `REC ARM ${i + 1}`, 'REC ARM'));
+  cells.push(h('div'));
+  for (let i = 0; i < 8; i++) cells.push(h('div', { class: 'mx-n', text: String(i + 1) }));
+  cells.push(h('div', { class: 'mx-n', text: 'MASTER' }));
+  for (let i = 0; i < 8; i++) cells.push(cell(`cc/1/${MIX_CC(i) + 3}`, 'fd', `fader ${i + 1}`));
+  cells.push(cell('cc/1/62', 'fd', 'MASTER'));
+  MX.el = h('div', { class: 'mixdraw' }, h('div', { class: 'mx-logo', text: 'MIDI MIX' }), ...cells); MXD = MX;
+  for (const k in MX.cells) if (k.startsWith('cc/')) mixPhys(k, M);
+  return MX.el;
+}
+// DIGITAL = FISICO (2026-12-03, pedido: "o MIDI digital alinhado com o MIDI fisico"): o knob/fader do desenho fica NA POSICAO do aparelho
+// (o ultimo valor que chegou; guardado no LS v6midiPhys — o aparelho nao muda parado; SEND ALL le todos de uma vez). O ponto azul = o
+// VALOR DO APP no alvo ligado; longe do fisico (soft takeover esperando) = anel laranja e a dica de que lado passar pra pegar.
+MIDI.phys = LS.get('v6midiPhys', {});
+function physSet(k, v){ MIDI.phys[k] = v; clearTimeout(physSet.t); physSet.t = setTimeout(() => LS.set('v6midiPhys', MIDI.phys), 800); mixPhys(k); }
+function mixPhys(k, M){
+  const el = MXD && MXD.cells[k]; if (!el || !el.isConnected) return;
+  const v = MIDI.phys[k], i = el.firstElementChild.tagName === 'EM' ? el.children[1] : el.firstElementChild, fd = el.classList.contains('fd');
+  el.classList.toggle('unk', v == null);
+  if (v != null) i.style.setProperty(fd ? '--f' : '--a', fd ? (1 + (1 - v) * 39) + 'px' : (-135 + 270 * v) + 'deg');
+  const id = (M || midiMap())[k], c = id && CTRL[id], av = c && c.kind === 'cont' && c.get ? clamp01(+c.get() || 0) : null;
+  el.classList.toggle('tv', av != null);
+  if (av != null) i.style.setProperty(fd ? '--g' : '--b', fd ? (6 + (1 - av) * 39) + 'px' : (-135 + 270 * av) + 'deg');
+  const off = av != null && v != null && MIDI.takeover && Math.abs(av - v) > 0.04;
+  el.classList.toggle('off', off);
+  el._why = off ? `o físico está em ${Math.round(v * 100)}%, o app em ${Math.round(av * 100)}% — ${fd ? (av > v ? 'suba' : 'desça') : (av > v ? 'gire pra direita' : 'gire pra esquerda')} até passar pelo valor pra pegar` : '';
+  const sp = el.querySelector('span'); if (sp) sp.dataset.why = off ? (fd ? (av > v ? '↑ pegar' : '↓ pegar') : (av > v ? '↻ pegar' : '↺ pegar')) : '';
+  if (el._t0 == null) el._t0 = el.title; el.title = el._t0 + (el._why ? ' · ' + el._why : '');
 }
 function mixDrawLeds(want){
   if (!MXD || !MXD.el.isConnected) return;
+  { const tn = performance.now(); if (tn - (MXD.pt || 0) > 120){ MXD.pt = tn; const M = midiMap(); for (const k in MXD.cells) if (k.startsWith('cc/')) mixPhys(k, M); } }
   for (const [k, el] of Object.entries(MXD.cells)){ if (!el.classList.contains('mxled')) continue;
     const on = !!want[k]; if (el._lit !== on){ el._lit = on; el.classList.toggle('lit', on); } }
 }
@@ -2805,24 +2896,29 @@ function renderMidi(){
       onchange: e => { MIDI.takeover = e.target.checked; LS.set('v2midiTake', MIDI.takeover); } }), 'soft takeover (o knob físico só pega ao passar pelo valor)')));
   p.append(h('div', { class: 'hint', text: 'Knob/fader → CC. Botões (cena, GO, liga/desliga, blackout) → nota ou CC. dev:1…8 = os knobs do átomo escolhido (seguem a seleção).' }));
   if (isMix()) p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'O seu MIDI Mix agora' }),
-    h('span', { class: 'hint', text: 'o que cada controle faz neste banco e nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw());
+    h('span', { class: 'hint', text: 'o que cada controle faz neste banco e nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw(),
+    h('div', { class: 'krow led-cfg' }, h('span', { class: 'hint', text: 'LEDs do REC ARM:' }), ...[['has', 'tem cena'], ['air', 'no ar'], ['cue', 'PRÓXIMA']].map(([k, t]) => {
+      const sel = h('select', { class: 'inp sm', title: `como o LED do REC ARM mostra a cena ${t === 'tem cena' ? 'que só está no banco' : t === 'no ar' ? 'NO AR' : 'marcada como PRÓXIMA'}` });
+      for (const [v, l] of LED_MODOS) sel.append(h('option', { value: v, text: l, ...(LEDCFG[k] === v ? { selected: true } : {}) }));
+      sel.onchange = () => { LEDCFG[k] = sel.value; LS.set('v6recLed', { air: LEDCFG.air, cue: LEDCFG.cue, has: LEDCFG.has }); midiLeds(true); renderMidi(); };
+      return h('label', { class: 'chk' }, t, sel); })));
   // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
   const keyOf = midiKeyOf;
   const scIds = [['set:prev', '« banco'], ['set:next', 'banco »'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
   const mix = isMix(), rp = recPage();
   p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Bancos de cenas e cenas no MIDI' }),
-    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 do banco, pela ORDEM (automático; aperte = PRÓXIMA, GO leva) · LED: aceso = tem cena, pisca lento = no ar, rápido = PRÓXIMA · ' : '')
+    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 do banco, pela ORDEM (automático; aperte = PRÓXIMA, GO leva) · ' + ledTxt() + ' · ' : '')
       + `botão EXTRA pra uma cena: clique nela e aperte o botão (fica guardado no banco “${activeSet}”)` })));
   p.append(h('div', { class: 'mscenes' }, ...scIds.map(([id, t]) => { const k = keyOf(id), armed = MIDI.learn && MIDI.armed === id;
     const ix = id.startsWith('scene:') ? lastScenes.findIndex(x => 'scene:' + x.name === id) : -1, ra = mix && ix >= 0 && Math.floor(ix / 8) === rp ? ix % 8 + 1 : 0;
-    return h('button', { class: 'btn sm' + (armed ? ' on' : k || ra ? ' mapped' : ''), title: (k ? `${t}: ${msgName(k)} · clique pra trocar` : `${t}: sem botão extra · clique pra aprender`) + (ra ? ` · REC ARM ${ra} (automático)` : ''),
-      onclick: () => midiArm(id) }, t, k ? h('small', { text: ' · ' + msgName(k).replace(' · ', ' ') }) : null, ra ? h('small', { text: ' · REC ARM ' + ra }) : null); })));
+    return h('button', { class: 'btn sm' + (armed ? ' on' : k || ra ? ' mapped' : ''), title: (k ? `${t}: ${hwName(k)} · clique pra trocar` : `${t}: sem botão extra · clique pra aprender`) + (ra ? ` · REC ARM ${ra} (automático)` : ''),
+      onclick: () => midiArm(id) }, t, k ? h('small', { text: ' · ' + hwName(k) }) : null, ra ? h('small', { text: ' · REC ARM ' + ra }) : null); })));
   let any = false;
   for (const [lay, tit] of [['global', 'em todos os bancos'], ['set', `neste banco · ${activeSet}`], ['scene', `nesta cena · ${activeScene || '—'}`]]){
     const L = midiLayerMap(lay), ents = Object.entries(L).sort(); if (!ents.length) continue; any = true;
     p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Mapas ' + tit })));
     for (const [k, id] of ents)
-      p.append(h('div', { class: 'mrow' }, h('span', { class: 'mk', text: msgName(k) }), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
+      p.append(h('div', { class: 'mrow' }, hwTag(k), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
         h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { delete L[k]; saveMidi(); } }, icon('x', 'sm'))));
   }
   if (any || Object.keys(MIDI.sets).length || Object.keys(MIDI.scenes).length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas (todos os bancos e cenas)',
@@ -8751,10 +8847,28 @@ G6 = (() => {
       if (armed){ const pu = 0.5 + 0.5 * Math.sin(performance.now() / 160); g.strokeStyle = '#5eb0ff'; g.lineWidth = 2 + 2 * pu; g.globalAlpha = 0.6 + 0.4 * pu;
         if (fd){ rr(g, n.x + c.x0 - 10, y - 14, c.x1 - c.x0 + 20, 28, 14); g.stroke(); } else { g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke(); }
         g.globalAlpha = 1; }
-      const tag = armed ? 'mexa o controle físico…' : mk ? midiShort(mk) : '';
+      const tag = armed ? 'mexa o controle físico…' : mk ? hwName(mk) : '';
       if (tag){ g.font = '700 11px system-ui'; const tw = g.measureText(tag).width + 12, tx = fd ? n.x + (c.x0 + c.x1) / 2 : x, ty = fd ? y - 24 : y - R - 10;
         g.fillStyle = armed ? '#5eb0ff' : '#12263aee'; rr(g, tx - tw / 2, ty - 9, tw, 18, 9); g.fill();
         g.fillStyle = armed ? '#06121f' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, tx, ty); g.textAlign = 'left'; } }
+  }
+  // DE LONGE, O MIDI DA CENA (2026-12-03, pedido: "no zoom-out simplificado mostrar quais knobs, faders ou botoes estao atribuidos na
+  // cena"): embaixo da plaqueta do modulo, os SELOS das pecas (hwImg: coluna + a peca na cor da mesa) e um anel azul no controle ligado.
+  // Tamanho fixo na tela (como a plaqueta). O mapa invertido e' feito 1x por quadro (midiMap tem poucas dezenas de entradas).
+  function farMidi(drawn, inView){
+    const z = cam.z, rev = {};
+    for (const [k, id] of Object.entries(midiMap())) if (!(id in rev)) rev[id] = k;
+    const chips = (ks, cx, cy) => { const ims = ks.map(hwImg).filter(Boolean).slice(0, 8); if (!ims.length) return;
+      const ws = ims.map(im => im.width / 2), tot = ws.reduce((a, b) => a + b, 0) + 4 * (ims.length - 1); let x = cx - tot / 2;
+      ims.forEach((im, i) => { g.drawImage(im, x, cy, ws[i], 18); x += ws[i] + 4; }); };
+    for (const n of drawn){ const ks = [];
+      for (const c of n.ctrls || []){ const id = c.id || c.lid, k = id && c.kind !== 'cvj' ? rev[id] : null; if (!k || ks.includes(k)) continue; ks.push(k);
+        if (z >= 0.2){ const fd = c.kind === 'fader', px = (n.x + (fd ? (c.x0 + c.x1) / 2 : c.x) - cam.x) * z, py = (n.y + c.y - cam.y) * z;   // o anel NO controle
+          g.strokeStyle = '#5eb0ff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, Math.max(6, (c.r || 14) * z + 3), 0, 7); g.stroke(); } }
+      if (ks.length) chips(ks, (n.x - cam.x + n.w / 2) * z, (n.y - cam.y) * z + 23); }
+    for (const m of scene.maos || []){ if (!inView(m.x, m.y, m.w, m.h)) continue;   // a MAO: M1–M4 e os pads
+      const ks = ['macro:1', 'macro:2', 'macro:3', 'macro:4', 'pad:1', 'pad:2', 'pad:3', 'pad:4'].map(id => rev[id]).filter(Boolean);
+      if (ks.length) chips(ks, (m.x - cam.x + m.w / 2) * z, (m.y - cam.y) * z + 23); }
   }
   function frame(t){
     if (!W || !H) return;
@@ -8899,6 +9013,7 @@ G6 = (() => {
         g.fillStyle = '#16181be8'; rr(g, cx - tw / 2, cy - 9, tw, 18, 4); g.fill(); g.fillStyle = '#f2f4f5'; g.fillText(tt, cx, cy + 0.5); };
       for (const n of drawn) plate(n.x, n.y, n.w, visName(n.key));
       for (const c of scene.ctls) if (!c.mao && inView(c.x, c.y, c.w, c.h)) plate(c.x, c.y, c.w, c.name);
+      if (isMix()) farMidi(drawn, inView);   // (2026-12-03) de longe: QUAIS pecas do MIDI Mix mexem em cada modulo nesta cena
       g.restore(); }
     inspFollow(); zoomLbl();
     if (G6.pend && G6.pend.length){ const on = Math.floor(t / 300) % 2;   // GRADE: o que espera a batida pisca tracejado (= syncPend do dash5)

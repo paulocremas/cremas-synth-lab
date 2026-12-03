@@ -40,6 +40,16 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   cena = sem PRÓXIMA); o visor diz "GO → X · PRÓXIMA: Y". GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
   DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
   (REC ARM = o nome da cena), os LEDs iguais aos do aparelho e o controle mexido piscando. CCs = o padrão de fábrica.
+  Fiel ao aparelho (2026-12-03, foto): 9 colunas — knobs ×3 com SEND ALL / BANK LEFT / BANK RIGHT à direita, MUTE + SOLO, REC ARM,
+  1–8 + MASTER, faders; rótulos impressos; cores da mesa (MUTE laranja, REC ARM vermelho, BANK laranja, SEND ALL/SOLO brancos).
+  PEÇA FÍSICA (`hwOf`/`hwName`/`hwImg`): toda mensagem do MIDI Mix vira o nome da peça ("fader 1", "knob 5 do meio", "REC ARM 3") e um
+  SELO = número da coluna + a peça desenhada na cor da mesa (knob: 3 bolinhas com a da fileira acesa). Nas listas, na barra do learn,
+  no learn do canvas e DE LONGE (< 42%): embaixo da plaqueta de cada módulo os selos do que está ligado nele nesta cena + anel azul
+  no controle (`farMidi`). LEDs do REC ARM CONFIGURÁVEIS (Controle, LS `v6recLed`): tem cena / no ar / PRÓXIMA = pisca lento, pisca
+  rápido, aceso ou apagado (padrão: aceso / lento / rápido).
+  DIGITAL = FÍSICO (2026-12-03): no desenho, ponteiro/tampa = a POSIÇÃO do aparelho (último valor que chegou, LS `v6midiPhys`;
+  apagadinho = ainda não lido; SEND ALL lê todos); ponto azul = o VALOR DO APP no alvo; longe (soft takeover esperando) = anel
+  laranja + "↻ pegar" / "↑ pegar" e o lado pra passar (`mixPhys`).
 - Envelope: INVERTER de cima vira todas as ligações; a teclinha ↗/↘ de CADA linha inverte só aquela (`ctlInvert(id, i)`).
 - Desfazer guardado POR CENA + refazer (Ctrl+Shift+Z / Ctrl+Y). Cena por letra = SEGURAR a letra (tocar só avisa).
 
@@ -396,3 +406,9 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
     PROXIMA nova; banco de 1 cena nao deixa a do ar como PROXIMA; GO DUPLO protegido (GO_GUARD_S 0,5 s; pedal/botao que quica ou 2 toques
     nao pulam cena). Desenho do MIDI Mix em HTML (mixDraw; LEDs = os mesmos de midiLeds via mixDrawLeds; mixHit = o controle mexido).
     Recusadas por ora: MUTE 1-8 = banco direto (tiraria o MUTE do learn livre) e "aprender uma fileira" (so' se trocar de controlador).
+    2026-12-03 (pedido com a foto do MIDI Mix: "identificar pra qual knob ou parte do MIDI a atribuicao se refere; no zoom-out simplificado
+    mostrar quais knobs/faders/botoes estao atribuidos na cena; por cor, baseado na mesa; reproduzir o MIDI certo; ele fica piscando,
+    da' pra configurar?"): desenho refeito pela foto; identificacao = nome da peca + SELO (coluna + a peca na cor da mesa — nao 8 cores
+    por coluna: brigaria com "cor = significado" do canvas; a cor que entra e' a da PROPRIA mesa: MUTE laranja, REC ARM vermelho);
+    de longe os selos embaixo do modulo + anel no controle; LEDs do REC ARM por estado (4 jeitos cada). Conserto achado pelo teste: as 3
+    celulas da direita eram criadas em toda fileira e o LED/piscada ia pra uma copia fora do desenho.
