@@ -20,6 +20,16 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
 - Navegar: touchpad rola, pinça = zoom, roda do mouse = zoom; knob só gira com Alt. H = caber tudo, G = enquadra o escolhido (de novo
   = volta), Ctrl+F = ir até um módulo. De longe (< 42%) o nome numa plaqueta de tamanho fixo. Alvos ≥ 24 px na tela.
 - Direito parado: no módulo = painel; no fio = ir à origem / destino / tirar; num knob/fader/pad = aprender MIDI ali.
+- MIDI (2026-12-02): o perfil do dash já nasce com a permissão de MIDI (`_no_translate` → `midi_sysex`; sem ela o Brave/Chrome recusa
+  calado). Learn = BARRA fixa no topo (`midiBar`: o passo + o alvo + a última mensagem que chegou); no canvas o alvo pulsa e o
+  mapeado mostra o CC. LEDs: botão mapeado acende (nota de volta; chave = estado, cena = a no ar). 1º Esc no learn só sai dele (sem anel).
+  Learn só aceita o TIPO certo (ação = botão; valor = knob/fader; encoder = os dois, botão = +1).
+- SETS (2026-12-02): set = PLAYLIST de cenas (`SHOW_SETS`/`SHOW_SET`, `/set-cmd`; ≠ `MEDIA_SET`); "todas" = virtual, sempre a 1ª.
+  ◀ ▶ / PRÓXIMA / GO andam DENTRO do set; trocar de set não corta (a 1ª dele vira PRÓXIMA). Set no botão da cena ("set › cena").
+  MIDI em 3 camadas (localStorage): global · POR SET (botões de cena) · POR CENA (knobs dos módulos); cena > set > global.
+  MIDI Mix: BANK ◀ ▶ = set anterior/seguinte (automático uma vez); com um set só, BANK não faz nada (nunca marca PRÓXIMA escondido).
+  SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
+- Envelope: INVERTER de cima vira todas as ligações; a teclinha ↗/↘ de CADA linha inverte só aquela (`ctlInvert(id, i)`).
 - Desfazer guardado POR CENA + refazer (Ctrl+Shift+Z / Ctrl+Y). Cena por letra = SEGURAR a letra (tocar só avisa).
 
 **Movimento:** o que mexe no knob é um ALTERADOR (o corpo no canvas, pilha `~ctl`) e o que ele faz é o MOVIMENTO (`mod[knob]`).

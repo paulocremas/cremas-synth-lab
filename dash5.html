@@ -655,6 +655,18 @@
   #toast.show { opacity: 1; transform: translateX(-50%); }
   #toast.err { border-color: var(--bad); color: #ffb3b6; }
   #toast.midi { border-color: var(--midi); }
+  #set-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--midi); font-weight: 700; margin-right: 4px; }
+  #set-name::after { content: ' ›'; } #cn-btn { display: inline-flex; align-items: center; }
+  .set-box { display: grid; gap: 6px; padding: 6px 6px 8px; margin-bottom: 6px; border-bottom: 1px solid var(--line, #ffffff1a); }
+  .set-box .r, .scene-edit .r { display: flex; align-items: center; gap: 6px; } .set-box select { flex: 1; min-width: 0; }
+  .set-out { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line, #ffffff1a); }
+  .set-out .hint { width: 100%; }
+  #midi-bar { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 98; display: flex; align-items: center; gap: 12px; max-width: min(1100px, 94vw);
+    padding: 8px 10px 8px 8px; border-radius: 10px; background: #0d1824f2; border: 2px solid var(--midi); color: #dbe9f7; font: 500 14px var(--sans); box-shadow: 0 10px 30px #000b; }
+  #midi-bar .mb-ico { font: 800 11px var(--mono); background: var(--midi); color: #06121f; padding: 4px 7px; border-radius: 6px; flex: none; }
+  #midi-bar .mb-t b { color: #fff; font-weight: 800; } #midi-bar .mb-in { font: 12px var(--mono); color: #8fb6da; white-space: nowrap; }
+  #midi-bar.armed { animation: mbpulse 1s ease-in-out infinite; } #midi-bar.ok { border-color: var(--live); } #midi-bar.erro { border-color: #ec4a3f; }
+  @keyframes mbpulse { 50% { box-shadow: 0 0 0 4px #5eb0ff55, 0 10px 30px #000b; } }
   dialog#confirm { background: var(--s1); color: var(--tx); border: 1px solid var(--line2); border-radius: 12px; padding: 18px; max-width: 420px; }
   dialog#confirm::backdrop { background: rgba(0,0,0,.55); }
   dialog#confirm .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
@@ -1476,7 +1488,7 @@
   <button class="btn" id="tap" title="TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI">TAP</button>
   <span id="scene-bar">
     <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
-    <button class="btn" id="cn-btn" title="CENAS: a lista (trocar, criar, transição, tecla) — abre embaixo; clicar fora fecha · clique direito numa cena = PRÓXIMA">cena · <b id="cn-name"></b><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
+    <button class="btn" id="cn-btn" title="SET e CENAS: o set (a playlist: ◀ ▶ e GO andam dentro dele; MIDI: BANK ◀ ▶) e a lista (trocar, criar, transição, tecla) — abre embaixo; clicar fora fecha · clique direito numa cena = PRÓXIMA"><span id="set-name"></span><span id="cn-pre">cena ·&nbsp;</span><b id="cn-name"></b><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
     <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
     <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique direito numa cena da lista pra marcar) · clique: desmarca"><small>próx</small><b id="cue-name">—</b></span>
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
@@ -2503,44 +2515,150 @@ function rangeCtl(o){
 // =====================================================================================
 const MIDI = { access: null, map: LS.get('v2midiMap', {}), learn: false, armed: '', takeover: LS.get('v2midiTake', true),
                pick: {}, edge: {}, commitT: {}, err: '' };
-const msgName = k => { const [t, c, n] = k.split('/'); return (t === 'cc' ? 'CC ' : 'Nota ') + n + ' · ch' + c; };
-function saveMidi(){ LS.set('v2midiMap', MIDI.map); paintMidiMarks(); renderMidi(); }
+const msgName = k => { const [t, c, n] = k.split('/'); return t === 'sendall' ? 'SEND ALL' : (t === 'cc' ? 'CC ' : 'Nota ') + n + ' · ch' + c; };
+const midiShort = k => { const [t, c, n] = k.split('/'); if (t === 'sendall') return 'SEND ALL'; return (t === 'cc' ? 'CC ' : 'nota ') + n + (c === '1' ? '' : ' ch' + c); };
+// CAMADAS (2026-12-02, pedido: "os midis devem ser lembrados entre sets e cenas"): o mapa tem 3 camadas, todas no localStorage desta tela —
+//   global (MIDI.map: BLACKOUT, GO, ◀ ▶, set « », TAP, master, M1–M4…) · POR SET (MIDI.sets[set]: os botoes de CENA — cada set escolhe
+//   os seus) · POR CENA (MIDI.scenes[cena]: knobs/faders/teclas dos MODULOS). Vale a mais de dentro: cena > set > global.
+//   Aprender uma tecla tira ela das 3 camadas de agora (nao fica uma escondendo a outra).
+MIDI.sets = LS.get('v6midiSet', {}); MIDI.scenes = LS.get('v6midiScene', {});
+const midiLayer = id => /^(bar|lay|row|k|src):/.test(id) ? 'scene' : /^scene:/.test(id) && id !== 'scene:prev' && id !== 'scene:next' ? 'set' : 'global';
+function midiLayerMap(layer, make){
+  if (layer === 'global') return MIDI.map;
+  const store = layer === 'set' ? MIDI.sets : MIDI.scenes, k = layer === 'set' ? activeSet : activeScene;
+  if (!store[k] && make) store[k] = {};
+  return store[k] || {};
+}
+const midiMap = () => Object.assign({}, MIDI.map, MIDI.sets[activeSet] || {}, MIDI.scenes[activeScene] || {});
+const midiKeyOf = id => (Object.entries(midiMap()).find(([, v]) => v === id) || [])[0];
+const midiLabel = id => (CTRL[id] || {}).label || id;
+function saveMidi(){ LS.set('v2midiMap', MIDI.map); LS.set('v6midiSet', MIDI.sets); LS.set('v6midiScene', MIDI.scenes); paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }
+// BARRA DO LEARN (2026-12-02, pedido: "deixe mais claro o que esta' sendo mapeado"): fixa no topo enquanto o learn esta' ligado —
+// o PASSO de agora (escolha o alvo | mexa o controle pra X | feito: CC → X), a ultima mensagem que CHEGOU do controlador e o problema, se houver
+const midiWhere = id => ({ global: 'vale em todos os sets', set: 'guardado no set “' + activeSet + '”', scene: 'guardado na cena “' + activeScene + '”' })[midiLayer(id)];
+function midiBar(){
+  let b = document.getElementById('midi-bar');
+  if (!MIDI.learn){ if (b) b.remove(); return; }
+  if (!b){ b = h('div', { id: 'midi-bar' }); document.body.append(b); }
+  const devs = MIDI.access ? [...MIDI.access.inputs.values()].map(i => i.name).filter(n => !/Midi Through/i.test(n)) : [];
+  const step = MIDI.err ? ['erro', MIDI.err] : !MIDI.access ? ['', 'ligando o MIDI…'] : !devs.length ? ['erro', 'nenhum controlador MIDI conectado']
+    : MIDI.armed ? ['armed', ((k_ => k_ === 'trig' ? 'agora APERTE o botão do controlador pra: ' : k_ === 'rel' ? 'agora GIRE um knob ou APERTE um botão (cada toque avança 1) pra: '
+          : 'agora GIRE o knob ou MEXA o fader do controlador pra: ')((CTRL[MIDI.armed] || {}).kind)),
+        midiLabel(MIDI.armed), MIDI.miss ? ' · ⚠ ' + MIDI.miss : '']
+    : MIDI.done ? ['ok', '✓ ' + msgName(MIDI.done[0]) + ' → ', midiLabel(MIDI.done[1]), ' · ' + midiWhere(MIDI.done[1]) + ' · clique em outro controle pra mapear mais']
+    : ['', 'MIDI LEARN: clique no controle da tela que você quer comandar (knob, fader, botão, cena…)'];
+  b.className = step[0]; b.innerHTML = '';
+  b.append(h('span', { class: 'mb-ico', text: 'MIDI' }), h('span', { class: 'mb-t' }, step[1], step[2] ? h('b', { text: step[2] }) : '', step[3] || ''),
+    h('span', { class: 'mb-in', text: MIDI.last ? 'chegou: ' + MIDI.last : devs.length ? devs.join(', ') + ' · nada chegou ainda' : '' }),
+    h('button', { class: 'btn sm', text: 'sair (Esc)', onclick: () => setLearn(false) }));
+}
+// LEDs DO CONTROLADOR (2026-12-02, pedido: "por que meu midi esta' apagado?"): controladores como o AKAI MIDI Mix nao tem luz de
+// ligado — o LED de cada botao so' acende quando o PROGRAMA manda (nota de volta pro mesmo numero). Aceso = botao mapeado aqui;
+// chave/escolha acompanha o estado (ligada = aceso), cena = a que esta' no ar; um toque pisca. So' manda o que MUDOU.
+const LED = { sent: {}, flash: {} };
+function midiLeds(force){
+  if (!MIDI.access) return;
+  const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)); if (!outs.length) return;
+  if (force) LED.sent = {};
+  const want = {};
+  const MM = midiMap();
+  for (const [k, id] of Object.entries(MM)){
+    if (!k.startsWith('note/')) continue;
+    const c = CTRL[id]; let on = true;
+    if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = activeScene === id.slice(6);
+    else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = typeof v === 'number' ? v >= 0.5 : !!v; }
+    if (LED.flash[k] && performance.now() < LED.flash[k]) on = !on;
+    want[k] = on;
+  }
+  if (MIDI.learn && MIDI.armed) for (const k in want) want[k] = MM[k] === MIDI.armed ? true : want[k];
+  for (const k in LED.sent) if (!(k in want)) want[k] = false;   // mapa tirado = apaga
+  for (const [k, on] of Object.entries(want)){
+    if (LED.sent[k] === on) continue; LED.sent[k] = on;
+    const [, ch, n] = k.split('/'), st = 0x90 | ((+ch - 1) & 15);   // apagar = nota com forca 0 (o MIDI Mix e quase todos entendem)
+    for (const o of outs) try { o.send([st, +n, on ? 127 : 0]); } catch {}
+  }
+}
+setInterval(() => midiLeds(false), 120);
 function midiInit(){
   if (MIDI.access || !navigator.requestMIDIAccess){
     if (!navigator.requestMIDIAccess) MIDI.err = 'Web MIDI indisponível neste navegador (Chrome, Edge ou Firefox).';
     renderMidi(); return;
   }
-  navigator.requestMIDIAccess().then(acc => {
-    MIDI.access = acc;
-    const hook = () => { for (const i of acc.inputs.values()) i.onmidimessage = midiMsg; renderMidi(); };
+  // sysex: true — no Chrome/Brave/Edge de hoje ate' o MIDI simples exige a permissao "controlar dispositivos MIDI" (a do sysex);
+  // o dash_server ja' a concede no perfil do dash antes de abrir (_grant_midi). O PRISMA nao manda sysex.
+  navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess()).then(acc => {
+    MIDI.access = acc; MIDI.err = '';
+    const hook = () => { for (const i of acc.inputs.values()) i.onmidimessage = midiMsg;
+      if (!LS.get('v6midiMixBank', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // AKAI MIDI Mix: BANK LEFT/RIGHT = notas 25/26
+        LS.set('v6midiMixBank', true); const M = midiMap();
+        if (!M['note/1/25'] && !midiKeyOf('set:prev')) MIDI.map['note/1/25'] = 'set:prev';
+        if (!M['note/1/26'] && !midiKeyOf('set:next')) MIDI.map['note/1/26'] = 'set:next';
+        saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = set anterior / seguinte', 'midi'); }
+      if (!LS.get('v6midiMixGo', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // SEND ALL = GO
+        LS.set('v6midiMixGo', true);
+        if (!midiMap()['sendall/0/0'] && !midiKeyOf('cue:go')) MIDI.map['sendall/0/0'] = 'cue:go';
+        saveMidi(); toast('MIDI Mix: SEND ALL = GO', 'midi'); }
+      renderMidi(); midiBar(); midiLeds(true); };
     hook(); acc.onstatechange = hook;
-  }).catch(e => { MIDI.err = 'acesso MIDI negado: ' + e; renderMidi(); });
+  }).catch(e => { MIDI.err = /NotAllowed|Security/.test(String(e && e.name || e))
+      ? 'o navegador do dash não deixou usar o MIDI — feche e abra o PRISMA de novo (ele libera a permissão ao abrir)'
+      : 'MIDI indisponível: ' + e; renderMidi(); midiBar(); });
 }
 let midiDotT = null;
+// SEND ALL (2026-12-02, pedido: "faca o GO ser o send all do MIDI"): o SEND ALL do AKAI MIDI Mix nao manda nota — ele DESPEJA o valor de
+// todos os knobs/faders de uma vez. A RAJADA (>= 12 CCs, >= 10 numeros diferentes, em 80 ms) vira um BOTAO virtual 'sendall/0/0'.
+// No learn, CC espera 100 ms antes de valer (se vier a rajada, era o SEND ALL, nao um knob).
+const BURST = { t: [], fired: 0 };
+function midiBurst(cc){
+  const tn = performance.now(); BURST.t = BURST.t.filter(x => tn - x[0] < 80); BURST.t.push([tn, cc]);
+  if (tn - BURST.fired > 500 && BURST.t.length >= 12 && new Set(BURST.t.map(x => x[1])).size >= 10){ BURST.fired = tn; return true; }
+  return false;
+}
 function midiMsg(e){
   const [st, d1, d2] = e.data, type = st & 0xf0, ch = (st & 0x0f) + 1;
   let key, v = 0, on = false;
-  if (type === 0xB0){ key = `cc/${ch}/${d1}`; v = d2 / 127; }
+  if (type === 0xB0 && midiBurst(d1)){ key = 'sendall/0/0'; on = true; clearTimeout(MIDI.pendT); }
+  else if (type === 0xB0){ if (performance.now() - BURST.fired < 150) return; key = `cc/${ch}/${d1}`; v = d2 / 127; }   // o resto da rajada nao mexe em nada
   else if (type === 0x90 || type === 0x80){ key = `note/${ch}/${d1}`; on = type === 0x90 && d2 > 0; }
   else return;
+  MIDI.last = msgName(key) + (key.startsWith('cc') ? ' = ' + d2 : on ? ' apertada' : ' solta'); if (MIDI.learn) midiBar();
   $('#eq-btn').classList.add('learn'); clearTimeout(midiDotT); midiDotT = setTimeout(() => { if (!MIDI.learn) $('#eq-btn').classList.remove('learn'); }, 90);
   if (MIDI.learn && MIDI.armed){
-    if (key.startsWith('note') && !on) return;
-    for (const k in MIDI.map) if (MIDI.map[k] === MIDI.armed) delete MIDI.map[k];
-    MIDI.map[key] = MIDI.armed;
-    toast(`${msgName(key)} → ${(CTRL[MIDI.armed] || {}).label || MIDI.armed}`, 'midi');
+    if (!key.startsWith('cc') && !on) return;
+    // (2026-12-02) so' aceita o TIPO certo: o learn pegava a 1a mensagem que chegasse e um knob encostado (CC) virava o "botao" do
+    // BLACKOUT. Acao (trig) = nota OU CC de botao (0/127); valor (cont) = CC; encoder (rel) = CC.
+    const ak = (CTRL[MIDI.armed] || {}).kind, isNote = !key.startsWith('cc'), btnCC = !isNote && (d2 === 0 || d2 === 127);
+    const fits = ak === 'trig' ? isNote || btnCC : ak === 'rel' ? true : !isNote;   // encoder (rel): knob OU botao (botao = +1)
+    if (!fits){ MIDI.miss = ak === 'trig' ? 'isso foi um knob/fader — aqui vai um BOTÃO' : 'isso foi um botão — aqui vai um KNOB ou FADER'; midiBar(); return; }
+    if (btnCC && !d2) return;   // CC de botao: aprende no aperto (127), nao na volta
+    MIDI.miss = '';
+    if (!isNote){ clearTimeout(MIDI.pendT); MIDI.pendT = setTimeout(() => midiAssign(key), 100); return; }   // CC: espera ver se nao e' a rajada do SEND ALL
+    return midiAssign(key);
+  }
+  return midiRun(key, v, on, d2);
+}
+function midiAssign(key){
+  if (!MIDI.learn || !MIDI.armed) return;
+  {
+    const L = midiLayerMap(midiLayer(MIDI.armed), true);
+    for (const k in L) if (L[k] === MIDI.armed) delete L[k];
+    for (const lay of ['global', 'set', 'scene']) delete midiLayerMap(lay)[key];
+    L[key] = MIDI.armed; MIDI.done = [key, MIDI.armed];
+    toast(`${msgName(key)} → ${midiLabel(MIDI.armed)}`, 'midi');
     MIDI.armed = ''; saveMidi(); return;
   }
-  const id = MIDI.map[key], c = id && CTRL[id];
+}
+function midiRun(key, v, on, d2){
+  const id = midiMap()[key], c = id && CTRL[id];
   if (!c || (c.el && !c.el.isConnected)) return;
   if (c.kind === 'rel'){
-    if (!key.startsWith('cc')) return;
+    if (!key.startsWith('cc')){ if (on){ c.step(1); LED.flash[key] = performance.now() + 90; } return; }   // botao num encoder = avanca 1
     const n = d2 >= 57 && d2 <= 71 ? d2 - 64 : d2 < 64 ? d2 : d2 - 128;
     if (n) c.step(n > 0 ? 1 : -1);
     return;
   }
   if (c.kind === 'trig'){
-    if (key.startsWith('note')){ if (on) c.fire(); }
+    if (!key.startsWith('cc')){ if (on){ c.fire(); LED.flash[key] = performance.now() + 90; } }
     else { const hi = v >= 0.5; if (hi && !MIDI.edge[key]) c.fire(); MIDI.edge[key] = hi; }
     return;
   }
@@ -2556,27 +2674,25 @@ function midiMsg(e){
 }
 function paintMidiMark(el){
   const id = el.dataset.midi;
-  el.classList.toggle('mapped', Object.values(MIDI.map).includes(id));
+  el.classList.toggle('mapped', !!midiKeyOf(id));
   el.classList.toggle('armed', MIDI.learn && MIDI.armed === id);
 }
 function paintMidiMarks(){ $$('[data-midi]').forEach(paintMidiMark); }
 function setLearn(on){
-  MIDI.learn = on; MIDI.armed = '';
+  MIDI.learn = on; MIDI.armed = ''; MIDI.done = null;
   document.body.classList.toggle('learn', on); $('#eq-btn').classList.toggle('learn', on);
-  paintMidiMarks(); renderMidi();
-  if (on){ openDrawer(''); toast('MIDI learn: clique num controle e mexa no knob físico · Esc sai', 'midi'); }
+  paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true);
+  if (on) openDrawer('');
 }
 function midiArm(id){   // arma o learn pra UM alvo sem sair da gaveta (Cenas no MIDI)
   midiInit(); if (!MIDI.learn){ MIDI.learn = true; document.body.classList.add('learn'); $('#eq-btn').classList.add('learn'); }
-  MIDI.armed = MIDI.armed === id ? '' : id; paintMidiMarks(); renderMidi();
-  if (MIDI.armed) toast('agora mexa/aperte o controle físico pra: ' + ((CTRL[id] || {}).label || id) + ' · Esc sai', 'midi'); }
+  MIDI.armed = MIDI.armed === id ? '' : id; MIDI.done = null; MIDI.miss = ''; paintMidiMarks(); renderMidi(); midiBar(); }
 document.addEventListener('pointerdown', e => {
   if (!MIDI.learn) return;
   const el = e.target.closest('[data-midi]');
   if (!el || el.closest('#eq')) return;
   e.preventDefault(); e.stopPropagation();
-  MIDI.armed = el.dataset.midi; paintMidiMarks(); renderMidi();
-  toast('agora mexa no controle físico pra: ' + ((CTRL[MIDI.armed] || {}).label || MIDI.armed), 'midi');
+  MIDI.armed = el.dataset.midi; MIDI.done = null; MIDI.miss = ''; paintMidiMarks(); renderMidi(); midiBar();
 }, true);
 document.addEventListener('click', e => { if (MIDI.learn && e.target.closest('[data-midi]') && !e.target.closest('#eq')){ e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('dblclick', e => { if (MIDI.learn && e.target.closest('[data-midi]')){ e.preventDefault(); e.stopPropagation(); } }, true);
@@ -2592,20 +2708,25 @@ function renderMidi(){
       onchange: e => { MIDI.takeover = e.target.checked; LS.set('v2midiTake', MIDI.takeover); } }), 'soft takeover (o knob físico só pega ao passar pelo valor)')));
   p.append(h('div', { class: 'hint', text: 'Knob/fader → CC. Botões (cena, GO, liga/desliga, blackout) → nota ou CC. dev:1…8 = os knobs do átomo escolhido (seguem a seleção).' }));
   // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
-  const keyOf = id => (Object.entries(MIDI.map).find(([, v]) => v === id) || [])[0];
-  const scIds = [['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
-  p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Cenas no MIDI' }), h('span', { class: 'hint', text: 'clique e aperte o pad/tecla do controlador' })));
+  const keyOf = midiKeyOf;
+  const scIds = [['set:prev', '« set'], ['set:next', 'set »'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
+  p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Sets e cenas no MIDI' }),
+    h('span', { class: 'hint', text: `clique e aperte o botão do controlador · os botões de CENA ficam guardados no set “${activeSet}” (cada set tem os seus)` })));
   p.append(h('div', { class: 'mscenes' }, ...scIds.map(([id, t]) => { const k = keyOf(id), armed = MIDI.learn && MIDI.armed === id;
     return h('button', { class: 'btn sm' + (armed ? ' on' : k ? ' mapped' : ''), title: k ? `${t}: ${msgName(k)} · clique pra trocar` : `${t}: sem MIDI · clique pra aprender`,
       onclick: () => midiArm(id) }, t, k ? h('small', { text: ' · ' + msgName(k).replace(' · ', ' ') }) : null); })));
-  const ents = Object.entries(MIDI.map);
-  for (const [k, id] of ents.sort())
-    p.append(h('div', { class: 'mrow' }, h('span', { class: 'mk', text: msgName(k) }), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
-      h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { delete MIDI.map[k]; saveMidi(); } }, icon('x', 'sm'))));
-  if (ents.length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas',
-    onclick: () => askConfirm('Apagar todos os mapas MIDI deste navegador?', () => { MIDI.map = {}; saveMidi(); }, 'apagar') })));
+  let any = false;
+  for (const [lay, tit] of [['global', 'em todos os sets'], ['set', `neste set · ${activeSet}`], ['scene', `nesta cena · ${activeScene || '—'}`]]){
+    const L = midiLayerMap(lay), ents = Object.entries(L).sort(); if (!ents.length) continue; any = true;
+    p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Mapas ' + tit })));
+    for (const [k, id] of ents)
+      p.append(h('div', { class: 'mrow' }, h('span', { class: 'mk', text: msgName(k) }), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
+        h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { delete L[k]; saveMidi(); } }, icon('x', 'sm'))));
+  }
+  if (any || Object.keys(MIDI.sets).length || Object.keys(MIDI.scenes).length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas (todos os sets e cenas)',
+    onclick: () => askConfirm('Apagar todos os mapas MIDI deste navegador (todos os sets e cenas)?', () => { MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); }, 'apagar') })));
 }
-if (Object.keys(MIDI.map).length) midiInit();
+if (Object.keys(MIDI.map).length || Object.keys(MIDI.sets).length || Object.keys(MIDI.scenes).length) midiInit();
 
 // =====================================================================================
 // SAIDA: master + efeitos + blackout (OUTPUT_GRADE), calibracoes (telao, cena, por tela)
@@ -3182,10 +3303,29 @@ function fillSel(sel, items, current){
 // =====================================================================================
 // CENAS (esquerda): pad = vai pro ar; clique direito / segurar = PROXIMA; GO leva a proxima
 // =====================================================================================
-let lastScenes = [], activeScene = '', sceneSig = '', sceneOpen = '', sceneAdding = false, lastCue = '';
+var lastScenes = [], activeScene = '', sceneSig = '', sceneOpen = '', sceneAdding = false, lastCue = '';
+// SETS (2026-12-02): set = playlist de cenas (servidor: SHOW_SETS, /set-cmd). lastScenes = AS CENAS DO SET ATIVO, na ordem (◀ ▶, a lista,
+// o MIDI de cena: tudo anda dentro do set); allScenes = todas. 'todas' = o set virtual com todas (sempre o 1o, nao se edita).
+var allScenes = [], lastSets = [], activeSet = 'todas', setOpen = '', setAdding = false;
 let lastTrans = [], lastTransDefault = 'none', transSig = '';
 function loadScenes(){ fetch('/scenes').then(r => r.json()).then(gotScenes).catch(() => {}); }
-function gotScenes(d){ lastScenes = d.list || []; if ((d.active || '') !== activeScene) sceneLeft(activeScene, d.active || ''); activeScene = d.active || ''; sceneSig = ''; renderScenes(); syncSGrade(); }
+function gotScenes(d){
+  allScenes = d.list || [];
+  lastSets = d.sets || [{ name: 'todas', scenes: allScenes.map(s => s.name), all: 1 }];
+  const was = activeSet + '|' + activeScene; activeSet = d.set || lastSets[0].name;
+  lastScenes = ((lastSets.find(s => s.name === activeSet) || {}).scenes || []).map(n => allScenes.find(s => s.name === n)).filter(Boolean);
+  if ('cue' in d){ lastCue = d.cue || ''; renderNext(); }
+  if ((d.active || '') !== activeScene) sceneLeft(activeScene, d.active || ''); activeScene = d.active || ''; sceneSig = ''; renderScenes(); syncSGrade();
+  if (was !== activeSet + '|' + activeScene){ paintMidiMarks(); renderMidi(); midiBar(); }   // camadas do MIDI de outro set/cena
+}
+const setPost = body => post('/set-cmd', body).then(gotScenes);
+function setStep(d){ if (lastSets.length < 2) return toast('só existe o set “todas” — crie um set no “cena ▾” pra usar o BANK', 'midi');
+  setPost({ op: 'step', d }).then(() => toast(`set · ${activeSet}` + (lastCue ? ` — PRÓXIMA: ${lastCue} (GO leva)` : ''), 'midi')).catch(e => toast('set: ' + e, 'err')); }
+function renameMidiScene(o, n){   // a cena mudou de nome: os mapas DELA e os botoes que a tocam (em todo set) seguem
+  if (MIDI.scenes[o]){ MIDI.scenes[n] = MIDI.scenes[o]; delete MIDI.scenes[o]; }
+  for (const L of Object.values(MIDI.sets)) for (const k in L) if (L[k] === 'scene:' + o) L[k] = 'scene:' + n;
+  saveMidi(); }
+function renameMidiSet(o, n){ if (MIDI.sets[o]){ MIDI.sets[n] = MIDI.sets[o]; delete MIDI.sets[o]; saveMidi(); } }
 const scenePost = (url, body) => post(url, body).then(gotScenes);
 function goScene(name){ scenePost('/scene', { name }).catch(e => toast('cena: ' + e, 'err')); }
 // botao "cenas" (MONTAR): a coluna da esquerda sob demanda
@@ -3199,11 +3339,14 @@ window.addEventListener('pointerdown', e => {
 }, true);
 function renderScenes(){
   $('#cn-name').textContent = activeScene || '—';
-  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), activeScene, sceneOpen, lastTrans, lastTransDefault, sceneAdding, mode, lastCue]);
+  { const sn = $('#set-name'), all = (lastSets.find(s => s.name === activeSet) || { all: 1 }).all; sn.textContent = all ? '' : activeSet; sn.hidden = !!all; sn.title = 'set · ' + activeSet; $('#cn-pre').hidden = !all; }
+  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), allScenes.map(s => s.name), lastSets, activeSet, setOpen, setAdding, activeScene, sceneOpen, lastTrans, lastTransDefault, sceneAdding, mode, lastCue]);
   if (sig === sceneSig) return;
   sceneSig = sig;
-  for (const id of Object.keys(CTRL)) if (id.startsWith('scene:')) delete CTRL[id];
+  for (const id of Object.keys(CTRL)) if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') delete CTRL[id];
+  for (const sc of allScenes) reg('scene:' + sc.name, { kind: 'trig', fire: () => goScene(sc.name), label: 'cena · ' + sc.name });   // (as fora do set tambem: o mapa e' por set)
   const bar = $('#scenes'); bar.innerHTML = '';
+  bar.append(setBox());
   for (const sc of lastScenes){
     const pad = h('button', { class: 'pad' + (sc.name === activeScene ? ' active' : '') + (sc.name === lastCue ? ' cue' : ''),
       title: `clique: pôr no ar · clique direito ou segurar: marcar como PRÓXIMA` + (sc.key ? ` · tecla ${sc.key.toUpperCase()}` : '') },
@@ -3218,7 +3361,7 @@ function renderScenes(){
       nx.onpointerdown = e => e.stopPropagation();
       nx.onclick = e => { e.stopPropagation(); cueScene(sc.name === lastCue ? '' : sc.name); };
       if (sc.name !== activeScene) pad.append(nx);
-      const gear = h('span', { class: 'ib gear', role: 'button', title: 'renomear · tecla · apagar' }, icon('gear', 'sm'));
+      const gear = h('span', { class: 'ib gear', role: 'button', title: 'renomear · tecla · ordem no set · apagar' }, icon('gear', 'sm'));
       gear.onclick = e => { e.stopPropagation(); sceneOpen = sceneOpen === sc.name ? '' : sc.name; sceneSig = ''; renderScenes(); };
       pad.append(gear);
     }
@@ -3233,7 +3376,11 @@ function renderScenes(){
     };
     bar.append(inp); setTimeout(() => inp.focus(), 0);
   }
-  if (!lastScenes.length && !sceneAdding) bar.append(h('div', { class: 'empty', text: 'nenhuma cena ainda' }));
+  if (!lastScenes.length && !sceneAdding) bar.append(h('div', { class: 'empty', text: allScenes.length ? 'nenhuma cena neste set — ponha abaixo' : 'nenhuma cena ainda' }));
+  const cur_ = lastSets.find(s => s.name === activeSet) || {}, fora = cur_.all ? [] : allScenes.filter(s => !cur_.scenes.includes(s.name));
+  if (fora.length) bar.append(h('div', { class: 'set-out' }, h('div', { class: 'hint', text: 'pôr neste set:' }),
+    ...fora.map(s => h('button', { class: 'btn sm', title: `pôr “${s.name}” no fim do set “${activeSet}”`, text: '+ ' + s.name,
+      onclick: () => setPost({ op: 'add', name: activeSet, scene: s.name }).catch(e => toast('set: ' + e, 'err')) }))));
   const tr = $('#sc-trans'); tr.innerHTML = '';
   const cur = lastScenes.find(x => x.name === activeScene);
   if (cur){
@@ -3251,7 +3398,14 @@ function renderScenes(){
 $('#sc-add').onclick = () => { sceneAdding = true; sceneSig = ''; renderScenes(); };
 function scenePanel(sc){
   const ren = h('input', { class: 'inp sm', value: sc.name, style: 'flex:1;min-width:0' });
-  const doRen = () => { const nn = ren.value.trim(); if (nn && nn !== sc.name) scenePost('/scene-rename', { name: sc.name, newname: nn }).then(() => { sceneOpen = ''; }).catch(e => toast('não renomeou: ' + e, 'err')); };
+  const doRen = () => { const nn = ren.value.trim(); if (nn && nn !== sc.name) scenePost('/scene-rename', { name: sc.name, newname: nn }).then(() => { renameMidiScene(sc.name, nn); sceneOpen = ''; }).catch(e => toast('não renomeou: ' + e, 'err')); };
+  const S_ = lastSets.find(s => s.name === activeSet) || {}, at = (S_.scenes || []).indexOf(sc.name);
+  const mv = d => setPost({ op: 'move', name: activeSet, scene: sc.name, to: at + d }).catch(e => toast('set: ' + e, 'err'));
+  const setRow = S_.all ? null : h('div', { class: 'r' }, h('span', { class: 'hint', text: `no set “${activeSet}”` }), h('span', { class: 'grow' }),
+    h('button', { class: 'btn sm', text: '↑', title: 'sobe na ordem do set', disabled: at <= 0, onclick: () => mv(-1) }),
+    h('button', { class: 'btn sm', text: '↓', title: 'desce na ordem do set', disabled: at >= S_.scenes.length - 1, onclick: () => mv(1) }),
+    h('button', { class: 'btn sm', text: 'tirar do set', title: 'a cena continua existindo (em “todas” e nos outros sets)',
+      onclick: () => { sceneOpen = ''; setPost({ op: 'remove', name: activeSet, scene: sc.name }).catch(e => toast('set: ' + e, 'err')); } }));
   ren.onkeydown = e => { if (e.key === 'Enter') doRen(); };
   const ki = h('input', { class: 'inp sm mono', maxlength: 1, placeholder: '—', value: (sc.key || '').toUpperCase(), style: 'width:44px;text-align:center', title: 'aperte uma letra · Backspace desvincula' });
   ki.onkeydown = e => {
@@ -3262,12 +3416,39 @@ function scenePanel(sc){
     else if (e.key !== 'Backspace' && e.key !== 'Delete') return toast('use uma letra (os números selecionam fileiras)', 'err');
     scenePost('/scene-key', { name: sc.name, key: k }).catch(err => toast('tecla: ' + err, 'err'));
   };
-  return h('div', { class: 'scene-edit' }, h('div', { class: 'r' }, ren, h('button', { class: 'btn sm', text: 'renomear', onclick: doRen })),
+  return h('div', { class: 'scene-edit' }, h('div', { class: 'r' }, ren, h('button', { class: 'btn sm', text: 'renomear', onclick: doRen })), setRow,
     h('div', { class: 'r' }, h('span', { class: 'hint', text: 'tecla' }), ki, h('span', { class: 'grow' }),
-      h('button', { class: 'btn sm danger', text: 'apagar cena', onclick: () => askConfirm(`Apagar a cena “${sc.name}”? (os arquivos da biblioteca ficam)`,
+      h('button', { class: 'btn sm danger', text: 'apagar cena', onclick: () => askConfirm(`Apagar a cena “${sc.name}” de TODOS os sets? (os arquivos da biblioteca ficam)`,
         () => { sceneOpen = ''; scenePost('/scene-del', { name: sc.name }).catch(e => toast('não apagou: ' + e, 'err')); }, 'apagar') }),
       h('button', { class: 'x', title: 'fechar', onclick: () => { sceneOpen = ''; sceneSig = ''; renderScenes(); } }, '×')));
 }
+function setBox(){   // o SET: escolher (trocar NAO corta: a 1a cena dele vira a PROXIMA), criar, renomear, apagar
+  const sel = h('select', { class: 'inp sm', title: 'SET: a playlist de cenas — trocar não corta a imagem: a 1ª cena dele vira a PRÓXIMA (GO leva) · MIDI: BANK ◀ ▶' });
+  for (const s of lastSets) sel.append(h('option', { value: s.name, text: s.all ? 'todas as cenas' : `${s.name} (${s.scenes.length})`, ...(s.name === activeSet ? { selected: true } : {}) }));
+  sel.onchange = () => setPost({ op: 'select', name: sel.value }).catch(e => toast('set: ' + e, 'err'));
+  const cur = lastSets.find(s => s.name === activeSet) || {};
+  const box = h('div', { class: 'set-box' }, h('div', { class: 'r' }, h('span', { class: 'lbl', text: 'set' }), sel,
+    h('button', { class: 'ib', title: 'novo set (nasce com a cena no ar)', onclick: () => { setAdding = !setAdding; setOpen = ''; sceneSig = ''; renderScenes(); } }, icon('mais', 'sm')),
+    cur.all ? null : h('button', { class: 'ib', title: 'renomear · apagar o set', onclick: () => { setOpen = setOpen ? '' : activeSet; setAdding = false; sceneSig = ''; renderScenes(); } }, icon('gear', 'sm'))));
+  if (setAdding){
+    const inp = h('input', { class: 'inp sm', placeholder: 'nome do set novo (Enter)' });
+    inp.onkeydown = e => { e.stopPropagation();
+      if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) setPost({ op: 'new', name: n }).then(() => { setAdding = false; sceneSig = ''; renderScenes(); toast(`set “${n}” criado — ponha cenas nele embaixo`); }).catch(er => toast('set: ' + er, 'err')); }
+      else if (e.key === 'Escape'){ setAdding = false; sceneSig = ''; renderScenes(); } };
+    box.append(inp); setTimeout(() => inp.focus(), 0);
+  }
+  if (setOpen && !cur.all){
+    const ren = h('input', { class: 'inp sm', value: activeSet, style: 'flex:1;min-width:0' });
+    const doRen = () => { const o = activeSet, nn = ren.value.trim(); if (nn && nn !== o) setPost({ op: 'rename', name: o, newname: nn }).then(() => { renameMidiSet(o, nn); setOpen = ''; sceneSig = ''; renderScenes(); }).catch(e => toast('set: ' + e, 'err')); };
+    ren.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') doRen(); };
+    box.append(h('div', { class: 'r' }, ren, h('button', { class: 'btn sm', text: 'renomear', onclick: doRen }),
+      h('button', { class: 'btn sm danger', text: 'apagar set', onclick: () => askConfirm(`Apagar o set “${activeSet}”? (as cenas continuam existindo)`,
+        () => { const o = activeSet; setOpen = ''; setPost({ op: 'del', name: o }).then(() => { delete MIDI.sets[o]; saveMidi(); }).catch(e => toast('set: ' + e, 'err')); }, 'apagar') })));
+  }
+  return box;
+}
+reg('set:prev', { kind: 'trig', fire: () => setStep(-1), label: '« set anterior' });
+reg('set:next', { kind: 'trig', fire: () => setStep(1), label: 'set seguinte »' });
 // PROXIMA + GO (logica da v3): as fontes dela ja' abrem no native; a previa e' a mistura dela
 const cueScene = name => post('/cue', { name }).then(r => { lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(e => toast('próxima: ' + e, 'err'));
 const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — clique direito numa cena');
@@ -3287,7 +3468,7 @@ reg('cue:go', { kind: 'trig', fire: cueGo, label: 'GO (próxima cena)', el: $('#
 reg('scene:prev', { kind: 'trig', fire: () => sceneStep(-1), label: 'cena ◀ (volta na lista)', el: $('#sc-prev') });
 reg('scene:next', { kind: 'trig', fire: () => sceneStep(1), label: 'cena ▶ (vai na lista)', el: $('#sc-next') });
 reg('cue:step', { kind: 'rel', step: n => post('/cue', { step: n }).then(r => { lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(() => {}),
-  label: 'escolher a próxima cena (encoder)', el: $('#next-p') });
+  label: 'escolher a PRÓXIMA cena (knob gira · botão avança)', el: $('#next-p') });
 addPreview($('#next-pv'), '/frame?which=cue', 8).when = () => !!lastCue;
 function syncCue(c){ if (c === undefined || c === lastCue) return; lastCue = c; sceneSig = ''; renderScenes(); renderNext(); }
 // o mesmo lugar mostra: PROXIMA (normal) | PREVIA fora do ar (arrasto) | VARIACOES (mutacao)
@@ -3525,7 +3706,7 @@ function ctlLay(c){
   const sy = CTL6.SCR_Y, sh = CTL6.SCR_H, ox = W - I - 40;
   return { I, W, H, out: [ox + 24, sy + 18], cmp: [ox + 24, sy + 42], outPl: { x: ox, y: sy - 8, w: 40, h: sh + 10 }, gin: [I + 20, sy + 34], ginL: [I + 20, sy + 2],
     name: [I, I], sub: [I, I + HZ.NAME_H + 4], inv: [W - I - 16, I + 11], scr: { x: I + 44, y: sy, w: ox - I - 50, h: sh },
-    rows: Array.from({ length: n }, (_, i) => ({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 66, x1: W - I - 8, lx: I + 2 })) };
+    rows: Array.from({ length: n }, (_, i) => ({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 88, x1: W - I - 8, lx: I + 2, ix: I + 72 })) };   // ix = o INVERTER desta linha
 }
 function depthOf(o, seen = new Set()){   // coluna do ARRUMAR = o caminho mais longo ate' uma fonte (corrente A + camadas)
   if (!o || seen.has(o)) return 0; seen.add(o);
@@ -4465,14 +4646,16 @@ function mvUseMod(u){ if (u.layer != null) return ((((rowOf(u.row) || {}).layers
 function mvUseLoHi(u){ const m = mvUseMod(u) || {}; if (u.layer != null) return [m.lo ?? 0, m.hi ?? 1]; const s = stackOf(u.key)[u.j ?? 0]; return [m.lo ?? (s ? knobV(u.key, s, u.n) : 0), m.hi ?? 1]; }
 const ctlInverted = id => { const R = ctlRowsOf(id); return R.length > 0 && R.every(u => { const [lo, hi] = mvUseLoHi(u); return lo > hi; }); };
 const invRange = (id, lo, hi) => ctlInverted(id) ? [Math.max(lo, hi), Math.min(lo, hi)] : [lo, hi];
-function ctlInvert(id){
-  const R = ctlRowsOf(id); if (!R.length) return toast('ligue o alterador num knob primeiro: inverter vira a faixa de cada ligação');
-  const inv = !ctlInverted(id);
+function ctlInvert(id, only){   // only = o indice de UMA ligacao (a teclinha ↗/↘ da linha, 2026-12-02: "selecionar qual das entradas inverter")
+  const R0 = ctlRowsOf(id); if (!R0.length) return toast('ligue o alterador num knob primeiro: inverter vira a faixa de cada ligação');
+  const R = only == null ? R0 : [R0[only]].filter(Boolean); if (!R.length) return;
+  const inv = only == null ? !ctlInverted(id) : (([lo, hi]) => !(lo > hi))(mvUseLoHi(R[0]));
   for (const u of R){ const [lo, hi] = mvUseLoHi(u), a = r3(Math.min(lo, hi)), b = r3(Math.max(lo, hi)), nv = inv ? { lo: b, hi: a } : { lo: a, hi: b };
     if (u.layer != null){ const L = ((rowOf(u.row) || {}).layers || [])[u.layer]; if (L && L.mod && L.mod.opacity) L.mod.opacity = Object.assign({}, L.mod.opacity, nv); continue; }
     const x = stackOf(u.key)[u.j ?? 0]; if (x && x.mod && x.mod[u.n]) x.mod[u.n] = Object.assign({}, x.mod[u.n], nv); }
   sendBindings(true); sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); if (G6) G6.dirty();
-  toast(inv ? 'invertido: o que subia agora desce' : 'normal: sobe junto com o sinal');
+  const who = only == null ? '' : `“${R[0].layer != null ? 'entr. ' + (R[0].layer + 1) : knobLabel(R[0].n)}”: `;
+  toast(who + (inv ? 'invertido: o que subia agora desce' : 'normal: sobe junto com o sinal'));
 }
 function linkMv(key, j, n, id){   // este knob passa a seguir um movimento que ja existe (mesmo id; a faixa e' dele)
   const x = mvList().find(q => q.id === id), s = stackOf(key)[j]; if (!x || !s) return;
@@ -8220,7 +8403,7 @@ G6 = (() => {
     x.fillStyle = gr2; rr(x, S_.x, S_.y, S_.w, S_.h, 4); x.fill();
     x.fillStyle = '#ffffff0b'; for (let i = 1; i < 5; i++) x.fillRect(S_.x + i * S_.w / 5, S_.y, 1, S_.h); for (let i = 1; i < 4; i++) x.fillRect(S_.x, S_.y + i * S_.h / 4, S_.w, 1);   // a grade
     if (!c.rg.length) tiny(x, 'arraste o jack até um knob', c.w / 2, L.scr.y + L.scr.h + 18, dark);
-    c.rg.forEach((u, i) => { const R_ = L.rows[i]; let t = rgName(u); x.font = HZ.LBL_FONT; while (t.length > 3 && x.measureText(t).width + 10 > R_.x0 - R_.lx - 12) t = t.slice(0, -2) + '…';
+    c.rg.forEach((u, i) => { const R_ = L.rows[i]; let t = rgName(u); x.font = HZ.LBL_FONT; while (t.length > 3 && x.measureText(t).width + 10 > (R_.ix ? R_.ix - 11 : R_.x0) - R_.lx - 12) t = t.slice(0, -2) + '…';
       x.fillStyle = rgCol(c.id, u); rr(x, R_.lx, R_.y - 6, 4, 12, 2); x.fill(); lbl(x, t, R_.lx + 7, R_.y - HZ.LBL / 2, dark, 'left');   // a COR do cabo + o nome curto do knob
       x.fillStyle = '#0006'; rr(x, R_.x0, R_.y - 3, R_.x1 - R_.x0, 6, 3); x.fill(); });
     // E2: a ENTRADA (gatilho) na coluna da esquerda, com o nome — o do evento sem modulo de origem (seção, pad) no lugar de "gatilho"
@@ -8404,8 +8587,16 @@ G6 = (() => {
     if (turning && c.fmt){   // o VALOR so' girando (rodada 4: parado nao mostra), numa plaqueta solta
       const t = c.fmt(c.get()); g.font = '700 12px system-ui'; const tw = g.measureText(t).width + 14, py = c.kind === 'knob' ? y - 46 : y - 30, px = c.kind === 'knob' ? x : n.x + (c.x0 + c.x1) / 2;
       g.fillStyle = '#16181bee'; rr(g, px - tw / 2, py - 10, tw, 20, 5); g.fill(); g.fillStyle = '#f2f4f5'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, px, py); g.textAlign = 'left'; }
-    if (MIDI.learn && c.id){ const armed = MIDI.armed === c.id, mapped = Object.values(MIDI.map || {}).includes(c.id), cx_ = c.kind === 'fader' ? n.x + c.x1 + 8 : x + 18, cy_ = y - 16;
-      if (armed || mapped){ g.fillStyle = armed ? '#5eb0ff' : '#5eb0ff88'; g.beginPath(); g.arc(cx_, cy_, armed ? 6 : 4, 0, 7); g.fill(); } }
+    const mid_ = c.id || c.lid;
+    if (MIDI.learn && mid_ && c.kind !== 'cvj'){   // (2026-12-02) learn CLARO: o alvo armado pulsa + diz o que fazer; o mapeado mostra o CC
+      const armed = MIDI.armed === mid_, mk = midiKeyOf(mid_), fd = c.kind === 'fader', R = (c.r || (c.bw ? Math.max(c.bw, c.bh) / 2 : 22)) + 7;
+      if (armed){ const pu = 0.5 + 0.5 * Math.sin(performance.now() / 160); g.strokeStyle = '#5eb0ff'; g.lineWidth = 2 + 2 * pu; g.globalAlpha = 0.6 + 0.4 * pu;
+        if (fd){ rr(g, n.x + c.x0 - 10, y - 14, c.x1 - c.x0 + 20, 28, 14); g.stroke(); } else { g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke(); }
+        g.globalAlpha = 1; }
+      const tag = armed ? 'mexa o controle físico…' : mk ? midiShort(mk) : '';
+      if (tag){ g.font = '700 11px system-ui'; const tw = g.measureText(tag).width + 12, tx = fd ? n.x + (c.x0 + c.x1) / 2 : x, ty = fd ? y - 24 : y - R - 10;
+        g.fillStyle = armed ? '#5eb0ff' : '#12263aee'; rr(g, tx - tw / 2, ty - 9, tw, 18, 9); g.fill();
+        g.fillStyle = armed ? '#06121f' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, tx, ty); g.textAlign = 'left'; } }
   }
   function frame(t){
     if (!W || !H) return;
@@ -8470,6 +8661,11 @@ G6 = (() => {
         if (rgBip(u)){ g.fillStyle = '#00000088'; g.fillRect(X(0.5) - 0.75, y - 7, 1.5, 14); }   // bipolar: o ZERO no meio
         g.fillStyle = col; g.globalAlpha = 0.9; g.fillRect(X(Math.min(lo, hi)), y - 3, ww * Math.abs(hi - lo), 6); g.globalAlpha = 1;
         for (const v of [lo, hi]){ g.fillStyle = '#16181b'; rr(g, X(v) - 3.5, y - 8, 7, 16, 2.5); g.fill(); g.fillStyle = col; rr(g, X(v) - 2, y - 6.5, 4, 13, 1.5); g.fill(); }   // as PONTAS (pegam)
+        if (R_.ix){ const bx = c.x + R_.ix, on = lo > hi, dn = act && act.kind === 'press' && act.c && act.c.rinv === c.id + ':' + i;   // INVERTER DESTA LINHA (2026-12-02)
+          g.fillStyle = on ? '#4a3216' : '#2b2f35'; rr(g, bx - 9, y - 7 + (dn ? 1 : 0), 18, 14, 3); g.fill(); g.strokeStyle = on ? '#f0a23a' : '#0c0d0f'; g.lineWidth = 1; rr(g, bx - 9, y - 7 + (dn ? 1 : 0), 18, 14, 3); g.stroke();
+          const s_ = on ? -1 : 1, yy = y + (dn ? 1 : 0); g.strokeStyle = on ? '#ffc46b' : '#c9ced3'; g.lineWidth = 1.6; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath(); g.moveTo(bx - 5, yy + 4 * s_); g.lineTo(bx + 4, yy - 4 * s_); g.moveTo(bx + 4, yy - 4 * s_); g.lineTo(bx + 4, yy - 0.5 * s_); g.moveTo(bx + 4, yy - 4 * s_); g.lineTo(bx + 0.5, yy - 4 * s_); g.stroke();
+          g.lineCap = 'butt'; g.lineJoin = 'miter'; }
         const lx = X(lo + (hi - lo) * lv); g.fillStyle = '#16181b'; g.beginPath(); g.arc(lx, y, 4.4, 0, 7); g.fill(); g.fillStyle = '#f2f4f5'; g.beginPath(); g.arc(lx, y, 3.2, 0, 7); g.fill();
         if (act && act.kind === 'rng' && act.cid === c.id && act.i === i){ const t = rgFmt(u, lo) + ' → ' + rgFmt(u, hi); g.font = '700 12px system-ui'; const tw = g.measureText(t).width + 14, px = x0 + ww / 2, py = y - 18;   // mexendo: de -> ate'
           g.fillStyle = '#16181bee'; rr(g, px - tw / 2, py - 10, tw, 20, 5); g.fill(); g.fillStyle = '#f2f4f5'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, px, py); g.textAlign = 'left'; } });
@@ -8633,6 +8829,7 @@ G6 = (() => {
       if (Math.abs(wx - cq[0]) <= Math.max(10, r) && Math.abs(wy - cq[1]) <= Math.max(10, r)) return { kind: 'evj', ev: 'cmp:' + c.id, at: cq };   // o COMPARADOR (saida quadrada)
       if (near(wx, wy, c.x + c.out[0], c.y + c.out[1], r)) return { kind: 'cout', c };
       if (c.L.inv && inRect(wx, wy, c.x + c.L.inv[0] - 16, c.y + c.L.inv[1] - 11, 32, 22)) return { kind: 'cinv', c };   // o INVERTER
+      for (let k = 0; k < c.rg.length; k++){ const R_ = c.L.rows[k]; if (R_ && R_.ix && inRect(wx, wy, c.x + R_.ix - 11, c.y + R_.y - 9, 22, 18)) return { kind: 'rinv', c, i: k }; }   // o inverter DE UMA linha
       if (inRect(wx, wy, c.x, c.y, c.w, c.h)) return { kind: 'ctl', c, row: rowHit(c, wx, wy) }; }   // row = uma linha da FAIXA (o resto do corpo arrasta)
     for (let i = scene.nodes.length - 1; i >= 0; i--){ const n = scene.nodes[i];
       if (!n.fold){
@@ -8945,7 +9142,7 @@ G6 = (() => {
     if (p && p.kind === 'evj'){ evHand = { ev: p.ev, a: p.at, ptr: world(e), hot: null, sp: [sx, sy] }; act = { kind: 'evc', sx, sy, moved: false }; return; }   // do jack QUADRADO: cabo de evento
     if (p && p.kind === 'ewire'){ selEv = p.l; dirty = true; return void (act = { kind: 'none' }); }
     if (p && p.kind === 'ctrl'){
-      if (MIDI.learn && (p.c.id || p.c.lid)){ MIDI.armed = p.c.id || p.c.lid; renderMidi(); toast('agora mexa no controle físico pra: ' + ((CTRL[MIDI.armed] || {}).label || MIDI.armed), 'midi'); return; }
+      if (MIDI.learn && (p.c.id || p.c.lid)){ MIDI.armed = p.c.id || p.c.lid; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return; }
       if (p.c.kind === 'fader' && p.c.md){ pointAt(p.c.md.id, 'ligado a um alterador: a faixa muda NO alterador (puxe o jack pra soltar)'); return void (act = { kind: 'none' }); }
       if (p.c.kind === 'cvj' && !p.c.md){ toast('jack do alterador: puxe um cabo do jack de um alterador até aqui'); return void (act = { kind: 'none' }); }
       if ((p.c.kind === 'notch' || p.c.kind === 'rot') && !p.c.md){ act = { kind: 'opt', c: p.c, n: p.n, sx, sy, ly: e.clientY, acc: 0, moved: false, shift: e.shiftKey }; return; }   // ESCOLHA: arrastar = entalhes
@@ -8964,6 +9161,7 @@ G6 = (() => {
       return void (act = { kind: 'press', c: p.c, sx, sy, moved: false });   // tecla / liga / olho: no soltar
     }
     if (p && p.kind === 'cinv') return void (act = { kind: 'press', c: { cid: p.c.id, fire: () => ctlInvert(p.c.id) }, sx, sy, moved: false });   // INVERTER (no soltar)
+    if (p && p.kind === 'rinv') return void (act = { kind: 'press', c: { rinv: p.c.id + ':' + p.i, fire: () => ctlInvert(p.c.id, p.i) }, sx, sy, moved: false });   // inverter UMA ligacao
     if (p && p.kind === 'ctl' && p.row && !e.ctrlKey && !e.altKey) return rangeStart(e, p);   // a FAIXA (tambem no TOCAR: e' controle, nao estrutura)
     if (p){
       if (p.kind === 'out' && !e.ctrlKey){ hoverKey = ''; hoverWire = null; return outDown(e, p.n); }
@@ -8973,7 +9171,7 @@ G6 = (() => {
     }
     if (p && (p.kind === 'maof' || p.kind === 'maop')){
       const id_ = (p.kind === 'maof' ? 'macro:' : 'pad:') + (p.i + 1);
-      if (MIDI.learn){ MIDI.armed = id_; renderMidi(); toast('agora mexa no controle físico pra: ' + ((CTRL[id_] || {}).label || id_), 'midi'); return void (act = { kind: 'none' }); }
+      if (MIDI.learn){ MIDI.armed = id_; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return void (act = { kind: 'none' }); }
       if (p.kind === 'maop'){ padFire(p.i + 1); act = { kind: 'maop', i: p.i }; dirty = true; return; }   // PAD: dispara no APERTO (instrumento)
       act = { kind: 'maof', i: p.i, m: p.m }; activeDrag = id_; IO_MACRO.touch(); macroV[p.i] = r3(maoFv(p.m, p.i, world(e)[1])); IO_MACRO.live(); dirty = true; return; }   // FADER: pula pro ponto e segue
     const k = p && (p.kind === 'ctl' || p.kind === 'cout') ? 'ctl:' + p.c.id : p && p.kind === 'evm' ? 'evm:' + p.e.id : p && p.kind === 'mao' ? 'mao:' + p.m.id : p && p.n ? p.n.key : null;
@@ -9196,6 +9394,7 @@ function escRing(){ let r = document.getElementById('esc-ring'); if (!r){ r = h(
 function escCancel(){ if (!escHold) return; cancelAnimationFrame(escHold.raf); escHold = null; const r = document.getElementById('esc-ring'); if (r) r.remove(); }
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.repeat || escHold) return;
+  if (MIDI.learn) return;   // (2026-12-02) o 1o Esc so' sai do MIDI learn: sem o anel de "segure pra fechar"
   const t0 = performance.now(), r = escRing();
   const step = () => { if (!escHold) return; const u = Math.min(1, (performance.now() - t0) / ESC_HOLD_MS); r.style.setProperty('--u', u);
     if (u < 1){ escHold.raf = requestAnimationFrame(step); return; }

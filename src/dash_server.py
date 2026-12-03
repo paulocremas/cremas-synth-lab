@@ -1633,6 +1633,128 @@ def _write_scenes(scenes, active=None, tuning_path=None):
     return scenes
 
 
+# SETS DO SHOW (2026-12-02, pedido: "alem de cenas quero sets que vao conter varias cenas"): set = PLAYLIST ordenada de nomes de
+# cena (a mesma cena pode estar em varios; editar a cena muda em todos). SHOW_SETS/SHOW_SET no tuning.py (MEDIA_SET e' outra coisa:
+# a pasta de midia). Sem SHOW_SETS = um set virtual "todas" com todas as cenas (nada gravado ate' mexer). ◀ ▶, PROXIMA e GO andam
+# DENTRO do set ativo; trocar de set NAO corta a imagem: so' marca a 1a cena dele como PROXIMA (o GO leva).
+ALL_SET = 'todas'
+
+
+def _read_sets():
+    names = [sc.get('name') for sc in _read_scenes()]
+    raw = getattr(_tuning, 'SHOW_SETS', None) or []
+    sets = [{'name': str(s.get('name', '')), 'scenes': [n for n in (s.get('scenes') or []) if n in names]} for s in raw
+            if s.get('name') and s.get('name') != ALL_SET]
+    return [{'name': ALL_SET, 'scenes': names, 'all': 1}] + sets   # 'todas' = SEMPRE a 1a, virtual (nao grava, nao edita)
+
+
+def _active_set_name(sets=None):
+    sets = sets if sets is not None else _read_sets()
+    cur = str(getattr(_tuning, 'SHOW_SET', '') or '')
+    return cur if any(s['name'] == cur for s in sets) else sets[0]['name']
+
+
+def _set_order():
+    """Os nomes das cenas do set ativo, na ordem (o que ◀ ▶ / PROXIMA / GO percorrem)."""
+    sets = _read_sets()
+    a = _active_set_name(sets)
+    return next(s['scenes'] for s in sets if s['name'] == a)
+
+
+def _write_sets(sets, active=None, tuning_path=None):
+    sets = [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
+    body = '\n'.join('    ' + json.dumps(s, ensure_ascii=False) + ',' for s in sets)
+    block = f'SHOW_SETS = [\n{body}\n]' if sets else 'SHOW_SETS = [\n]'
+    path = tuning_path or _cfg['tuning_path']
+    with _knob_lock:
+        src = open(path, encoding='utf-8').read()
+        src, n = re.subn(r'(?ms)^SHOW_SETS = \[.*?^\]', lambda _: block, src)
+        if n == 0:
+            src = src.rstrip('\n') + '\n\n# SETS do show: playlists de cenas (dash: set ▾)\n' + block + '\n'
+        if active is not None:
+            line = f'SHOW_SET = {json.dumps(active, ensure_ascii=False)}'
+            src, n = re.subn(r'(?m)^SHOW_SET = .*$', lambda _: line, src)
+            if n == 0:
+                src = src.rstrip('\n') + '\n' + line + '\n'
+        _write_atomic(path, src)
+    if _tuning is not None:
+        _tuning.SHOW_SETS = [dict(s, scenes=list(s['scenes'])) for s in sets]
+        if active is not None:
+            _tuning.SHOW_SET = active
+    return sets
+
+
+def set_cmd(b, tuning_path=None):
+    """/set-cmd {op, ...}: new {name} (nasce com a cena no ar) | rename {name, newname} | del {name} | select {name} |
+    step {d: +-1} (BANK do MIDI) | add {name, scene, at?} | remove {name, scene} | move {name, scene, to}."""
+    op = b.get('op')
+    sets = _read_sets()
+    active = _active_set_name(sets)
+    names = [sc.get('name') for sc in _read_scenes()]
+    find = lambda n: next((s for s in sets if s['name'] == n), None)
+    def need(n, edit=True):
+        s = find(n)
+        if s is None:
+            raise ValueError(f'set desconhecido: {n!r}')
+        if edit and s.get('all'):
+            raise ValueError(f'"{ALL_SET}" e\' a lista de todas as cenas: crie um set pra montar a sua')
+        return s
+    new_active = None
+    if op == 'new':
+        n = str(b.get('name', '')).strip()
+        if not n:
+            raise ValueError('nome vazio')
+        if find(n):
+            raise ValueError(f'set ja existe: {n}')
+        cur = _active_scene_name()
+        sets.append({'name': n, 'scenes': [cur] if cur in names else []})
+        new_active = n
+    elif op == 'rename':
+        s, nn = need(b.get('name')), str(b.get('newname', '')).strip()
+        if not nn:
+            raise ValueError('nome vazio')
+        if nn != s['name'] and find(nn):
+            raise ValueError(f'set ja existe: {nn}')
+        if active == s['name']:
+            new_active = nn
+        s['name'] = nn
+    elif op == 'del':
+        need(b.get('name'))
+        sets = [s for s in sets if s['name'] != b.get('name')]
+        if active == b.get('name'):
+            new_active = sets[0]['name']
+    elif op in ('select', 'step'):
+        if op == 'step':
+            i = next(i for i, s in enumerate(sets) if s['name'] == active)
+            new_active = sets[(i + (1 if int(b.get('d') or 1) > 0 else -1)) % len(sets)]['name']
+        else:
+            new_active = need(b.get('name'), edit=False)['name']
+    elif op in ('add', 'remove', 'move'):
+        s, sc = need(b.get('name')), b.get('scene')
+        if sc not in names:
+            raise ValueError(f'cena desconhecida: {sc!r}')
+        if op == 'remove':
+            s['scenes'] = [x for x in s['scenes'] if x != sc]
+        else:
+            rest = [x for x in s['scenes'] if x != sc]
+            at = b.get('to', b.get('at'))
+            at = len(rest) if at is None else max(0, min(len(rest), int(at)))
+            s['scenes'] = rest[:at] + [sc] + rest[at:]
+    else:
+        raise ValueError(f'op desconhecida: {op!r}')
+    if op in ('select', 'step') and new_active == active:   # (2026-12-02) mesmo set (so' existe 1): nao mexe em NADA — antes marcava
+        return active                                        # outra cena como PROXIMA em silencio e o GO seguinte a jogava no ar
+    _write_sets(sets, active=new_active, tuning_path=tuning_path)
+    if op in ('select', 'step') and _state is not None:   # trocar de set NAO corta: a 1a cena dele vira a PROXIMA
+        order = _set_order()
+        first = next((n for n in order if n != _active_scene_name()), '') if order else ''
+        try:
+            set_cue(first)
+        except ValueError:
+            pass
+    return _active_set_name()
+
+
 def scene_capture():
     """O estado ao vivo, nos campos de um set ('pool' None = tudo disponivel -> campo some)."""
     g = _current_scene_grade()
@@ -1723,7 +1845,7 @@ def set_cue(name=None, step=0):
     """PROXIMA cena (preview, sem ir pro ar): por nome, ou step +-1 na ordem da lista (encoder MIDI; parte
     da proxima ou, sem ela, da ativa). '' = limpa. O native abre as fontes dela (aquecimento) e desenha a
     previa quando pedida (state['scene_cue_sc']). Devolve o nome (ou '')."""
-    names = [sc['name'] for sc in _read_scenes()]
+    names = _set_order()   # (2026-12-02) dentro do SET ativo
     if step and names:
         cur = _state.get('scene_cue') or _active_scene_name()
         i = names.index(cur) if cur in names else -1
@@ -1746,7 +1868,7 @@ def take_cue():
     if not name:
         raise ValueError('nenhuma cena marcada como proxima')
     request_scene(name)
-    names = [sc['name'] for sc in _read_scenes()]
+    names = _set_order()   # (2026-12-02) a seguinte DO SET
     if len(names) > 1 and name in names:
         set_cue(names[(names.index(name) + 1) % len(names)])
     return name
@@ -1774,6 +1896,13 @@ def create_scene(name, tuning_path=None):
         raise ValueError(f'scene ja existe: {name}')
     scenes.append(_scene_with({'name': name, 'key': '', 'transition': ''}, scene_capture()))
     _write_scenes(scenes, active=name, tuning_path=tuning_path)
+    if _active_set_name() != ALL_SET:   # cena nova entra no fim do SET ativo
+        sets = _read_sets()
+        a = _active_set_name(sets)
+        for s in sets:
+            if s['name'] == a and name not in s['scenes']:
+                s['scenes'].append(name)
+        _write_sets(sets, tuning_path=tuning_path)
     return name
 
 
@@ -1787,7 +1916,12 @@ def rename_scene(name, newname, tuning_path=None):
         raise ValueError(f'scene ja existe: {newname}')
     sc['name'] = newname
     active = newname if _active_scene_name() == name else None
+    sets = getattr(_tuning, 'SHOW_SETS', None) and _read_sets()   # (antes de gravar: _read_sets filtra pelos nomes que existem)
     _write_scenes(scenes, active=active, tuning_path=tuning_path)
+    if sets:
+        for s in sets:
+            s['scenes'] = [newname if x == name else x for x in s['scenes']]
+        _write_sets(sets, tuning_path=tuning_path)
     return newname
 
 
@@ -1800,6 +1934,8 @@ def delete_scene(name, tuning_path=None):
     scenes = [x for x in scenes if x.get('name') != name]
     was_active = _active_scene_name() == name
     _write_scenes(scenes, tuning_path=tuning_path)
+    if getattr(_tuning, 'SHOW_SETS', None):
+        _write_sets(_read_sets(), tuning_path=tuning_path)   # _read_sets ja' tira o nome que sumiu
     if was_active:
         request_scene(scenes[0]['name'])
     return name
@@ -1870,7 +2006,7 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
 def _scenes_payload():
     return {'list': [{'name': sc.get('name', ''), 'key': sc.get('key', ''),
                       'transition': sc.get('transition', '')} for sc in _read_scenes()],
-            'active': _active_scene_name()}
+            'active': _active_scene_name(), 'sets': _read_sets(), 'set': _active_set_name()}
 
 
 def set_active_media_set(name, tuning_path=None, media_dir=None):
@@ -3133,6 +3269,13 @@ class _Handler(BaseHTTPRequestHandler):
             except (KeyError, ValueError, TypeError) as e:
                 self._send(400, 'text/plain', str(e).encode())
             return
+        if path == '/set-cmd':   # SETS do show (playlists de cenas)
+            try:
+                set_cmd(json.loads(raw.decode()))
+                self._send(200, 'application/json', json.dumps(dict(_scenes_payload(), cue=(_state or {}).get('scene_cue') or '')).encode())
+            except (KeyError, ValueError, TypeError) as e:
+                self._send(400, 'text/plain', str(e).encode())
+            return
         if path in ('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition'):
             try:
                 b = json.loads(raw.decode())
@@ -3451,19 +3594,34 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
 _APP_BROWSERS = ('brave-browser', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge')
 
 
-def _no_translate(prof):
-    """Desliga a oferta de traducao no perfil do dash (o Brave ignora --disable-features=Translate
-    e o lang/notranslate da pagina). Grava no Preferences ANTES de abrir: com o navegador aberto
-    ele sobrescreve o arquivo."""
+def _no_translate(prof, origin=None):
+    """Prepara o perfil do dash. Grava no Preferences ANTES de abrir: com o navegador aberto ele
+    sobrescreve o arquivo.
+    - desliga a oferta de traducao (o Brave ignora --disable-features=Translate e o notranslate);
+    - (2026-12-02) LIBERA O MIDI pro dash: no Chromium/Brave/Edge de hoje ate' o Web MIDI simples
+      exige a permissao "controlar dispositivos MIDI" (content setting midi_sysex); sem ela o
+      requestMIDIAccess falha calado e o controlador "nao funciona". O dash so' fala com 127.0.0.1."""
     path = os.path.join(prof, 'Default', 'Preferences')
     try:
         with open(path, encoding='utf-8') as f:
             prefs = json.load(f)
     except (OSError, ValueError):
         prefs = {}
-    if prefs.get('translate', {}).get('enabled') is False:
+    changed = False
+    if prefs.get('translate', {}).get('enabled') is not False:
+        prefs.setdefault('translate', {})['enabled'] = False
+        changed = True
+    if origin:
+        ex = prefs.setdefault('profile', {}).setdefault('content_settings', {}).setdefault('exceptions', {})
+        stamp = str(int((time.time() + 11644473600) * 1e6))   # relogio do Chromium (microssegundos desde 1601)
+        for kind in ('midi_sysex', 'midi'):
+            d = ex.setdefault(kind, {})
+            pat = origin + ',*'
+            if (d.get(pat) or {}).get('setting') != 1:
+                d[pat] = {'last_modified': stamp, 'setting': 1}
+                changed = True
+    if not changed:
         return
-    prefs.setdefault('translate', {})['enabled'] = False
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
@@ -3503,7 +3661,7 @@ def _open_dash_window(url):
         prof = os.path.join(plat.config_dir(), 'dash-browser')
         try:
             os.makedirs(prof, exist_ok=True)
-            _no_translate(prof)
+            _no_translate(prof, '/'.join(url.split('/')[:3]))   # origem do dash (http://127.0.0.1:PORTA)
             # --start-maximized (nao --kiosk): janela normal ocupando a tela, com barra de titulo pra
             # arrastar pra outro monitor (maximiza de novo ao soltar no topo / Super+Shift+seta);
             # o perfil lembra o monitor na proxima abertura. --class=prisma = mesmo WM_CLASS da janela
@@ -4209,9 +4367,43 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert 'presets/default/b.frag' not in _find_scene('prn')['pool']['shaders']
     rename_transition('fade.glsl', 'glow', p2, _TRANS)
     assert _find_scene('prn')['transition'] == 'glow.glsl'
+    # SETS do show (2026-12-02): sem SHOW_SETS = 'todas'; set = playlist; PROXIMA/GO andam DENTRO do set; trocar set so' marca a PROXIMA
+    assert [s['name'] for s in _read_sets()] == [ALL_SET] and _set_order() == [sc['name'] for sc in _read_scenes()]
+    try:
+        set_cmd({'op': 'remove', 'name': ALL_SET, 'scene': 'B'}, p2); assert False, '"todas" nao se edita'
+    except ValueError:
+        pass
+    st_s0 = globals()['_state']; globals()['_state'] = {}
+    set_cmd({'op': 'step', 'd': 1}, p2)
+    assert 'scene_cue' not in _state, 'BANK com um set so nao pode marcar PROXIMA (o GO jogaria outra cena no ar)'
+    globals()['_state'] = st_s0
+    st_s = globals()['_state']; globals()['_state'] = {}
+    set_cmd({'op': 'new', 'name': 'sexta'}, p2)
+    assert _active_set_name() == 'sexta' and _set_order() == ['default'], _read_sets()
+    set_cmd({'op': 'add', 'name': 'sexta', 'scene': 'B'}, p2); set_cmd({'op': 'add', 'name': 'sexta', 'scene': 'prn', 'at': 0}, p2)
+    assert _set_order() == ['prn', 'default', 'B']
+    set_cmd({'op': 'move', 'name': 'sexta', 'scene': 'B', 'to': 0}, p2)
+    assert _set_order() == ['B', 'prn', 'default']
+    assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem do set'
+    set_cmd({'op': 'new', 'name': 'ensaio'}, p2)
+    set_cmd({'op': 'step', 'd': -1}, p2)
+    assert _active_set_name() == 'sexta' and _state.get('scene_cue') == 'B', 'BANK: set anterior + a 1a cena dele vira a PROXIMA'
+    set_cmd({'op': 'remove', 'name': 'sexta', 'scene': 'default'}, p2)
+    assert _set_order() == ['B', 'prn']
     rename_scene('prn', 'Show 1', p2)
     assert _find_scene('Show 1')['key'] == 'x'
+    assert _set_order() == ['B', 'Show 1'], 'renomear a cena segue no set'
+    set_cmd({'op': 'rename', 'name': 'sexta', 'newname': 'sábado'}, p2)
+    assert _active_set_name() == 'sábado'
+    ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
+    assert [s['name'] for s in ns['SHOW_SETS']] == ['sábado', 'ensaio'] and ns['SHOW_SET'] == 'sábado', ('sets no tuning.py', ns.get('SHOW_SETS'), ns.get('SHOW_SET'))
+    globals()['_state'] = st_s
     delete_scene('B', p2); delete_scene('Show 1', p2)
+    assert _set_order() == [], 'apagar a cena tira do set'
+    set_cmd({'op': 'del', 'name': 'sábado'}, p2)
+    assert _active_set_name() == ALL_SET, 'apagou o ativo: volta pra "todas"'
+    set_cmd({'op': 'del', 'name': 'ensaio'}, p2)
+    assert [s['name'] for s in _read_sets()] == [ALL_SET]
     try:
         delete_scene('default', p2); assert False, 'apagou o ultimo set'
     except ValueError:

@@ -1246,12 +1246,126 @@ def t6_cena_vai_volta(c):
     c.js("cueScene(''); openDrawer('eq', 'controle'); return 1")
     time.sleep(0.6)
     n = c.js("return document.querySelectorAll('#midi-box .mscenes button').length")
-    assert n == 3 + len(names), f'um botao de MIDI por cena + ◀ ▶ GO: {n}'
-    c.click(*center(c, '#midi-box .mscenes button', 0))
+    assert n == 5 + len(names), f'um botao de MIDI por cena + « » (set) ◀ ▶ GO: {n}'
+    c.click(*center(c, '#midi-box .mscenes button', 2))
     time.sleep(0.3)
     r = c.js("return [MIDI.learn, MIDI.armed, drawer]")
     assert r == [True, 'scene:prev', 'eq'], f'o botao devia armar o learn pra ◀ sem fechar a gaveta: {r}'
     c.js("setLearn(false); openDrawer(''); return 1")
+
+
+@v6
+def t6_midi_learn_claro(c):
+    """/v6 (2026-12-02, pedido: "mapear os knobs nao funciona · deixe mais claro o que esta' sendo mapeado · por que meu MIDI esta' apagado ·
+    o 1o Esc pra sair do MIDI nao ter a animacao do segure Esc"): learn = BARRA fixa com o passo (escolha | mexa pra X | feito CC → X) e a
+    ultima mensagem que chegou; clicar no knob do canvas arma; o CC chega e mapeia; nota mapeada ACENDE o LED (manda nota de volta);
+    o 1o Esc so' sai do learn (sem o anel de fechar)"""
+    c.js("""window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),
+      outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([...m]) }]]), onstatechange: null };
+      MIDI.map = {}; LED.sent = {}; setLearn(true); return 1""")
+    time.sleep(0.2)
+    assert 'clique no controle' in c.js("return document.getElementById('midi-bar').textContent"), 'o learn devia mostrar a barra com o 1o passo'
+    lab = c.js(f"return {CT(NK('Matiz'), 'knob')}.label")
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    c.click(*scr(c, CTXY(NK('Matiz'), 'knob')))
+    time.sleep(0.3)
+    r = c.js("return [MIDI.armed, document.getElementById('midi-bar').textContent, document.getElementById('midi-bar').className]")
+    assert r[0] == kid and lab in r[1] and 'GIRE' in r[1] and r[2] == 'armed', f'clicar no knob devia armar e a barra dizer o alvo: {r} ({lab})'
+    c.js("midiMsg({ data: [0xB0, 16, 64] }); return 1")
+    time.sleep(0.2)
+    r = c.js("return [midiMap()['cc/1/16'], document.getElementById('midi-bar').textContent, document.getElementById('midi-bar').className]")
+    assert r[0] == kid and 'CC 16' in r[1] and lab in r[1] and r[2] == 'ok', f'o CC devia mapear e a barra confirmar: {r}'
+    assert 'chegou: CC 16' in r[1], f'a barra devia mostrar a ultima mensagem que chegou: {r[1]}'
+    c.js("midiArm('blackout'); midiMsg({ data: [0xB0, 17, 64] }); return 1")   # o caso real: knob encostado com o BLACKOUT armado
+    time.sleep(0.2)
+    r = c.js("return [midiMap()['cc/1/17'] || null, MIDI.armed, document.getElementById('midi-bar').textContent]")
+    assert r[0] is None and r[1] == 'blackout' and 'BOTÃO' in r[2], f'knob nao pode virar o botao do BLACKOUT (e a barra avisa): {r}'
+    c.js("midiMsg({ data: [0x90, 1, 127] }); midiMsg({ data: [0x80, 1, 0] }); return 1")
+    time.sleep(0.4)
+    assert c.js("return midiMap()['note/1/1']") == 'blackout', 'a nota devia mapear o BLACKOUT'
+    c.js("setLearn(false); midiMsg({ data: [0x90, 1, 127] }); return 1")
+    time.sleep(0.5)
+    on = c.js("return document.getElementById('blk').classList.contains('on')")
+    c.js("midiMsg({ data: [0x90, 1, 127] }); return 1")
+    time.sleep(0.5)
+    assert on and not c.js("return document.getElementById('blk').classList.contains('on')"), 'o botao mapeado devia ligar e desligar o BLACKOUT'
+    c.js("setLearn(true); return 1")
+    assert c.js("return window._sent.some(m => m[0] === 0x90 && m[1] === 1 && m[2] === 127)"), f'nota mapeada devia acender o LED: {c.js("return window._sent")}'
+    c.send('Input.dispatchKeyEvent', type='keyDown', key='Escape', code='Escape', windowsVirtualKeyCode=27)
+    time.sleep(0.4)
+    r = c.js("return [MIDI.learn, !!document.getElementById('esc-ring'), !!document.getElementById('midi-bar')]")
+    c.send('Input.dispatchKeyEvent', type='keyUp', key='Escape', code='Escape', windowsVirtualKeyCode=27)
+    assert r == [False, False, False], f'o 1o Esc devia so sair do learn, sem o anel de fechar: {r}'
+    # SEND ALL (MIDI Mix) = a RAJADA de todos os CCs vira um botao: aprende numa acao (nao num knob) e dispara 1 vez por rajada
+    burst = "for (let i = 0; i < 33; i++) midiMsg({ data: [0xB0, 16 + i, 64] }); return 1"
+    c.js("window._f = 0; CTRL['t:x'] = { kind: 'trig', fire: () => { window._f++; }, label: 'teste' }; setLearn(true); midiArm('t:x'); return 1")
+    c.js(burst); time.sleep(0.3)
+    r = c.js("return [midiMap()['sendall/0/0'] || null, Object.entries(midiMap()).filter(([k]) => k.startsWith('cc/')).map(([k, v]) => v).includes('t:x')]")
+    assert r == ['t:x', False], f'a rajada do SEND ALL devia virar o botao SEND ALL (e nao um CC): {r}'
+    c.js("setLearn(false); return 1"); time.sleep(0.6)
+    c.js(burst); time.sleep(0.2)
+    assert c.js("return window._f") == 1, f'uma rajada = um disparo: {c.js("return window._f")}'
+    c.js("MIDI.map = {}; saveMidi(); return 1")
+
+
+@v6
+def t6_sets_e_midi_por_set(c):
+    """/v6 (2026-12-02, pedido: "alem de cenas quero sets com varias cenas · BANK LEFT/RIGHT = set anterior/seguinte · escolher quais
+    botoes representam cada cena, lembrados por set · knobs lembrados por cena"): set = playlist; ◀ ▶ andam dentro dele; trocar de set nao
+    corta (a 1a dele vira a PROXIMA); o botao de cena mapeado num set nao vale no outro; o knob mapeado numa cena nao vale na outra"""
+    a0 = c.js("return activeScene")
+    for nm in ('st-a', 'st-b', 'st-c'):
+        if not c.js(f"return allScenes.some(s => s.name === {json.dumps(nm)})"):
+            c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
+            time.sleep(0.8)
+    c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null };"
+         "MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
+    c.js("setPost({ op: 'new', name: 'show1' }); return 1"); time.sleep(0.5)
+    for nm in ('st-a', 'st-b'):
+        c.js(f"setPost({{ op: 'add', name: 'show1', scene: {json.dumps(nm)} }}); return 1"); time.sleep(0.4)
+    c.js("setPost({ op: 'remove', name: 'show1', scene: activeScene }); return 1"); time.sleep(0.4)
+    r = c.js("return [activeSet, lastScenes.map(s => s.name)]")
+    assert r == ['show1', ['st-a', 'st-b']], f'o set devia ter so as cenas postas, na ordem: {r}'
+    c.js("goScene('st-a'); return 1"); time.sleep(0.8)
+    c.js("sceneStep(1); return 1"); time.sleep(0.8)
+    assert c.js("return activeScene") == 'st-b', '▶ devia andar dentro do set'
+    c.js("sceneStep(1); return 1"); time.sleep(0.8)
+    assert c.js("return activeScene") == 'st-a', '▶ no fim do set devia voltar ao 1o DO SET (nao ir pra st-c)'
+    # botao de cena mapeado NESTE set
+    c.js("setLearn(true); midiArm('scene:st-b'); midiMsg({ data: [0x90, 3, 127] }); setLearn(false); return 1"); time.sleep(0.3)
+    assert c.js("return [MIDI.sets.show1 && MIDI.sets.show1['note/1/3'], MIDI.map['note/1/3'] || null]") == ['scene:st-b', None], 'o botao de cena devia ficar guardado NO SET'
+    c.js("midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.9)
+    assert c.js("return activeScene") == 'st-b', 'o botao mapeado devia tocar a cena'
+    # knob mapeado NESTA cena
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    c.js(f"setLearn(true); midiArm({json.dumps(kid)}); midiMsg({{ data: [0xB0, 19, 30] }}); return 1"); time.sleep(0.3)
+    c.js("setLearn(false); return 1")
+    assert c.js("return (MIDI.scenes['st-b'] || {})['cc/1/19']") == kid, 'o knob do modulo devia ficar guardado NA CENA'
+    # BANK (MIDI Mix) = set anterior/seguinte, ja' mapeado
+    c.js("LS.set('v6midiMixBank', false); MIDI.access.onstatechange = null; midiInit.call(null); return 1")
+    c.js("const i_ = [...MIDI.access.inputs.values()]; LS.set('v6midiMixBank', false);"
+         "if (!midiMap()['note/1/25']) MIDI.map['note/1/25'] = 'set:prev'; if (!midiMap()['note/1/26']) MIDI.map['note/1/26'] = 'set:next'; saveMidi(); return 1")
+    c.js("midiMsg({ data: [0x90, 25, 127] }); return 1"); time.sleep(0.8)
+    r = c.js("return [activeSet, lastCue, midiMap()['note/1/3'] || null, midiMap()['cc/1/19'] || null]")
+    assert r[0] == 'todas' and r[2] is None, f'BANK ◀ devia ir pro set anterior e o botao do show1 deixar de valer: {r}'
+    c.js("midiMsg({ data: [0x90, 26, 127] }); return 1"); time.sleep(0.8)
+    r = c.js("return [activeSet, lastCue, activeScene, midiMap()['note/1/3']]")
+    assert r[0] == 'show1' and r[1] == 'st-a' and r[2] == 'st-b' and r[3] == 'scene:st-b', f'BANK ▶ volta pro show1 sem cortar (1a vira PROXIMA) e o botao volta: {r}'
+    r = c.js("const b = document.getElementById('blk').getBoundingClientRect(); return [document.getElementById('set-name').textContent, Math.round(b.right) <= innerWidth, document.documentElement.scrollWidth <= innerWidth]")
+    assert r == ['show1', True, True], f'o set aparece no botao da cena e a barra de cima continua cabendo: {r}'
+    c.js("document.getElementById('cn-btn').click(); return 1"); time.sleep(0.4)
+    c.send('Page.captureScreenshot', format='png')
+    shot = c.send('Page.captureScreenshot', format='png')['data']
+    if os.environ.get('SHOT'):
+        open(os.environ['SHOT'], 'wb').write(base64.b64decode(shot))
+    c.js("document.body.classList.remove('cn-open'); return 1")
+    c.js("goScene('st-a'); return 1"); time.sleep(0.9)
+    assert c.js("return midiMap()['cc/1/19'] || null") is None, 'o knob mapeado na st-b nao devia valer na st-a'
+    c.js("cueScene(''); setPost({ op: 'del', name: 'show1' }); MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
+    time.sleep(0.4)
+    c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)   # devolve a cena de antes (os testes seguintes contam com os nos dela)
+    for nm in ('st-a', 'st-b', 'st-c'):
+        c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
 
 
 @v6
@@ -1408,6 +1522,18 @@ def t6_inverter_alterador(c):
     time.sleep(0.5)
     r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
     assert all(a < b_ for a, b_ in r), f'a 2a vez nao voltou ao normal: {r}'
+    # (2026-12-02, pedido: "selecionar qual das entradas inverter"): a teclinha ↗/↘ de CADA linha inverte so' aquela ligacao
+    c.js("G6.fit(true); return 1")
+    time.sleep(0.4)
+    c.click(*scr(c, "(c => [c.x + c.L.rows[1].ix, c.y + c.L.rows[1].y])(G6.scene.ctls[0])"))
+    time.sleep(0.5)
+    r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
+    assert r[0][0] < r[0][1] and r[1][0] > r[1][1], f'a tecla da 2a linha devia inverter SO ela: {r}'
+    assert not c.js(f"return ctlInverted({json.dumps(cid)})"), 'com uma so invertida o INVERTER de cima fica apagado'
+    c.click(*scr(c, "(c => [c.x + c.L.rows[1].ix, c.y + c.L.rows[1].y])(G6.scene.ctls[0])"))
+    time.sleep(0.5)
+    r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
+    assert all(a < b_ for a, b_ in r), f'de novo = volta ao normal: {r}'
 
 
 @v6
