@@ -1670,7 +1670,7 @@ def _write_sets(sets, active=None, tuning_path=None):
         src = open(path, encoding='utf-8').read()
         src, n = re.subn(r'(?ms)^SHOW_SETS = \[.*?^\]', lambda _: block, src)
         if n == 0:
-            src = src.rstrip('\n') + '\n\n# SETS do show: playlists de cenas (dash: set ▾)\n' + block + '\n'
+            src = src.rstrip('\n') + '\n\n# BANCOS DE CENAS do show (SHOW_SETS): playlists de cenas (dash: cena ▾)\n' + block + '\n'
         if active is not None:
             line = f'SHOW_SET = {json.dumps(active, ensure_ascii=False)}'
             src, n = re.subn(r'(?m)^SHOW_SET = .*$', lambda _: line, src)
@@ -1695,9 +1695,9 @@ def set_cmd(b, tuning_path=None):
     def need(n, edit=True):
         s = find(n)
         if s is None:
-            raise ValueError(f'set desconhecido: {n!r}')
+            raise ValueError(f'banco de cenas desconhecido: {n!r}')
         if edit and s.get('all'):
-            raise ValueError(f'"{ALL_SET}" e\' a lista de todas as cenas: crie um set pra montar a sua')
+            raise ValueError(f'"{ALL_SET}" e\' a lista de todas as cenas: crie um banco pra montar o seu')
         return s
     new_active = None
     if op == 'new':
@@ -1705,7 +1705,7 @@ def set_cmd(b, tuning_path=None):
         if not n:
             raise ValueError('nome vazio')
         if find(n):
-            raise ValueError(f'set ja existe: {n}')
+            raise ValueError(f'banco ja existe: {n}')
         cur = _active_scene_name()
         sets.append({'name': n, 'scenes': [cur] if cur in names else []})
         new_active = n
@@ -1714,7 +1714,7 @@ def set_cmd(b, tuning_path=None):
         if not nn:
             raise ValueError('nome vazio')
         if nn != s['name'] and find(nn):
-            raise ValueError(f'set ja existe: {nn}')
+            raise ValueError(f'banco ja existe: {nn}')
         if active == s['name']:
             new_active = nn
         s['name'] = nn
@@ -1729,6 +1729,15 @@ def set_cmd(b, tuning_path=None):
             new_active = sets[(i + (1 if int(b.get('d') or 1) > 0 else -1)) % len(sets)]['name']
         else:
             new_active = need(b.get('name'), edit=False)['name']
+    elif op == 'move' and b.get('name') == ALL_SET:   # (2026-12-02) arrastar em "todas" = a ordem das PROPRIAS cenas (SCENES)
+        scenes = _read_scenes()
+        sc = next((x for x in scenes if x.get('name') == b.get('scene')), None)
+        if sc is None:
+            raise ValueError(f'cena desconhecida: {b.get("scene")!r}')
+        rest = [x for x in scenes if x is not sc]
+        at = max(0, min(len(rest), int(b.get('to') or 0)))
+        _write_scenes(rest[:at] + [sc] + rest[at:], tuning_path=tuning_path)
+        return active
     elif op in ('add', 'remove', 'move'):
         s, sc = need(b.get('name')), b.get('scene')
         if sc not in names:
@@ -1861,16 +1870,23 @@ def set_cue(name=None, step=0):
     return name
 
 
+GO_GUARD_S = 0.5   # GO DUPLO (2026-12-02, como o "double GO protection" do QLab): 2 GO em menos que isso = o 2o nao conta
+
+
 def take_cue():
-    """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e a proxima passa a ser a SEGUINTE da
-    lista (setlist). Devolve a que entrou."""
+    """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e a proxima passa a ser a SEGUINTE do
+    banco (setlist; da' a volta no fim). Devolve a que entrou ('' = GO duplo ignorado)."""
     name = _state.get('scene_cue')
     if not name:
         raise ValueError('nenhuma cena marcada como proxima')
+    t = time.monotonic()
+    if t - _state.get('go_t', -1e9) < GO_GUARD_S:   # botao que quica / 2 toques sem querer: nao pula uma cena
+        return ''
+    _state['go_t'] = t
     request_scene(name)
-    names = _set_order()   # (2026-12-02) a seguinte DO SET
-    if len(names) > 1 and name in names:
-        set_cue(names[(names.index(name) + 1) % len(names)])
+    names = _set_order()   # (2026-12-02) a seguinte DO BANCO
+    nxt = names[(names.index(name) + 1) % len(names)] if name in names else ''
+    set_cue(nxt if nxt != name else '')   # banco de 1 cena (ou cena fora do banco): nao fica a do ar como PROXIMA
     return name
 
 
@@ -4384,7 +4400,20 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert _set_order() == ['prn', 'default', 'B']
     set_cmd({'op': 'move', 'name': 'sexta', 'scene': 'B', 'to': 0}, p2)
     assert _set_order() == ['B', 'prn', 'default']
+    o0 = [sc['name'] for sc in _read_scenes()]
+    set_cmd({'op': 'move', 'name': ALL_SET, 'scene': o0[0], 'to': len(o0) - 1}, p2)
+    assert [sc['name'] for sc in _read_scenes()] == o0[1:] + o0[:1] and _active_set_name() == 'sexta', 'arrastar em "todas" = a ordem das cenas'
+    set_cmd({'op': 'move', 'name': ALL_SET, 'scene': o0[0], 'to': 0}, p2)
+    assert [sc['name'] for sc in _read_scenes()] == o0
     assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem do set'
+    set_cue('B'); _state.pop('go_t', None)
+    assert take_cue() == 'B' and _state.get('scene_cue') == 'prn', 'GO: a seguinte do banco vira a PROXIMA'
+    assert take_cue() == '' and _state.get('scene_cue') == 'prn', 'GO duplo (< GO_GUARD_S) nao pula cena'
+    _state['go_t'] = -1e9
+    assert take_cue() == 'prn' and _state.get('scene_cue') == 'default', 'GO de novo anda mais uma'
+    _state['go_t'] = -1e9
+    assert take_cue() == 'default' and _state.get('scene_cue') == 'B', 'no fim do banco da a volta'
+    _state.pop('go_t', None); set_cue('')
     set_cmd({'op': 'new', 'name': 'ensaio'}, p2)
     set_cmd({'op': 'step', 'd': -1}, p2)
     assert _active_set_name() == 'sexta' and _state.get('scene_cue') == 'B', 'BANK: set anterior + a 1a cena dele vira a PROXIMA'

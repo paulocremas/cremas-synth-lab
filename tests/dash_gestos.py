@@ -1331,10 +1331,10 @@ def t6_sets_e_midi_por_set(c):
     assert c.js("return activeScene") == 'st-b', '▶ devia andar dentro do set'
     c.js("sceneStep(1); return 1"); time.sleep(0.8)
     assert c.js("return activeScene") == 'st-a', '▶ no fim do set devia voltar ao 1o DO SET (nao ir pra st-c)'
-    # botao de cena mapeado NESTE set
-    c.js("setLearn(true); midiArm('scene:st-b'); midiMsg({ data: [0x90, 3, 127] }); setLearn(false); return 1"); time.sleep(0.3)
-    assert c.js("return [MIDI.sets.show1 && MIDI.sets.show1['note/1/3'], MIDI.map['note/1/3'] || null]") == ['scene:st-b', None], 'o botao de cena devia ficar guardado NO SET'
-    c.js("midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.9)
+    # botao EXTRA de cena mapeado NESTE set (MUTE 2 = nota 4; REC ARM = nota 3 e' automatico)
+    c.js("setLearn(true); midiArm('scene:st-b'); midiMsg({ data: [0x90, 4, 127] }); setLearn(false); return 1"); time.sleep(0.3)
+    assert c.js("return [MIDI.sets.show1 && MIDI.sets.show1['note/1/4'], MIDI.map['note/1/4'] || null]") == ['scene:st-b', None], 'o botao de cena devia ficar guardado NO SET'
+    c.js("midiMsg({ data: [0x90, 4, 127] }); return 1"); time.sleep(0.9)
     assert c.js("return activeScene") == 'st-b', 'o botao mapeado devia tocar a cena'
     # knob mapeado NESTA cena
     kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
@@ -1346,10 +1346,10 @@ def t6_sets_e_midi_por_set(c):
     c.js("const i_ = [...MIDI.access.inputs.values()]; LS.set('v6midiMixBank', false);"
          "if (!midiMap()['note/1/25']) MIDI.map['note/1/25'] = 'set:prev'; if (!midiMap()['note/1/26']) MIDI.map['note/1/26'] = 'set:next'; saveMidi(); return 1")
     c.js("midiMsg({ data: [0x90, 25, 127] }); return 1"); time.sleep(0.8)
-    r = c.js("return [activeSet, lastCue, midiMap()['note/1/3'] || null, midiMap()['cc/1/19'] || null]")
+    r = c.js("return [activeSet, lastCue, midiMap()['note/1/4'] || null, midiMap()['cc/1/19'] || null]")
     assert r[0] == 'todas' and r[2] is None, f'BANK ◀ devia ir pro set anterior e o botao do show1 deixar de valer: {r}'
     c.js("midiMsg({ data: [0x90, 26, 127] }); return 1"); time.sleep(0.8)
-    r = c.js("return [activeSet, lastCue, activeScene, midiMap()['note/1/3']]")
+    r = c.js("return [activeSet, lastCue, activeScene, midiMap()['note/1/4']]")
     assert r[0] == 'show1' and r[1] == 'st-a' and r[2] == 'st-b' and r[3] == 'scene:st-b', f'BANK ▶ volta pro show1 sem cortar (1a vira PROXIMA) e o botao volta: {r}'
     r = c.js("const b = document.getElementById('blk').getBoundingClientRect(); return [document.getElementById('set-name').textContent, Math.round(b.right) <= innerWidth, document.documentElement.scrollWidth <= innerWidth]")
     assert r == ['show1', True, True], f'o set aparece no botao da cena e a barra de cima continua cabendo: {r}'
@@ -1364,6 +1364,88 @@ def t6_sets_e_midi_por_set(c):
     c.js("cueScene(''); setPost({ op: 'del', name: 'show1' }); MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
     time.sleep(0.4)
     c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)   # devolve a cena de antes (os testes seguintes contam com os nos dela)
+    for nm in ('st-a', 'st-b', 'st-c'):
+        c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
+
+
+@v6
+def t6_rec_arm_e_banco(c):
+    """/v6 (2026-12-02, pedido: "os 8 REC ARM escolhem as cenas 1..8 do banco, na ordem, automatico · ordem com arrasta e solta · sem o
+    (N) · set vira BANCO DE CENAS"): REC ARM n = a n-esima cena do banco (sem learn) e apertar = PROXIMA (nunca no ar); LED vazio/tem/
+    no ar (pisca lento)/PROXIMA (pisca rapido); arrastar reordena (o clique de depois e' engolido) e os REC ARM seguem; tremido de 5 px
+    ainda e' clique; o learn recusa REC ARM; banco com mais de 8 = paginas (SOLO + BANK)"""
+    a0 = c.js("return activeScene")
+    for nm in ('st-a', 'st-b', 'st-c'):
+        if not c.js(f"return allScenes.some(s => s.name === {json.dumps(nm)})"):
+            c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
+            time.sleep(0.8)
+    c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
+         "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
+         "MIDI.map = {}; MIDI.sets = { velho: { 'note/1/3': 'scene:st-a', 'note/1/4': 'scene:st-b' } }; MIDI.scenes = {}; recMigrate(); return 1")
+    assert c.js("return [MIDI.sets.velho['note/1/3'] || null, MIDI.sets.velho['note/1/4']]") == [None, 'scene:st-b'], 'o mapa velho no REC ARM devia sair (e o do MUTE ficar)'
+    c.js("setPost({ op: 'new', name: 'show1' }); return 1"); time.sleep(0.5)
+    for nm in ('st-a', 'st-b'):
+        c.js(f"setPost({{ op: 'add', name: 'show1', scene: {json.dumps(nm)} }}); return 1"); time.sleep(0.4)
+    c.js("setPost({ op: 'remove', name: 'show1', scene: activeScene }); return 1"); time.sleep(0.4)
+    c.js("goScene('st-a'); return 1"); time.sleep(0.9)
+    r = c.js("return [lastScenes.map(s => s.name), midiMap()['note/1/3'], midiMap()['note/1/6'], midiMap()['note/1/24']]")
+    assert r == [['st-a', 'st-b'], 'rec:1', 'rec:2', 'rec:8'], f'REC ARM 1..8 = as cenas do banco pela posicao: {r}'
+    c.js("midiMsg({ data: [0x90, 6, 127] }); midiMsg({ data: [0x80, 6, 0] }); return 1"); time.sleep(0.6)
+    assert c.js("return [lastCue, activeScene]") == ['st-b', 'st-a'], 'REC ARM 2 devia marcar a 2a cena como PROXIMA (sem por no ar)'
+    c.js("window._sent = []; return 1"); time.sleep(1.3)
+    led = c.js("const o = {}; for (const m of window._sent) (o[m[2]] = o[m[2]] || []).push(m[3]); return o")
+    on_air, cue, empty = led.get('3', []), led.get('6', []), led.get('9', [])
+    assert 127 in on_air and 0 in on_air and 127 in cue and 0 in cue and len(cue) > len(on_air), f'LED: no ar pisca lento, PROXIMA pisca rapido: {led}'
+    assert 127 not in empty, f'LED de posicao vazia devia ficar apagado: {led}'
+    c.js("setPost({ op: 'add', name: 'show1', scene: 'st-c' }); return 1"); time.sleep(0.6)
+    assert c.js("const s = window._sent.filter(m => m[2] === 9); return s.length ? s[s.length - 1][3] : null") == 127, 'cena nova no banco: o REC ARM 3 acende sozinho'
+    # sem o (N), com o nome BANCO DE CENAS
+    c.js("document.getElementById('cn-btn').click(); return 1"); time.sleep(0.4)
+    r = c.js("return [[...document.querySelectorAll('.set-box option')].map(o => o.textContent), document.querySelector('.set-box').textContent.includes('BANCO DE CENAS')]")
+    assert 'show1' in r[0] and not any('(' in t for t in r[0]) and r[1], f'seletor sem a contagem e com o nome BANCO DE CENAS: {r}'
+    # arrastar st-c pro topo: reordena, nao poe nada no ar, os REC ARM seguem
+    pc = c.js("const p = document.querySelector('.pad[data-sc=\"st-c\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
+    pa = c.js("const p = document.querySelector('.pad[data-sc=\"st-a\"]').getBoundingClientRect(); return [p.left + 40, p.top + 4]")
+    c.drag([pc, pa])
+    time.sleep(0.9)
+    r = c.js("return [lastScenes.map(s => s.name), activeScene, recScene(0).name, document.querySelectorAll('#sc-ins').length]")
+    assert r == [['st-c', 'st-a', 'st-b'], 'st-a', 'st-c', 0], f'arrastar devia reordenar sem por no ar e o REC ARM 1 seguir: {r}'
+    # tremido de 5 px = ainda e' clique (poe no ar)
+    pb = c.js("const p = document.querySelector('.pad[data-sc=\"st-b\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
+    c.drag([pb, [pb[0] + 3, pb[1] + 4]])
+    time.sleep(0.9)
+    assert c.js("return [activeScene, lastScenes.map(s => s.name)]") == ['st-b', ['st-c', 'st-a', 'st-b']], 'tremido pequeno devia ser clique (e nao arrasto)'
+    c.js("document.body.classList.remove('cn-open'); return 1")
+    # o learn recusa REC ARM; outro botao vira botao EXTRA do banco
+    c.js("setLearn(true); midiArm('scene:st-a'); midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.2)
+    r = c.js("return [midiMap()['note/1/3'], MIDI.miss, MIDI.armed]")
+    assert r[0] == 'rec:1' and 'REC ARM' in r[1] and r[2] == 'scene:st-a', f'o learn devia recusar o REC ARM: {r}'
+    c.js("midiMsg({ data: [0x90, 4, 127] }); setLearn(false); return 1"); time.sleep(0.2)
+    assert c.js("return MIDI.sets.show1['note/1/4']") == 'scene:st-a', 'o MUTE 2 devia virar o botao extra da st-a neste banco'
+    # DESENHO DO MIDI MIX (Equipamento › Controle): o alvo de cada controle agora, LEDs iguais ao aparelho, o controle mexido pisca
+    c.js("openDrawer('eq', 'controle'); cueScene('st-a'); return 1"); time.sleep(0.8)
+    r = c.js("""const d = document.querySelector('#midi-box .mixdraw'); if (!d) return null; const C = MXD.cells;
+      return [C['note/1/3'].textContent, C['note/1/6'].textContent, C['note/1/9'].textContent, C['note/1/12'].textContent, C['note/1/4'].textContent,
+        C['note/1/25'].textContent, C['sendall/0/0'].classList.contains('on'), d.getBoundingClientRect().width <= document.getElementById('eq').getBoundingClientRect().width,
+        document.querySelector('#eq').scrollWidth <= document.querySelector('#eq').clientWidth + 1]""")
+    assert r and r[:4] == ['st-c', 'st-a', 'st-b', '—'] and r[4] == 'st-a' and r[6:] == [False, True, True], f'o desenho devia mostrar o alvo de cada botao (REC ARM = a cena da posicao): {r}'
+    time.sleep(1.1)
+    seen = c.js("""return new Promise(ok => { const el = MXD.cells['note/1/6'], v = new Set(); const t = setInterval(() => v.add(el.classList.contains('lit')), 30);
+      setTimeout(() => { clearInterval(t); ok([...v].sort()); }, 700); })""")
+    assert seen == [False, True], f'o LED da PROXIMA (REC ARM 2) devia piscar no desenho: {seen}'
+    if os.environ.get('SHOT'):
+        open(os.environ['SHOT'], 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+    c.js("midiMsg({ data: [0xB0, 46, 10] }); return 1")
+    assert c.js("return MXD.cells['cc/1/46'].classList.contains('hit')"), 'o knob mexido (CC 46 = coluna 5) devia piscar no desenho'
+    c.js("cueScene(''); openDrawer(''); return 1"); time.sleep(0.3)
+    # mais de 8: paginas (SOLO + BANK troca a pagina, sem trocar de banco)
+    r = c.js("""const keep = lastScenes; lastScenes = Array.from({ length: 11 }, (_, i) => ({ name: 'f' + i })); MIDI.page = 0;
+      const r = [recScene(0).name, recPages()]; midiRun('note/1/27', 0, true); midiRun('note/1/26', 0, true); midiRun('note/1/27', 0, false);
+      r.push(recScene(0).name, !!recScene(2), !!recScene(3), activeSet); lastScenes = keep; MIDI.page = 0; sceneSig = ''; renderScenes(); return r""")
+    assert r == ['f0', 2, 'f8', True, False, 'show1'], f'banco com 11 cenas: SOLO + BANK ▶ = pagina 2 (cenas 9-11), mesmo banco: {r}'
+    c.js("cueScene(''); setPost({ op: 'del', name: 'show1' }); MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
+    time.sleep(0.4)
+    c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
     for nm in ('st-a', 'st-b', 'st-c'):
         c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
 

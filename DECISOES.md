@@ -24,11 +24,22 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   calado). Learn = BARRA fixa no topo (`midiBar`: o passo + o alvo + a última mensagem que chegou); no canvas o alvo pulsa e o
   mapeado mostra o CC. LEDs: botão mapeado acende (nota de volta; chave = estado, cena = a no ar). 1º Esc no learn só sai dele (sem anel).
   Learn só aceita o TIPO certo (ação = botão; valor = knob/fader; encoder = os dois, botão = +1).
-- SETS (2026-12-02): set = PLAYLIST de cenas (`SHOW_SETS`/`SHOW_SET`, `/set-cmd`; ≠ `MEDIA_SET`); "todas" = virtual, sempre a 1ª.
-  ◀ ▶ / PRÓXIMA / GO andam DENTRO do set; trocar de set não corta (a 1ª dele vira PRÓXIMA). Set no botão da cena ("set › cena").
-  MIDI em 3 camadas (localStorage): global · POR SET (botões de cena) · POR CENA (knobs dos módulos); cena > set > global.
-  MIDI Mix: BANK ◀ ▶ = set anterior/seguinte (automático uma vez); com um set só, BANK não faz nada (nunca marca PRÓXIMA escondido).
+- BANCO DE CENAS (2026-12-02; na tela era "set"): banco = PLAYLIST de cenas (chaves internas seguem `SHOW_SETS`/`SHOW_SET`, `/set-cmd`,
+  `set:prev|next`; ≠ `MEDIA_SET`); "todas" = virtual, sempre o 1º. ◀ ▶ / PRÓXIMA / GO andam DENTRO do banco; trocar de banco não corta
+  (a 1ª dele vira PRÓXIMA). Banco no botão da cena ("banco › cena"). Seletor só com o nome (sem a contagem). ORDEM = ARRASTAR a cena na
+  lista (o ↑ ↓ saiu): vira arrasto só depois de 8 px, passar da metade da vizinha já troca, o clique de depois é engolido (nunca põe no
+  ar), Esc cancela; em "todas" arrastar = a ordem das próprias cenas (`SCENES`).
+  MIDI em 3 camadas (localStorage): global · POR BANCO (botões EXTRAS de cena, pelo nome) · POR CENA (knobs dos módulos); cena > banco > global.
+  MIDI Mix: BANK ◀ ▶ = banco anterior/seguinte (automático uma vez); com um banco só, BANK não faz nada (nunca marca PRÓXIMA escondido).
   SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
+  REC ARM 1–8 (notas 3, 6 … 24) = as cenas 1–8 do banco POR POSIÇÃO (camada automática `recAuto`, ids `rec:N`; sem learn, o learn recusa
+  essas notas; mapa velho nelas sai uma vez). Apertar = PRÓXIMA (de novo = desmarca; a que está no ar só avisa); GO / SEND ALL leva.
+  LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
+  de 8 que seguem a cena no ar; SOLO + BANK ◀ ▶ (ou ‹ › na lista) troca a página. Na lista, "R1…R8" = a cena de cada REC ARM.
+  GO AVANÇA (já era assim desde a PRÓXIMA: `take_cue`): depois do GO a seguinte do banco vira PRÓXIMA (dá a volta no fim; banco de 1
+  cena = sem PRÓXIMA); o visor diz "GO → X · PRÓXIMA: Y". GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
+  DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
+  (REC ARM = o nome da cena), os LEDs iguais aos do aparelho e o controle mexido piscando. CCs = o padrão de fábrica.
 - Envelope: INVERTER de cima vira todas as ligações; a teclinha ↗/↘ de CADA linha inverte só aquela (`ctlInvert(id, i)`).
 - Desfazer guardado POR CENA + refazer (Ctrl+Shift+Z / Ctrl+Y). Cena por letra = SEGURAR a letra (tocar só avisa).
 
@@ -373,3 +384,15 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
     liga/opcao/proximo) muda so' o estado vivo e grava com atraso (dash_server.grid_flush, GRID_SAVE_S 1,5 s; troca de cena e /quit gravam
     antes) — antes cada kick com acao regravava o tuning.py. Testes t6_desfazer_por_cena, t6_cena_segurar; selfcheck do dash_server.
 ```
+    2026-12-02 (bancos de cenas + REC ARM): pedido "facilitar a navegacao e a atribuicao de botoes a sets e cenas; REC ARM 1..8 = as cenas
+    1..8 do set na ordem do navegador, automatico; ordem com arrasta e solta; sem o (N); set vira BANCO DE CENAS". Pesquisa: Ableton
+    (Session View + APC: o "anel" de 8 que anda com BANK; LED apagado = vazio, cor = tem clip, outra = tocando, piscando = na fila), Resolume
+    (atalho "by position" = o LUGAR, vs "this clip" = a cena), grandMA (paginas de executores), sintetizador (banco de 8 programas). Escolha:
+    REC ARM = POR POSICAO (automatico, segue criar/por/arrastar) e o learn por banco fica pra botoes EXTRAS POR NOME; como o LED do MIDI Mix
+    tem uma cor so', o estado vai no RITMO (fixo / lento / rapido) — fixo pro caso comum (tem cena) pra nao virar arvore de natal. Mais de 8 =
+    paginas que seguem a cena no ar (o banco de 8 e' o tamanho "natural"); SOLO = SHIFT (SOLO + BANK = pagina). Teste t6_rec_arm_e_banco;
+    selfcheck do dash_server (arrastar em "todas").
+    2026-12-02 (proposta aprovada: 1 e 3): "GO avanca sozinho" JA' existia (take_cue, desde a PROXIMA) — faltava aparecer: o visor diz a
+    PROXIMA nova; banco de 1 cena nao deixa a do ar como PROXIMA; GO DUPLO protegido (GO_GUARD_S 0,5 s; pedal/botao que quica ou 2 toques
+    nao pulam cena). Desenho do MIDI Mix em HTML (mixDraw; LEDs = os mesmos de midiLeds via mixDrawLeds; mixHit = o controle mexido).
+    Recusadas por ora: MUTE 1-8 = banco direto (tiraria o MUTE do learn livre) e "aprender uma fileira" (so' se trocar de controlador).
