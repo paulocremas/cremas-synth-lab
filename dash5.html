@@ -316,6 +316,14 @@
   .cfind .nm-it { grid-template-columns: 1fr auto; grid-template-rows: auto; min-height: 32px; font-size: 13px; }   /* IR ATE' (C1) */
   .cfind .nm-it b { color: var(--tx); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cfind .nm-it small { color: var(--tx3); font-size: 11px; }
   .cfind .nm-it.on { background: var(--sel-d); box-shadow: inset 2px 0 0 var(--sel); } .cfind .nm-it:hover { background: #ffffff0d; }
+  /* MENU DO MODULO (revisao de design, fase 1): titulo + 1 linha; cada item = verbo (+ a linha do que faz embaixo); ✓ = estado; ▸ = escolha */
+  .ctxm { gap: 2px; } .ctxm .ctx-h { display: flex; flex-direction: column; gap: 1px; padding: 2px 6px 6px; border-bottom: 1px solid #ffffff14; margin-bottom: 2px; }
+  .ctxm .ctx-h b { font-size: 13px; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ctxm .ctx-h small { font-size: 11px; color: var(--tx3); line-height: 1.3; }
+  .ctxm .nm-it { grid-template-columns: 1fr; grid-template-rows: auto auto; row-gap: 1px; min-height: 30px; padding: 5px 8px; }
+  .ctxm .nm-it b { white-space: pre; } .ctxm .nm-it small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctxm .nm-it.ck.on b { color: var(--sel); } .ctxm .nm-it.danger b { color: var(--bad, #ff7a7a); }
+  .ctxm .ctx-sep { height: 1px; background: #ffffff14; margin: 3px 4px; } .ctxm .ctx-back b { color: var(--tx3); } .ctxm .inp { width: 100%; }
+  #insp.pop { width: 300px; } #insp .pophead { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 34px 6px 10px; }
 
   /* RODA DA BIBLIOTECA (2 cliques no vazio do canvas) */
   .wheel { position: fixed; z-index: 96; width: 0; height: 0; }
@@ -2103,7 +2111,7 @@ window.addEventListener('resize', () => { placePvw(); placeInsp(); });
 // ---- CONTROLES ao lado do NÓ escolhido (MONTAR); × fecha ate' escolher de novo ----
 var inspClosed = '';   // var: o drawBoxWires pode rodar antes desta linha
 const selSig = () => sel.key + '|' + sel.j;
-$('#insp-x').onclick = () => { inspClosed = selSig(); placeInsp(); };
+$('#insp-x').onclick = () => closePop();
 // CLICAR FORA FECHA (2026-11-17, pedido do usuario: o inspetor ficava "grudado"): clique esquerdo fora dele e fora do no' escolhido
 // (e fora de menu/roda/popup que ele abriu) = fecha; clicar no no' de novo (ou noutro) abre. Meio/direito (mover a vista) nao fecham.
 window.addEventListener('pointerdown', e => {
@@ -2111,7 +2119,7 @@ window.addEventListener('pointerdown', e => {
   const t = e.target; if (!(t instanceof Element) || ip.contains(t) || t.closest('.nmenu, .wheel, #tpop, .drawer, header, dialog')) return;
   const b = t.closest('.bx'), mine = b && (b.dataset.key === mkBase(sel.key) || (sel.key === CTL_KEY && b.dataset.ctl === (ctlStore()[sel.j] || {}).id));
   if (mine || (G6 && t.id === 'gcv' && G6.isSel(e))) return;
-  inspClosed = selSig(); placeInsp();
+  closePop();
 }, true);
 function placeInsp(){
   const ip = $('#insp'); if (!ip) return;
@@ -2119,7 +2127,8 @@ function placeInsp(){
   let el = null;
   el = G6 && G6.selRect();   // o lugar do no' escolhido na TELA vem da camera do jogo
   { const fam = G6 && G6.selFam && G6.selFam(); ip.style.setProperty('--tampa', fam && G6.swatch ? `linear-gradient(#0000004d, #0000004d), url(${G6.swatch(fam)})` : ''); }   // (fase 4) a TAMPA no material da familia
-  if (!el || !box.children.length || only || inspClosed === selSig()){ ip.hidden = true; return; }
+  if (!el || !pop || !box.children.length || only || inspClosed === selSig()){ ip.hidden = true; return; }
+  ip.classList.add('pop');
   ip.hidden = false;
   const W = $('#cvw').getBoundingClientRect(), r = el, iw = ip.offsetWidth || 330, ih = Math.min(ip.offsetHeight, W.height - 16);
   const xr = r.right - W.left + 16, xl = r.left - W.left - iw - 16, sg = selSig(), keep = placeInsp.side && placeInsp.side[0] === sg ? placeInsp.side[1] : '';   // o LADO fica enquanto couber (seguindo a camera, o painel nao pula de lado)
@@ -2217,7 +2226,6 @@ $('#cv').addEventListener('pointerdown', e => {   // (CV/CVI/WIRES sao declarado
       CV.scrollLeft = Math.max(0, wl); CV.scrollTop = Math.max(0, wt);
     },
     up: () => { CV.classList.remove('panning'); if (moved > 3) swallowClick();
-      else if (e.button === 2){ const n = nodeAt(e.target); if (n) openInsp(n[0], n[1]); }   // DIREITO parado num no' = o painel dele
       if (cvGrew){ cvGrew = false; sendOverlays(true); sendBindings(true); } },
     cancel: () => CV.classList.remove('panning') });
 });
@@ -2236,7 +2244,6 @@ $('#cv').addEventListener('pointerdown', e => {
   const n = nodeAt(t);
   if (!n || t.closest('.knob, .fader, button, .port, .kj, select, input, .led, .sw, .chseg')){ lastTap.k = ''; return; }
   const k = n.join('|'), tm = performance.now();
-  if (lastTap.k === k && tm - lastTap.t < 450 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 8){ lastTap.k = ''; setTimeout(() => openInsp(n[0], n[1]), 0); return; }
   Object.assign(lastTap, { k, t: tm, x: e.clientX, y: e.clientY });
 }, true);
 $('#tidy-btn').onclick = () => { navPop(false); tidy(); };
@@ -4050,8 +4057,9 @@ function costOf(key){   // passes de GPU por quadro (native render_mix): fonte 1
   const m = stackOf(key + MK).filter(s => !s.off).length;
   return n + (m ? 2 * m + 3 : 0);
 }
-function setSel(key, j, quiet){   // ESCOLHER nao abre o painel (aberto continua aberto, fechado continua fechado): openInsp abre
+function setSel(key, j, quiet){   // ESCOLHER nao abre nada (o popover de movimento = openPop; o menu do modulo = direito)
   const ip = document.getElementById('insp'), open = ip && !ip.hidden;
+  if (pop && (pop.kind === 'sinal' ? key !== CTL_KEY || j !== pop.j : mkBase(key) !== mkBase(pop.key))){ pop = null; modOpen = ''; }   // escolher OUTRO modulo fecha o popover
   sel = { key, j: j ?? -1 }; LS.set('v5sel', sel); inspClosed = open ? '' : selSig();
   const k = mkBase(key);
   // staging/saida nao e' fonte; '~ctl'/'~post' tambem nao: mandar pro /select falhava, o server ficava com a velha e o SSE
@@ -4060,8 +4068,7 @@ function setSel(key, j, quiet){   // ESCOLHER nao abre o painel (aberto continua
   ctlSig = ''; renderBoxes(); renderCtl();
   if (!quiet) revealSel();
 }
-function openInsp(key, j){ setSel(key, j, true); inspClosed = ''; placeInsp(); }
-function nodeAt(t){   // o no' embaixo de t -> [key, j] pro openInsp (controlador = a pilha CTL_KEY)
+function nodeAt(t){   // o no' embaixo de t -> [key, j] (controlador = a pilha CTL_KEY)
   const b = t && t.closest && t.closest('.bx'); if (!b) return null;
   if (b.dataset.ctl){ const i = ctlStore().findIndex(c => c.id === b.dataset.ctl); return i < 0 ? null : [CTL_KEY, i]; }
   const k = b.dataset.key; return k ? [k, atomNode(k) ? 0 : -1] : null;
@@ -4956,7 +4963,7 @@ function pieceCtl(key, j, n, slot, size){
 function renderCtl(){
   if (knobHeld){ renderLater = true; return; }   // segurando um knob: redesenha ao soltar
   const s = selModule();
-  const sig = JSON.stringify([mode, sel, modOpen, s && [s.file, s.off, s.blend, s.in, s.ins, s.pub, s.kick, s.estado,
+  const sig = JSON.stringify([mode, sel, modOpen, pop, s && [s.file, s.off, s.blend, s.in, s.ins, s.pub, s.kick, s.estado,
     Object.entries(s.mod || {}).map(([n, m]) => [n, JSON.stringify(Object.assign({}, m, { lo: 0, hi: 0 }))]), togglesOf(s.file).map(n => fxVal(sel.key, s, n) >= 0.5)],
 lastManifests[s && s.file] ? 1 : 0, Object.keys(lastMeta).length,
     sel.j < 0 && rowOf(sel.key), sel.j < 0 && matteOf(sel.key), Object.keys(VOCAB.presets || {}).length, modOpenAdv, mvList().length, isMk(sel.key) && matteOf(mkBase(sel.key)), lastMedia.length, lastOverlays.length]);
@@ -4965,6 +4972,8 @@ lastManifests[s && s.file] ? 1 : 0, Object.keys(lastMeta).length,
   for (const id of Object.keys(CTRL)) if (/^(dev|k|rng|src):/.test(id)) delete CTRL[id];
   const box = $('#ctl'); box.innerHTML = ''; devEls = {}; modLive = [];
   $('#ctl-lbl').textContent = 'Controles'; $('#ctl-hint').textContent = '';
+  if (!pop) return;   // (fase 1) fora do POPOVER de movimento, o #insp nunca abre: o resto e' o menu do modulo
+  return renderPop(box);
   const base = mkBase(sel.key);
   if (sel.key === CTL_KEY) return s ? renderCtlNode(box, sel.j, s) : box.append(h('div', { class: 'empty', text: 'o alterador sumiu' }));
   if (!sel.key || (sel.key !== POST_KEY && !rowOf(base)) || (sel.key === POST_KEY && !s)){ box.append(h('div', { class: 'empty', text: 'clique numa caixa ou num átomo do canvas pra ver os controles' })); return; }
@@ -4973,6 +4982,15 @@ lastManifests[s && s.file] ? 1 : 0, Object.keys(lastMeta).length,
   if (sel.j < 0 || !s) return renderSrcCtl(box, base);
   if (isMk(sel.key)) return renderMaskCtl(box, sel.key, sel.j, s);
   renderModCtl(box, sel.key, sel.j, s);
+}
+function renderPop(box){   // o POPOVER (fase 1): um titulo curto + o editor do movimento de UM controle
+  const head = (t, d) => h('div', { class: 'ihead pophead' }, h('b', { text: t }), d ? h('span', { class: 'hint', text: d }) : null);
+  if (pop.kind === 'sinal'){ const c = ctlStore()[pop.j]; if (!c){ pop = null; return; } const m = (c.mod || {}).sinal || {};
+    box.append(head(ctlName(m), 'alterador · move ' + mvUses(c.id).length + ' knob' + (mvUses(c.id).length === 1 ? '' : 's')), modEditor(CTL_KEY, pop.j, 'sinal', m, true)); return; }
+  if (pop.kind === 'lay'){ const o = rowOf(pop.key), L = o && (o.layers || [])[pop.i]; if (!L){ pop = null; return; } const src = nodeKeyOfRef(L.from);
+    box.append(head('entrada ' + (pop.i + 1) + ' · ' + mixName(o), src ? nodeTitle(src) : ''), layerMovSection(pop.key, pop.i)); return; }
+  const s = stackOf(pop.key)[pop.j]; if (!s){ pop = null; return; } const md = (s.mod || {})[pop.n];
+  box.append(md ? modEditor(pop.key, pop.j, pop.n, md) : presetBox(pop.key, pop.j, pop.n));
 }
 function renderCtlNode(box, j, c){   // CONTROLADOR: a receita (presets + abrir...) e os knobs que ele move (cada um com a SUA faixa)
   const m = (c.mod || {}).sinal || {}, uses = mvUses(c.id);
@@ -5209,7 +5227,7 @@ function presetRow(key, j, n, cur, keep){
 function presetBox(key, j, n){   // knob sem movimento: UM toque liga um preset; ou segue um que ja existe na cena
   const L = mvList();
   const box = h('div', { class: 'modbox' }, h('div', { class: 'ihead' }, h('span', { class: 'lbl', text: 'Movimento · ' + knobLabel(n) }), h('span', { class: 'grow' }),
-    h('button', { class: 'x', text: '×', title: 'fechar', onclick: () => { modOpen = ''; ctlSig = ''; renderCtl(); } })), presetRow(key, j, n));
+    h('button', { class: 'x', text: '×', title: 'fechar', onclick: () => closePop() })), presetRow(key, j, n));
   if (L.length) box.append(irow('seguir', h('div', { class: 'chips' }, L.map(x => h('button', { class: 'chip', title: modSrcText(x.m) + ' — este knob passa a andar junto (×' + x.uses.length + ')',
     onclick: () => linkMv(key, j, n, x.id) }, icon(modIcon(x.m), 'sm'), x.m.nome ? (PRESET_TXT[x.m.nome] || [x.m.nome])[0] : 'movimento')))));
   box.append(h('div', { class: 'hint', text: 'um toque liga · depois arraste as pontas da faixa no knob (ao contrário = inverte) · “abrir…” no movimento mostra tudo' }));
@@ -5221,7 +5239,7 @@ function modEditor(key, j, n, md, ctl){   // o MOVIMENTO do knob: presets + (abr
   const box = h('div', { class: 'modbox' }, ctl ? h('div', { class: 'ihead' }, h('span', { class: 'lbl', text: 'Sinal' })) : h('div', { class: 'ihead' }, h('span', { class: 'lbl', text: 'Movimento · ' + knobLabel(n) }),
     uses > 1 ? h('span', { class: 'hint', text: '×' + uses, title: 'o mesmo movimento em ' + uses + ' knobs: mudar aqui muda todos (a faixa é de cada um)' }) : null, h('span', { class: 'grow' }),
     uses > 1 ? h('button', { class: 'btn sm', text: 'só neste', title: 'separa este knob: vira um movimento próprio', onclick: () => set(m => { m.id = 'v' + rid(); }) }) : null,
-    h('button', { class: 'btn sm danger', text: 'tirar', onclick: () => { modOpen = ''; editMod(key, j, mm => delete mm[n]); } })));
+    h('button', { class: 'btn sm danger', text: 'tirar', onclick: () => editMod(key, j, mm => delete mm[n]) })));
   box.append(h('div', { class: 'hint', text: modSrcText(md) }), h('div', { class: 'mvlive', 'data-mv': md.id || '' }, h('i')), presetRow(key, j, n, md.nome, true));
   const more = h('details', { class: 'more' }, h('summary', { class: 'lbl', text: 'abrir…' }));
   more.open = modOpenAdv; more.ontoggle = () => { modOpenAdv = more.open; };
@@ -6009,7 +6027,7 @@ function renderMvList(){   // painel MOVIMENTOS: cada movimento da cena (mesmo i
   const box = $('#mvlist'); box.innerHTML = '';
   if (!L.length){ box.append(h('div', { class: 'hint', text: 'nenhum movimento nesta cena — toque no ♪ de um knob (pulsa, respira, segue o grave…)' })); return; }
   for (const x of L){
-    const go = () => { if (x.ctl){ setSel(CTL_KEY, x.ctl.j); return; } const u = x.uses[0]; if (!u) return; if (u.row){ setSel(u.row, -1, true); return; } modOpen = `${u.key}|${u.j}|${u.n}`; setSel(u.key, u.j, true); ctlSig = ''; renderCtl(); };
+    const go = () => { if (x.ctl) return openPop({ kind: 'sinal', j: x.ctl.j }); const u = x.uses[0]; if (!u) return; if (u.row){ setSel(u.row, -1, true); return; } openPop({ kind: 'mov', key: u.key, j: u.j, n: u.n }); };
     const r = h('div', { class: 'mvr', title: modSrcText(x.m) + ' — passe o mouse: acende o que ele mexe · clique: abre · arraste até um knob: ele também segue' },
       icon(modIcon(x.m), 'sm'), h('span', { text: x.m.nome ? (PRESET_TXT[x.m.nome] || [x.m.nome])[0] + ' · ' + modShort(x.m) : modShort(x.m) }),
       h('div', { class: 'mvlive', 'data-mv': x.id }, h('i')), h('small', { text: '×' + x.uses.length }));
@@ -7919,7 +7937,7 @@ document.addEventListener('keydown', e => {
     if (drawer){ openDrawer(''); return; }
     if (varOpen()){ closeVariants(); return; }
     // Esc fecha o que esta' ABERTO (o painel) e depois tira a ESCOLHA (fio, retangulo, no')
-    const ip = $('#insp'); if (ip && !ip.hidden){ inspClosed = selSig(); placeInsp(); return; }
+    if (pop){ closePop(); return; }
     if (!typingInField(e.target) && (sel.key || msel.size || selWire)){ e.preventDefault(); selectNone(); return; }
   }
   if (typingInField(e.target)) return;
@@ -7969,17 +7987,141 @@ function findItems(){
   for (const c of S.ctls) if (!c.mao){ const j = ctlStore().findIndex(x => x.id === c.id); out.push({ t: c.name, d: 'alterador', go: () => { if (j >= 0) setSel(CTL_KEY, j, true); G6.frameBox(c.x, c.y, c.x + c.w, c.y + c.h); } }); }
   return out;
 }
-// MENU DE CONTEXTO pequeno (revisao geral C9/C10): itens [rotulo, dica, acao]; clique fora ou Esc fecha
-function ctxMenu(e, items){
+// MENU DE CONTEXTO pequeno (revisao geral C9/C10; revisao de design fase 1 = o MENU DO MODULO): itens [rotulo, dica, acao, opcoes];
+// opcoes: on (true/false = ✓ de estado), sub (() => itens: SUBMENU no lugar, com "‹ voltar" — touchpad: nada de flyout no hover),
+// input ({ value, save }: o item vira um campo, Enter grava), danger. '-' = separador; null/false = pula. head = { t, d } (titulo + 1 linha).
+function ctxMenu(e, items, head){
   for (const x of document.querySelectorAll('.nmenu')) x.parentNode.removeChild(x);
   const m = h('div', { class: 'nmenu cfind ctxm', role: 'menu' });
   const close = () => { if (m.parentNode) m.parentNode.removeChild(m); window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true); };
-  const away = ev => { if (!m.contains(ev.target)) close(); }, esc = ev => { if (ev.key === 'Escape'){ ev.stopPropagation(); close(); } };
-  for (const [t, d, f] of items){ const b = h('button', { class: 'nm-it', type: 'button', role: 'menuitem' }, h('b', { text: t }), h('small', { text: d || '' }));
-    b.onclick = ev => { ev.stopPropagation(); close(); f(); }; m.append(b); }
-  document.body.append(m); Object.assign(m.style, { left: Math.min(innerWidth - 268, e.clientX) + 'px', top: Math.min(innerHeight - 40 - items.length * 36, e.clientY) + 'px', width: '260px', maxHeight: 'none' });
+  const away = ev => { if (!m.contains(ev.target)) close(); }, esc = ev => { if (ev.key === 'Escape'){ ev.stopPropagation(); ev.preventDefault(); close(); } };
+  const place = () => { const hh = m.offsetHeight || 200; Object.assign(m.style, { left: Math.max(4, Math.min(innerWidth - 268, e.clientX)) + 'px', top: Math.max(4, Math.min(innerHeight - hh - 8, e.clientY)) + 'px' }); };
+  const fill = (list, hd, back) => {
+    m.innerHTML = '';
+    if (hd) m.append(h('div', { class: 'ctx-h' }, h('b', { text: hd.t }), hd.d ? h('small', { text: hd.d }) : null));
+    if (back) m.append(Object.assign(h('button', { class: 'nm-it ctx-back', type: 'button' }, h('b', { text: '‹ voltar' }), h('small', { text: '' })), { onclick: ev => { ev.stopPropagation(); fill(items, head); } }));
+    for (const it of list){
+      if (!it) continue;
+      if (it === '-'){ m.append(h('div', { class: 'ctx-sep' })); continue; }
+      const [t, d, f, o = {}] = it;
+      const b = h('button', { class: 'nm-it' + (o.on ? ' on ck' : '') + (o.on === false ? ' ck' : '') + (o.danger ? ' danger' : ''), type: 'button', role: o.on != null ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': o.on != null ? String(!!o.on) : null },
+        h('b', { text: (o.on != null ? (o.on ? '✓ ' : '\u2003') : '') + t + (o.sub ? '  ▸' : o.input ? '…' : '') }), h('small', { text: d || '' }));
+      b.onclick = ev => { ev.stopPropagation();
+        if (o.sub) return fill(o.sub(), { t, d }, true);
+        if (o.input){ const q = h('input', { class: 'inp', value: o.input.value || '', placeholder: t });
+          m.innerHTML = ''; m.append(h('div', { class: 'ctx-h' }, h('b', { text: t }), h('small', { text: 'Enter grava · Esc fecha' })), q);
+          q.onkeydown = kv => { kv.stopPropagation(); if (kv.key === 'Enter'){ kv.preventDefault(); close(); o.input.save(q.value.trim()); } else if (kv.key === 'Escape'){ kv.preventDefault(); close(); } };
+          q.focus(); q.select(); return; }
+        close(); if (f) f(); };
+      m.append(b); }
+    place(); };
+  m.style.width = '260px'; m.style.maxHeight = 'calc(100vh - 16px)'; m.style.overflowY = 'auto';
+  document.body.append(m); fill(items, head);
   setTimeout(() => { window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', esc, true); }, 0);
   return m;
+}
+// ===== MENU DO MODULO (revisao de design, fase 1, 2026-12-04): o painel grande (#insp com tudo) SAIU. DIREITO parado num modulo = este
+// menu; DUPLO CLIQUE = enquadrar; o MOVIMENTO de um controle = o POPOVER pequeno (openPop). Cada item = um VERBO + 1 linha. O que ja' esta'
+// no modulo (fader, olho, liga, knobs, teclas) nao se repete aqui. INVENTARIO: design/revisao-design/INVENTARIO.md; o teste t6_menu_modulo
+// chama cada item (nada do painel velho ficou sem caminho).
+const EV_OPTS = () => (VOCAB.events || []).filter(e => !e.endsWith('.on')).map(e => [e, evTxt(e)]);
+function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo (0) ou -1
+  const o = rowOf(key); if (!o) return [];
+  const it = [], s = j >= 0 ? stackOf(key)[j] : null, file = s && s.file, m = file ? metaOf(file) : null;
+  const setS = fn => { const x = stackOf(key)[j]; if (!x || x.file !== file) return; fn(x); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
+  const setO = fn => { const x = rowOf(key); if (!x) return; fn(x); sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
+  if (isNodeKey(key) && !s){   // MISTURA / SAIDA
+    const isOut = o.kind === 'out';
+    it.push(['renomear', mixName(o), null, { input: { value: mixName(o), save: v => setO(x => { if (v) x.nome = v; else delete x.nome; }) } }]);
+    it.push([isOut ? 'virar mistura' : 'virar saída', isOut ? 'sai do palco: só junta as entradas' : 'ganha um lugar no palco: o público vê', () => setOnStage(key, !isOut)]);
+    if (isOut){ const st = canvasOf(), r = o.rect, same = q => r && q.every((v, k) => Math.abs(v - r[k]) < 0.002);
+      it.push(['no palco', !r ? 'palco inteiro' : 'numa tela', null, { sub: () => [['palco inteiro', '', () => setO(x => delete x.rect), { on: !r }],
+        ...(st ? st.rects.map((q, i) => [(lastScreens[i] || {}).name || 'tela ' + (i + 1), 'encaixar a saída nesta tela', () => setO(x => { x.rect = q.map(v => Math.round(v * 10000) / 10000); }), { on: !!same(q) }]) : [])] }]);
+      it.push(['posição e tamanho no palco', 'abre o Equipamento › telão', () => { openDrawer('eq', 'telas'); setStgView('fontes'); }]); }
+  }
+  if (s){   // ATOMO
+    it.push(['mistura', (LAYER_BLENDS.find(([v]) => v === (s.blend || 'normal')) || [0, 'normal'])[1] + ' · como junta com o que vem antes', null, { sub: () =>
+      LAYER_BLENDS.map(([v, t]) => [t, '', () => setS(x => { if (v === 'normal') delete x.blend; else x.blend = v; }), { on: (s.blend || 'normal') === v }]) }]);
+    if (m.ins.length || (s.ins || []).length){ const b0 = (s.ins || [])[0] || 'src';
+      if (!isTapKey(b0)) it.push(['entrada B sem cabo', (m.bnome ? m.bnome + ': ' : '') + (b0 === 'fb' ? '1 quadro atrás' : 'a fonte crua') + ' · um cabo na B manda mais', null, { sub: () => [
+        ['a fonte crua', 'a imagem que entra na corrente', () => setS(x => { x.ins = ['src']; }), { on: b0 === 'src' }],
+        ['1 quadro atrás', 'feedback: este nó no quadro anterior', () => setS(x => { x.ins = ['fb']; }), { on: b0 === 'fb' }]] }]); }
+    if (m.estado){ const now_ = op => { const x = stackOf(key)[j]; if (!x) return; const had = x.id; ensureId(x); if (!had) sendBindings(true);
+        post('/state-cmd', { id: x.id, op }).catch(() => {}); toast(fxName(file) + ': ' + (op === 'limpar' ? 'limpo' : 'semeado')); };
+      const evSub = op => () => [['nenhum', 'só no botão', () => setS(x => { if (x.estado){ delete x.estado[op]; if (!Object.keys(x.estado).length) delete x.estado; } }), { on: !(s.estado || {})[op] }],
+        ...EV_OPTS().map(([v, t]) => [t, '', () => setS(x => { x.estado = Object.assign({}, x.estado, { [op]: v }); ensureId(x); }), { on: (s.estado || {})[op] === v }])];
+      it.push(['semear agora', 'planta sementes na memória deste átomo', () => now_('semear')], ['limpar agora', 'apaga a memória deste átomo', () => now_('limpar')],
+        ['semeia sozinho em', (s.estado || {}).semear ? evTxt(s.estado.semear) : 'nenhum evento', null, { sub: evSub('semear') }],
+        ['limpa sozinho em', (s.estado || {}).limpar ? evTxt(s.estado.limpar) : 'nenhum evento', null, { sub: evSub('limpar') }]); }
+    if (!isMk(key)) it.push(['espelhar', 'nó novo com o MESMO átomo (mesmos knobs) · Alt+Shift+arrastar', () => { const ro = rowOf(key), oid = s.espelho || ensureId(s); if (!ro || !ro.xy) return; sendBindings(true);
+      newNode(isNodeKey(key) ? '@' + ro.id : ro.file, [ro.xy[0], ro.xy[1] + boxH(key) + 24], { file: s.file, opacity: 1, in: 'chain', id: rid(), espelho: oid }); }]);
+    it.push(['variações', '4 sugestões deste átomo, fora do ar', () => { setSel(key, j, true); openVariants(); }]);
+    // CENA ANTIGA (so' aparece se a cena tem): o painel velho tinha um botao pra cada; aqui = um verbo que conserta
+    if (s.in === 'src') it.push(['ler o fio A (cena antiga)', 'hoje lê a fonte crua, não o que chega no fio A', () => setS(x => { x.in = 'chain'; })]);
+    if (s.kick && !togglesOf(file).includes('on_kick')) it.push(['tirar “só na batida” (cena antiga)', 'hoje isso é o movimento “pulsa” na opacidade', () => setS(x => { delete x.kick; })]);
+    if (s.region) it.push([(s.region === 'subject' ? 'só no assunto' : 'só no fundo') + ' → máscara (cena antiga)', 'vira um nó de máscara na “másc”', () => {
+      const r = s.region; setS(x => delete x.region); addMask(key, 'presets/atomos/Assunto.frag');
+      if (r === 'bg'){ const q = stackOf(key + MK).slice(-1)[0]; if (q){ q.fx = Object.assign({}, q.fx, { inverter: 1 }); sendBindings(true); } } }]);
+  }
+  if (!isNodeKey(key) || s){   // FONTE (e o "no'" do atomo): no ar, a fonte, a mascara
+    const ls = layersOf(key).filter(l => l.node.kind === 'out'), offAll = ls.length && ls.every(l => l.L.off);
+    if (ls.length) it.push([offAll ? 'pôr no ar' : 'tirar do ar', 'nas saídas (tecla do número)', () => toggleRow(key)]);
+    const info = srcInfo(key);
+    if (!info.tap){ const med = () => lastMedia.find(x => x.file === info.file), filled = info.media ? (med() || {}).fit !== 'fit' : lastSourceFit[info.file] !== 'fit';
+      it.push(['preencher a tela', 'desligado: encaixa inteira, com margens', () => { if (info.media){ const md = med(); if (md){ md.fit = filled ? 'fit' : 'fill'; sendMedia(); } } else setSourceFit(info.file, filled ? 'fit' : 'fill'); ctlSig = ''; }, { on: !!filled }]);
+      it.push(['auto-nível', 'brilho constante (luz mudou, câmera trocada)', () => setO(x => { if (x.auto) delete x.auto; else x.auto = 1; }), { on: !!o.auto }]);
+      if (info.video){ const md = med() || {};
+        it.push(['rebater', 'o vídeo vai e volta', () => { const x = med(); if (x){ x.bounce = !x.bounce; sendMedia(); } }, { on: !!md.bounce }]);
+        it.push(['usar o som deste vídeo', 'move os átomos no lugar da entrada de áudio (e toca)', () => { const on = !o.audio; lastOverlays.forEach(x => delete x.audio); const x = rowOf(key); if (x && on) x.audio = 1; sendOverlays(true); ctlSig = ''; }, { on: !!o.audio }]); } }
+    const mt = stackOf(key + MK), mm = matteOf(key) || {}, setM = fn => { const x = matteOf(key, true); fn(x); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); };
+    if (mt.length){ it.push(['fora da máscara', mm.cut ? 'recorta (transparente)' : 'passa a entrada', null, { sub: () => [
+        ['passa a entrada', 'o efeito só age dentro (a imagem fica inteira)', () => setM(x => delete x.cut), { on: !mm.cut }],
+        ['recorta', 'fora fica transparente: aparece o que está atrás', () => setM(x => { x.cut = 1; }), { on: !!mm.cut }]] }]);
+      if (mt.length > 1) it.push(['juntar as máscaras', mm.op === 'ou' ? 'onde qualquer uma acha' : 'onde todas acham', null, { sub: () => [
+        ['onde todas acham', '“e”', () => setM(x => delete x.op), { on: mm.op !== 'ou' }], ['onde qualquer uma acha', '“ou”', () => setM(x => { x.op = 'ou'; }), { on: mm.op === 'ou' }]] }]); }
+  }
+  return it;
+}
+function moduleMenu(e, t){   // t (do G6): { key, j } no' | { ctl: j } alterador | { evm } | { mao } ; + frame() e, num CONTROLE, kt (knobTarget) / mid (MIDI)
+  const frame = ['enquadrar', 'amplia este módulo · duplo clique faz o mesmo', () => t.frame && t.frame()];
+  const tail = (sel_, title) => ['-', ['duplicar', 'cópia sem fios · Ctrl+D', () => { sel_(); dupSel(); }], ['apagar', 'Delete · Ctrl+Z volta', () => { sel_(); delModule(t); }, { danger: true }]];
+  let items = [], head = null;
+  if (t.ctl != null){ const c = ctlStore()[t.ctl]; if (!c) return; const m = (c.mod || {}).sinal || {};
+    head = { t: ctlName(m), d: 'alterador: um sinal que mexe knobs (puxe o jack até um knob)' };
+    items = [['sinal', 'a receita: LFO, envelope, segue o som… · presets e ajuste', () => openPop({ kind: 'sinal', j: t.ctl })], frame, ...tail(() => setSel(CTL_KEY, t.ctl, true))]; }
+  else if (t.key){ const o = rowOf(t.key); if (!o) return; const an = t.j >= 0 && stackOf(t.key)[t.j];
+    head = { t: visName(t.key), d: an ? (CAT_NAME[catOf(an.file)] || 'átomo') + (metaOf(an.file).desc ? ' · ' + metaOf(an.file).desc : '') : o.kind === 'out' ? 'saída: o que vai pro palco' : isNodeKey(t.key) ? 'mistura: junta as entradas' : 'fonte · ' + (srcInfo(t.key).kind || '') };
+    items = [frame, ...nodeMenuItems(t.key, t.j), ...tail(() => setSel(t.key, t.j, true))]; }
+  else if (t.evm){ head = { t: 'relógio e som', d: 'eventos da música: puxe um jack quadrado até o que deve reagir' }; items = [frame]; }
+  else if (t.mao){ head = { t: 'mão', d: 'faders e pads pra tocar ao vivo (MIDI learn no direito de cada um)' }; items = [frame, ['apagar', 'Delete · Ctrl+Z volta', () => delModule(t), { danger: true }]]; }
+  const items0 = items.slice();
+  if (t.ctrlItems) items = [...t.ctrlItems, '-', ['o módulo', head ? head.t : '', null, { sub: () => items0.filter(x => !t.ctrlItems.includes(x)) }]];
+  return ctxMenu(e, items, t.ctrlItems ? t.ctrlHead : head);
+}
+function delModule(t){   // = o Delete do teclado, no modulo do menu
+  if (t.mao){ msel.clear(); msel.add('mao:' + t.mao); return removeMsel(); }
+  if (t.ctl != null){ removeCtl(t.ctl); setSel('', -1, true); return; }
+  if (t.key){ const o = rowOf(t.key); if (o && o.kind === 'out' && outRows().length === 1) toast('era a única saída: nada vai pro ar até ligar uma (Ctrl+Z volta)', 'err');
+    if (t.j >= 0 && !atomNode(t.key)) removeModules(t.key, [t.j]); else removeRow(mkBase(t.key)); setSel('', -1, true); }
+}
+// ===== POPOVER de MOVIMENTO (fase 1): pequeno, AO LADO do modulo, UMA coisa: o movimento de UM controle (knob | entrada | alterador).
+// Mora no #insp (o lugar/seguir a camera/fechar fora ja' existiam); fora dele o #insp nunca abre. Esc / clicar fora / × fecham.
+var pop = null;   // { kind: 'mov', key, j, n } | { kind: 'lay', key, i } | { kind: 'sinal', j }
+function openPop(spec){
+  if (spec.kind === 'sinal') setSel(CTL_KEY, spec.j, true); else setSel(spec.key, spec.kind === 'mov' ? spec.j : -1, true);
+  pop = spec; modOpen = spec.kind === 'mov' ? `${spec.key}|${spec.j}|${spec.n}` : '';
+  inspClosed = ''; ctlSig = ''; renderCtl(); placeInsp();
+}
+function closePop(){ if (!pop) return; pop = null; modOpen = ''; ctlSig = ''; renderCtl(); placeInsp(); }
+function ctrlMenuItems(kt, mid){   // DIREITO num CONTROLE: movimento (popover) + aprender MIDI (+ a mistura da ENTRADA)
+  const it = [];
+  if (kt && kt.layer) it.push(['movimento e eventos', 'abaixa no kick, pulsa… · entra/sai num evento', () => openPop({ kind: 'lay', key: kt.key, i: kt.i })]);
+  else if (kt) it.push(['movimento', (stackOf(kt.key)[kt.j] || {}).mod && stackOf(kt.key)[kt.j].mod[kt.n] ? modSrcText(stackOf(kt.key)[kt.j].mod[kt.n]) : 'pulsa, respira, segue o grave…', () => openPop({ kind: 'mov', key: kt.key, j: kt.j, n: kt.n })]);
+  if (kt && kt.layer){ const L = ((rowOf(kt.key) || {}).layers || [])[kt.i];
+    if (L) it.push(['mistura desta entrada', (LAYER_BLENDS.find(([v]) => v === (L.blend || 'normal')) || [0, 'normal'])[1], null, { sub: () => LAYER_BLENDS.map(([v, t]) => [t, '', () => {
+      const x = ((rowOf(kt.key) || {}).layers || [])[kt.i]; if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; sendOverlays(true); cvSig = ''; renderBoxes(); }, { on: (L.blend || 'normal') === v }]) }]); }
+  if (mid) it.push(['aprender MIDI', 'o próximo knob/pad físico que mexer passa a mandar aqui', () => midiArm(mid)]);
+  return it;
 }
 function canvasFind(){
   $$('.nmenu').forEach(x => x.remove());
@@ -9563,21 +9705,23 @@ G6 = (() => {
     if (a.kind === 'cable'){ if (!cable) return; if (!a.moved) return stick(); swallowClick(); return cableFinish(e); }
     boxDrag = null;
     if (a.kind === 'pan'){
-      if (!a.moved && a.btn === 2){ const p = pick(e), o = openOf(p);   // DIREITO parado num no' = o painel dele
-        // (revisao geral C9/C10) DIREITO num FIO = ir a' origem / ao destino / tirar; num CONTROLE = aprender MIDI ali mesmo (+ o painel)
+      if (!a.moved && a.btn === 2){ const p = pick(e);   // DIREITO parado: num MODULO = o menu dele (fase 1: o painel grande saiu)
+        // (revisao geral C9/C10) DIREITO num FIO = ir a' origem / ao destino / tirar; num CONTROLE = movimento + aprender MIDI (+ o modulo ▸)
         if (p && p.kind === 'wire') return wireMenu(e, p.w);
-        const mid = p && (p.kind === 'ctrl' ? p.c.id || p.c.lid : p.kind === 'maof' ? 'macro:' + (p.i + 1) : p.kind === 'maop' ? 'pad:' + (p.i + 1) : null);
-        if (mid) return ctxMenu(e, [['aprender MIDI', 'o próximo knob/pad físico que mexer passa a mandar aqui', () => midiArm(mid)], ...(o ? [['abrir o painel', '', () => openInsp(o[0], o[1])]] : [])]);
-        if (o) return openInsp(o[0], o[1]); }
+        const t = menuTarget(p); if (!t) return;
+        const mid = p.kind === 'ctrl' ? p.c.id || p.c.lid : p.kind === 'maof' ? 'macro:' + (p.i + 1) : p.kind === 'maop' ? 'pad:' + (p.i + 1) : null;
+        const kt = p.kind === 'ctrl' ? knobTarget(p) : null;
+        if (mid || kt){ t.ctrlItems = ctrlMenuItems(kt, mid); t.ctrlHead = { t: p.kind === 'ctrl' ? (kt ? (kt.layer ? 'opacidade da entrada ' + (kt.i + 1) : knobLabel(kt.n)) : (p.c.label || 'controle')) : p.kind === 'maof' ? 'fader ' + (p.i + 1) + ' da MÃO' : 'pad ' + (p.i + 1) + ' da MÃO', d: '' }; }
+        return moduleMenu(e, t); }
       if (!a.moved && selWire){ selWire = null; renderBoxes(); } return; }
     if (a.kind === 'wire'){ if (a.moved) return; if (dblOpen(e, 'fio')){ selWire = null; return renderBoxes(); }
       selWire = selWire && wireSig(selWire) === a.w.sig ? null : a.w.wid; return renderBoxes(); }
     if (a.kind === 'band'){ if (a.moved){ if (msel.size) toast(`${msel.size} selecionados — arraste um pra mover todos · Delete apaga`); return; }
       msel.clear(); if (sel.key || selWire){ selWire = null; setSel('', -1, true); }
       dblOpen(e, 'vazio'); return; }
-    if (a.kind === 'move' && !a.moved && !a.dup){   // 2 CLIQUES no corpo (tempo + qual no', = o lastTap do dash5) = o painel
-      const o = openOf(a.p), k = o && o.join('|'), t = performance.now();
-      if (k && dbl.k === k && t - dbl.t < 450 && Math.hypot(e.clientX - dbl.x, e.clientY - dbl.y) < 8){ dbl.k = ''; selWire = null; return openInsp(o[0], o[1]); }
+    if (a.kind === 'move' && !a.moved && !a.dup){   // 2 CLIQUES no corpo (tempo + qual modulo) = ENQUADRAR (fase 1; de novo = volta). Todo tipo.
+      const mt = menuTarget(a.p), k = mt && mt.k, t = performance.now();
+      if (k && dbl.k === k && t - dbl.t < 450 && Math.hypot(e.clientX - dbl.x, e.clientY - dbl.y) < 8){ dbl.k = ''; selWire = null; mt.frame(); if (mt.sel) mt.sel(); return; }
       Object.assign(dbl, { k: k || '', t, x: e.clientX, y: e.clientY });
     }
     if (a.kind === 'move' && !a.moved){ selWire = null;
@@ -9678,6 +9822,22 @@ G6 = (() => {
     ctxMenu(e, [['ir à origem', A_ && (A_.key ? visName(A_.key) : A_.name), go(A_)], ['ir ao destino', B_ && B_.key ? visName(B_.key) : '', go(B_)], ['tirar o fio', 'Ctrl+Z volta', () => cutWire(w.wid)]]); }
   const openOf = p => p && (p.kind === 'ctl' || p.kind === 'cout') ? [CTL_KEY, ctlStore().findIndex(c => c.id === p.c.id)]
     : p && p.n ? [p.n.key, p.n.an ? 0 : -1] : null;
+  // (fase 1) o MODULO embaixo do ponteiro, pro menu e pro duplo clique: { k, frame, sel, key/j | ctl | evm | mao }
+  let framedK = '', framedCam = null;
+  function frameObj(o, k){   // ENQUADRAR o modulo (de novo, sem ter mexido a vista = volta pra vista de antes)
+    if (framedK === k && fitPrev && framedCam && Math.abs(cam.x - framedCam[0]) < 4 / cam.z && Math.abs(cam.y - framedCam[1]) < 4 / cam.z && Math.abs(cam.z - framedCam[2]) < 0.01){
+      framedK = ''; framedCam = null; const p_ = fitPrev; fitPrev = null; return flyTo(p_.x, p_.y, p_.z); }
+    const m = 40; frameBox(o.x - m, o.y - m, o.x + o.w + m, o.y + o.h + m, 1.5); framedK = k;
+    framedCam = camFly ? [camFly.b.cx - W / 2 / camFly.b.z, camFly.b.cy - H / 2 / camFly.b.z, camFly.b.z] : [cam.x, cam.y, cam.z]; }
+  function menuTarget(p){
+    if (!p) return null;
+    if (p.kind === 'ctl' || p.kind === 'cout' || (p.kind === 'ctrl' && p.c && p.c.mao)){ const c = p.c; if (c.mao){ const m = (scene.maos || [])[0]; return m ? { k: 'mao', mao: m.id, frame: () => frameObj(m, 'mao') } : null; }
+      const j = ctlStore().findIndex(x => x.id === c.id); return j < 0 ? null : { k: 'ctl:' + c.id, ctl: j, frame: () => frameObj(c, 'ctl:' + c.id), sel: () => setSel(CTL_KEY, j, true) }; }
+    if (p.kind === 'evm' || (p.kind === 'evj' && p.e)){ const ev_ = p.e; return { k: 'evm', evm: 1, frame: () => frameObj(ev_, 'evm') }; }
+    if (p.kind === 'mao' || p.kind === 'maof' || p.kind === 'maop'){ const m = p.m; return m ? { k: 'mao', mao: m.id, frame: () => frameObj(m, 'mao') } : null; }
+    const n = p.n; if (!n) return null; const j = n.an ? 0 : -1;
+    return { k: n.key, key: n.key, j, frame: () => frameObj(n, n.key), sel: () => setSel(n.key, j, true) };
+  }
   let inspSig = '';
   function inspFollow(){   // a camera andou / o no' andou: o painel acompanha (so' quando o lugar na tela muda)
     const ip = $('#insp'); if (!ip || ip.hidden) return; const r = selRect(); if (!r) return;

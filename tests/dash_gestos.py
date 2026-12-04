@@ -988,10 +988,21 @@ def t6_saida_fader_olho(c):
 INSP = "(() => { const r = document.getElementById('insp').getBoundingClientRect(); return document.getElementById('insp').hidden ? null : [r.left, r.top, r.right, r.bottom]; })()"
 
 
+MENU = "[...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent.replace(/^(✓ |\\u2003)/, '').replace(/[ ▸…]+$/, ''))"
+
+
+def menu_click(c, label):   # clica no item do menu do modulo pelo ROTULO (sem o ✓/▸)
+    i = c.js(f"return {MENU}.indexOf({json.dumps(label)})")
+    assert i >= 0, f'o menu nao tem "{label}": {c.js("return " + MENU)}'
+    c.js(f"[...document.querySelectorAll('.ctxm .nm-it')][{i}].click(); return 1")
+    time.sleep(0.25)
+
+
 @v6
-def t6_painel(c):
-    """/v6: clique so' ESCOLHE; 2 cliques no corpo abrem o painel AO LADO do no'; mexer dentro (knob) nao fecha; a vista anda e o painel
-    vai junto; clique no vazio fecha; DIREITO parado noutro no' abre o dele"""
+def t6_menu_modulo(c):
+    """/v6 (revisao de design, fase 1): o painel grande SAIU. Clique so' ESCOLHE; 2 cliques no corpo = ENQUADRAR (de novo = volta);
+    DIREITO parado no modulo = o MENU DO MODULO (verbo + 1 linha, ✓ estado, ▸ escolha); DIREITO num knob › movimento = o POPOVER pequeno
+    ao lado (mexer o knob nao fecha; a vista anda e ele vai junto; clique no vazio / Esc fecham). Nenhum gesto abre o painel antigo."""
     c.js("warpOK = false; return 1")
     k = c.js(f"return {NK('Matiz')}.key")
     b = scr(c, f"(n => [n.x + n.w / 2, n.y + n.G.sy + 30])({NK('Matiz')})")   # a tela do no' (corpo, sem controle)
@@ -999,20 +1010,59 @@ def t6_painel(c):
     time.sleep(0.6)
     assert c.js("return mkBase(sel.key)") == k, 'clique nao escolheu'
     assert c.js(f"return {INSP}") is None, 'um clique abriu o painel'
+    z0 = c.js("return [G6.cam.x, G6.cam.y, G6.cam.z]")
     c.click(*b)
     time.sleep(0.12)
     c.click(*b)
-    time.sleep(0.4)
-    r = c.js(f"return {INSP}")
+    time.sleep(1.0)
+    assert c.js(f"return {INSP}") is None, '2 cliques abriram o painel (agora = enquadrar)'
+    r = c.js("""const n = """ + NK('Matiz') + """, R = document.getElementById('gcv').getBoundingClientRect(), [sx, sy] = G6.scr(n.x + n.w / 2, n.y + n.h / 2);
+      return [Math.round(sx - (R.left + R.width / 2)), Math.round(sy - (R.top + R.height / 2)), G6.cam.z]""")
+    assert abs(r[0]) < 40 and abs(r[1]) < 40 and r[2] > z0[2] * 1.2, f'2 cliques nao enquadraram o Matiz: {r} (zoom antes {z0[2]})'
+    b2 = scr(c, f"(n => [n.x + n.w / 2, n.y + n.G.sy + 30])({NK('Matiz')})")
+    c.click(*b2)
+    time.sleep(0.12)
+    c.click(*b2)
+    time.sleep(1.0)
+    z1 = c.js("return [G6.cam.x, G6.cam.y, G6.cam.z]")
+    assert abs(z1[2] - z0[2]) < 0.02 and abs(z1[0] - z0[0]) < 20, f'2 cliques de novo nao voltaram a vista: {z0} -> {z1}'
+    # DIREITO parado no corpo = o MENU DO MODULO
+    c.click(*b, 'right')
+    time.sleep(0.3)
+    assert c.js(f"return {INSP}") is None, 'o direito abriu o painel'
+    its = c.js(f"return {MENU}")
+    for want in ('enquadrar', 'mistura', 'espelhar', 'variações', 'duplicar', 'apagar'):
+        assert want in its, f'o menu do atomo nao tem "{want}": {its}'
+    assert c.js("return document.querySelector('.ctxm .ctx-h b').textContent").strip(), 'o menu sem titulo'
+    menu_click(c, 'mistura')
+    its = c.js(f"return {MENU}")
+    assert 'soma' in its and c.js("return document.querySelector('.ctxm .nm-it.ck.on b').textContent").endswith('normal'), f'submenu da mistura: {its}'
+    menu_click(c, 'soma')
+    assert c.js(f"return stackOf({json.dumps(k)})[0].blend") == 'soma', 'a mistura nao mudou pelo menu'
+    assert not c.js("return !!document.querySelector('.ctxm')"), 'o menu nao fechou depois de escolher'
+    # DIREITO num KNOB › movimento = o POPOVER (pequeno, ao lado do no')
+    kn = c.js(f"const n = {NK('Matiz')}, q = n.ctrls.find(q => q.kind === 'knob' || q.kind === 'rot'); return q.kn.n")
+    c.click(*scr(c, CTXY(NK('Matiz'), 'knob')), 'right')
+    time.sleep(0.3)
+    its = c.js(f"return {MENU}")
+    assert its[0] == 'movimento' and 'aprender MIDI' in its and 'o módulo' in its, f'menu do knob: {its}'
+    menu_click(c, 'movimento')
+    time.sleep(0.3)
+    p0 = c.js(f"return {INSP}")
+    assert p0 and p0[2] - p0[0] <= 320, f'o popover nao abriu (ou e grande): {p0}'
     nr = c.js("const r = G6.selRect(); return [r.left, r.right]")
-    assert r, '2 cliques nao abriram o painel'
-    assert r[0] >= nr[1] - 1 or r[2] <= nr[0] + 1, f'o painel cobre o no: painel {r}, no {nr}'
+    assert p0[0] >= nr[1] - 1 or p0[2] <= nr[0] + 1, f'o popover cobre o no: {p0} no {nr}'
+    assert c.js("return document.querySelectorAll('#insp .pset .chip').length") >= 3, 'o popover sem os presets'
+    c.js("document.querySelector('#insp .pset .chip').click(); return 1")
+    time.sleep(0.4)
+    assert c.js(f"return !!(stackOf({json.dumps(k)})[0].mod || {{}})[{json.dumps(kn)}]"), 'o preset do popover nao ligou o movimento'
+    assert c.js(f"return {INSP}"), 'ligar o preset fechou o popover'
     x, y = scr(c, CTXY(NK('Matiz'), 'knob'))
     c.drag([(x, y), (x, y - 20)])
     time.sleep(0.3)
-    assert c.js(f"return {INSP}"), 'girar um knob do proprio no fechou o painel'
+    assert c.js(f"return {INSP}"), 'girar um knob do proprio no fechou o popover'
     p0 = c.js(f"return {INSP}")
-    e = c.js("""const r = document.getElementById('gcv').getBoundingClientRect(), g = document.getElementById('gcv');   // um VAZIO do canvas (sem painel/no' por cima)
+    e = c.js("""const r = document.getElementById('gcv').getBoundingClientRect(), g = document.getElementById('gcv');
       for (let fy = 0.9; fy > 0.1; fy -= 0.05) for (let fx = 0.05; fx < 0.6; fx += 0.05){ const x = r.left + r.width * fx, y = r.top + r.height * fy;
         if (document.elementFromPoint(x, y) === g && !G6.pick({ clientX: x, clientY: y })) return [x, y]; } return null""")
     assert e, 'sem vazio no canvas'
@@ -1024,17 +1074,81 @@ def t6_painel(c):
     c.mouse('mouseReleased', e[0] - 60, e[1], 'middle', 1, 0)
     time.sleep(0.3)
     p1 = c.js(f"return {INSP}")
-    assert p1 and abs((p0[0] - p1[0]) - 60) < 4, f'a vista andou 60 px e o painel nao foi junto: {p0} -> {p1}'
+    assert p1 and abs((p0[0] - p1[0]) - 60) < 4, f'a vista andou 60 px e o popover nao foi junto: {p0} -> {p1}'
     c.click(*e)
     time.sleep(0.3)
-    assert c.js(f"return {INSP}") is None, 'clique no vazio nao fechou o painel'
-    k2 = c.js(f"return {NK('Contornar')}.key")
-    c.click(*scr(c, f"(n => [n.x + n.w / 2, n.y + n.G.sy + 30])({NK('Contornar')})"), 'right')
-    time.sleep(0.4)
-    assert c.js("return mkBase(sel.key)") == k2 and c.js(f"return {INSP}"), 'direito parado nao abriu o painel do outro no'
+    assert c.js(f"return {INSP}") is None, 'clique no vazio nao fechou o popover'
+    # SAIDA: direito no FADER da entrada › movimento e eventos (presets + entra/sai) e a mistura da ENTRADA
+    out = "G6.scene.nodes.find(n => rowOf(n.key) && rowOf(n.key).kind === 'out' && (rowOf(n.key).layers || []).length)"
+    ok = c.js(f"const n = {out}; G6.frameBox(n.x, n.y, n.x + n.w, n.y + n.h); return n.key")
+    time.sleep(0.9)
+    c.click(*scr(c, CTXY(out, 'fader')), 'right')
+    time.sleep(0.3)
+    its = c.js(f"return {MENU}")
+    assert its[:2] == ['movimento e eventos', 'mistura desta entrada'], f'menu do fader da entrada: {its}'
+    menu_click(c, 'mistura desta entrada')
+    menu_click(c, 'tela')
+    assert c.js(f"return rowOf({json.dumps(ok)}).layers[0].blend") == 'tela', 'a mistura da entrada nao mudou'
+    c.click(*scr(c, CTXY(out, 'fader')), 'right')
+    time.sleep(0.3)
+    menu_click(c, 'movimento e eventos')
+    time.sleep(0.3)
+    assert c.js(f"return {INSP}") and c.js("return document.querySelectorAll('#insp .lmov select').length") == 2, 'o popover da entrada sem entra em / sai em'
     c.key('Escape')
     time.sleep(0.3)
-    assert c.js(f"return {INSP}") is None, 'Esc nao fechou o painel'
+    assert c.js(f"return {INSP}") is None, 'Esc nao fechou o popover'
+    # SAIDA: corpo › renomear (o campo no proprio menu)
+    c.click(*scr(c, f"(n => [n.x + n.w / 2, n.y + 14])({out})"), 'right')
+    time.sleep(0.3)
+    its = c.js(f"return {MENU}")
+    for want in ('renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco'):
+        assert want in its, f'o menu da saida nao tem "{want}": {its}'
+    menu_click(c, 'renomear')
+    c.js("const q = document.querySelector('.ctxm input'); q.value = 'palco A'; q.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return 1")
+    time.sleep(0.3)
+    assert c.js(f"return mixName(rowOf({json.dumps(ok)}))") == 'palco A', 'renomear pelo menu nao gravou'
+
+
+@v6
+def t6_menu_nada_sem_caminho(c):
+    """(fase 1) cada acao do PAINEL antigo tem um lugar (INVENTARIO.md): o menu do modulo oferece cada uma no tipo certo, e
+    as de cena antiga so' aparecem quando a cena tem. Chama o construtor do menu com os dados de cada caso."""
+    k = c.js(f"return {NK('Matiz')}.key")
+    L = lambda: c.js(f"return nodeMenuItems({json.dumps(k)}, 0).filter(x => x && x !== '-').map(x => x[0])")
+    base = L()
+    assert not any('cena antiga' in x for x in base), f'item de cena antiga sem a cena ter: {base}'
+    c.js(f"const s = stackOf({json.dumps(k)})[0]; s.in = 'src'; s.kick = 1; s.region = 'subject'; return 1")
+    leg = L()
+    c.js(f"const s = stackOf({json.dumps(k)})[0]; delete s.in; delete s.kick; delete s.region; return 1")
+    assert sum('cena antiga' in x for x in leg) == 3, f'os 3 consertos de cena antiga: {leg}'
+    src = c.js("return G6.scene.nodes.find(n => !n.an && !isNodeKey(n.key)).key")
+    its = c.js(f"return nodeMenuItems({json.dumps(src)}, -1).filter(x => x && x !== '-').map(x => x[0])")
+    for want in ('tirar do ar', 'preencher a tela', 'auto-nível'):
+        assert want in its, f'o menu da fonte nao tem "{want}": {its}'
+    a0 = c.js(f"return !!rowOf({json.dumps(src)}).auto")
+    c.js(f"nodeMenuItems({json.dumps(src)}, -1).find(x => x && x[0] === 'auto-nível')[2](); return 1")
+    assert c.js(f"return !!rowOf({json.dumps(src)}).auto") != a0, 'auto-nível pelo menu nao trocou'
+    c.js(f"nodeMenuItems({json.dumps(src)}, -1).find(x => x && x[0] === 'auto-nível')[2](); return 1")
+    # ALTERADOR: direito no corpo › "sinal" = o popover com o editor (o mesmo do knob); apagar tira
+    c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
+    time.sleep(0.6)
+    j = c.js("return ctlStore().length - 1")
+    cid = c.js(f"return ctlStore()[{j}].id")
+    c.js(f"const q = G6.scene.ctls.find(q => q.id === {json.dumps(cid)}); G6.frameBox(q.x, q.y, q.x + q.w, q.y + q.h); return 1")
+    time.sleep(0.9)
+    c.click(*scr(c, f"(q => [q.x + 30, q.y + 12])(G6.scene.ctls.find(q => q.id === {json.dumps(cid)}))"), 'right')
+    time.sleep(0.3)
+    its = c.js(f"return {MENU}")
+    assert its[:2] == ['sinal', 'enquadrar'] and 'apagar' in its, f'menu do alterador: {its}'
+    menu_click(c, 'sinal')
+    time.sleep(0.3)
+    assert c.js(f"return {INSP}") and c.js("return !!document.querySelector('#insp .modbox')"), 'o popover do sinal nao abriu'
+    c.key('Escape')
+    time.sleep(0.2)
+    c.click(*scr(c, f"(q => [q.x + 30, q.y + 12])(G6.scene.ctls.find(q => q.id === {json.dumps(cid)}))"), 'right')
+    time.sleep(0.3)
+    menu_click(c, 'apagar')
+    assert not c.js(f"return ctlStore().some(q => q.id === {json.dumps(cid)})"), 'apagar pelo menu nao tirou o alterador'
 
 
 # ---------------------------------------------------------------- /v6 migracao 4: sem filhos (teclas no card) + a roda
@@ -2445,8 +2559,8 @@ def t6_menu_direito(c):
     c.click(*k, button='right')
     time.sleep(0.3)
     its = c.js("return [...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent)")
-    assert its and its[0] == 'aprender MIDI', f'o menu do knob nao oferece aprender MIDI: {its}'
-    c.js("[...document.querySelectorAll('.ctxm .nm-it')][0].click(); return 1")
+    assert its and 'aprender MIDI' in its, f'o menu do knob nao oferece aprender MIDI: {its}'
+    c.js(f"[...document.querySelectorAll('.ctxm .nm-it')][{its.index('aprender MIDI')}].click(); return 1")
     time.sleep(0.2)
     r = c.js("return [MIDI.learn, MIDI.armed]")
     c.js("setLearn(false); return 1")
