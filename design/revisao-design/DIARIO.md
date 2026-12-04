@@ -40,3 +40,13 @@
   passo, motor só numa cópia sem webcam, PARADA pra revisão visual depois da fase 2, e não separar o dash em arquivos.
 - Entregue no app (dist/prisma + pasta de dados, conferido com cmp). `native_synth.py` só vale reabrindo o app.
 - Commits feitos depois, com o ok do usuário (04/12): `630dbc9` hover gradual dos cabos e o commit da fase 0B (este).
+
+## Sessão 1 do autopiloto — 2026-12-04 — fase 1: o módulo sem "aba abrindo"
+- Feito: o painel `#insp` não abre mais com nada; ficou só o POPOVER de movimento (`openPop`: `mov` knob · `lay` entrada · `sinal`
+  alterador) ao lado do módulo. 2 cliques = enquadrar (`frameObj` no G6; de novo sem mexer a vista = volta; todo tipo, incl. RELÓGIO E
+  SOM e MÃO). Direito = `moduleMenu` (itens de `nodeMenuItems`/`ctrlMenuItems`); `ctxMenu` ganhou ✓ (`ckon`), submenu no lugar e campo.
+- `t6_painel` (falha antiga) → `t6_menu_modulo`; novo `t6_menu_nada_sem_caminho`. Fotos `depois/` (05-menu-modulo, 06-popover-*, p1–p7).
+- `_pele_unica` (falha antiga): só falha depois de `t6_evento_cabo` — no começo dela os nós já vêm SEM átomos (lastBindings com 2
+  chaves); refazer a cena fixa não segura. Causa provável: o servidor recusa/atrasa o bindings da cena fixa depois do evento_cabo.
+  3 tentativas, sem achar — fica pra fase 5 (concorrência/SSE).
+- Sem node no PC: sintaxe do dash5 = `dash_gestos.boot()` + ler `Runtime.exceptionThrown`.

@@ -22,7 +22,7 @@ def main(out, painel=False, perto=False):
         c.js("const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)); applyPreset(n.key, 0, knobsOf(n.an.file)[1], 'drop'); cvSig = ''; renderBoxes(); return 1")   # um envelope pela SECAO (o evento sem modulo)
         time.sleep(0.6)
         if painel:
-            c.js("const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)); openInsp(n.key, 0); return 1")
+            c.js("const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)); openPop({ kind: 'mov', key: n.key, j: 0, n: knobsOf(n.an.file)[0] }); return 1")
         c.js("G6.fit(true); toast('exemplo de aviso no visor'); return 1")
         if perto:
             time.sleep(0.6)

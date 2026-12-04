@@ -1,4 +1,4 @@
-"""REVISAO DE DESIGN (2026-12-03): fotografa o PAINEL de cada TIPO de modulo (o que o duplo clique abre) e o painel "cena ▾" com
+"""REVISAO DE DESIGN (2026-12-03): fotografa o MENU DO MODULO de cada TIPO (o direito; ate' a fase 1 era o PAINEL do duplo clique) e o painel "cena ▾" com
 bancos de verdade (varias cenas, um banco com mais de 8, PROXIMA marcada). Sobe o dash isolado (= tests/dash_gestos.py: porta 8799,
 tuning temporario). Uso: .venv/bin/python tests/paineis_foto.py design/revisao-design/antes [palavra...]
 """
@@ -44,10 +44,12 @@ def main(out, only):
             if not kj:
                 print('  (sem', nome, ')')
                 continue
-            c.js(f"inspClosed = ''; G6.fit(true); openInsp({kj[0]!r}, {kj[1]}); return 1".replace("'", '"'))
-            time.sleep(0.8)
+            c.js(f"G6.fit(true); return 1")
+            time.sleep(0.5)
+            c.js(f"menuOf({kj[0]!r}, {kj[1]}); return 1".replace("'", '"'))   # (fase 1) o MENU DO MODULO no lugar do painel
+            time.sleep(0.5)
             shot(c, out, nome, None)
-            c.js("inspClosed = selSig(); placeInsp(); return 1")
+            esc(c)
             time.sleep(0.2)
         # CENAS E BANCOS: 11 cenas, 2 bancos (um com 10), PROXIMA marcada
         if not only or any('cena' in w for w in only):

@@ -1036,7 +1036,7 @@ def t6_menu_modulo(c):
     assert c.js("return document.querySelector('.ctxm .ctx-h b').textContent").strip(), 'o menu sem titulo'
     menu_click(c, 'mistura')
     its = c.js(f"return {MENU}")
-    assert 'soma' in its and c.js("return document.querySelector('.ctxm .nm-it.ck.on b').textContent").endswith('normal'), f'submenu da mistura: {its}'
+    assert 'soma' in its and c.js("return document.querySelector('.ctxm .nm-it.ckon b').textContent").endswith('normal'), f'submenu da mistura: {its}'
     menu_click(c, 'soma')
     assert c.js(f"return stackOf({json.dumps(k)})[0].blend") == 'soma', 'a mistura nao mudou pelo menu'
     assert not c.js("return !!document.querySelector('.ctxm')"), 'o menu nao fechou depois de escolher'

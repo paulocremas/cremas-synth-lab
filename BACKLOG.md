@@ -165,3 +165,7 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
     região (rosto, caixa do corpo) do quadro em ALTA (depende do MJPEG em alta) antes do detector fino.
   - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
     câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
+- **Revisão de design — sobras da fase 1 (2026-12-04)**: "trocar efeito…" no menu do módulo (trocar o átomo no lugar, mantendo os
+  fios; o PLANO sugeria abrir a roda ali — não existia no painel, ficou fora pra não inventar comportamento). Código morto pra fase 4a:
+  `renderModCtl`/`renderSrcCtl`/`renderMixCtl`/`renderCtlNode`/`renderPostCtl`/`renderMaskCtl`/`knobRows`/`knobSection`/`knobCell`
+  (o `renderCtl` só desenha o popover `renderPop`), `nodeAt`/`lastTap` do `#cv` HTML.

@@ -1,14 +1,16 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: 1 — o módulo sem "aba abrindo" · PRÓXIMO PASSO: `git status` (deve estar limpo; 0B e hover já commitados em
-  04/12) e `design/revisao-design/PLANO.md` §Fase 1.
-FEITO: fase 0 (ff09a1e) · fase 0B (sessão manual 2026-12-04: causa provada, conserto, caixa-preta, teste no motor inteiro;
-  entregue no app) · hover gradual dos cabos (pedido do usuário 04/12; entregue).
-DECISÕES PELO PADRÃO: anti-estrobo SUAVIZA (flash em luminância linear, lado escuro < 0,80) + caixa-preta só acusa escuro que FICA
-  2 s → `DECISOES.md` "O que vale hoje" › Proteção + histórico 2026-12-03/04. Fases 1–2: só PROPOSTAS no PLANO.md (aplicar = registrar).
-TESTES: `tests/tudo.sh` verde; `--lento`: native --selfcheck ok, `tests/escurece_motor.py` ok, gestos 75 ok + 2 FALHAS ANTIGAS
-  (`_painel`, `_pele_unica`) — não são desta revisão. `_roda_no_fio` falha só no recorte `dash_gestos.py cabo fio` (ordem dos
-  testes); sozinho e na suíte passa. `hypothesis` NÃO está no .venv (fase 5: `.venv/bin/pip install hypothesis`, só teste).
-ARMADILHAS: app do usuário ABERTO na 8765 (processo `prisma`, dados em ~/.local/share/prisma/) — não tocar, não matar. Ele roda o
-  native VELHO até reabrir (o dash novo já recarregou). Motor inteiro = CÓPIA + `PRISMA_PORT` + `--screen` (modelo
-  `tests/escurece_motor.py`, porta 8796) — nunca a webcam. Gestos = 8799 + CDP 9333 (recusa se tiver navegador órfão). Fotos:
-  `tests/estetica.py <pasta>` e `tests/paineis_foto.py <pasta> [palavra]`. Depois da fase 2: PARAR com PRECISA DO USUÁRIO.
+FASE ATUAL: 2 — cenas e bancos legíveis · PRÓXIMO PASSO: `git status` (deve estar limpo) e `design/revisao-design/PLANO.md`
+  §Fase 2 + INVENTARIO.md §G. Fotos de partida: `design/revisao-design/antes/07-cenas.png`, `p8`–`p10`
+  (`tests/paineis_foto.py <pasta> cena`). Depois da fase 2: PARAR com PRECISA DO USUÁRIO (revisar fases 1 e 2 nas fotos depois/).
+FEITO: fase 0 (ff09a1e) · fase 0B (b06a964) · hover dos cabos (630dbc9) · fase 1 (commit "revisão de design · fase 1"; entregue
+  no app = só o dash5.html, recarrega sozinho): `moduleMenu`/`nodeMenuItems`/`ctrlMenuItems` (direito), `openPop`/`closePop`/
+  `renderPop` (popover de movimento no `#insp`), `frameObj`/`menuTarget` no G6 (2 cliques = enquadrar), `ctxMenu` com ✓/▸/campo,
+  `menuOf` (testes/fotos). Fotos em `design/revisao-design/depois/`.
+DECISÕES PELO PADRÃO: anti-estrobo SUAVIZA + caixa-preta (DECISOES "O que vale hoje" › Proteção) · módulo sem painel (DECISOES
+  "O que vale hoje" › Canvas › "O MÓDULO SEM PAINEL" + histórico 2026-12-04).
+TESTES: `tests/tudo.sh` verde; gestos 77 ok + 1 FALHA ANTIGA `_pele_unica` (só depois de `t6_evento_cabo`: a cena fixa chega sem
+  átomos — ver DIARIO, fica pra fase 5). `_painel` virou `t6_menu_modulo` (verde). `hypothesis` NÃO está no .venv (fase 5).
+  Sem node no PC: sintaxe do dash5 = `dash_gestos.boot()` + `Runtime.exceptionThrown` (`mode is not defined` em todos = não carregou).
+ARMADILHAS: app do usuário ABERTO na 8765 (dados em ~/.local/share/prisma/) — não tocar, não matar. Motor inteiro = CÓPIA +
+  `PRISMA_PORT` + `--screen` (modelo `tests/escurece_motor.py`, 8796) — nunca a webcam. Gestos = 8799 + CDP 9333.
+  Código MORTO de propósito pra fase 4a (lista no fim do BACKLOG). `native_synth.py` não mudou nesta fase.

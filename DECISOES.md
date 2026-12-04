@@ -4,7 +4,7 @@ Antes ficavam num comentário de 330 linhas no topo do `dash5.html`, em ordem de
 **o que vale hoje** aqui em cima (curto, sem histórico) e o **histórico inteiro** embaixo, sem cortes (de onde veio cada escolha, com as fontes).
 Decisão nova: acrescente no fim do histórico **e** ajuste "o que vale hoje". O topo do `dash5.html` só aponta pra cá.
 
-## O que vale hoje (2026-11-27)
+## O que vale hoje (2026-12-04)
 
 **Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ cena ▾ ▶, próx, GO),
 EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela) e BLACKOUT (tampa no botão; tecla `.` direta).
@@ -19,7 +19,14 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   as fatias (famílias) em volta. Com um módulo escolhido, o novo entra DEPOIS dele. Cabo no vazio = "depois de X", só o que lê o cabo.
 - Navegar: touchpad rola, pinça = zoom, roda do mouse = zoom; knob só gira com Alt. H = caber tudo, G = enquadra o escolhido (de novo
   = volta), Ctrl+F = ir até um módulo. De longe (< 42%) o nome numa plaqueta de tamanho fixo. Alvos ≥ 24 px na tela.
-- Direito parado: no módulo = painel; no fio = ir à origem / destino / tirar; num knob/fader/pad = aprender MIDI ali.
+- **O MÓDULO SEM PAINEL** (revisão de design, fase 1, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o painel grande que
+  abria ao lado (`#insp` com tudo) SAIU. 2 cliques no módulo = ENQUADRAR (= G; de novo, sem ter mexido a vista, volta) em TODO tipo.
+  Direito parado no módulo = MENU DO MÓDULO (`moduleMenu`/`nodeMenuItems`): título + 1 linha, cada item = verbo + 1 linha do que faz,
+  ✓ = estado, ▸ = escolha (submenu NO LUGAR, com "‹ voltar" — touchpad: nada de flyout no hover). Direito num controle = movimento
+  (o POPOVER pequeno `openPop`, ao lado do módulo: presets à vista + "abrir…") + aprender MIDI + "o módulo ▸"; no fader de uma
+  entrada: "movimento e eventos" (abaixa/pulsa/respira + entra em/sai em) e "mistura desta entrada". Alterador: direito › sinal.
+  No fio = ir à origem / destino / tirar. O que já está NO módulo (fader, olho, liga, knobs, teclas) não se repete em lugar nenhum.
+  Cena antiga (lê a fonte crua, "só na batida", região v4) = um item de conserto que só aparece quando a cena tem.
 - MIDI (2026-12-02): o perfil do dash já nasce com a permissão de MIDI (`_no_translate` → `midi_sysex`; sem ela o Brave/Chrome recusa
   calado). Learn = BARRA fixa no topo (`midiBar`: o passo + o alvo + a última mensagem que chegou); no canvas o alvo pulsa e o
   mapeado mostra o CC. LEDs: botão mapeado acende (nota de volta; chave = estado, cena = a no ar). 1º Esc no learn só sai dele (sem anel).
@@ -438,3 +445,19 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
     queda > 50% em 1,5 s (na media de 0,5 s) que FICA 2 s sem a fonte ter escurecido = retrato com os CULPADOS do instante da queda
     -> SSE `escureceu` (boia + SOCORRO com o conserto) e GET /escureceu. Pulso nao conta (sem isso um visual no kick dava 80
     "escureceu" por minuto). Teste no motor INTEIRO: tests/escurece_motor.py (copia, PRISMA_PORT 8796, --screen: nunca a webcam).
+
+### 2026-12-04 — revisão de design, fase 1: o módulo sem "aba abrindo" (decidido pelo padrão — reverter se pedido)
+Pedido: "não gosto dessa aba abrindo e tem muito botão lá que eu nem sei como usar". Pesquisa (`design/revisao-design/PESQUISA.md`):
+VCV Rack (menu do módulo, sem inspetor), Blender/Figma (popover/painel só com o essencial), NN/g *progressive disclosure*.
+Inventário (`design/revisao-design/INVENTARIO.md`): o painel REPETIA o módulo (fader, olho, liga, lixo), tinha 2 cabeçalhos no átomo,
+ícones sem texto e botões de cena antiga. O que mudou:
+- 2 cliques = ENQUADRAR (antes: o painel; no RELÓGIO E SOM e na MÃO não faziam nada). De novo sem mexer a vista = volta.
+- Direito parado = MENU DO MÓDULO (antes: o painel). Itens por tipo = a coluna "destino" do inventário.
+- O movimento de UM controle = POPOVER de 300 px ao lado do módulo (mora no `#insp`; fora dele o `#insp` nunca abre).
+- SAÍRAM (duplicavam outra coisa): o fader/olho/liga/lixo repetidos; "vem de / vai para" e os chips de ir até (o fio já faz, direito no
+  fio › ir à origem/destino); a lista de knobs → movimento (o direito no knob); o texto longo do alterador e da saída; "átomos depois da
+  mistura" (dica); a declaração ♪/vê (o pictograma diz).
+- FICOU SEM MUDAR: o dado (`acao`, `estado`, `ins`, `blend`, `rect`…) — só o lugar de mexer mudou.
+- Testes: `t6_painel` (uma das 2 falhas antigas) virou `t6_menu_modulo`; `t6_menu_nada_sem_caminho` prova cada ação do painel velho
+  no menu (e os consertos de cena antiga só quando a cena tem).
+

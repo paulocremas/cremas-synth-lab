@@ -318,12 +318,13 @@
   .cfind .nm-it.on { background: var(--sel-d); box-shadow: inset 2px 0 0 var(--sel); } .cfind .nm-it:hover { background: #ffffff0d; }
   /* MENU DO MODULO (revisao de design, fase 1): titulo + 1 linha; cada item = verbo (+ a linha do que faz embaixo); ✓ = estado; ▸ = escolha */
   .ctxm { gap: 2px; } .ctxm .ctx-h { display: flex; flex-direction: column; gap: 1px; padding: 2px 6px 6px; border-bottom: 1px solid #ffffff14; margin-bottom: 2px; }
-  .ctxm .ctx-h b { font-size: 13px; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ctxm .ctx-h small { font-size: 11px; color: var(--tx3); line-height: 1.3; }
+  .ctxm .ctx-h b { font-size: 13px; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ctxm .ctx-h small { font-size: 11px; color: var(--tx3); line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   .ctxm .nm-it { grid-template-columns: 1fr; grid-template-rows: auto auto; row-gap: 1px; min-height: 30px; padding: 5px 8px; }
   .ctxm .nm-it b { white-space: pre; } .ctxm .nm-it small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ctxm .nm-it.ck.on b { color: var(--sel); } .ctxm .nm-it.danger b { color: var(--bad, #ff7a7a); }
+  .ctxm .nm-it.ck { position: relative; padding-left: 26px; } .ctxm .nm-it.ckon b { color: var(--sel); }
+  .ctxm .nm-it.ckon::before { content: '✓'; position: absolute; left: 9px; top: 5px; font-weight: 800; color: var(--sel); } .ctxm .nm-it.danger b { color: var(--bad, #ff7a7a); }
   .ctxm .ctx-sep { height: 1px; background: #ffffff14; margin: 3px 4px; } .ctxm .ctx-back b { color: var(--tx3); } .ctxm .inp { width: 100%; }
-  #insp.pop { width: 300px; } #insp .pophead { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 34px 6px 10px; }
+  #insp.pop { width: 300px; max-height: calc(100% - 72px); } #insp .pophead { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 34px 6px 10px; }
 
   /* RODA DA BIBLIOTECA (2 cliques no vazio do canvas) */
   .wheel { position: fixed; z-index: 96; width: 0; height: 0; }
@@ -2134,7 +2135,7 @@ function placeInsp(){
   const xr = r.right - W.left + 16, xl = r.left - W.left - iw - 16, sg = selSig(), keep = placeInsp.side && placeInsp.side[0] === sg ? placeInsp.side[1] : '';   // o LADO fica enquanto couber (seguindo a camera, o painel nao pula de lado)
   let x = keep === 'L' && xl >= 8 ? xl : keep === 'R' && xr + iw <= W.width - 8 ? xr : xr + iw > W.width - 8 ? xl : xr; if (x < 8) x = Math.max(8, W.width - iw - 8);
   placeInsp.side = [sg, x === xl ? 'L' : 'R'];
-  ip.style.left = x + 'px'; ip.style.top = Math.max(8, Math.min(W.height - ih - 8, r.top - W.top)) + 'px';
+  ip.style.left = x + 'px'; ip.style.top = Math.max(8, Math.min(W.height - ih - NAV_H, r.top - W.top)) + 'px';   // (fase 1) nunca embaixo da pilula da vista
 }
 
 // TAMANHOS: largura das colunas (divisorias) e zoom do canvas, por modo (travado/montando), so' neste navegador
@@ -5226,8 +5227,7 @@ function presetRow(key, j, n, cur, keep){
 }
 function presetBox(key, j, n){   // knob sem movimento: UM toque liga um preset; ou segue um que ja existe na cena
   const L = mvList();
-  const box = h('div', { class: 'modbox' }, h('div', { class: 'ihead' }, h('span', { class: 'lbl', text: 'Movimento · ' + knobLabel(n) }), h('span', { class: 'grow' }),
-    h('button', { class: 'x', text: '×', title: 'fechar', onclick: () => closePop() })), presetRow(key, j, n));
+  const box = h('div', { class: 'modbox' }, h('div', { class: 'ihead' }, h('span', { class: 'lbl', text: 'Movimento · ' + knobLabel(n) }),), presetRow(key, j, n));   // (fecha no × do popover)
   if (L.length) box.append(irow('seguir', h('div', { class: 'chips' }, L.map(x => h('button', { class: 'chip', title: modSrcText(x.m) + ' — este knob passa a andar junto (×' + x.uses.length + ')',
     onclick: () => linkMv(key, j, n, x.id) }, icon(modIcon(x.m), 'sm'), x.m.nome ? (PRESET_TXT[x.m.nome] || [x.m.nome])[0] : 'movimento')))));
   box.append(h('div', { class: 'hint', text: 'um toque liga · depois arraste as pontas da faixa no knob (ao contrário = inverte) · “abrir…” no movimento mostra tudo' }));
@@ -8004,8 +8004,8 @@ function ctxMenu(e, items, head){
       if (!it) continue;
       if (it === '-'){ m.append(h('div', { class: 'ctx-sep' })); continue; }
       const [t, d, f, o = {}] = it;
-      const b = h('button', { class: 'nm-it' + (o.on ? ' on ck' : '') + (o.on === false ? ' ck' : '') + (o.danger ? ' danger' : ''), type: 'button', role: o.on != null ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': o.on != null ? String(!!o.on) : null },
-        h('b', { text: (o.on != null ? (o.on ? '✓ ' : '\u2003') : '') + t + (o.sub ? '  ▸' : o.input ? '…' : '') }), h('small', { text: d || '' }));
+      const b = h('button', { class: 'nm-it' + (o.on != null ? ' ck' : '') + (o.on ? ' ckon' : '') + (o.danger ? ' danger' : ''), type: 'button', role: o.on != null ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': o.on != null ? String(!!o.on) : null },
+        h('b', { text: t + (o.sub ? '  ▸' : o.input ? '…' : '') }), h('small', { text: d || '' }));
       b.onclick = ev => { ev.stopPropagation();
         if (o.sub) return fill(o.sub(), { t, d }, true);
         if (o.input){ const q = h('input', { class: 'inp', value: o.input.value || '', placeholder: t });
@@ -8097,6 +8097,11 @@ function moduleMenu(e, t){   // t (do G6): { key, j } no' | { ctl: j } alterador
   const items0 = items.slice();
   if (t.ctrlItems) items = [...t.ctrlItems, '-', ['o módulo', head ? head.t : '', null, { sub: () => items0.filter(x => !t.ctrlItems.includes(x)) }]];
   return ctxMenu(e, items, t.ctrlItems ? t.ctrlHead : head);
+}
+function menuOf(key, j){   // (testes/fotos) o MENU DO MODULO [key, j] aberto na borda direita dele, como o direito do mouse abriria
+  const t = key === CTL_KEY ? { ctl: j } : key === EV_KEY ? { evm: 1 } : key === MAO_KEY ? { mao: ((G6.scene.maos || [])[0] || {}).id } : { key, j };
+  const o = key === CTL_KEY ? G6.scene.ctls.find(c => c.id === (ctlStore()[j] || {}).id) : key === EV_KEY ? (G6.scene.evms || [])[0] : key === MAO_KEY ? (G6.scene.maos || [])[0] : G6.scene.by[key];
+  if (!o) return null; const [x, y] = G6.scr(o.x + o.w * 0.6, o.y + 20); return moduleMenu({ clientX: x, clientY: y }, Object.assign(t, { frame: () => G6.frameBox(o.x, o.y, o.x + o.w, o.y + o.h) }));
 }
 function delModule(t){   // = o Delete do teclado, no modulo do menu
   if (t.mao){ msel.clear(); msel.add('mao:' + t.mao); return removeMsel(); }
