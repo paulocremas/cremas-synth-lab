@@ -139,20 +139,7 @@
   #right { overflow-y: auto; }
   #right > .panel, #left > #scenes-p { flex: none; }
 
-  /* ---------- CENAS ---------- */
-  #scenes-p { display: flex; flex-direction: column; min-height: 0; flex: none; max-height: 100%; }
-  #scenes { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 0 10px 10px; min-height: 0; }
-  .pad { position: relative; min-height: 56px; border-radius: 9px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx); cursor: pointer;
-         display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; font-size: 14px; font-weight: 600; flex: none; }
-  body[data-mode="montar"] .pad { min-height: 36px; font-size: 13px; }
-  .pad:hover { background: var(--s3); }
-  .pad .kc { font: 600 11px var(--mono); color: var(--tx3); min-width: 14px; }
-  .pad .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pad.active { border-color: var(--live); background: var(--live-d); box-shadow: inset 4px 0 0 var(--live); }
-  .pad.active::after { content: 'NO AR'; font: 800 9.5px var(--sans); letter-spacing: .08em; color: var(--live); }
-  .pad.cue { border-style: dashed; border-color: var(--sel); }
-  .pad.cue:not(.active)::after { content: 'PRÓXIMA'; font: 800 9.5px var(--sans); letter-spacing: .08em; color: var(--sel); }
-  .pad .gear { opacity: .6; }
+  /* ---------- CENAS: o bloco "CENAS E BANCOS" mais embaixo (revisao de design, fase 2) ---------- */
   #eq-audio.simples .aud-adv { display: none !important; }
   .tag.bad { color: #ffb1b4; border-color: #7a2a2e; } .tag.warn { color: #ffd9a0; border-color: #6a4a20; }
   .stgbar.loadin { flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line2); padding-top: 10px; margin-top: 8px; } .stgbar.loadin select { min-width: 150px; }   /* ENTRADA SIMPLES (revisao geral A1) */
@@ -166,13 +153,6 @@
   .asc .lg { font: 10.5px var(--mono, monospace); color: var(--tx3); text-align: center; line-height: 1.25; } .asc .lv { font: 600 12px var(--mono, monospace); }
   .asg { display: grid; gap: 8px; align-content: start; padding: 10px; border-radius: 10px; background: var(--well, #0d0f12); border: 1px solid var(--line2); }
   .asg b { font: 700 13px var(--body, system-ui); } .asg .seg { display: flex; flex-direction: column; width: 100%; } .asg .seg button { min-height: 32px; flex: 1 1 auto; }
-  .pad .nx { font: 600 11px var(--mono, monospace); padding: 3px 7px; min-height: 24px; display: inline-flex; align-items: center; border-radius: 6px; border: 1px solid var(--line2); color: var(--tx2); }
-  .pad .nx:hover { color: var(--tx); border-color: var(--sel); } .pad .nx.on { color: #1a1006; background: var(--sel); border-color: var(--sel); }
-  .pad.add { color: var(--tx3); font-weight: 500; border-style: dashed; justify-content: center; min-height: 34px; font-size: 12.5px; }
-  .scene-edit { margin: 0 10px 10px; padding: 10px; border: 1px solid var(--line2); border-radius: var(--r2); background: var(--s2); display: flex; flex-direction: column; gap: 6px; }
-  .scene-edit .r { display: flex; gap: 6px; align-items: center; }
-  #sc-opts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 10px; }
-  #sc-opts label { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; color: var(--tx3); }
 
   /* ---------- PECAS (paleta, Montar) ---------- */
   #lib-p { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -453,7 +433,6 @@
   body[data-mode="montar"] #left, body[data-mode="montar"] .split[data-side="L"] { display: none; }
   body[data-mode="montar"].cn-open #left { display: flex; position: fixed; z-index: 45; left: 18px; top: calc(var(--toph) + 52px); width: 250px;
     max-height: calc(100vh - var(--toph) - 70px); overflow-y: auto; border-radius: var(--r); box-shadow: 0 18px 50px rgba(0,0,0,.65); }
-  #cn-btn b { font-weight: 600; color: var(--tx); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.cn-open #cn-btn { border-color: var(--sel); }
   body[data-mode="montar"] #right, body[data-mode="montar"] .split[data-side="R"] { display: none; }
   #cvw { position: relative; }
@@ -664,17 +643,6 @@
   #toast.show { opacity: 1; transform: translateX(-50%); }
   #toast.err { border-color: var(--bad); color: #ffb3b6; }
   #toast.midi { border-color: var(--midi); }
-  #set-name { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--midi); font-weight: 700; margin-right: 4px; }
-  #set-name::after { content: ' ›'; } #cn-btn { display: inline-flex; align-items: center; }
-  .set-box { display: grid; gap: 6px; padding: 6px 6px 8px; margin-bottom: 6px; border-bottom: 1px solid var(--line, #ffffff1a); }
-  .set-box .r, .scene-edit .r { display: flex; align-items: center; gap: 6px; } .set-box select { flex: 1; min-width: 0; }
-  .set-out { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line, #ffffff1a); }
-  .set-out .hint { width: 100%; }
-  .set-box .lbl.bank { font: 800 9.5px var(--sans); letter-spacing: .14em; color: var(--tx3); }
-  .rec-pg { display: flex; align-items: center; gap: 4px; padding: 0 2px; } .rec-pg .hint { flex: 1; }
-  .pad .ra { font: 700 10px var(--mono, monospace); color: var(--midi); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .85; }
-  #scenes { position: relative; }
-  .pad.drag { z-index: 5; opacity: .92; transition: none; cursor: grabbing; }
   #sc-ins { position: absolute; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: var(--sel); pointer-events: none; z-index: 6; }
   #midi-bar { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 98; display: flex; align-items: center; gap: 12px; max-width: min(1100px, 94vw);
     padding: 8px 10px 8px 8px; border-radius: 10px; background: #0d1824f2; border: 2px solid var(--midi); color: #dbe9f7; font: 500 14px var(--sans); box-shadow: 0 10px 30px #000b; }
@@ -1174,18 +1142,62 @@
     background: radial-gradient(circle, #111 58%, transparent 59%), conic-gradient(#ff5b61 calc(var(--u, 0) * 360deg), #ffffff22 0); display: flex; align-items: center; justify-content: center; }
   #esc-ring b { position: absolute; top: 140px; white-space: nowrap; font: 700 13px var(--panel-font); color: #fff; text-shadow: 0 1px 3px #000; }
 
-  /* CENAS = fileira de TECLAS ILUMINADAS (como os passos de uma bateria eletronica): a no ar acende verde, a PROXIMA pisca ambar */
-  .pad { background: var(--key); border: 1px solid var(--metal-edge); box-shadow: inset 0 1px 0 #ffffff1a, 0 3px 0 #000a; font-family: var(--panel-font); font-stretch: 87.5%;
-         text-transform: uppercase; letter-spacing: .05em; color: #dfe3e8; }
+
+  /* ================= CENAS E BANCOS (revisao de design, fase 2, 2026-12-04; a decisao no DECISOES.md) =================
+     BANCOS = fichas; CENAS = teclas numeradas pela POSICAO com o LED do REC ARM; TODAS AS CENAS e TRANSICAO recolhidas embaixo. */
+  body[data-mode].cn-open #left { width: 300px; }
+  #scenes-p { display: flex; flex-direction: column; min-height: 0; flex: none; max-height: 100%; gap: 8px; padding: 10px 0 10px; }
+  .bank-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 10px 10px; border-bottom: 1px solid #ffffff12; }
+  .bank-tabs .lbl.bank { width: 100%; margin-bottom: 1px; font: 800 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
+  .bank-tabs .inp { flex: 1 1 100%; }
+  .bk { height: 28px; max-width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--metal-edge, #0c0d10); background: var(--key, #2d3036); color: #c3c9d1; cursor: pointer;
+    font: 700 12px var(--panel-font); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    box-shadow: inset 0 1px 0 #ffffff14, 0 2px 0 #000a; transition: background-color .12s, color .12s; }
+  .bk:hover { color: #fff; background: linear-gradient(180deg, #3d424a, #2d3036); }
+  .bk.on { background: linear-gradient(180deg, #1f3a57, #152a40); color: #e3f0ff; border-color: #0a1828; box-shadow: inset 0 0 0 1px var(--midi), 0 0 10px #5eb0ff33, 0 2px 0 #000a; }
+  .bk.add { background: none; box-shadow: none; border: 1px dashed #ffffff30; color: var(--tx3); text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .bk.add:hover { color: var(--tx); border-color: #ffffff60; }
+  #scenes { position: relative; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; padding: 0 10px; min-height: 0; }
+  #scenes .empty { padding: 10px 4px; color: var(--tx3); font-size: 12.5px; }
+  .sc-pg { display: flex; align-items: center; gap: 4px; margin-top: 6px; padding: 0 2px; font: 700 10px var(--panel-font); font-stretch: 87.5%; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+  .sc-pg:first-child { margin-top: 0; } .sc-pg .grow { flex: 1; } .sc-pg.rec { color: var(--midi); } .sc-pg .ib { min-width: 26px; min-height: 22px; }
+  .pad { position: relative; flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 6px 4px 8px; border-radius: 7px; cursor: pointer; text-align: left;
+    background: var(--key); border: 1px solid var(--metal-edge); box-shadow: inset 0 1px 0 #ffffff1a, 0 3px 0 #000a; color: #dfe3e8;
+    font: 600 13px var(--panel-font); font-stretch: 87.5%; letter-spacing: .03em; transition: background-color .12s, color .12s, box-shadow .12s, transform .06s; }
   .pad:hover { background: linear-gradient(180deg, #3d424a, #2d3036); }
   .pad:active { transform: translateY(2px); box-shadow: inset 0 2px 4px #000b; }
-  .pad .kc { background: var(--plaque); color: var(--plaque-ink); border-radius: 3px; padding: 1px 5px; min-width: 18px; text-align: center; box-shadow: inset 0 -1px 0 #0004; }
+  .pad .slot { flex: none; display: inline-flex; align-items: center; gap: 6px; width: 34px; font: 700 12px var(--mono); color: #8d949d; font-variant-numeric: tabular-nums; }
+  .pad .slot.ra b { color: var(--midi); }
+  .pad .led { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #2a2e33; box-shadow: inset 0 1px 2px #000c; }
+  .pad[data-st="has"] .led:not(.apagado) { background: #c9ced5; box-shadow: 0 0 4px #ffffff55; }
+  .pad[data-st="air"] .led:not(.apagado) { background: var(--live); box-shadow: 0 0 7px var(--live); }
+  .pad[data-st="cue"] .led:not(.apagado) { background: var(--sel); box-shadow: 0 0 7px var(--sel); }
+  .pad .led.lento { animation: ledblink 1s steps(1) infinite; } .pad .led.rapido { animation: ledblink .32s steps(1) infinite; }
+  @keyframes ledblink { 50% { background: #2a2e33; box-shadow: inset 0 1px 2px #000c; } }
+  .pad .nm { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
+  .pad .kc { flex: none; background: var(--plaque); color: var(--plaque-ink); border-radius: 3px; padding: 1px 5px; min-width: 18px; text-align: center; font: 700 11px var(--mono); box-shadow: inset 0 -1px 0 #0004; }
   .pad .kc:empty { display: none; }
-  .pad.active { background: linear-gradient(180deg, #2f6b4f, #1f4a37); border-color: #0d2a1d; color: #e2fff0; box-shadow: inset 0 0 0 1px #3fd08f, 0 0 14px #3fd08f55, 0 3px 0 #000a; }
-  .pad.cue:not(.active) { background: linear-gradient(180deg, #6b4a22, #4a3216); border-style: solid; border-color: #2a1a08; color: #ffe6c4; animation: cuepulse 1.1s ease-in-out infinite; }
-  @keyframes cuepulse { 50% { box-shadow: inset 0 0 0 1px #ff9d52, 0 0 14px #ff9d5266, 0 3px 0 #000a; } }
-  .pad.add { background: none; box-shadow: none; text-transform: none; }
-
+  .pad .stt { flex: none; font: 800 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .1em; }
+  .pad.active { background: linear-gradient(180deg, #2f6b4f, #1f4a37); border-color: #0d2a1d; color: #e2fff0; box-shadow: inset 0 0 0 1px #3fd08f, 0 0 12px #3fd08f44, 0 3px 0 #000a; }
+  .pad.active .stt { color: #8ff0c2; } .pad.active .slot { color: #b9f3d6; }
+  .pad.cue { background: linear-gradient(180deg, #5c4020, #402c14); border-color: #2a1a08; color: #ffe6c4; box-shadow: inset 0 0 0 1px #ff9d52, 0 3px 0 #000a; }
+  .pad.cue .stt { color: #ffc38f; } .pad.cue .slot { color: #ffd2a8; }
+  .pad .go { flex: none; display: inline-flex; align-items: center; min-height: 26px; padding: 0 9px; border-radius: 5px; background: linear-gradient(180deg, #ffb066, #f08a3c); color: #1a1006;
+    font: 800 11.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .08em; box-shadow: inset 0 1px 0 #fff6, 0 2px 0 #0009; }
+  .pad .go:hover { filter: brightness(1.1); }
+  .pad.drag { z-index: 5; opacity: .92; transition: none; cursor: grabbing; }
+  .sc-foot { display: flex; align-items: center; gap: 6px; padding: 0 10px; } .sc-foot .grow { flex: 1; }
+  .sc-foot .btn.add { border-style: dashed; background: none; box-shadow: none; color: var(--tx2); }
+  .sc-foot .inp { width: 100%; } #sc-add-row { display: flex; flex: 1; }
+  .sc-fold { margin: 0 10px; border-top: 1px solid #ffffff12; padding-top: 6px; }
+  .sc-fold > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; padding: 4px 2px; }
+  .sc-fold > summary::-webkit-details-marker { display: none; }
+  .sc-fold > summary::before { content: '▸'; color: var(--tx3); font-size: 10px; transition: transform .12s; } .sc-fold[open] > summary::before { transform: rotate(90deg); }
+  .sc-fold > summary .lbl { font: 800 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
+  .sc-fold > summary .hint { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-out { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 2px; }
+  #sc-opts { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
+  #sc-opts label { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; color: var(--tx3); }
   /* ================= ACABAMENTO (2026-11-26; as regras e a pesquisa estao no comentario do topo, "ACABAMENTO") ================= */
   /* NADA ANDA SOZINHO: o que muda de texto tem largura fixa; CABOS abre por cima (preso embaixo do botao) */
   #cable-rs { position: fixed; z-index: 70; display: grid; gap: 10px; width: 236px; padding: 12px 14px 10px; border-radius: 10px;
@@ -1196,7 +1208,6 @@
   #cable-rs input { width: 100%; accent-color: #c9ccce; }
   #cable-rs small { color: var(--tx3); font-size: 11px; }
   #cvz-n { display: inline-block; width: 92px; min-width: 92px; text-align: center; }
-  #cn-btn { width: 160px; justify-content: flex-start; } #cn-btn b { max-width: 84px; }
   #undo-btn { width: 138px; font-variant-numeric: tabular-nums; }
   /* A MOLDURA RECUA (Linear, "a calmer interface"): barra e cabecalho mais baixos de contraste, sem brilho competindo com os modulos */
   #top { background: linear-gradient(180deg, #2a2d32, #212328); border-bottom: 1px solid #0a0b0d; box-shadow: inset 0 1px 0 #ffffff0f, 0 1px 0 #ffffff05; }
@@ -1298,8 +1309,11 @@
   #scene-bar { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px; border-radius: 9px; background: var(--well); box-shadow: var(--well-sh); border: 1px solid #000; }
   #scene-bar .btn { min-height: 34px; height: 34px; }
   #sc-prev, #sc-next { width: 34px; padding: 0; justify-content: center; font-size: 12px; }
-  #cn-btn { width: 176px; justify-content: flex-start; gap: 6px; padding: 0 10px; }
-  #cn-btn b { flex: 1; max-width: 104px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #cn-btn { width: 204px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px 0 10px; }
+  #cn-btn .cn-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.12; }
+  #cn-btn .cn-t > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #top #cn-btn #set-name { font: 700 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .12em; color: var(--midi); }
+  #top #cn-btn b { font: 700 13px var(--panel-font); font-stretch: 87.5%; color: #e2fff0; letter-spacing: .04em; }
   #cue-tag { display: inline-flex; flex-direction: column; justify-content: center; width: 104px; height: 34px; padding: 0 8px; border-radius: 6px; cursor: pointer; line-height: 1.15; }
   #cue-tag:hover { background: #ffffff0a; }
   #cue-tag small { font: 700 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
@@ -1534,9 +1548,9 @@
   <button class="btn" id="tap" title="TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI">TAP</button>
   <span id="scene-bar">
     <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
-    <button class="btn" id="cn-btn" title="BANCO DE CENAS e CENAS: o banco (a playlist: ◀ ▶ e GO andam dentro dele; MIDI: BANK ◀ ▶, REC ARM 1–8) e a lista (trocar, criar, transição, tecla) — abre embaixo; clicar fora fecha · clique direito numa cena = PRÓXIMA"><span id="set-name"></span><span id="cn-pre">cena ·&nbsp;</span><b id="cn-name"></b><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
+    <button class="btn" id="cn-btn" title="em cima o BANCO, embaixo a cena NO AR — clique: abre os bancos e as cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶, REC ARM 1–8"><span class="cn-t"><small id="set-name"></small><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
     <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
-    <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique direito numa cena da lista pra marcar) · clique: desmarca"><small>próx</small><b id="cue-name">—</b></span>
+    <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
@@ -1551,18 +1565,20 @@
 <main id="grid">
   <aside id="left">
     <div class="panel" id="scenes-p">
-      <div class="ph"><span class="lbl">Cenas</span><span class="grow"></span>
-        <button class="ib ed" id="sg-btn" title="imagem da cena: temperatura, luz e cor da cena inteira (fica guardada em cada cena)"><svg class="ico"><use href="#i-luz"/></svg></button>
-        <button class="ib ed" id="sc-add" title="nova cena com o estado atual"><svg class="ico"><use href="#i-mais"/></svg></button></div>
-      <div id="sc-opts" class="ed">
+      <div id="bank-tabs" class="bank-tabs"></div>
+      <div id="scenes"></div>
+      <div class="sc-foot"><span id="sc-add-row"></span><span class="grow"></span>
+        <button class="btn sm ed" id="sg-btn" title="imagem da cena: temperatura, luz e cor da cena inteira (fica guardada em cada cena)"><svg class="ico sm"><use href="#i-luz"/></svg> cor da cena</button></div>
+      <details id="sc-lib" class="sc-fold"><summary><span class="lbl">Todas as cenas</span><span class="hint" id="sc-lib-sum"></span></summary><div id="sc-lib-list" class="set-out"></div></details>
+      <details id="sc-tr" class="sc-fold ed"><summary><span class="lbl">Transição</span><span class="hint" id="tr-sum"></span></summary>
+      <div id="sc-opts">
         <label title="GRADE: trocar cena e ligar/desligar átomo ou caixa esperam o tempo da música (precisa de BPM: detectado ou TAP) · Shift = na hora">grade <select class="inp sm" id="tp-quant">
           <option value="">na hora</option><option value="beat">na batida</option><option value="bar">no compasso</option><option value="phrase">na frase</option></select></label>
         <label title="duração da transição em batidas (segue o BPM) — ou o tempo fixo do arquivo .glsl">dura <select class="inp sm" id="tp-beats">
           <option value="0">do arquivo</option><option value="1">1 batida</option><option value="2">2 batidas</option><option value="4">1 compasso</option><option value="8">2 compassos</option><option value="16">4 compassos</option></select></label>
         <span id="sc-trans" style="display:contents"></span>
       </div>
-      <div id="scenes"></div>
-      <div id="sc-edit"></div>
+      </details>
       <div id="sg-box" class="ed" hidden>
         <div class="ph"><span class="lbl">Imagem da cena</span><span class="hint" id="sg-name"></span><span class="grow"></span>
           <label class="chk"><input type="checkbox" id="sg-on"> ligada</label><button class="btn sm" id="sg-reset">zerar</button></div>
@@ -3511,10 +3527,10 @@ function fillSel(sel, items, current){
 // =====================================================================================
 // CENAS (esquerda): pad = vai pro ar; clique direito / segurar = PROXIMA; GO leva a proxima
 // =====================================================================================
-var lastScenes = [], activeScene = '', sceneSig = '', sceneOpen = '', sceneAdding = false, lastCue = '';
+var lastScenes = [], activeScene = '', sceneSig = '', sceneAdding = false, lastCue = '';
 // SETS (2026-12-02): set = playlist de cenas (servidor: SHOW_SETS, /set-cmd). lastScenes = AS CENAS DO SET ATIVO, na ordem (◀ ▶, a lista,
 // o MIDI de cena: tudo anda dentro do set); allScenes = todas. 'todas' = o set virtual com todas (sempre o 1o, nao se edita).
-var allScenes = [], lastSets = [], activeSet = 'todas', setOpen = '', setAdding = false;
+var allScenes = [], lastSets = [], activeSet = 'todas', setAdding = false;
 let lastTrans = [], lastTransDefault = 'none', transSig = '';
 function loadScenes(){ fetch('/scenes').then(r => r.json()).then(gotScenes).catch(() => {}); }
 function gotScenes(d){
@@ -3547,127 +3563,153 @@ window.addEventListener('pointerdown', e => {
   if (e.target.closest('#left, #cn-btn, .nmenu, #tpop, dialog')) return;
   document.body.classList.remove('cn-open');
 }, true);
+// ===== CENAS E BANCOS (revisao de design, fase 2, 2026-12-04; pedido: "o design das cenas e bancos esta' confuso de visualizar").
+// De cima pra baixo: BANCOS = fichas (a acesa = o banco ativo; direito = renomear/apagar; "+ banco") · as CENAS do banco numeradas pela
+// POSICAO (1, 2, 3… = o lugar no banco = o REC ARM do MIDI Mix), cada uma com o LED do aparelho (apagado = vazio · aceso = tem · verde =
+// NO AR · laranja = PROXIMA; piscando do jeito escolhido no Equipamento › Controle) e, a cada 8, a faixa da PAGINA · "+ cena nova" ·
+// TODAS AS CENAS (as que estao fora deste banco, com "+") e TRANSICAO (grade, dura, entra com) RECOLHIDAS embaixo.
+// CLIQUE numa cena = ela vira a PROXIMA (standby: nada corta); GO (o da linha, o da barra, Espaco, SEND ALL) ou 2 CLIQUES = vai pro ar
+// (padrao Ableton "escolher != disparar" + QLab standby/GO; decidido pelo padrao, DECISOES.md). DIREITO = o menu da cena (verbos + 1 linha).
+// Arrastar = ordem. O painel de engrenagem, o "próx" de cada linha, o segurar e o <select> do banco SAIRAM (tudo tem caminho no menu).
+let padClick = { name: '', t: 0 }, libOpen = false;
+function sceneState(sc){ return !sc ? 'vazio' : sc.name === activeScene ? 'air' : sc.name === lastCue ? 'cue' : 'has'; }
+function ledMode(st){ return st === 'air' ? LEDCFG.air : st === 'cue' ? LEDCFG.cue : st === 'has' ? LEDCFG.has : 'apagado'; }
 function renderScenes(){
   if (scDrag && scDrag.on) return void (scDrag.dirty = true);   // arrastando uma cena: nao recria a lista (perderia o ponteiro)
+  const curSet = lastSets.find(s => s.name === activeSet) || { all: 1, scenes: [] };
   $('#cn-name').textContent = activeScene || '—';
-  { const sn = $('#set-name'), all = (lastSets.find(s => s.name === activeSet) || { all: 1 }).all; sn.textContent = all ? '' : activeSet; sn.hidden = !!all; sn.title = 'banco de cenas · ' + activeSet; $('#cn-pre').hidden = !all; }
+  { const sn = $('#set-name'); sn.textContent = curSet.all ? 'todas as cenas' : activeSet; sn.title = 'banco de cenas · ' + activeSet; }
   const mix = isMix(), rp = recPage();
-  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), allScenes.map(s => s.name), lastSets, activeSet, setOpen, setAdding, activeScene, sceneOpen, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp]);
+  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), allScenes.map(s => s.name), lastSets, activeSet, setAdding, activeScene, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp, LEDCFG, libOpen]);
   if (sig === sceneSig) return;
   sceneSig = sig;
   if (MXD && MXD.el.isConnected) setTimeout(renderMidi, 0);   // o desenho do MIDI Mix: os nomes do REC ARM seguem ordem/pagina/banco
   for (const id of Object.keys(CTRL)) if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') delete CTRL[id];
   for (const sc of allScenes) reg('scene:' + sc.name, { kind: 'trig', fire: () => goScene(sc.name), label: 'cena · ' + sc.name });   // (as fora do set tambem: o mapa e' por set)
+  renderBanks(curSet);
   const bar = $('#scenes'); bar.innerHTML = '';
-  bar.append(setBox());
-  if (mix && lastScenes.length > 8){   // banco com mais de 8 cenas: os REC ARM mostram uma PAGINA de 8 (segue a cena no ar; SOLO + BANK troca)
-    const n = recPages();
-    bar.append(h('div', { class: 'rec-pg', title: 'os 8 REC ARM do MIDI Mix = estas 8 cenas · a página segue a cena NO AR · no controlador: SOLO + BANK ◀ ▶' },
-      h('span', { class: 'hint', text: `REC ARM = cenas ${rp * 8 + 1}–${Math.min(lastScenes.length, rp * 8 + 8)} (página ${rp + 1}/${n})` }),
-      h('button', { class: 'ib', text: '‹', title: 'página anterior dos REC ARM', onclick: () => recPageStep(-1) }),
-      h('button', { class: 'ib', text: '›', title: 'página seguinte dos REC ARM', onclick: () => recPageStep(1) })));
-  }
+  const pages = recPages();
   lastScenes.forEach((sc, idx) => {
-    const ra = mix && Math.floor(idx / 8) === rp ? idx % 8 + 1 : 0;
-    const pad = h('button', { class: 'pad' + (sc.name === activeScene ? ' active' : '') + (sc.name === lastCue ? ' cue' : ''), 'data-sc': sc.name,
-      title: `clique: pôr no ar · clique direito ou segurar: marcar como PRÓXIMA · arraste: muda a ordem` + (sc.key ? ` · tecla ${sc.key.toUpperCase()}` : '') + (ra ? ` · REC ARM ${ra} do MIDI Mix` : '') },
-      h('span', { class: 'kc', text: sc.key ? sc.key.toUpperCase() : '' }), h('span', { class: 'nm', text: sc.name }),
-      ra ? h('span', { class: 'ra', text: 'R' + ra, title: `REC ARM ${ra} do MIDI Mix (automático, pela posição)` }) : '');
-    let held = false, holdT = null;
-    let cue0 = '';
-    pad.onpointerdown = e => { if (e.button !== 0) return; held = false; holdT = setTimeout(() => { held = true; cue0 = lastCue; cueScene(sc.name); }, 550);
-      if (!e.target.closest('.ib')) scDragStart(e, pad, sc.name, () => { clearTimeout(holdT); if (held){ held = false; cueScene(cue0); } }); };   // segurou e ARRASTOU: desfaz a PROXIMA
-    pad.onpointerup = pad.onpointerleave = pad.onpointercancel = () => clearTimeout(holdT);
-    pad.onclick = e => { if (pad._dragged){ pad._dragged = false; return; } if (held){ held = false; return; } if (e.altKey) cueScene(sc.name); else goScene(sc.name); };
-    pad.oncontextmenu = e => { e.preventDefault(); cueScene(sc.name); };
-    {   // PROXIMA A' VISTA (revisao geral R3): antes so' pelo clique direito / segurar (estava so' no title)
-      const nx = h('span', { class: 'ib nx' + (sc.name === lastCue ? ' on' : ''), role: 'button', text: 'próx', title: sc.name === lastCue ? 'é a PRÓXIMA (clique: desmarca)' : 'marcar como PRÓXIMA (o GO leva)' });
-      nx.onpointerdown = e => e.stopPropagation();
-      nx.onclick = e => { e.stopPropagation(); cueScene(sc.name === lastCue ? '' : sc.name); };
-      if (sc.name !== activeScene) pad.append(nx);
-      const gear = h('span', { class: 'ib gear', role: 'button', title: 'renomear · tecla · tirar do banco · apagar' }, icon('gear', 'sm'));
-      gear.onclick = e => { e.stopPropagation(); sceneOpen = sceneOpen === sc.name ? '' : sc.name; sceneSig = ''; renderScenes(); };
-      pad.append(gear);
+    const pg = Math.floor(idx / 8), onRec = mix && pg === rp;
+    if (pages > 1 && idx % 8 === 0){   // a faixa da PAGINA (8 por pagina = os 8 REC ARM); a dos REC ARM ganha ‹ › e a cor do MIDI
+      const last = Math.min(lastScenes.length, idx + 8);
+      bar.append(h('div', { class: 'sc-pg' + (onRec ? ' rec' : ''), title: onRec ? 'os 8 REC ARM do MIDI Mix = estas 8 cenas · a página segue a cena NO AR · no controlador: SOLO + BANK ◀ ▶' : '' },
+        h('span', { text: `${idx + 1}–${last}` + (onRec ? ' · nos REC ARM' : '') }), h('span', { class: 'grow' }),
+        onRec ? h('button', { class: 'ib', text: '‹', title: 'página anterior dos REC ARM', onclick: () => recPageStep(-1) }) : null,
+        onRec ? h('button', { class: 'ib', text: '›', title: 'página seguinte dos REC ARM', onclick: () => recPageStep(1) }) : null));
     }
+    const st = sceneState(sc), ra = onRec ? idx % 8 + 1 : 0;
+    const pad = h('button', { class: 'pad' + (st === 'air' ? ' active' : '') + (st === 'cue' ? ' cue' : ''), 'data-sc': sc.name, 'data-st': st,
+      title: (st === 'air' ? 'NO AR' : st === 'cue' ? 'PRÓXIMA: o GO leva pro ar' : 'clique: vira a PRÓXIMA (nada corta) · 2 cliques: no ar já')
+        + ' · direito: menu da cena · arraste: muda a ordem' + (sc.key ? ` · segure ${sc.key.toUpperCase()}: no ar` : '') + (ra ? ` · REC ARM ${ra} do MIDI Mix` : '') },
+      h('span', { class: 'slot' + (ra ? ' ra' : ''), title: ra ? `REC ARM ${ra} do MIDI Mix (automático, pela posição)` : `${idx + 1}ª do banco` },
+        h('i', { class: 'led ' + ledMode(st) }), h('b', { text: String(idx + 1) })),
+      h('span', { class: 'nm', text: sc.name }),
+      h('span', { class: 'kc', text: sc.key ? sc.key.toUpperCase() : '', title: sc.key ? `segure ${sc.key.toUpperCase()} = no ar` : '' }),
+      st === 'air' ? h('span', { class: 'stt', text: 'NO AR' }) : null);
+    if (st === 'cue'){   // a PROXIMA leva o GO NELA: o que o GO vai fazer fica escrito onde se olha
+      const go = h('span', { class: 'go', role: 'button', text: 'GO ▶', title: 'leva esta PRÓXIMA pro ar (= o GO da barra · Espaço · SEND ALL)' });
+      go.onpointerdown = e => e.stopPropagation();
+      go.onclick = e => { e.stopPropagation(); cueGo(); };
+      pad.append(h('span', { class: 'stt', text: 'PRÓXIMA' }), go);
+    }
+    pad.onpointerdown = e => { if (e.button === 0) scDragStart(e, pad, sc.name, () => {}); };
+    pad.onclick = e => { if (pad._dragged){ pad._dragged = false; return; }
+      const t = performance.now(), dbl = padClick.name === sc.name && t - padClick.t < 450;   // (a lista e' recriada no 1o clique: o duplo e' por TEMPO)
+      padClick = { name: sc.name, t: dbl ? 0 : t };
+      if (sc.name === activeScene){ if (!dbl) toast(`“${sc.name}” já está NO AR`); return; }
+      if (dbl) return void cueScene(sc.name).then(() => { if (lastCue === sc.name) cueGo(); });
+      if (sc.name !== lastCue) cueScene(sc.name).then(() => { if (lastCue === sc.name) toast(`PRÓXIMA: ${sc.name} — GO (ou Espaço) leva pro ar`); }); };
+    pad.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); ctxMenu(e, sceneMenuItems(sc), { t: sc.name, d: st === 'air' ? 'NO AR' : st === 'cue' ? 'PRÓXIMA' : `${idx + 1}ª do banco` }); };
     reg('scene:' + sc.name, { kind: 'trig', fire: () => goScene(sc.name), label: 'cena · ' + sc.name, el: pad });
     bar.append(pad);
   });
-  if (sceneAdding){
-    const inp = h('input', { class: 'inp', placeholder: 'nome da cena nova (Enter)' });
-    inp.onkeydown = e => {
-      if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) scenePost('/scene-new', { name: n }).then(() => { sceneAdding = false; sceneSig = ''; renderScenes(); }).catch(er => toast('cena: ' + er, 'err')); }
-      else if (e.key === 'Escape'){ sceneAdding = false; sceneSig = ''; renderScenes(); }
-    };
-    bar.append(inp); setTimeout(() => inp.focus(), 0);
+  if (!lastScenes.length) bar.append(h('div', { class: 'empty', text: allScenes.length ? 'nenhuma cena neste banco — ponha em “todas as cenas”, embaixo' : 'nenhuma cena ainda — “+ cena nova” guarda o que está no ar' }));
+  { const ad = $('#sc-add-row'); ad.innerHTML = '';   // + CENA NOVA (com o estado de agora)
+    if (sceneAdding){
+      const inp = h('input', { class: 'inp sm', placeholder: 'nome da cena nova (Enter · Esc)' });
+      inp.onkeydown = e => { e.stopPropagation();
+        if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) scenePost('/scene-new', { name: n }).then(() => { sceneAdding = false; sceneSig = ''; renderScenes(); }).catch(er => toast('cena: ' + er, 'err')); }
+        else if (e.key === 'Escape'){ sceneAdding = false; sceneSig = ''; renderScenes(); } };
+      ad.append(inp); setTimeout(() => inp.focus(), 0);
+    } else ad.append(h('button', { class: 'btn sm add', id: 'sc-add', text: '+ cena nova', title: 'guarda o que está no ar como uma cena nova (entra no fim deste banco)',
+      onclick: () => { sceneAdding = true; sceneSig = ''; renderScenes(); } }));
   }
-  if (!lastScenes.length && !sceneAdding) bar.append(h('div', { class: 'empty', text: allScenes.length ? 'nenhuma cena neste banco — ponha abaixo' : 'nenhuma cena ainda' }));
-  const cur_ = lastSets.find(s => s.name === activeSet) || {}, fora = cur_.all ? [] : allScenes.filter(s => !cur_.scenes.includes(s.name));
-  if (fora.length) bar.append(h('div', { class: 'set-out' }, h('div', { class: 'hint', text: 'pôr neste banco:' }),
-    ...fora.map(s => h('button', { class: 'btn sm', title: `pôr “${s.name}” no fim do banco “${activeSet}”`, text: '+ ' + s.name,
-      onclick: () => setPost({ op: 'add', name: activeSet, scene: s.name }).catch(e => toast('banco: ' + e, 'err')) }))));
+  {   // TODAS AS CENAS (biblioteca): as que estao FORA deste banco, com "+" (no banco "todas" nao ha' o que por)
+    const lib = $('#sc-lib'), fora = curSet.all ? [] : allScenes.filter(s => !curSet.scenes.includes(s.name));
+    lib.hidden = curSet.all; lib.open = libOpen;
+    $('#sc-lib-sum').textContent = fora.length ? `${fora.length} fora deste banco` : 'todas já estão neste banco';
+    const box = $('#sc-lib-list'); box.innerHTML = '';
+    for (const s of fora) box.append(h('button', { class: 'btn sm', title: `pôr “${s.name}” no fim do banco “${activeSet}”`, text: '+ ' + s.name,
+      onclick: () => setPost({ op: 'add', name: activeSet, scene: s.name }).catch(e => toast('banco: ' + e, 'err')) }));
+  }
   const tr = $('#sc-trans'); tr.innerHTML = '';
-  const cur = lastScenes.find(x => x.name === activeScene);
+  const cur = lastScenes.find(x => x.name === activeScene) || allScenes.find(x => x.name === activeScene);
   if (cur){
-    const dname = lastTransDefault === 'none' ? 'corte seco' : lastTransDefault.replace(/\.glsl$/, '');
-    const tsel = h('select', { class: 'inp sm', title: 'transição de ENTRADA da cena no ar' });
-    for (const [v, l] of [['', `padrão (${dname})`], ['none', 'corte seco'], ...lastTrans.map(f => [f, f.replace(/\.glsl$/, '')])])
-      tsel.append(h('option', { value: v, text: l, ...(v === (cur.transition || '') ? { selected: true } : {}) }));
+    const tsel = h('select', { class: 'inp sm', title: 'transição de ENTRADA da cena no ar (cada cena tem a sua: direito numa cena muda a dela)' });
+    for (const [v, l] of transOpts()) tsel.append(h('option', { value: v, text: l, ...(v === (cur.transition || '') ? { selected: true } : {}) }));
     tsel.onchange = () => scenePost('/scene-transition', { name: cur.name, transition: tsel.value }).catch(e => toast('transição: ' + e, 'err'));
     tr.append(h('label', {}, 'entra com', tsel));
   }
-  const ed = $('#sc-edit'); ed.innerHTML = '';
-  const open = lastScenes.find(x => x.name === sceneOpen);
-  if (open) ed.append(scenePanel(open));
+  trSummary();
 }
-$('#sc-add').onclick = () => { sceneAdding = true; sceneSig = ''; renderScenes(); };
-function scenePanel(sc){
-  const ren = h('input', { class: 'inp sm', value: sc.name, style: 'flex:1;min-width:0' });
-  const doRen = () => { const nn = ren.value.trim(); if (nn && nn !== sc.name) scenePost('/scene-rename', { name: sc.name, newname: nn }).then(() => { renameMidiScene(sc.name, nn); sceneOpen = ''; }).catch(e => toast('não renomeou: ' + e, 'err')); };
-  const S_ = lastSets.find(s => s.name === activeSet) || {};   // a ORDEM = arrastar a cena na lista (o ↑ ↓ saiu em 2026-12-02)
-  const setRow = S_.all ? null : h('div', { class: 'r' }, h('span', { class: 'hint', text: `no banco “${activeSet}” · arraste pra mudar a ordem` }), h('span', { class: 'grow' }),
-    h('button', { class: 'btn sm', text: 'tirar do banco', title: 'a cena continua existindo (em “todas” e nos outros bancos)',
-      onclick: () => { sceneOpen = ''; setPost({ op: 'remove', name: activeSet, scene: sc.name }).catch(e => toast('banco: ' + e, 'err')); } }));
-  ren.onkeydown = e => { if (e.key === 'Enter') doRen(); };
-  const ki = h('input', { class: 'inp sm mono', maxlength: 1, placeholder: '—', value: (sc.key || '').toUpperCase(), style: 'width:44px;text-align:center', title: 'aperte uma letra · Backspace desvincula' });
-  ki.onkeydown = e => {
-    if (e.key === 'Tab' || e.key === 'Escape') return;
-    e.preventDefault();
-    let k = '';
-    if (e.key.length === 1 && /[a-z]/i.test(e.key)) k = e.key.toLowerCase();
-    else if (e.key !== 'Backspace' && e.key !== 'Delete') return toast('use uma letra (os números selecionam fileiras)', 'err');
-    scenePost('/scene-key', { name: sc.name, key: k }).catch(err => toast('tecla: ' + err, 'err'));
-  };
-  return h('div', { class: 'scene-edit' }, h('div', { class: 'r' }, ren, h('button', { class: 'btn sm', text: 'renomear', onclick: doRen })), setRow,
-    h('div', { class: 'r' }, h('span', { class: 'hint', text: 'tecla' }), ki, h('span', { class: 'grow' }),
-      h('button', { class: 'btn sm danger', text: 'apagar cena', onclick: () => askConfirm(`Apagar a cena “${sc.name}” de TODOS os bancos? (os arquivos da biblioteca ficam)`,
-        () => { sceneOpen = ''; scenePost('/scene-del', { name: sc.name }).catch(e => toast('não apagou: ' + e, 'err')); }, 'apagar') }),
-      h('button', { class: 'x', title: 'fechar', onclick: () => { sceneOpen = ''; sceneSig = ''; renderScenes(); } }, '×')));
+const transOpts = () => [['', `padrão (${lastTransDefault === 'none' ? 'corte seco' : lastTransDefault.replace(/\.glsl$/, '')})`], ['none', 'corte seco'], ...lastTrans.map(f => [f, f.replace(/\.glsl$/, '')])];
+function trSummary(){   // a linha da TRANSICAO recolhida: o que vale agora, sem abrir
+  const q = { '': 'na hora', beat: 'na batida', bar: 'no compasso', phrase: 'na frase' }[tpCfg.quant || ''] || tpCfg.quant;
+  const b = +(tpCfg.beats || 0), d = !b ? 'tempo do arquivo' : b === 1 ? '1 batida' : b < 4 ? b + ' batidas' : (b / 4) + (b === 4 ? ' compasso' : ' compassos');
+  const cur = allScenes.find(x => x.name === activeScene), t = cur && cur.transition ? (cur.transition === 'none' ? 'corte seco' : cur.transition.replace(/\.glsl$/, '')) : 'padrão';
+  const el = $('#tr-sum'); if (el) el.textContent = `${q} · ${d} · ${t}`;
 }
-// BANCO DE CENAS (2026-12-02, pedido: "renomear set pra BANCO DE CENAS, vibe de sintetizador"): so' o TEXTO; as chaves seguem SHOW_SETS/set:*
-function setBox(){   // o BANCO: escolher (trocar NAO corta: a 1a cena dele vira a PROXIMA), criar, renomear, apagar
-  const sel = h('select', { class: 'inp sm', title: 'BANCO DE CENAS: a playlist de cenas — trocar não corta a imagem: a 1ª cena dele vira a PRÓXIMA (GO leva) · MIDI: BANK ◀ ▶' });
-  for (const s of lastSets) sel.append(h('option', { value: s.name, text: s.all ? 'todas as cenas' : s.name, ...(s.name === activeSet ? { selected: true } : {}) }));
-  sel.onchange = () => setPost({ op: 'select', name: sel.value }).catch(e => toast('banco: ' + e, 'err'));
-  const cur = lastSets.find(s => s.name === activeSet) || {};
-  const box = h('div', { class: 'set-box' }, h('span', { class: 'lbl bank', text: 'BANCO DE CENAS' }), h('div', { class: 'r' }, sel,
-    h('button', { class: 'ib', title: 'novo banco de cenas (nasce com a cena no ar)', onclick: () => { setAdding = !setAdding; setOpen = ''; sceneSig = ''; renderScenes(); } }, icon('mais', 'sm')),
-    cur.all ? null : h('button', { class: 'ib', title: 'renomear · apagar o banco', onclick: () => { setOpen = setOpen ? '' : activeSet; setAdding = false; sceneSig = ''; renderScenes(); } }, icon('gear', 'sm'))));
+$('#sc-lib').ontoggle = () => { if (libOpen !== $('#sc-lib').open){ libOpen = $('#sc-lib').open; } };
+function sceneMenuItems(sc){   // o MENU DA CENA (direito): o que era a engrenagem + PROXIMA/no ar + a transicao DELA
+  const air = sc.name === activeScene, cue = sc.name === lastCue, S_ = lastSets.find(s => s.name === activeSet) || {};
+  const tCur = (transOpts().find(([v]) => v === (sc.transition || '')) || [, 'padrão'])[1];
+  return [
+    air ? null : ['pôr no ar agora', 'corta pra ela já (com a transição dela)', () => goScene(sc.name)],
+    air ? null : [cue ? 'desmarcar PRÓXIMA' : 'marcar como PRÓXIMA', cue ? 'o GO fica sem destino' : 'o GO (ou Espaço) leva ela pro ar', () => cueScene(cue ? '' : sc.name)],
+    air ? null : '-',
+    ['renomear', sc.name, null, { input: { value: sc.name, save: nn => { if (nn && nn !== sc.name) scenePost('/scene-rename', { name: sc.name, newname: nn }).then(() => renameMidiScene(sc.name, nn)).catch(e => toast('não renomeou: ' + e, 'err')); } } }],
+    ['tecla', sc.key ? `segure ${sc.key.toUpperCase()} = no ar · vazio tira` : 'nenhuma — uma letra que, SEGURADA, põe no ar', null, { input: { value: (sc.key || '').toUpperCase(), save: v => {
+      const k = (v || '').toLowerCase(); if (k && !/^[a-z]$/.test(k)) return toast('use UMA letra (os números selecionam fileiras)', 'err');
+      scenePost('/scene-key', { name: sc.name, key: k }).catch(err => toast('tecla: ' + err, 'err')); } } }],
+    ['transição de entrada', tCur, null, { sub: () => transOpts().map(([v, l]) => [l, '', () => scenePost('/scene-transition', { name: sc.name, transition: v }).catch(e => toast('transição: ' + e, 'err')), { on: v === (sc.transition || '') }]) }],
+    S_.all ? null : ['tirar do banco', `sai de “${activeSet}” (continua em “todas as cenas”)`, () => setPost({ op: 'remove', name: activeSet, scene: sc.name }).catch(e => toast('banco: ' + e, 'err'))],
+    '-',
+    ['apagar cena', 'de TODOS os bancos (pede confirmação)', () => askConfirm(`Apagar a cena “${sc.name}” de TODOS os bancos? (os arquivos da biblioteca ficam)`,
+      () => scenePost('/scene-del', { name: sc.name }).catch(e => toast('não apagou: ' + e, 'err')), 'apagar'), { danger: 1 }],
+  ];
+}
+// BANCOS = FICHAS (como as abas de banco de um sintetizador): clique = abre o banco (NAO corta: a 1a cena dele vira a PROXIMA);
+// direito = renomear / apagar; "+ banco" nasce com a cena no ar. "todas" = o banco com todas as cenas (sempre o 1o, nao se edita).
+function renderBanks(curSet){
+  const row = $('#bank-tabs'); row.innerHTML = '';
+  row.append(h('span', { class: 'lbl bank', text: 'Banco de cenas' }));
+  for (const s of lastSets){
+    const on = s.name === activeSet;
+    const b = h('button', { class: 'bk' + (on ? ' on' : '') + (s.all ? ' all' : ''), 'data-bank': s.name, text: s.all ? 'todas' : s.name,
+      title: (s.all ? 'todas as cenas' : 'banco “' + s.name + '”') + (on ? ' · é o banco ativo (◀ ▶, GO e REC ARM andam nele)' : ' · clique: abre (não corta: a 1ª cena dele vira a PRÓXIMA)')
+        + (s.all ? '' : ' · direito: renomear · apagar') + ' · MIDI: BANK ◀ ▶' });
+    b.onclick = () => { if (!on) setPost({ op: 'select', name: s.name }).then(() => toast(`banco · ${s.all ? 'todas as cenas' : s.name}` + (lastCue ? ` — PRÓXIMA: ${lastCue} (GO leva)` : ''))).catch(e => toast('banco: ' + e, 'err')); };
+    b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); if (s.all) return toast('“todas” é a lista de todas as cenas — não se renomeia nem apaga');
+      ctxMenu(e, bankMenuItems(s.name), { t: 'banco · ' + s.name, d: `${s.scenes.length} cena${s.scenes.length === 1 ? '' : 's'}` }); };
+    row.append(b);
+  }
   if (setAdding){
-    const inp = h('input', { class: 'inp sm', placeholder: 'nome do banco novo (Enter)' });
+    const inp = h('input', { class: 'inp sm', placeholder: 'nome do banco novo (Enter · Esc)' });
     inp.onkeydown = e => { e.stopPropagation();
-      if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) setPost({ op: 'new', name: n }).then(() => { setAdding = false; sceneSig = ''; renderScenes(); toast(`banco “${n}” criado — ponha cenas nele embaixo`); }).catch(er => toast('banco: ' + er, 'err')); }
+      if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) setPost({ op: 'new', name: n }).then(() => { setAdding = false; libOpen = true; sceneSig = ''; renderScenes(); toast(`banco “${n}” criado — ponha cenas nele em “todas as cenas”`); }).catch(er => toast('banco: ' + er, 'err')); }
       else if (e.key === 'Escape'){ setAdding = false; sceneSig = ''; renderScenes(); } };
-    box.append(inp); setTimeout(() => inp.focus(), 0);
-  }
-  if (setOpen && !cur.all){
-    const ren = h('input', { class: 'inp sm', value: activeSet, style: 'flex:1;min-width:0' });
-    const doRen = () => { const o = activeSet, nn = ren.value.trim(); if (nn && nn !== o) setPost({ op: 'rename', name: o, newname: nn }).then(() => { renameMidiSet(o, nn); setOpen = ''; sceneSig = ''; renderScenes(); }).catch(e => toast('banco: ' + e, 'err')); };
-    ren.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') doRen(); };
-    box.append(h('div', { class: 'r' }, ren, h('button', { class: 'btn sm', text: 'renomear', onclick: doRen }),
-      h('button', { class: 'btn sm danger', text: 'apagar banco', onclick: () => askConfirm(`Apagar o banco de cenas “${activeSet}”? (as cenas continuam existindo)`,
-        () => { const o = activeSet; setOpen = ''; setPost({ op: 'del', name: o }).then(() => { delete MIDI.sets[o]; saveMidi(); }).catch(e => toast('banco: ' + e, 'err')); }, 'apagar') })));
-  }
-  return box;
+    row.append(inp); setTimeout(() => inp.focus(), 0);
+  } else row.append(h('button', { class: 'bk add', text: '+ banco', title: 'novo banco de cenas (nasce com a cena no ar)', onclick: () => { setAdding = true; sceneSig = ''; renderScenes(); } }));
+}
+function bankMenuItems(name){
+  return [
+    name === activeSet ? null : ['abrir este banco', 'não corta: a 1ª cena dele vira a PRÓXIMA', () => setPost({ op: 'select', name }).catch(e => toast('banco: ' + e, 'err'))],
+    ['renomear', name, null, { input: { value: name, save: nn => { if (nn && nn !== name) setPost({ op: 'rename', name, newname: nn }).then(() => renameMidiSet(name, nn)).catch(e => toast('banco: ' + e, 'err')); } } }],
+    '-',
+    ['apagar banco', 'as cenas continuam existindo (em “todas”)', () => askConfirm(`Apagar o banco de cenas “${name}”? (as cenas continuam existindo)`,
+      () => setPost({ op: 'del', name }).then(() => { delete MIDI.sets[name]; saveMidi(); }).catch(e => toast('banco: ' + e, 'err')), 'apagar'), { danger: 1 }],
+  ];
 }
 reg('set:prev', { kind: 'trig', fire: () => setStep(-1), label: '« banco de cenas anterior' });
 reg('set:next', { kind: 'trig', fire: () => setStep(1), label: 'banco de cenas seguinte »' });
@@ -3713,7 +3755,7 @@ function scDragStart(e, pad, name, cancelHold){
 }
 // PROXIMA + GO (logica da v3): as fontes dela ja' abrem no native; a previa e' a mistura dela
 const cueScene = name => post('/cue', { name }).then(r => { lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(e => toast('próxima: ' + e, 'err'));
-const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — clique direito numa cena');
+const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — clique numa cena no “cena ▾”');
   post('/cue', { take: 1 }).then(r => {   // GO AVANCA (servidor take_cue): a seguinte do banco ja' vira a PROXIMA; 2 GO em < 0,5 s = o 2o nao conta
     toast(!r.went ? 'GO duplo ignorado (dois toques seguidos não pulam cena)' : 'GO → ' + r.went + (r.cue ? ' · PRÓXIMA: ' + r.cue : ''));
     lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(e => toast(String(e), 'err')); };
@@ -3727,7 +3769,7 @@ function sceneStep(d){ if (!lastScenes.length) return toast('nenhuma cena ainda 
 $('#sc-prev').onclick = () => sceneStep(-1);
 $('#sc-next').onclick = () => sceneStep(1);
 $('#go-top').onclick = cueGo;
-$('#cue-tag').onclick = () => { if (lastCue) cueScene(''); else { $('#cn-btn').click(); toast('“próx” numa cena da lista = ela vira a PRÓXIMA'); } };
+$('#cue-tag').onclick = () => { if (lastCue) cueScene(''); else { $('#cn-btn').click(); toast('clique numa cena da lista = ela vira a PRÓXIMA'); } };
 reg('cue:go', { kind: 'trig', fire: cueGo, label: 'GO (próxima cena)', el: $('#go-top') });
 reg('scene:prev', { kind: 'trig', fire: () => sceneStep(-1), label: 'cena ◀ (volta na lista)', el: $('#sc-prev') });
 reg('scene:next', { kind: 'trig', fire: () => sceneStep(1), label: 'cena ▶ (vai na lista)', el: $('#sc-next') });
@@ -5982,6 +6024,7 @@ function syncTempoCfg(){
   if (document.activeElement !== $('#tp-quant')) $('#tp-quant').value = tpCfg.quant || '';
   if (document.activeElement !== $('#tp-beats')) $('#tp-beats').value = String(tpCfg.beats || 0);
   $$('#tp-colors button').forEach(b => b.classList.toggle('on', b.dataset.v === tpCfg.colors));
+  trSummary();
 }
 function renderTempo(t){
   if (!t) return;
