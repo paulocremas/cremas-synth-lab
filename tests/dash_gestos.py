@@ -1543,8 +1543,8 @@ def t6_rec_arm_e_banco(c):
     assert c.js("const s = window._sent.filter(m => m[2] === 9); return s.length ? s[s.length - 1][3] : null") == 127, 'cena nova no banco: o REC ARM 3 acende sozinho'
     # sem o (N), com o nome BANCO DE CENAS
     c.js("document.getElementById('cn-btn').click(); return 1"); time.sleep(0.4)
-    r = c.js("return [[...document.querySelectorAll('.set-box option')].map(o => o.textContent), document.querySelector('.set-box').textContent.includes('BANCO DE CENAS')]")
-    assert 'show1' in r[0] and not any('(' in t for t in r[0]) and r[1], f'seletor sem a contagem e com o nome BANCO DE CENAS: {r}'
+    r = c.js("return [[...document.querySelectorAll('#bank-tabs .bk:not(.add)')].map(o => o.textContent), document.querySelector('#bank-tabs').textContent.toUpperCase().includes('BANCO DE CENAS'), document.querySelector('#bank-tabs .bk.on').dataset.bank]")
+    assert 'show1' in r[0] and not any('(' in t for t in r[0]) and r[1] and r[2] == 'show1', f'fichas dos bancos sem a contagem, com o nome BANCO DE CENAS e a do banco ativo acesa: {r}'
     # arrastar st-c pro topo: reordena, nao poe nada no ar, os REC ARM seguem
     pc = c.js("const p = document.querySelector('.pad[data-sc=\"st-c\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
     pa = c.js("const p = document.querySelector('.pad[data-sc=\"st-a\"]').getBoundingClientRect(); return [p.left + 40, p.top + 4]")
@@ -1552,11 +1552,19 @@ def t6_rec_arm_e_banco(c):
     time.sleep(0.9)
     r = c.js("return [lastScenes.map(s => s.name), activeScene, recScene(0).name, document.querySelectorAll('#sc-ins').length]")
     assert r == [['st-c', 'st-a', 'st-b'], 'st-a', 'st-c', 0], f'arrastar devia reordenar sem por no ar e o REC ARM 1 seguir: {r}'
-    # tremido de 5 px = ainda e' clique (poe no ar)
+    # tremido de 5 px = ainda e' clique (fase 2: o clique marca a PROXIMA, nao poe no ar)
+    c.js("cueScene(''); return 1"); time.sleep(0.5)
     pb = c.js("const p = document.querySelector('.pad[data-sc=\"st-b\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
     c.drag([pb, [pb[0] + 3, pb[1] + 4]])
     time.sleep(0.9)
-    assert c.js("return [activeScene, lastScenes.map(s => s.name)]") == ['st-b', ['st-c', 'st-a', 'st-b']], 'tremido pequeno devia ser clique (e nao arrasto)'
+    r = c.js("return [activeScene, lastCue, lastScenes.map(s => s.name)]")
+    assert r == ['st-a', 'st-b', ['st-c', 'st-a', 'st-b']], f'tremido pequeno devia ser clique (PROXIMA, sem por no ar e sem arrastar): {r}'
+    # 2 cliques = no ar (a lista e' recriada no 1o: o duplo e' por tempo)
+    time.sleep(0.6)
+    pb = c.js("const p = document.querySelector('.pad[data-sc=\"st-b\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
+    c.click(*pb); time.sleep(0.15); c.click(*pb)
+    time.sleep(1.0)
+    assert c.js("return activeScene") == 'st-b', '2 cliques numa cena deviam por no ar'
     c.js("document.body.classList.remove('cn-open'); return 1")
     # o learn recusa REC ARM; outro botao vira botao EXTRA do banco
     c.js("setLearn(true); midiArm('scene:st-a'); midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.2)
@@ -2568,16 +2576,69 @@ def t6_menu_direito(c):
 
 
 @v6
-def t6_proxima_visivel(c):
-    """/v6 (revisao geral R3): cada cena que NAO esta' no ar tem a tecla "próx" a' vista (antes marcar a PROXIMA era so' clique direito)"""
-    c.js("lastScenes.push({name: 'outra q', key: ''}); sceneSig = ''; renderScenes(); document.body.classList.add('cn-open'); return 1")
-    time.sleep(0.2)
-    r = c.js("""const b = [...document.querySelectorAll('#scenes .pad')].map(p => [p.querySelector('.nm').textContent, !!p.querySelector('.nx'), p.querySelector('.nx') ? Math.round(p.querySelector('.nx').getBoundingClientRect().height) : 0]); return b""")
-    c.js("lastScenes = lastScenes.filter(s => s.name !== 'outra q'); sceneSig = ''; renderScenes(); document.body.classList.remove('cn-open'); return 1")
-    o = [x for x in r if x[0] == 'outra q']
-    assert o and o[0][1] and o[0][2] >= 22, f'a cena fora do ar nao tem o "próx" a vista (ou e pequeno): {r}'
-    act = c.js("return activeScene")
-    assert not [x for x in r if x[0] == act and x[1]], f'a cena NO AR nao devia ter "próx": {r} (no ar: {act})'
+def t6_cenas_bancos(c):
+    """/v6 (revisao de design, fase 2, 2026-12-04, pedido: "cenas e bancos confuso de visualizar"): BANCOS = fichas (a acesa = o ativo;
+    clique abre sem cortar; direito = renomear/apagar); CENAS numeradas pela POSICAO com o LED do aparelho (data-st = vazio/tem/no ar/
+    PROXIMA); CLIQUE = PROXIMA (nunca no ar) e a PROXIMA ganha o GO na propria linha; DIREITO = o menu da cena (o que era a engrenagem);
+    TODAS AS CENAS e TRANSICAO recolhidas embaixo; a barra de cima mostra BANCO e CENA inteiros (1366 px)"""
+    a0 = c.js("return activeScene")
+    for nm in ('cb-a', 'cb-b', 'cb-c'):
+        if not c.js(f"return allScenes.some(s => s.name === {json.dumps(nm)})"):
+            c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
+            time.sleep(0.8)
+    c.js("setPost({ op: 'new', name: 'banco longo de sexta' }); return 1"); time.sleep(0.5)
+    for nm in ('cb-a', 'cb-b'):
+        c.js(f"setPost({{ op: 'add', name: 'banco longo de sexta', scene: {json.dumps(nm)} }}); return 1"); time.sleep(0.4)
+    c.js("setPost({ op: 'remove', name: 'banco longo de sexta', scene: activeScene }); return 1"); time.sleep(0.4)
+    c.js("goScene('cb-a'); cueScene(''); return 1"); time.sleep(1.0)
+    try:
+        # a barra de cima: banco em cima, cena embaixo, INTEIROS
+        r = c.js("""const n = document.getElementById('cn-name'), s = document.getElementById('set-name'), b = document.getElementById('blk').getBoundingClientRect();
+          return [s.textContent, n.textContent, s.scrollWidth <= s.clientWidth + 1, n.scrollWidth <= n.clientWidth + 1, Math.round(b.right) <= innerWidth, innerWidth]""")
+        assert r[:5] == ['banco longo de sexta', 'cb-a', True, True, True], f'a barra devia mostrar banco e cena inteiros sem empurrar o BLACKOUT: {r}'
+        c.click(*center(c, '#cn-btn')); time.sleep(0.4)
+        r = c.js("""return [[...document.querySelectorAll('#bank-tabs .bk:not(.add)')].map(b => [b.textContent, b.classList.contains('on')]),
+          [...document.querySelectorAll('#scenes .pad')].map(p => [p.dataset.sc, p.dataset.st, p.querySelector('.slot b').textContent, !!p.querySelector('.go')])]""")
+        assert ['banco longo de sexta', True] in r[0] and ['todas', False] in r[0], f'fichas: o banco ativo aceso: {r[0]}'
+        assert r[1] == [['cb-a', 'air', '1', False], ['cb-b', 'has', '2', False]], f'cenas numeradas pela posicao com o estado do LED: {r[1]}'
+        # CLIQUE = PROXIMA (nunca no ar); a PROXIMA tem o GO na linha
+        c.click(*center(c, '.pad[data-sc="cb-b"]')); time.sleep(0.8)
+        r = c.js("const p = document.querySelector('.pad[data-sc=\"cb-b\"]'), g = p.querySelector('.go'); return [activeScene, lastCue, p.dataset.st, g ? Math.round(g.getBoundingClientRect().height) : 0, document.getElementById('cue-name').textContent]")
+        assert r == ['cb-a', 'cb-b', 'cue', r[3], 'cb-b'] and r[3] >= 22, f'clique devia marcar a PROXIMA (com GO na linha), sem por no ar: {r}'
+        c.click(*center(c, '.pad[data-sc="cb-b"] .go')); time.sleep(1.0)
+        assert c.js("return activeScene") == 'cb-b', 'o GO da linha devia levar a PROXIMA pro ar'
+        # DIREITO = o menu da cena (o que era a engrenagem) — cada verbo tem uma linha do que faz
+        c.js("const p = document.querySelector('.pad[data-sc=\"cb-a\"]'), r = p.getBoundingClientRect(); p.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 50, clientY: r.top + 10 })); return 1")
+        time.sleep(0.3)
+        its = c.js("return [...document.querySelectorAll('.ctxm .nm-it')].map(b => [b.querySelector('b').textContent.replace(/[ ▸…]+$/, ''), !!b.querySelector('small').textContent])")
+        names = [x[0] for x in its]
+        assert any(n.endswith('PRÓXIMA') for n in names), f'o menu da cena devia marcar/desmarcar a PROXIMA: {names}'
+        for want in ('pôr no ar agora', 'renomear', 'tecla', 'transição de entrada', 'tirar do banco', 'apagar cena'):
+            assert want in names, f'o menu da cena devia ter "{want}": {names}'
+        assert all(x[1] for x in its), f'todo item do menu tem a linha do que faz: {its}'
+        c.js(f"[...document.querySelectorAll('.ctxm .nm-it')][{names.index('tecla')}].click(); return 1"); time.sleep(0.2)
+        c.send('Input.insertText', text='k'); c.key('Enter'); time.sleep(0.7)
+        assert c.js("return (allScenes.find(s => s.name === 'cb-a') || {}).key") == 'k', 'tecla pelo menu da cena nao gravou'
+        # TODAS AS CENAS (recolhido): pôr uma cena de fora no banco
+        r = c.js("const l = document.getElementById('sc-lib'); l.open = true; return [l.hidden, [...l.querySelectorAll('button')].map(b => b.textContent)]")
+        assert not r[0] and '+ cb-c' in r[1], f'"todas as cenas" devia oferecer as de fora do banco: {r}'
+        c.js("[...document.querySelectorAll('#sc-lib button')].find(b => b.textContent === '+ cb-c').click(); return 1"); time.sleep(0.7)
+        assert c.js("return lastScenes.map(s => s.name)") == ['cb-a', 'cb-b', 'cb-c'], 'o "+" de todas as cenas devia por no fim do banco'
+        # TRANSICAO recolhida com o resumo
+        assert ' · ' in c.js("return document.getElementById('tr-sum').textContent"), 'a transicao recolhida devia resumir grade · dura · entra com'
+        # ficha de outro banco: clique abre SEM cortar; direito = renomear/apagar
+        c.click(*center(c, '#bank-tabs .bk[data-bank="todas"]')); time.sleep(0.8)
+        assert c.js("return [activeSet, activeScene]") == ['todas', 'cb-b'], 'trocar de banco pela ficha nao pode cortar a imagem'
+        c.js("const b = document.querySelector('#bank-tabs .bk[data-bank=\"banco longo de sexta\"]'), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 })); return 1")
+        time.sleep(0.3)
+        names = c.js("return [...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent.replace(/[ ▸…]+$/, ''))")
+        assert names == ['abrir este banco', 'renomear', 'apagar banco'], f'o menu da ficha do banco: {names}'
+        c.key('Escape')
+    finally:
+        c.js("document.body.classList.remove('cn-open'); cueScene(''); setPost({ op: 'del', name: 'banco longo de sexta' }).catch(() => 0); return 1"); time.sleep(0.5)
+        c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
+        for nm in ('cb-a', 'cb-b', 'cb-c'):
+            c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
 
 
 @v6

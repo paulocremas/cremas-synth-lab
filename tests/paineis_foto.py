@@ -68,9 +68,15 @@ def main(out, only):
             c.click(*T.center(c, '#cn-btn'))
             time.sleep(0.6)
             shot(c, out, 'p8-cenas-banco', None)
-            c.js("const g = document.querySelector('#scenes .pad .gear'); if (g) g.click(); return 1")
+            c.js("const p = document.querySelector('#scenes .pad[data-sc=\"música 6\"]'), r = p.getBoundingClientRect();"
+                 " p.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 60, clientY: r.top + 20 })); return 1")   # (fase 2) o MENU DA CENA no lugar da engrenagem
             time.sleep(0.4)
-            shot(c, out, 'p9-cena-engrenagem', None)
+            shot(c, out, 'p9-cena-menu', None)
+            esc(c)
+            c.js("document.getElementById('sc-lib').open = true; document.getElementById('sc-tr').open = true; document.body.classList.remove('cn-open'); return 1")
+            c.click(*T.center(c, '#cn-btn'))
+            time.sleep(0.3)
+            shot(c, out, 'p9b-cenas-recolhidos-abertos', None)
             esc(c)
             c.js("MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null }; sceneSig = ''; renderScenes(); return 1")   # como se o MIDI Mix estivesse ligado: R1..R8 + paginas
             time.sleep(0.3)
