@@ -2138,20 +2138,43 @@ def t6_roda_categorias(c):
 
 @v6
 def t6_protecao_na_barra(c):
-    """"a tela escurece do nada" (2026-11-19) = a PROTECAO (anti-estrobo) baixando o master: agora acende na BARRA enquanto age e
-    voltando, some depois de LIM_HOLD; clique abre Equipamento > Saida"""
-    r = c.js("renderLimit({ g: 0.35, why: 'flash' }); const b = document.getElementById('lim-top'); return [b.hidden, b.textContent]")
-    assert not r[0] and 'PROTEÇÃO −65%' in r[1] and 'pisca' in r[1], f'protecao agindo nao apareceu: {r}'
-    r = c.js("renderLimit({ g: 0.6, why: '' }); return document.getElementById('lim-top').textContent")
+    """"a tela escurece do nada" (2026-11-19) = a PROTECAO; desde a fase 0B (2026-12-03) o anti-estrobo SUAVIZA (g fica 1) e o aviso
+    diz isso ("ANTI-ESTROBO suavizando · N piscadas/s"); o teto de brilho ainda baixa o master ("PROTEÇÃO −40% · brilho alto").
+    Acende na BARRA enquanto age e voltando, some depois de LIM_HOLD; clique abre Equipamento > Saida; forca/limiar no painel"""
+    r = c.js("renderLimit({ g: 1, why: 'flash', piscadas: 6 }); const b = document.getElementById('lim-top'); return [b.hidden, b.textContent]")
+    assert not r[0] and 'ANTI-ESTROBO' in r[1] and '6 piscadas/s' in r[1] and '−' not in r[1], f'anti-estrobo agindo nao apareceu: {r}'
+    r = c.js("renderLimit({ g: 0.6, why: 'brilho' }); return document.getElementById('lim-top').textContent")
+    assert 'PROTEÇÃO −40%' in r and 'brilho' in r, f'teto de brilho: {r}'
+    r = c.js("renderLimit({ g: 0.8, why: '' }); return document.getElementById('lim-top').textContent")
     assert 'voltando' in r, f'voltando (ainda escuro) sumiu: {r}'
     time.sleep(1.8)
     r = c.js("renderLimit({ g: 1, why: '' }); return document.getElementById('lim-top').hidden")
     assert r, 'protecao parada e o aviso continua'
-    c.js("renderLimit({ g: 0.35, why: 'flash' }); document.getElementById('lim-top').click(); return 1")
+    c.js("renderLimit({ g: 1, why: 'flash', piscadas: 5 }); document.getElementById('lim-top').click(); return 1")
     time.sleep(0.4)
-    r = c.js("return [drawer, eqTab]")
-    assert r == ['eq', 'saida'], f'clique nao abriu Equipamento > Saida: {r}'
+    r = c.js("return [drawer, eqTab, !!document.querySelector('#lim-forca-w .fader'), document.getElementById('lim-limiar').options.length]")
+    assert r == ['eq', 'saida', True, 5], f'clique nao abriu Equipamento > Saida (com forca e limiar): {r}'
     c.js("openDrawer(''); return 1")
+
+
+@v6
+def t6_escureceu_na_boia(c):
+    """(fase 0B) CAIXA-PRETA: o native manda {escureceu: retrato} no SSE -> a BOIA conta +1, o SOCORRO diz "a saída escureceu por:"
+    com os culpados EM ORDEM e o conserto; "entendi" apaga. Retrato repetido (mesmo n) nao acende de novo."""
+    ret = {'n': 7, 'quando': time.time(), 'de': 0.6, 'para': 0.1, 'em_s': 0.4, 'resumo': 'a saída escureceu por: o fader MASTER: 100% → 10%',
+           'culpados': [{'id': 'master', 'txt': 'o fader MASTER: 100% → 10%', 'fazer': 'duplo clique no MASTER = 100%'},
+                        {'id': 'camada:cam', 'txt': 'a opacidade da camada “cam”: 100% → 50%', 'fazer': 'veja o movimento'}]}
+    r = c.js("lastGrade.master = 0.1; renderHealth(Object.assign({}, lastHealthD || {}, { escureceu: %s })); openDrawer('sos'); renderSos.sig = ''; renderSos();"
+             "const p = [...document.querySelectorAll('#sos-b .sos-p')].find(x => x.textContent.includes('escureceu'));"
+             "return [healthRows.find(r => r.id === 'escuro'), p ? p.textContent : '', p ? [...p.querySelectorAll('.acts button')].map(b => b.textContent) : []]" % json.dumps(ret))
+    row, txt, acts = r
+    assert row and row['sev'] == 'warn' and 'MASTER' in row['v'], f'linha da saude: {row}'
+    assert txt.index('MASTER') < txt.index('camada'), f'culpados fora de ordem: {txt}'
+    assert 'master 100%' in acts and 'entendi' in acts, f'acoes: {acts}'
+    r = c.js("[...document.querySelectorAll('#sos-b .sos-p')].find(x => x.textContent.includes('escureceu')).querySelector('.acts button:last-child').click();"
+             "renderHealth(Object.assign({}, lastHealthD || {}, { escureceu: %s })); return healthRows.find(r => r.id === 'escuro').sev" % json.dumps(ret))
+    assert r == 'ok', f'"entendi" nao apagou (ou o mesmo retrato acendeu de novo): {r}'
+    c.js("delete lastGrade.master; openDrawer(''); return 1")
 
 
 @v6

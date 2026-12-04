@@ -61,6 +61,12 @@ entra e do que o alterador recebe, auto-ganho, perfis; AVANÇADO: as 8 faixas em
 3 saídas no palco; teste por bloco na saída real, identificar, exportar PNG, casa de show, setas de 1 px) · Luzes · Arquivos (gestão:
 enviar, renomear, apagar; o que não roda aparece com o motivo) · Controle (MIDI, teclas).
 
+**Proteção da saída e "a tela escurece"** (fase 0B, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o ANTI-ESTROBO
+SUAVIZA o que pisca (filtro no tempo; o brilho médio fica; força e "a partir de N flashes/s" na Proteção) em vez de baixar o MASTER
+pra 35% — era isso o "escurece do nada". Flash = luminância LINEAR (a do WCAG), lado escuro < 0,80. Só o TETO DE BRILHO ainda baixa
+o master. CAIXA-PRETA (`src/caixa_preta.py`): a saída caiu à metade em 1,5 s e FICOU escura 2 s → a boia acende "a saída escureceu
+por: …" com os culpados em ordem; pulso do próprio show (kick, estrobo, dip_black normal) não conta.
+
 **Pele e acabamento:** 10 peles, todas escuras (menu ⋯ › pele); uma luz de cima, sombra em camadas no sprite, LED com halo, cabo
 aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (medir o fps, não só o ms). Legibilidade antes de tudo.
 
@@ -418,3 +424,17 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
     `CAB_GLOW_S` 0,12 s pro brilho); o cabo em foco (o do mouse, ou os do modulo embaixo dele) ganha HALO na propria cor (2 tracos largos e
     fracos, sem desfoque: custo de 2 strokes so' nele), o tubo mais claro e o sinal andando acende junto. Leve = na hora. Teste:
     `t6_cabo_hover_devagar`.
+    2026-12-03/04 (revisao de design, FASE 0B — pedido: "as vezes a tela de saida simplesmente escurece"; decidido pelo padrao,
+    reverter se pedido): CAUSA PROVADA em simulacao e no motor de teste — o anti-estrobo (WCAG 2.3.1, ligado por padrao) baixava o
+    MASTER pra 0,35 com > 3 flashes/s; kick + chimbal ou pulso em colcheia = a saida a 35% o TEMPO TODO (a pista "dividir pelo ganho
+    de um quadro atrasado" foi DERRUBADA: com ou sem o atraso da o mesmo). E media o flash no valor com gama: chimbal de +0,11 sRGB
+    sobre fundo 0,25 = +0,056 linear, abaixo do WCAG, e mesmo assim disparava. Conserto (pesquisa: Kdenlive Photosensitivity e as
+    patentes de correcao de flash baixam a VARIACAO, nao o nivel; nenhum software grande de VJ tem limitador): (1) o Limiter mede a
+    MISTURA (antes de master/transicao: blackout e dip_black nao contam como flash) em luminancia LINEAR, so' conta o par com o lado
+    escuro < 0,80; (2) agindo, SUAVIZA NO TEMPO (ANTIFLASH_SRC; `forca` 0,8 = o estrobo 8/s preto/branco varia < 10%; mais fraco
+    deixava acima do degrau do WCAG; `limiar` 2..6 flashes/s); (3) o aviso diz o que faz ("ANTI-ESTROBO suavizando · N piscadas/s").
+    CAIXA-PRETA (src/caixa_preta.py, puro): anel de 30 s a 10 Hz com o brilho da saida (media dos quadros entre amostras), da
+    mistura, das fontes e cada multiplicador que escurece (protecao, master, efeitos, transicao, camadas, fonte travada, auto-nivel);
+    queda > 50% em 1,5 s (na media de 0,5 s) que FICA 2 s sem a fonte ter escurecido = retrato com os CULPADOS do instante da queda
+    -> SSE `escureceu` (boia + SOCORRO com o conserto) e GET /escureceu. Pulso nao conta (sem isso um visual no kick dava 80
+    "escureceu" por minuto). Teste no motor INTEIRO: tests/escurece_motor.py (copia, PRISMA_PORT 8796, --screen: nunca a webcam).

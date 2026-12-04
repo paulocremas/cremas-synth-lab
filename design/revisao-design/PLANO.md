@@ -4,7 +4,7 @@ Base: [PESQUISA.md](PESQUISA.md) (fontes) + [INVENTARIO.md](INVENTARIO.md) (cada
 testes verdes, commit, entrega e o HANDOFF. Decisões marcadas **(padrão)** vão pro `DECISOES.md` como "decidido pelo padrão
 (reverter se pedido)" quando forem APLICADAS.
 
-## Fase 0B — "a saída escurece" (próxima sessão)
+## Fase 0B — "a saída escurece" (FEITA 2026-12-04 — o que mudou do plano: ver DIARIO.md; caixa-preta exige escuro que FICA 2 s)
 1. **Caixa-preta** no native (`src/caixa_preta.py`, puro + testável; o native só empurra amostras): anel de ~30 s a 10 Hz com
    luminância média da SAÍDA (já medida no `out_analysis_thread`/`image_levels_lite` — nada no loop GL) + cada multiplicador:
    `Limiter.gain` + `why`, master, blackout, `fxamt`, `u_lv`, progresso da transição + arquivo, opacidade efetiva das camadas (com

@@ -330,21 +330,30 @@ def set_macros(v, save=False, tuning_path=None):
 
 
 def _limits_cfg():
+    """PROTECAO DA SAIDA (native Limiter). forca/limiar = o ANTI-ESTROBO (fase 0B, 2026-12-03: suaviza no tempo em vez de
+    baixar o master — 'flash' 1 de antes vale o mesmo)."""
     g = getattr(_tuning, 'LIMITS', None) or {}
     return {'on': int(bool(g.get('on', 1))), 'flash': int(bool(g.get('flash', 1))),
+            'forca': round(max(0.0, min(1.0, float(g.get('forca', 0.8)))), 2),
+            'limiar': max(2, min(6, int(g.get('limiar', 3) or 3))),
             'bright': round(max(0.2, min(1.0, float(g.get('bright', 1.0)))), 2)}
 
 
 def set_limits(cfg, tuning_path=None):
-    """PROTECAO DA SAIDA (native Limiter): {'on', 'flash' (anti-estrobo, WCAG 2.3.1), 'bright' (teto
-    da luminancia media 0.2..1; 1 = sem teto)} -> tuning.LIMITS. So' muda o que vier."""
+    """PROTECAO DA SAIDA (native Limiter): {'on', 'flash' (anti-estrobo, WCAG 2.3.1), 'forca' (0..1: quanto o filtro no
+    tempo segura o flash), 'limiar' (flashes/s que disparam, 2..6; WCAG = 3), 'bright' (teto da luminancia media 0.2..1;
+    1 = sem teto)} -> tuning.LIMITS. So' muda o que vier."""
     cur = _limits_cfg()
     for k in ('on', 'flash'):
         if k in cfg:
             cur[k] = int(bool(cfg[k]))
+    if 'forca' in cfg:
+        cur['forca'] = round(max(0.0, min(1.0, float(cfg['forca']))), 2)
+    if 'limiar' in cfg:
+        cur['limiar'] = max(2, min(6, int(cfg['limiar'])))
     if 'bright' in cfg:
         cur['bright'] = round(max(0.2, min(1.0, float(cfg['bright']))), 2)
-    return _write_var('LIMITS', cur, 'PROTECAO da saida: anti-estrobo (flash) + teto de brilho medio (bright, 1 = sem)', tuning_path)
+    return _write_var('LIMITS', cur, 'PROTECAO da saida: anti-estrobo (flash, forca, limiar flashes/s) + teto de brilho medio (bright, 1 = sem)', tuning_path)
 
 
 def set_vcam(cfg, tuning_path=None):
@@ -2800,6 +2809,7 @@ def _payload():
         'grid': [{k: g.get(k) for k in ('op', 'key', 'j', 'off', 'name', 'unit')} for g in list(_state.get('grid_q') or [])],
         'cue': _state.get('scene_cue') or '',                         # PROXIMA cena (preview/GO)
         'limit': dict(_state.get('limit') or {}, cfg=_limits_cfg()),
+        'escureceu': _state.get('escureceu'),   # (fase 0B) CAIXA-PRETA: o ultimo "a saida escureceu por: ..." (n sobe a cada novo)
         'silencio': {'cfg': {k: v for k, v in (getattr(_tuning, 'SILENCIO', None) or {}).items() if k in ('quando', 'amp', 'fonte')},
                      'cal': _state.get('cal') or {}},   # CALIBRAR SILENCIO: quando/ruido + a medicao em andamento (left) ou o resultado (msg)
         'vcam': dict(_state.get('vcam') or {}, cfg=dash_data.vcam_cfg(getattr(_tuning, 'VCAM', None))),   # webcam virtual    # protecao: ganho agora + motivo   # ritmo.py: BPM, TAP, tom, compasso
@@ -2945,6 +2955,8 @@ class _Handler(BaseHTTPRequestHandler):
                  'meta': _shader_meta(al),
                  'keys': _read_keys_for('SHADER_KEYS', s),
                  'set': s, 'sets': _list_shader_sets()}).encode())
+        elif path == '/escureceu':   # (fase 0B) CAIXA-PRETA: todos os retratos guardados (culpados + os 5 s antes)
+            self._send(200, 'application/json', json.dumps({'retratos': list(_state.get('escureceu_todos') or [])}).encode())
         elif path == '/vocab':   # vocabulario do MOVIMENTO (dash: presets, eventos, fontes) — dash_data
             self._send(200, 'application/json', json.dumps(
                 {'presets': dash_data.MOV_PRESETS, 'events': dash_data.EVENTS, 'modes': dash_data.MOV_MODES,
@@ -3036,7 +3048,7 @@ class _Handler(BaseHTTPRequestHandler):
             except (KeyError, ValueError, TypeError) as e:
                 self._send(400, 'text/plain', str(e).encode())
             return
-        if path == '/limits':   # {on, flash, bright}
+        if path == '/limits':   # {on, flash, forca, limiar, bright}
             try:
                 self._send(200, 'application/json', json.dumps(set_limits(json.loads(raw.decode()))).encode())
             except (KeyError, ValueError, TypeError) as e:
@@ -3580,6 +3592,7 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
     = frame atual de uma fonte viva (bytes rgb24, w, h) | None, pra miniatura da mesa."""
     global _state, _tuning
     _state, _tuning = state, tuning_mod
+    port = int(os.environ.get('PRISMA_PORT') or port)   # testes do motor inteiro (fase 0B/5): porta propria, longe do app aberto
     _cfg.update(is_running=is_running, audio_source=audio_source, video_mode=video_mode,
                 tuning_path=tuning_path, on_inputs=on_inputs, on_set_input=on_set_input,
                 on_set_output=on_set_output, on_thumb=on_thumb, on_frame=on_frame)
@@ -3858,7 +3871,9 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     ns = {}; exec(open(p, encoding='utf-8').read(), ns); assert ns['MACROS'] == [1.0, 0.0, 0.5, 0.0], 'macros gravados'
     assert _norm_mod1({'b': ['m2', 'air', 'nada']}) == {'b': ['air', 'm2']}, 'macro = fonte do ♪'
     assert set_vcam({'on': 1, 'w': 640}, p) == {'on': 1, 'w': 640, 'h': 360, 'fps': 30}
-    assert set_limits({'bright': 0.05, 'flash': 0}, p) == {'on': 1, 'flash': 0, 'bright': 0.2}, 'teto minimo 0.2'
+    assert set_limits({'bright': 0.05, 'flash': 0}, p) == {'on': 1, 'flash': 0, 'forca': 0.8, 'limiar': 3, 'bright': 0.2}, 'teto minimo 0.2'
+    lm_ = set_limits({'forca': 7, 'limiar': 1}, p)
+    assert (lm_['forca'], lm_['limiar']) == (1.0, 2) and set_limits({'limiar': 9}, p)['limiar'] == 6, ('forca 0..1, limiar 2..6', lm_)
     st_cue = globals()['_state']
     globals()['_state'] = {}
     ns_ = [sc['name'] for sc in _read_scenes()]

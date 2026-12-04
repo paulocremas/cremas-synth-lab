@@ -51,11 +51,15 @@ Cada ferramenta isolada, depois comparar, só então compor.
   `/mv-freeze` = SOCORRO. Camada com `acao: {liga, desliga}` = evento liga/desliga. Controlador = item de `~ctl` com `mod.sinal`
   (a receita); `syncCtls` nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada
   (`L.mod.opacity`) igual. No dash: famílias `FAMS` (relógio | som | imagem e corpo | mão) = o anel de DENTRO da roda (`ring: 'in'`).
-- Show: macros `m1..m4` (= o módulo MÃO: `MAO_KEY` `~mao`, faders = controladores `MAO_IDS` sem desenho próprio, pads = `pad:N`), `Limiter` (anti-estrobo + teto, `LIMITS`; agindo = `#lim-top` na barra — "a tela escurece" é ele), auto-nível (`_auto_levels` → `u_lv`), PRÓXIMA cena
+- Show: macros `m1..m4` (= o módulo MÃO: `MAO_KEY` `~mao`, faders = controladores `MAO_IDS` sem desenho próprio, pads = `pad:N`), `Limiter` (`LIMITS`: mede a MISTURA em luminância linear; anti-estrobo SUAVIZA no tempo `ANTIFLASH_SRC` (`forca`/`limiar`), só o
+  teto `bright` baixa o master; agindo = `#lim-top`), CAIXA-PRETA (`src/caixa_preta.py`: saída caiu à metade e FICOU 2 s → culpados
+  em ordem → SSE `escureceu` na boia, GET `/escureceu`; o "a tela escurece" era o anti-estrobo velho baixando o master), auto-nível (`_auto_levels` → `u_lv`), PRÓXIMA cena
   (`set_cue`/`take_cue`), MIDI `kind: 'rel'` = encoder.
 - **Webcam virtual** (`tuning.VCAM`, `/vcam`): `read_canvas` → `vcam_q` → `vcam_thread` → `plat.VCam` (v4l2loopback `card_label=PRISMA`,
   fora do `list_cams`; Windows `pyvirtualcam`). Luzes: `src/luzes.py` (Art-Net, `LIGHTS`).
 - Testar o native: SEMPRE em segundo plano com a webcam e `PRISMA_HIDDEN=1`; `PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL.
+  Com o app aberto: numa CÓPIA com `PRISMA_PORT` (porta própria) e `--screen` (o modo padrão abre a webcam mesmo sem cena com câmera)
+  — o modelo é `tests/escurece_motor.py`; trocar atribuição do `tuning.py` pelo AST (só a 1ª linha de um bloco = arquivo quebrado).
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`setpriv --pdeathsig`; criar só de thread longa); `plat.reap_orphans` mata
   órfão com `FFMPEG_SIG`; `_pool_reader` reabre o travado (`READER_STALL_S`). `list_cams` só lista nó que captura vídeo.
 - `/select` não mexe na saída: fonte viva tem ffmpeg próprio em `_ovl`; v4l2 é exclusivo → `_feed` copia de lá. Canal `file#N` =
@@ -107,7 +111,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   overlays/bindings/pool/source_fit SÓ quando mudam (+1 s de refresco, `_SSE_DIFF`).
 
 ## Testes
-`tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL e os gestos).
+`tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL, `tests/escurece_motor.py` e os gestos).
 `.venv/bin/python src/dash_server.py`, `src/native_synth.py --selfcheck`, `src/plat.py`, `src/dash_data.py`, `src/ritmo.py`,
 `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda); `src/matriz.py [pasta]` = matriz + PNG.
 GESTOS: `tests/dash_gestos.py [palavra]` (Chromium headless via CDP, porta 8799, cena própria) — todo bug de usabilidade vira teste;

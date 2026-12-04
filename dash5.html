@@ -611,7 +611,7 @@
   .fader.drag .f-fill { background: linear-gradient(90deg, #3a2410, var(--sel)); }
   .f-lb { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; color: var(--tx); pointer-events: none;
           text-transform: uppercase; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 52px); }   /* nunca 2 linhas por cima do valor (revisao geral R4) */
-  #lim-bright-w > .fader { flex: 1; }
+  #lim-bright-w > .fader, #lim-forca-w > .fader { flex: 1; }
   .f-val { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); font: 11px var(--mono); color: var(--tx); pointer-events: none; text-shadow: 0 1px 2px #000; }
   .fader.fxamt .f-fill { background: linear-gradient(90deg, #3a2410, #ff9f4a); }
   .fader.master .f-fill { background: linear-gradient(90deg, #232831, #d9dde3); opacity: .5; }
@@ -1531,7 +1531,7 @@
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
-  <button id="lim-top" hidden title="a PROTEÇÃO da saída baixou o brilho (anti-estrobo: a imagem piscou mais de 3×/s; ou o teto de brilho) — clique: Equipamento › Saída › Proteção"></button>
+  <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Saída › Proteção"></button>
   <button class="btn" id="eq-btn" title="EQUIPAMENTO: áudio, imagem, saída, telas e telão, luzes, biblioteca, MIDI e teclas"><svg class="ico"><use href="#i-gear"/></svg><span>Equipamento</span></button>
   <span id="faders"></span>
   <button class="btn" id="sos-btn" title="SOCORRO: imagem crua, congelar movimentos, cena anterior e o que fazer em cada problema · acende amarelo/vermelho quando algo vai mal"><svg class="ico"><use href="#i-boia"/></svg></button>
@@ -1692,10 +1692,12 @@
           <div class="outbar"><span class="fpsbig" id="fps-big">—</span><span class="seg" id="fps-seg"></span></div>
           <div class="fpsgraph"><canvas id="fps-graph"></canvas><span class="hint num" id="fps-stats"></span></div>
           <div id="outinfo"></div></div>
-        <div class="box"><div class="bh"><b>Proteção</b><span class="hint">mede a própria saída e baixa o brilho quando precisa — desce rápido, volta devagar</span>
+        <div class="box"><div class="bh"><b>Proteção</b><span class="hint">mede a própria saída: o anti-estrobo SUAVIZA o que pisca (o brilho médio fica); só o teto de brilho baixa o master</span>
             <span class="grow"></span><span class="hint" id="lim-now"></span></div>
           <div class="outbar">
-            <label class="chk" title="WCAG 2.3.1: mais de 3 flashes por segundo pode causar crise em quem tem epilepsia fotossensível"><input type="checkbox" id="lim-flash"> anti-estrobo (máx. 3 flashes/s)</label>
+            <label class="chk" title="WCAG 2.3.1: mais de 3 flashes por segundo pode causar crise em quem tem epilepsia fotossensível. Ligado: a imagem que pisca rápido vira um pulso lento (rastro no que se mexe enquanto age) — a saída NÃO escurece"><input type="checkbox" id="lim-flash"> anti-estrobo</label>
+            <label title="a partir de quantos flashes por segundo o anti-estrobo age (WCAG: mais de 3)">a partir de <select class="inp sm" id="lim-limiar"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select> flashes/s</label>
+            <span id="lim-forca-w" style="width:200px;display:inline-flex"></span>
             <span id="lim-bright-w" style="width:260px;display:inline-flex"></span>
             <label class="chk"><input type="checkbox" id="lim-on"> proteção ligada</label></div>
           <div class="bh" style="margin-top:14px"><b>Webcam virtual</b><span class="hint">a saída vira câmera (Meet, Zoom, OBS) · 16:9, palco encaixado</span>
@@ -5798,8 +5800,14 @@ const HWHAT = {
   fps: 'Quadros por segundo da janela de saída contra o alvo.',
   audio: 'Som chegando no motor — é o que move kick, faixas e LFO no tempo.',
   video: 'Fontes de imagem no programa (câmera, tela, vídeos) mandando quadros novos.',
-  shader: 'Compilação dos módulos (.frag). Módulo com erro é pulado: a saída segue sem ele.'
+  shader: 'Compilação dos módulos (.frag). Módulo com erro é pulado: a saída segue sem ele.',
+  escuro: 'Caixa-preta da saída: quando a imagem escurece de repente (mais da metade em 1,5 s) e FICA escura (2 s) sem a câmera/vídeo ter escurecido, diz QUEM escureceu. Pulso do próprio show (kick, estrobo) não conta.'
 };
+let escN = 0, escAt = -1e9, escR = null;   // (fase 0B) o ultimo retrato da caixa-preta e QUANDO chegou aqui (relogio desta aba)
+const ESC_SHOW = 30000;
+function noteEscureceu(r){ if (!r || !r.n || r.n === escN) return; const first = !escN && escR === null; escN = r.n; escR = r;
+  if (first && r.quando && Date.now() / 1000 - r.quando > ESC_SHOW / 1000) return;   // aba aberta depois: o velho nao acende
+  escAt = now(); toast(r.resumo, 'err'); }
 function healthChecks(d){
   const o = d?.output || {}, hl = d?.health || {}, g = d?.output_grade || lastGrade, rows = [];
   rows.push({ id: 'link', label: 'link', sev: linkUp ? 'ok' : 'crit', v: linkUp ? '' : 'caiu' });
@@ -5815,6 +5823,9 @@ function healthChecks(d){
   rows.push({ id: 'video', label: 'vídeo', sev: st.length ? 'crit' : o.shader && !nsrc ? 'warn' : 'ok', v: st.length ? 'parou' : o.shader && !nsrc ? 'sem fonte' : '' });
   const shBad = o.shader_status && o.shader_status !== 'ok';
   rows.push({ id: 'shader', label: 'módulo', sev: shBad ? 'crit' : 'ok', v: shBad ? 'erro' : '' });
+  noteEscureceu(d.escureceu);
+  const esc = escR && now() - escAt < ESC_SHOW;
+  rows.push({ id: 'escuro', label: 'saída escureceu', sev: esc ? 'warn' : 'ok', v: esc ? (escR.culpados?.[0]?.txt || '').split(':')[0] : '' });
   return rows;
 }
 function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo, fn]] }
@@ -5850,6 +5861,14 @@ function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo,
     if (st.length){ D.why = ['câmera desconectada ou aberta por outro programa', 'vídeo corrompido / ffmpeg caiu (o motor tenta reabrir)'];
       D.todo = ['reconecte a câmera ou feche o outro programa', 'tire a caixa do canvas e ponha de novo']; }
     else if (r.v === 'sem fonte'){ D.why = ['canvas vazio ou nenhuma caixa ligada na SAÍDA (ou todas a 0%)']; D.todo = ['ligue uma caixa na SAÍDA e suba o fader dela']; }
+  } else if (r.id === 'escuro'){
+    const R = escR || {};
+    D.now = R.resumo ? `${R.resumo}\nhá ${Math.round((now() - escAt) / 1000)} s · brilho ${Math.round((R.de || 0) * 100)}% → ${Math.round((R.para || 0) * 100)}% em ${R.em_s} s` : 'Nenhum escurecimento de repente.';
+    if (bad){ D.why = (R.culpados || []).map(c => c.txt); D.todo = [...new Set((R.culpados || []).map(c => c.fazer).filter(Boolean))];
+      const ids = (R.culpados || []).map(c => c.id.split(':')[0]);
+      if (ids.includes('master') && (lastGrade.master ?? 1) < 1) D.acts.push(['master 100%', () => { delete lastGrade.master; syncMaster(); sendGrade(true); }]);
+      if (ids.includes('protecao')) D.acts.push(['abrir proteção', () => openDrawer('eq', 'saida')]);
+      D.acts.push(['entendi', () => { escAt = -1e9; renderHealth(); }]); }
   } else if (r.id === 'shader'){
     D.now = bad ? o.shader_status : 'Todos os módulos compilaram.';
     if (bad){ D.pre = o.shader_error || ''; D.why = ['erro de sintaxe/tipo no .frag (normalmente o que acabou de ser editado)']; D.todo = ['corrija e salve o arquivo — recarrega sozinho', 'ou tire o átomo da caixa']; }
@@ -6009,30 +6028,41 @@ function mvHighlight(uses, on){
 }
 function syncMacros(v){ if (!v || now() - macroTouched < TOUCH_MS) return; macroV = v.slice(0, 4); macroEls.forEach((el, i) => { if (activeDrag !== 'macro:' + (i + 1)) el._show(macroV[i]); }); }
 // PROTECAO DA SAIDA (native Limiter): anti-estrobo WCAG 2.3.1 + teto de brilho medio
-let limCfg = { on: 1, flash: 1, bright: 1 }, limTouched = -1e9;
+let limCfg = { on: 1, flash: 1, forca: 0.8, limiar: 3, bright: 1 }, limTouched = -1e9;
 const limSend = o => { limTouched = now(); Object.assign(limCfg, o); post('/limits', o).catch(e => toast('proteção: ' + e, 'err')); };
 const limBright = fader({ id: 'lim-bright', label: 'brilho máximo', dflt: 1, io: { touch(){ limTouched = now(); }, live(){}, commit: () => limSend({ bright: limCfg.bright }) },
   get: () => limCfg.bright, set: v => { limCfg.bright = Math.max(0.2, Math.round(v * 100) / 100); },
   title: 'teto da luminância MÉDIA da saída (100% = sem teto)' });
 $('#lim-bright-w').append(limBright);
+const limForca = fader({ id: 'lim-forca', label: 'força', dflt: 0.8, io: { touch(){ limTouched = now(); }, live(){}, commit: () => limSend({ forca: limCfg.forca }) },
+  get: () => limCfg.forca, set: v => { limCfg.forca = Math.round(v * 100) / 100; },
+  title: 'quanto o anti-estrobo segura o flash: mais = flash mais contido e mais rastro no que se mexe enquanto ele age' });
+$('#lim-forca-w').append(limForca);
+$('#lim-limiar').onchange = e => limSend({ limiar: +e.target.value });
 $('#lim-flash').onchange = e => limSend({ flash: e.target.checked ? 1 : 0 });
 $('#lim-on').onchange = e => limSend({ on: e.target.checked ? 1 : 0 });
 let limSeen = -1e9, limWhy = '';
 const LIM_HOLD = 1500;
+function limText(L){   // (fase 0B) o que a protecao esta' fazendo AGORA, em palavras
+  if (L.why === 'flash') return `ANTI-ESTROBO suavizando · ${Math.round(L.piscadas || 0)} piscadas/s`;
+  if (L.why === 'brilho') return `PROTEÇÃO −${Math.round((1 - (L.g || 1)) * 100)}% · brilho alto`;
+  return '';
+}
 function renderLimit(L){
   if (!L) return;
   if (L.cfg && now() - limTouched > TOUCH_MS){ limCfg = Object.assign({}, L.cfg); $('#lim-flash').checked = !!limCfg.flash; $('#lim-on').checked = !!limCfg.on;
-    if (activeDrag !== 'lim-bright') limBright._show(limCfg.bright); }
-  const on = !!L.why, txt = on ? `PROTEÇÃO: ${L.why === 'flash' ? 'estrobo' : 'brilho'} −${Math.round((1 - (L.g || 1)) * 100)}%` : '';
+    if (document.activeElement !== $('#lim-limiar')) $('#lim-limiar').value = String(limCfg.limiar || 3);
+    if (activeDrag !== 'lim-bright') limBright._show(limCfg.bright); if (activeDrag !== 'lim-forca') limForca._show(limCfg.forca ?? 0.8); }
+  const on = !!L.why, txt = limText(L);
   const ml = $('#pgm-lim'); ml.classList.toggle('on', on); ml.textContent = txt;
-  // NA BARRA (2026-11-19, "as vezes a tela escurece do nada" = era a protecao, visivel so' na janelinha PROGRAMA): enquanto o brilho
-  // esta' reduzido — inclusive voltando (why '' com g < 1) — e no minimo LIM_HOLD ms (o aviso nao pode ele mesmo piscar)
+  // NA BARRA (2026-11-19, "as vezes a tela escurece do nada" = era a protecao; fase 0B 2026-12-03: o anti-estrobo nao escurece mais,
+  // SUAVIZA — o aviso diz o que ela faz): enquanto age (ou volta) e no minimo LIM_HOLD ms (o aviso nao pode ele mesmo piscar)
   const g = L.g == null ? 1 : L.g, act = on || g < 0.95, top = $('#lim-top');
   if (act){ limSeen = now(); if (L.why) limWhy = L.why;
-    const t = `PROTEÇÃO −${Math.round((1 - g) * 100)}% · ${!on ? 'voltando' : limWhy === 'flash' ? 'pisca-pisca' : 'brilho alto'}`;
+    const t = txt || 'PROTEÇÃO · voltando';
     if (top.textContent !== t) top.textContent = t; }
   const show = now() - limSeen < LIM_HOLD; if (top.hidden === show) top.hidden = !show;
-  $('#lim-now').textContent = on ? txt.toLowerCase() : (limCfg.on ? 'sem limitar agora' : 'desligada');
+  $('#lim-now').textContent = on ? txt.toLowerCase() : (limCfg.on ? 'sem agir agora' : 'desligada');
 }
 
 // WEBCAM VIRTUAL (native vcam_thread -> v4l2loopback | OBS): liga, tamanho (16:9) e fps -> tuning.VCAM

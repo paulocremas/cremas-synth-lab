@@ -15,3 +15,28 @@
   anti-estrobo pode se REALIMENTAR e segurar o master em 0,35. `LIMITS` não existe no `tuning.py` → liga por padrão (on=1, flash=1).
   Também: `FLASH_STEP` 0,10 na MÉDIA do quadro inteiro (WCAG fala de área ≥ ~25% do campo central) — pulso no kick + chimbal dispara.
 - `hypothesis` NÃO está no `.venv` (instalar na fase 5: `.venv/bin/pip install hypothesis`; só teste, não vai no app).
+
+## Sessão 2 (autopiloto) — 2026-12-03 01:08–01:25 — fase 0B, CORTADA pelo limite de uso
+- Escreveu `src/caixa_preta.py`, reescreveu o `Limiter` (o anti-estrobo suaviza no tempo, `ANTIFLASH_SRC`, em vez de baixar o master),
+  ligou a caixa-preta no native, a boia/Proteção no dash e os testes. Cortada no meio da validação no motor: sem handoff nem commit.
+- A cópia de teste dela (`/tmp/claude-sp/run`) ficou com o `tuning.py` QUEBRADO (trocou só a 1ª linha do `SCENES = [` multilinha) —
+  por isso a última validação "deu erro de JSON": o motor nem subiu. E rodava o motor com `--device /dev/video0` com o app aberto.
+
+## Sessão manual — 2026-12-04 — checagem + fecho da 0B (pedido do usuário: "rode todas as mudanças sem me pedir nada")
+- Prova (simulação do `Limiter` velho, o do commit): com o atraso de 1 quadro e sem ele dá IGUAL → a pista "dividir pelo ganho de um
+  quadro atrasado" está DERRUBADA. A causa: o anti-estrobo disparando de verdade — kick + chimbal (ou pulso em colcheia) = master a
+  0,35 100% do tempo; só o kick a 128 BPM não dispara. Agravante: media com gama — chimbal +0,11 sRGB = +0,056 linear (abaixo do
+  WCAG) disparava. A pasta de dados do app tem `LIMITS` com `flash: 1` (ligado no show).
+- Consertos: `Limiter` detecta flash em luminância LINEAR (`_luma_lin`) e só conta par com o lado escuro < 0,80 (WCAG); `forca` fica
+  0,8 (mais fraco deixa o estrobo 8/s acima do degrau do WCAG). Caixa-preta: só acusa escuro que FICA 2 s (`DURA_S`), na média de
+  0,5 s (`MEDIA_N`), descarta se o brilho cru volta (pulso), empate = pico mais recente; o native manda a MÉDIA dos quadros entre
+  amostras (1 quadro a cada 0,1 s "batia" com o BPM). Antes, um visual no kick dava 80 "escureceu"/min.
+- `tests/escurece_motor.py` (NOVO, no `tudo.sh --lento`): motor inteiro numa cópia (AST no tuning, `PRISMA_PORT` 8796, `--screen` =
+  sem webcam), imagem clara gerada: estrobo 8/s (age, master 1, saída estável 0,39–0,48, nada acusa) · GO dip_black (nada) ·
+  BLACKOUT (acusa) · camada desligada (acusa) · teto 20% (acusa a proteção). Ele PEGOU um defeito que a conta não via: o anti-estrobo
+  entrando era acusado (1 quadro branco × a média suavizada) → a média de 0,5 s.
+- Hover gradual dos cabos (pedido do usuário no meio da checagem): `cabLv`/`cabEase` no dash5, teste `t6_cabo_hover_devagar`.
+- Autopiloto: `rodar_prompt.sh` espera o horário do "resets" do limite (antes desistia em 2 erros); o prompt pede commit `wip:` a cada
+  passo, motor só numa cópia sem webcam, PARADA pra revisão visual depois da fase 2, e não separar o dash em arquivos.
+- Entregue no app (dist/prisma + pasta de dados, conferido com cmp). `native_synth.py` só vale reabrindo o app.
+- Commits feitos depois, com o ok do usuário (04/12): `630dbc9` hover gradual dos cabos e o commit da fase 0B (este).

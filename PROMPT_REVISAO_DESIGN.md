@@ -30,12 +30,18 @@ touchpad, peles todas escuras, preferir tirar a acrescentar). Se o arquivo de HA
 - ENTREGA no app (copiar pra `dist/prisma/` E pra pasta de dados, ver CLAUDE.md) só no FIM de cada fase e só com todos os testes
   verdes. `native_synth.py` só vale reabrindo; se mexer nele, diga no handoff.
 - Regras do CLAUDE.md valem (plat.py, hot-reload, `if False:` do `launcher.py` pra import novo, `check_imports.py`, 60 fps).
+- Motor inteiro com o app aberto: só numa CÓPIA com `PRISMA_PORT` e `--screen` (o modo padrão abre a WEBCAM e prende a câmera do
+  app) — o modelo é `tests/escurece_motor.py`. Nunca `--device /dev/video0`.
+- Entrega no app: o dash entregue na pasta de dados RECARREGA SOZINHO no app aberto; `native_synth.py` só reabrindo — diga no handoff.
 
 ## Modo de trabalho: UMA FASE POR EXECUÇÃO + HANDOFF
 Cada execução é uma sessão nova (o script `rodar_prompt.sh` chama de novo). Pra o contexto nunca estourar:
 - Faça **uma fase** (ou uma sub-fase, se a fase for grande — divida no handoff: 4a, 4b…). Terminou → testes verdes → commit →
   entrega → **atualize o HANDOFF** → termine a resposta com um resumo curto.
 - Atualize o HANDOFF também NO MEIO (a cada passo que valha a pena não refazer): se a sessão cair, a próxima retoma dali.
+  E dê um COMMIT de trabalho em andamento (`wip: …`) a cada passo desses: o LIMITE DE USO corta a sessão no meio de um comando
+  (aconteceu na 0B: 17 min de trabalho sem handoff nem commit). Começo de sessão: `git status` — trabalho sem commit de uma sessão
+  que caiu é PRA CONTINUAR (nunca checkout/reset/stash por cima).
 - Formato do HANDOFF (curto, é lido inteiro a cada execução; histórico longo vai em `design/revisao-design/DIARIO.md`):
   ```
   ESTADO: EM ANDAMENTO | FEITO | PRECISA DO USUÁRIO (motivo)
@@ -71,7 +77,7 @@ duplo clique: cada botão/controle → o que faz, se já existe em outro lugar (
 leigo entende sem ler o código. Mesma coisa pra cenas/bancos. Termine com `design/revisao-design/PLANO.md` (o que muda em cada
 fase, o que sai, o que fica e por quê). Commit.
 
-### Fase 0B — "às vezes a tela de saída simplesmente escurece" (BUG DE SHOW, PRIORIDADE: antes da fase 1)
+### Fase 0B — "às vezes a tela de saída simplesmente escurece" (FEITA em 2026-12-04 numa sessão manual: ver DIARIO/DECISOES)
 Pedido do usuário (2026-12-03). Ele não sabe por quê. Ache a causa com PROVA, não com palpite. Suspeitos já conhecidos no código:
 - **Limiter** (`native_synth.Limiter`, `tuning.LIMITS`): o anti-estrobo (WCAG 2.3.1) baixa o MASTER pra `FLASH_GAIN` 0,35 quando há
   > 3 flashes/s e segura `HOLD_S` 1 s depois de parar; o teto de brilho (`bright`) também baixa. Visual que pulsa no kick dispara
@@ -110,6 +116,10 @@ como abas/fichas em vez de `<select>`; "todas as cenas" como biblioteca separada
 transição/grade num lugar só, longe da navegação. Mantenha TODOS os comportamentos de MIDI/teclado e os testes
 (`t6_rec_arm_e_banco`, `t6_sets_e_midi_por_set`, `t6_cena_*`). Barra de cima ≤ 1366 px (`_botoes_parados`).
 
+**PARADA PRA REVISÃO (pedido do usuário):** fechou a fase 2 (commit + entrega + fotos `depois/`) → HANDOFF com
+`ESTADO: PRECISA DO USUÁRIO (revisar o visual das fases 1 e 2 nas fotos design/revisao-design/depois antes da refatoração)` e
+termine. Ele volta o ESTADO pra EM ANDAMENTO quando aprovar.
+
 ### Fase 3 — framework dos módulos ATÔMICO (engenharia antes da refatoração)
 Escreva `design/revisao-design/ARQUITETURA.md` e implemente:
 - **Contrato do módulo:** um registro único (tipo → entradas, saídas, knobs, eventos, o que a roda/canvas/MIDI/testes usam), igual
@@ -130,7 +140,8 @@ Escreva `design/revisao-design/ARQUITETURA.md` e implemente:
   (o glossário `GLOSS` e o vocabulário do CLAUDE.md), funções grandes em partes. Separar o dash em arquivos só se o empacotamento
   acompanhar (o app recopia `dash*.html` e `src/*.py`: arquivo novo precisa entrar no `launcher.py`, `updater.sync_data`,
   `packaging/build.sh`, `.github/workflows` e no `check_imports.py`) — se for separar, faça isso numa sub-fase própria e teste o
-  build (`DIST=<scratchpad> packaging/build.sh`).
+  build (`DIST=<scratchpad> packaging/build.sh`). **No autopiloto, NÃO separe** (mexe no empacotamento e no release): anote a
+  proposta no BACKLOG pro usuário decidir.
 - Divida em sub-fases pequenas (4a, 4b…), cada uma com commit e testes verdes. Meça antes/depois: linhas, fps, ms do quadro.
 
 ### Fase 5 — testes de stress (`tests/stress.py`, entra no `tests/tudo.sh --stress`)

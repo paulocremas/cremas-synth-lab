@@ -10,7 +10,9 @@
 #   PERM=bypassPermissions ./rodar_prompt.sh ...        # sem NENHUMA checagem (por sua conta; o padrão "auto" já não pergunta)
 #
 # Para quando: o handoff diz "ESTADO: FEITO" ou "ESTADO: PRECISA DO USUÁRIO", 2 sessões seguidas dão erro, o handoff não muda em
-# 2 sessões seguidas, ou acabam as sessões. Ctrl+C para na hora. Logs: ~/.cache/prisma-autopiloto/<prompt>-<data>/sessao-N.log
+# 2 sessões seguidas, ou acabam as sessões.
+# LIMITE DE USO ("hit your 5-hour limit · resets 1:30am") não conta como erro: espera até o horário da volta e segue
+# (4 limites seguidos = para). Ctrl+C para na hora. Logs: ~/.cache/prisma-autopiloto/<prompt>-<data>/sessao-N.log
 set -u
 cd "$(dirname "$0")"
 P=${1:?uso: ./rodar_prompt.sh PROMPT_X.md [max_sessoes]}
@@ -39,6 +41,20 @@ entregue, ATUALIZE $H e termine com um resumo de 5 linhas."
   "$CL" -p "$msg" --permission-mode "${PERM:-auto}" --effort "${EFFORT:-high}" ${MODEL:+--model "$MODEL"} > "$LOG/sessao-$i.log" 2>&1
   rc=$?
   tail -n 8 "$LOG/sessao-$i.log"
+  # LIMITE DE USO ("hit your 5-hour limit · resets 1:30am"): nao e' erro — espera o horario da volta (+2 min) e segue.
+  # Sem horario legivel = 30 min. 4 limites seguidos sem sessao boa no meio = para (limite semanal?).
+  if grep -qiE "hit your .*limit|out of usage" "$LOG/sessao-$i.log"; then
+    esperas=$((${esperas:-0} + 1))
+    [ $esperas -ge 4 ] && { echo "4 limites de uso seguidos — parei. Retome depois com o mesmo comando."; break; }
+    volta=$(grep -oiE "resets [0-9]{1,2}(:[0-9]{2})? ?[ap]m" "$LOG/sessao-$i.log" | head -1 | sed -E 's/^resets //I')
+    agora=$(date +%s); alvo=$(date -d "$volta" +%s 2>/dev/null || echo 0)
+    if [ -z "$volta" ] || [ "$alvo" -eq 0 ]; then alvo=$((agora + 1800)); elif [ "$alvo" -le "$agora" ]; then alvo=$((alvo + 86400)); fi
+    alvo=$((alvo + 120))
+    echo "(limite de uso: esperando até $(date -d "@$alvo" '+%d/%m %H:%M'))"
+    sleep $((alvo - agora))
+    continue
+  fi
+  esperas=0
   if [ $rc -ne 0 ]; then erros=$((erros + 1)); echo "(saiu com erro $rc)"; else erros=0; fi
   [ $erros -ge 2 ] && { echo "2 sessões seguidas com erro — parei. Veja os logs."; break; }
   if [ "$(md5sum "$H" 2>/dev/null || echo nada)" = "$antes" ]; then parado=$((parado + 1)); else parado=0; fi
