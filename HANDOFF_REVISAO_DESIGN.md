@@ -1,7 +1,7 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: 2 — cenas e bancos legíveis · PRÓXIMO PASSO: `git status` (deve estar limpo) e `design/revisao-design/PLANO.md`
-  §Fase 2 + INVENTARIO.md §G. Fotos de partida: `design/revisao-design/antes/07-cenas.png`, `p8`–`p10`
-  (`tests/paineis_foto.py <pasta> cena`). Depois da fase 2: PARAR com PRECISA DO USUÁRIO (revisar fases 1 e 2 nas fotos depois/).
+FASE ATUAL: 2 — cenas e bancos legíveis · PRÓXIMO PASSO: código e testes da fase 2 JÁ FEITOS (commits wip "fase 2"; DECISOES
+  escrito). Falta: suíte de gestos inteira verde, `tests/tudo.sh`, fotos `depois/` (paineis_foto cena + estetica cenas), commit final,
+  entrega (só dash5.html) e PARAR com PRECISA DO USUÁRIO (revisar fases 1 e 2 nas fotos).
 FEITO: fase 0 (ff09a1e) · fase 0B (b06a964) · hover dos cabos (630dbc9) · fase 1 (commit "revisão de design · fase 1"; entregue
   no app = só o dash5.html, recarrega sozinho): `moduleMenu`/`nodeMenuItems`/`ctrlMenuItems` (direito), `openPop`/`closePop`/
   `renderPop` (popover de movimento no `#insp`), `frameObj`/`menuTarget` no G6 (2 cliques = enquadrar), `ctxMenu` com ✓/▸/campo,

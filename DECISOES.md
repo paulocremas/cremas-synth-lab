@@ -6,7 +6,7 @@ Decisão nova: acrescente no fim do histórico **e** ajuste "o que vale hoje". O
 
 ## O que vale hoje (2026-12-04)
 
-**Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ cena ▾ ▶, próx, GO),
+**Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ banco/cena ▾ ▶, PRÓXIMA, GO),
 EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela) e BLACKOUT (tampa no botão; tecla `.` direta).
 A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arrumar, cabos, programa, pele). PROGRAMA = monitor no canto.
 
@@ -27,13 +27,25 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   entrada: "movimento e eventos" (abaixa/pulsa/respira + entra em/sai em) e "mistura desta entrada". Alterador: direito › sinal.
   No fio = ir à origem / destino / tirar. O que já está NO módulo (fader, olho, liga, knobs, teclas) não se repete em lugar nenhum.
   Cena antiga (lê a fonte crua, "só na batida", região v4) = um item de conserto que só aparece quando a cena tem.
+- **CENAS E BANCOS LEGÍVEIS** (revisão de design, fase 2, 2026-12-04; **decidido pelo padrão — reverter se pedido**): barra de cima
+  = ◀ [BANCO em cima, pequeno, azul · CENA NO AR embaixo, inteira] ▶ · PRÓXIMA nome · GO. O "cena ▾" de cima pra baixo: BANCOS = FICHAS
+  (a acesa = o ativo; clique abre sem cortar; direito = abrir/renomear/apagar; "+ banco") · as CENAS numeradas pela POSIÇÃO (1, 2… = o
+  lugar no banco = o REC ARM) com o LED do aparelho na frente (cinza = tem · verde = NO AR · laranja = PRÓXIMA; piscando como o LED
+  configurado em Controle) e, banco com mais de 8, a faixa "1–8 · nos REC ARM ‹ ›" de cada página · "+ cena nova" · TODAS AS CENAS
+  (as de fora do banco, com "+") e TRANSIÇÃO (grade, dura, entra com; o resumo na linha) RECOLHIDAS embaixo.
+  **CLIQUE numa cena = PRÓXIMA** (standby, nada corta: Ableton "escolher ≠ disparar", QLab standby/GO); a PRÓXIMA ganha **GO ▶** na
+  própria linha; **2 cliques = no ar** (por tempo, 450 ms: a lista é recriada no 1º); **direito = MENU DA CENA** (pôr no ar agora,
+  marcar/desmarcar PRÓXIMA, renomear, tecla, transição de entrada DELA, tirar do banco, apagar). Arrastar = ordem (igual).
+  SAÍRAM: a engrenagem de cada cena (virou o menu), o "próx" de cada linha (o clique faz), o SEGURAR (o clique faz), o `<select>` do
+  banco (fichas), o ☀ e o + só-ícone do cabeçalho ("+ cena nova" e "cor da cena" com texto), "R1…R8" (o número da posição já é o REC ARM;
+  com o MIDI Mix o número fica azul). Teclado e MIDI iguais (letra segurada, 1–9, Espaço = GO, REC ARM, BANK, SOLO+BANK, SEND ALL).
 - MIDI (2026-12-02): o perfil do dash já nasce com a permissão de MIDI (`_no_translate` → `midi_sysex`; sem ela o Brave/Chrome recusa
   calado). Learn = BARRA fixa no topo (`midiBar`: o passo + o alvo + a última mensagem que chegou); no canvas o alvo pulsa e o
   mapeado mostra o CC. LEDs: botão mapeado acende (nota de volta; chave = estado, cena = a no ar). 1º Esc no learn só sai dele (sem anel).
   Learn só aceita o TIPO certo (ação = botão; valor = knob/fader; encoder = os dois, botão = +1).
 - BANCO DE CENAS (2026-12-02; na tela era "set"): banco = PLAYLIST de cenas (chaves internas seguem `SHOW_SETS`/`SHOW_SET`, `/set-cmd`,
   `set:prev|next`; ≠ `MEDIA_SET`); "todas" = virtual, sempre o 1º. ◀ ▶ / PRÓXIMA / GO andam DENTRO do banco; trocar de banco não corta
-  (a 1ª dele vira PRÓXIMA). Banco no botão da cena ("banco › cena"). Seletor só com o nome (sem a contagem). ORDEM = ARRASTAR a cena na
+  (a 1ª dele vira PRÓXIMA). Banco no botão da cena (em cima da cena, fase 2). Fichas só com o nome (sem a contagem). ORDEM = ARRASTAR a cena na
   lista (o ↑ ↓ saiu): vira arrasto só depois de 8 px, passar da metade da vizinha já troca, o clique de depois é engolido (nunca põe no
   ar), Esc cancela; em "todas" arrastar = a ordem das próprias cenas (`SCENES`).
   MIDI em 3 camadas (localStorage): global · POR BANCO (botões EXTRAS de cena, pelo nome) · POR CENA (knobs dos módulos); cena > banco > global.
@@ -42,7 +54,7 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   REC ARM 1–8 (notas 3, 6 … 24) = as cenas 1–8 do banco POR POSIÇÃO (camada automática `recAuto`, ids `rec:N`; sem learn, o learn recusa
   essas notas; mapa velho nelas sai uma vez). Apertar = PRÓXIMA (de novo = desmarca; a que está no ar só avisa); GO / SEND ALL leva.
   LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
-  de 8 que seguem a cena no ar; SOLO + BANK ◀ ▶ (ou ‹ › na lista) troca a página. Na lista, "R1…R8" = a cena de cada REC ARM.
+  de 8 que seguem a cena no ar; SOLO + BANK ◀ ▶ (ou ‹ › na faixa da página) troca a página. Na lista, o NÚMERO azul = o REC ARM da cena (fase 2).
   GO AVANÇA (já era assim desde a PRÓXIMA: `take_cue`): depois do GO a seguinte do banco vira PRÓXIMA (dá a volta no fim; banco de 1
   cena = sem PRÓXIMA); o visor diz "GO → X · PRÓXIMA: Y". GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
   DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
@@ -461,3 +473,13 @@ Inventário (`design/revisao-design/INVENTARIO.md`): o painel REPETIA o módulo 
 - Testes: `t6_painel` (uma das 2 falhas antigas) virou `t6_menu_modulo`; `t6_menu_nada_sem_caminho` prova cada ação do painel velho
   no menu (e os consertos de cena antiga só quando a cena tem).
 
+
+### 2026-12-04 — revisão de design, fase 2: cenas e bancos legíveis (decidido pelo padrão — reverter se pedido)
+Pedido: "revisão do design das cenas e bancos, que está confuso de visualizar". Pesquisa (`PESQUISA.md` §2): Ableton Session View
+(escolher ≠ disparar; cena = fileira), QLab (standby + GO, a próxima sempre à vista), grandMA (páginas de executores), Elektron/Prophet
+(banco de 8–16 programas com LED por estado), Resolume (by position). Inventário: `INVENTARIO.md` §G. O que mudou (e o que saiu) está em
+"O que vale hoje" › CENAS E BANCOS LEGÍVEIS. Divergência do PLANO: a "grade de 8 + lista" virou UMA lista numerada com o LED (a grade
+repetia a lista num painel de 300 px; o número da posição já diz o REC ARM — preferir tirar). O clique que punha NO AR virou PRÓXIMA:
+era o gesto mais perigoso do show (um clique errado cortava a imagem). Testes: `t6_proxima_visivel` virou `t6_cenas_bancos` (fichas,
+LED por posição, clique = PRÓXIMA com GO na linha, menu da cena, todas as cenas, transição recolhida, barra com banco e cena inteiros a
+1366 px); `t6_rec_arm_e_banco` (o tremido de 5 px agora marca a PRÓXIMA; 2 cliques = no ar). Fotos: `design/revisao-design/depois/p8–p10`.
