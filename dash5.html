@@ -8870,6 +8870,21 @@ G6 = (() => {
       const ks = ['macro:1', 'macro:2', 'macro:3', 'macro:4', 'pad:1', 'pad:2', 'pad:3', 'pad:4'].map(id => rev[id]).filter(Boolean);
       if (ks.length) chips(ks, (m.x - cam.x + m.w / 2) * z, (m.y - cam.y) * z + 23); }
   }
+  // HOVER NOS CABOS (2026-12-04, "os outros somem de uma vez, muito subito"): o resto PERDE O BRILHO DEVAGAR e o cabo em foco (o do
+  // mouse, ou os do modulo embaixo dele) GANHA BRILHO. Cada cabo tem o proprio nivel (sig -> [apagado 0..1, brilho 0..1, quadro]) que
+  // DESLIZA pro alvo (exponencial: sem degrau; trocar de cabo no meio nao pula). Apaga devagar, volta e acende mais rapido. Leve = na hora.
+  const CAB_DIM_S = 0.22, CAB_BACK_S = 0.14, CAB_GLOW_S = 0.12;
+  const cabLv = new Map(); let cabT = 0, cabN = 0, cabDt = 0;
+  function cabEase(sig, dimT, glowT){
+    let e = cabLv.get(sig);
+    if (!e){ cabLv.set(sig, e = [dimT, glowT, cabN]); return e; }   // cabo novo entra ja' no alvo (nao pisca)
+    if (e[2] === cabN) return e;
+    e[2] = cabN;
+    const k = tau => tema.leve || !cabDt ? 1 : 1 - Math.exp(-cabDt / tau);
+    e[0] += (dimT - e[0]) * k(dimT > e[0] ? CAB_DIM_S : CAB_BACK_S); if (Math.abs(dimT - e[0]) < 0.003) e[0] = dimT;
+    e[1] += (glowT - e[1]) * k(CAB_GLOW_S); if (Math.abs(glowT - e[1]) < 0.003) e[1] = glowT;
+    return e;
+  }
   function frame(t){
     if (!W || !H) return;
     const t0 = performance.now(); budget = 3;   // no maximo 3 sprites refeitos por quadro (o resto no proximo: nada trava)
@@ -8955,36 +8970,42 @@ G6 = (() => {
       g.fillStyle = dkC(col); g.beginPath(); g.arc(px, py, 9.5, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(px, py, 7, 0, 7); g.fill();
       if (rich){ g.strokeStyle = '#ffffff80'; g.lineWidth = 1.4; g.beginPath(); g.arc(px, py, 5.2, Math.PI * 1.05, Math.PI * 1.75); g.stroke(); }
       g.fillStyle = '#111'; g.beginPath(); g.arc(px, py, 3.4, 0, 7); g.fill(); };
-    const wire = (x0, y0, x1, y1, col, dash, dim, d0, d1, fat, flow) => {
+    // dim/flow/glow = 0..1 (true = 1): quanto esta' apagado, o SINAL andando e o BRILHO do foco (cabLv: deslizam, nao pulam)
+    const wire = (x0, y0, x1, y1, col, dash, dim, d0, d1, fat, flow, glow) => {
       if (!inView(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0) + 200)) return;   // a curva cai ate' ~200 abaixo
-      const p = new Path2D(d0 ? cableD(x0, y0, d0, x1, y1, d1) : curve(x0, y0, x1, y1)), a0 = cfg.o * kAl * (dim ? 0.25 : 1), rich = !far && !tema.leve;
+      const dl = dim === true ? 1 : +dim || 0, fl = flow === true ? 1 : +flow || 0, gl = +glow || 0;
+      const p = new Path2D(d0 ? cableD(x0, y0, d0, x1, y1, d1) : curve(x0, y0, x1, y1)), a0 = cfg.o * kAl * (1 - 0.75 * dl), rich = !far && !tema.leve;
       g.globalAlpha = a0;
       if (dash) g.setLineDash([10, 8]);
       const CB = SK.cable || {}, CW = CB.w || 4.5;
-      if (CB.halo && !far && !dim){ g.save(); g.globalAlpha = a0 * CB.halo; g.strokeStyle = col; g.lineWidth = CW + 9; g.stroke(p); g.restore(); g.globalAlpha = a0; }   // NEON: um halo largo e fraco (sem desfoque)
-      if (rich && !dim && CB.shade !== false){ g.save(); g.translate(1.5, 6); g.strokeStyle = '#030406'; g.globalAlpha = a0 * 0.14; g.lineWidth = 12; g.stroke(p); g.globalAlpha = a0 * 0.2; g.lineWidth = 6; g.stroke(p); g.restore(); g.globalAlpha = a0; }   // a SOMBRA na mesa
+      if (CB.halo && !far && dl < 0.999){ g.save(); g.globalAlpha = a0 * CB.halo * (1 - dl); g.strokeStyle = col; g.lineWidth = CW + 9; g.stroke(p); g.restore(); g.globalAlpha = a0; }   // NEON: um halo largo e fraco (sem desfoque)
+      if (rich && dl < 0.999 && CB.shade !== false){ g.save(); g.translate(1.5, 6); g.strokeStyle = '#030406'; g.globalAlpha = a0 * 0.14 * (1 - dl); g.lineWidth = 12; g.stroke(p); g.globalAlpha = a0 * 0.2 * (1 - dl); g.lineWidth = 6; g.stroke(p); g.restore(); g.globalAlpha = a0; }   // a SOMBRA na mesa
+      if (gl > 0.01 && !far){ g.save(); g.strokeStyle = ltC(col); g.globalAlpha = gl * 0.14; g.lineWidth = CW + 16; g.stroke(p); g.globalAlpha = gl * 0.26; g.lineWidth = CW + 8; g.stroke(p); g.restore(); g.globalAlpha = a0; }   // FOCO: o brilho em volta (2 tracos largos e fracos, sem desfoque)
       if (rich){ g.strokeStyle = CB.outline || dkC(col); g.lineWidth = CW + 2.5; g.stroke(p); }
       if (fat){ g.globalAlpha = 1; g.strokeStyle = SEL; g.lineWidth = 11; g.stroke(p); }
       const aC = fat ? 1 : a0;
       g.strokeStyle = col; g.lineWidth = far ? 3 / Math.max(z, 0.05) : fat ? CW + 2 : CW; g.stroke(p); g.setLineDash([]);
-      if (rich && !dash && CB.hi !== false){ g.save(); g.translate(-0.3, -0.7); g.globalAlpha = aC * 0.7; g.strokeStyle = ltC(col); g.lineWidth = fat ? 3 : 2; g.stroke(p);   // o VOLUME: o meio do tubo mais claro
-        g.translate(-0.2, -0.6); g.globalAlpha = aC * 0.45; g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.stroke(p); g.restore(); }   // e o BRILHO em cima
-      if (rich && flow){ g.globalAlpha = aC; g.setLineDash([3, 13]); g.lineDashOffset = -(tN / 28) % 16; g.strokeStyle = '#ffffffd0'; g.lineWidth = 2.4; g.stroke(p); g.setLineDash([]); g.lineDashOffset = 0; }   // o SINAL andando
+      if (rich && !dash && CB.hi !== false){ g.save(); g.translate(-0.3, -0.7); g.globalAlpha = Math.min(1, aC * (0.7 + 0.3 * gl)); g.strokeStyle = ltC(col); g.lineWidth = fat ? 3 : 2; g.stroke(p);   // o VOLUME: o meio do tubo mais claro
+        g.translate(-0.2, -0.6); g.globalAlpha = Math.min(1, aC * (0.45 + 0.4 * gl)); g.strokeStyle = '#ffffff'; g.lineWidth = 1; g.stroke(p); g.restore(); }   // e o BRILHO em cima (mais forte no foco)
+      if (rich && fl > 0.01){ g.globalAlpha = aC * fl; g.setLineDash([3, 13]); g.lineDashOffset = -(tN / 28) % 16; g.strokeStyle = '#ffffffd0'; g.lineWidth = 2.4; g.stroke(p); g.setLineDash([]); g.lineDashOffset = 0; }   // o SINAL andando
       g.globalAlpha = aC;
       if (!far) for (const [px, py] of [[x0, y0], [x1, y1]]) plugAt(px, py, col, rich);
     };
     const at = (o, p, par) => o.dx != null ? [par.x + o.dx + p[0], par.y + o.dy + p[1]] : [o.x + p[0], o.y + p[1]];
     const dimOf = (sig, keys) => any && !(hw === sig || (!hw && keys.includes(hk)));
     let top = null; const hotIns = act && act.kind === 'move' && act.hotW;
+    { const tc = performance.now(); cabDt = cabT ? Math.min(0.1, (tc - cabT) / 1000) : 0; cabT = tc; cabN++;   // o relogio do hover dos cabos (cabEase)
+      if (cabN % 240 === 0) for (const [k_, e_] of cabLv) if (cabN - e_[2] > 120) cabLv.delete(k_); }          // cabo que sumiu: esquece
+    const lvOf = (sig, dm) => cabEase(sig, dm ? 1 : 0, any && !dm ? 1 : 0);
     for (const w of scene.wires){ const [x0, y0] = at(w.a, w.ap), [x1, y1] = at(w.b, w.bp, w.par);
       if (w === hotIns){ top = () => wire(x0, y0, x1, y1, SEL, false, false, null, null, true, true); continue; }   // o fio que vai RECEBER o modulo
       if (w.sig === sw){ top = () => wire(x0, y0, x1, y1, w.col, w.late, false, null, null, true, true); continue; }
-      const dm = w.off || dimOf(w.sig, w.keys); wire(x0, y0, x1, y1, w.col, w.late, dm, null, null, false, !!any && !dm); }
+      const e = lvOf(w.sig, w.off || dimOf(w.sig, w.keys)); wire(x0, y0, x1, y1, w.col, w.late, e[0], null, null, false, e[1], e[1]); }
     const fromK = cvHand && cvHand.from;
     for (const v of scene.cvs){ if (fromK && v.n.key === fromK.key && v.kn.n === fromK.n && (v.kn.layer ?? null) === (fromK.i ?? null) && v.c.id === fromK.mid) continue;   // o cabo PEGO: na mao, nao no lugar
       const x0 = v.c.x + v.c.out[0], y0 = v.c.y + v.c.out[1], x1 = v.n.x + v.kn.x, y1 = v.n.y + v.kn.cvy;
       if (v.sig === sw){ top = () => wire(x0, y0, x1, y1, v.col, false, false, [0, -1], [0, 1], true, true); continue; }
-      const dm = dimOf(v.sig, [v.n.key]); wire(x0, y0, x1, y1, v.col, false, dm, [0, -1], [0, 1], false, !!any && !dm); }
+      const e = lvOf(v.sig, dimOf(v.sig, [v.n.key])); wire(x0, y0, x1, y1, v.col, false, e[0], [0, -1], [0, 1], false, e[1], e[1]); }
     if (evHand && evHand.sticky && evHand.sp) evHand.ptr = world({ clientX: evHand.sp[0], clientY: evHand.sp[1] });
     drawEvCables(z, wire);   // cabos de EVENTO (fase 3)
     if (top) top();
@@ -9649,7 +9670,7 @@ G6 = (() => {
     const c = document.createElement('canvas'), w = 96, hh = 96; c.width = w * 2; c.height = hh * 2; const x = c.getContext('2d'); x.scale(2, 2);
     x.save(); x.translate(-12, -12); body(x, null, w + 24, hh + 24, fam); x.restore();   // um recorte do MEIO do gabinete (sem a borda)
     const u = c.toDataURL(); SWATCH.set(k, u); return u; }
-  return { reskin: () => { sprites.clear(); dirty = true; }, flying: () => !!camFly, frame, swatch, selFam: () => { const o = selObj(); return o && o.fam; }, evTargets: () => evTargets().map(t => Object.assign({}, t)), evLinks: () => (scene && scene.evl || []).map(l => ({ ev: l.ev, at: l.at(), del: l.del })), evHandOn: () => !!evHand, evJack: (i, k = 0) => scene && scene.evms[k] ? evJack(scene.evms[k], i) : null, hotWire: () => act && act.kind === 'move' && act.hotW ? act.hotW.sig : null, hand: () => cvHand ? { sticky: !!cvHand.sticky, from: !!cvHand.from, n: cvHand.picked.size, col: cvHand.col } : null, knobStyle: k => { KSTYLE = k; dirty = true; }, dirty: () => { dirty = true; }, fit, frameBox, frameSel, selBounds, outWires, zoom, zoomTo: zoomSmooth, zt: () => zoomTo.z, viewPt, reveal, cam, world, pick, scr, inAt, outAt, selRect, isSel, wireNear, zones, pend: [], get scene(){ return scene; }, stats: null };
+  return { reskin: () => { sprites.clear(); dirty = true; }, flying: () => !!camFly, frame, cabLv: s => { const e = cabLv.get(s); return e ? [e[0], e[1]] : null; }, swatch,selFam: () => { const o = selObj(); return o && o.fam; }, evTargets: () => evTargets().map(t => Object.assign({}, t)), evLinks: () => (scene && scene.evl || []).map(l => ({ ev: l.ev, at: l.at(), del: l.del })), evHandOn: () => !!evHand, evJack: (i, k = 0) => scene && scene.evms[k] ? evJack(scene.evms[k], i) : null, hotWire: () => act && act.kind === 'move' && act.hotW ? act.hotW.sig : null, hand: () => cvHand ? { sticky: !!cvHand.sticky, from: !!cvHand.from, n: cvHand.picked.size, col: cvHand.col } : null, knobStyle: k => { KSTYLE = k; dirty = true; }, dirty: () => { dirty = true; }, fit, frameBox, frameSel, selBounds, outWires, zoom, zoomTo: zoomSmooth, zt: () => zoomTo.z, viewPt, reveal, cam, world, pick, scr, inAt, outAt, selRect, isSel, wireNear, zones, pend: [], get scene(){ return scene; }, stats: null };
 })();
 
 // ---- boot ----

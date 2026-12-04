@@ -13,7 +13,7 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
 **Canvas (o "jogo" G6, desenhado num `<canvas>`):**
 - Módulo horizontal (`hzLayout`): tela na largura toda, jacks de imagem à esquerda (in, B, másc, opac), OUT à direita, knob-jack (a tampa
   do knob é a porca do jack), seletores (tecla / entalhes / rotativo). Família = material e cor do gabinete.
-- Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Cor do cabo = o TIPO (imagem azul,
+- Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Mouse num cabo = o resto apaga DEVAGAR e ele ganha brilho (2026-12-04). Cor do cabo = o TIPO (imagem azul,
   sinal âmbar, evento verde), tom estável pela identidade. Módulo solto num fio entra no meio; sacudir tira da corrente.
 - Roda (2 cliques no vazio, Enter, ou cabo solto no vazio) = UMA lista: já abre com a BUSCA em foco, ★ favoritos e ↺ recentes no topo;
   as fatias (famílias) em volta. Com um módulo escolhido, o novo entra DEPOIS dele. Cabo no vazio = "depois de X", só o que lê o cabo.
@@ -412,3 +412,9 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
     por coluna: brigaria com "cor = significado" do canvas; a cor que entra e' a da PROPRIA mesa: MUTE laranja, REC ARM vermelho);
     de longe os selos embaixo do modulo + anel no controle; LEDs do REC ARM por estado (4 jeitos cada). Conserto achado pelo teste: as 3
     celulas da direita eram criadas em toda fileira e o LED/piscada ia pra uma copia fora do desenho.
+    2026-12-04 (pedido: "ao inves dos cabos adjacentes ficarem instantaneamente transparentes ao dar hover num cabo, quero que eles vao
+    perdendo o brilho devagar e a corda do hover ganhe um brilho, esta' muito subito"): HOVER GRADUAL. Cada cabo tem o proprio nivel
+    (`cabLv`/`cabEase`: apagado 0..1 + brilho 0..1) que DESLIZA (exponencial, `CAB_DIM_S` 0,22 s pra apagar, `CAB_BACK_S` 0,14 s pra voltar,
+    `CAB_GLOW_S` 0,12 s pro brilho); o cabo em foco (o do mouse, ou os do modulo embaixo dele) ganha HALO na propria cor (2 tracos largos e
+    fracos, sem desfoque: custo de 2 strokes so' nele), o tubo mais claro e o sinal andando acende junto. Leve = na hora. Teste:
+    `t6_cabo_hover_devagar`.

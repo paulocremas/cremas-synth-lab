@@ -413,6 +413,34 @@ def t6_fio_escolhe_delete(c):
 
 
 @v6
+def t6_cabo_hover_devagar(c):
+    """(2026-12-04) mouse num cabo: os OUTROS perdem o brilho DEVAGAR (nao de uma vez) e o do mouse GANHA brilho; saindo, tudo volta"""
+    lv0 = c.js("const l = [tema.leve, tema.auto]; tema.leve = 0; tema.auto = 0; return l")   # leve = na hora (o teste e' do devagar)
+    try:
+        p = wire_pt(c, "w.a.kind === 'src' && w.b.kind === 'out'")
+        assert p, 'sem trecho exposto do fio fonte -> saida'
+        me, outros = c.js("const w = G6.scene.wires.find(w => w.a.kind === 'src' && w.b.kind === 'out');"
+                          "return [w.sig, G6.scene.wires.filter(o => o !== w && !o.off).map(o => o.sig)]")
+        assert outros, 'precisa de outro cabo na cena'
+        lv = lambda: c.js(f"return [{json.dumps(me)}, ...{json.dumps(outros)}].map(s => G6.cabLv(s))")
+        c.mouse('mouseMoved', *p)
+        time.sleep(0.1)
+        r = lv()
+        assert c.js("return !!hoverWire"), 'o mouse no cabo nao virou hover'
+        assert all(0.05 < o[0] < 0.9 for o in r[1:]), f'os outros apagaram de uma vez (ou nem comecaram): {r[1:]}'
+        time.sleep(1.2)
+        r = lv()
+        assert r[0][0] == 0 and r[0][1] > 0.97, f'o cabo do mouse nao ganhou brilho: {r[0]}'
+        assert all(o[0] > 0.97 and o[1] == 0 for o in r[1:]), f'os outros nao terminaram de apagar: {r[1:]}'
+        c.mouse('mouseMoved', 5, 5)   # sai do canvas (a barra de cima): o hover acaba
+        time.sleep(1.0)
+        r = lv()
+        assert all(o[0] < 0.03 and o[1] < 0.03 for o in r), f'saindo, nao voltou tudo: {r}'
+    finally:
+        c.js(f"tema.leve = {lv0[0]}; tema.auto = {lv0[1]}; return 1")
+
+
+@v6
 def t6_retangulo_grupo(c):
     """/v6: retangulo no VAZIO pega varios; arrastar um = o grupo anda junto"""
     r = c.js(f"const a = {NK('Contornar')}, b = {NK('Matiz')}; return [a.key, b.key, a.x, a.y, b.x, b.y, b.x + b.w, b.y + b.h]")
