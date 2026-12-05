@@ -3705,6 +3705,7 @@ def _open_dash_window(url):
         else:
             def _close():
                 plat.kill_tree(p)
+                plat.kill_by_arg('--user-data-dir=' + prof)   # (2026-12-05) a janela da instancia que JA estava aberta (perfil so' do PRISMA)
             atexit.register(_close)
             if not plat.IS_WIN:   # wmctrl
                 threading.Thread(target=_raise_output_over_dash, daemon=True).start()

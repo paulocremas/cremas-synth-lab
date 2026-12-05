@@ -4283,23 +4283,32 @@ def main():
                'prev_val': [None], 'prev_mean': [None]}
     esc_down = None   # (plano fase 4, 2026-11-26) SEGURAR Esc 2 s fecha o app — 3x Esc tambem cancelava coisas e fechava junto
     ESC_HOLD_S = 2.0
+    # (2026-12-05, bug: "segurar Esc na tela de saida buga o dash, nao fecha tudo junto") Esc TOCADO sai da tela cheia ao SOLTAR.
+    # Antes saia no APERTO: a janela era reaberta no meio do segurar, perdia o foco, o SDL mandava o Esc SOLTO (zerava a conta) e o
+    # resto do Esc segurado caia no dash (que so' conta aperto novo: nada fechava e o dash levava uma rajada de Esc).
     while running:
-        if esc_down is not None and time.monotonic() - esc_down >= ESC_HOLD_S:
-            running = False
-            break
+        if esc_down is not None:
+            held = time.monotonic() - esc_down
+            state['output']['esc'] = round(min(1.0, held / ESC_HOLD_S), 2)   # o ANEL no dash (a saida e' do publico: nada aparece la')
+            if held >= ESC_HOLD_S:
+                print('saida: Esc segurado 2 s -> fecha o PRISMA', flush=True)
+                running = False
+                break
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYUP and event.key == pygame.K_ESCAPE:
-                esc_down = None
-            elif event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_F11):
-                # Esc SAI da tela cheia (1 Esc so nao fecha: era o gesto natural e derrubava o
-                # show); SEGURAR Esc 2 s fecha o app. F11 alterna. Mesmo caminho do dash (output_req)
-                if event.key == pygame.K_ESCAPE and esc_down is None:
+                tapped, esc_down = esc_down is not None, None
+                state['output']['esc'] = 0
+                # o "solto" que o SDL manda quando a janela PERDE O FOCO nao e' toque (o foco ja' e' outro quando ele chega)
+                if tapped and out_cfg.get('fullscreen') and pygame.key.get_focused():
+                    set_output({**out_cfg, 'fullscreen': False, 'w': 0, 'h': 0})   # 1 Esc so' sai da tela cheia (nao derruba o show)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                if esc_down is None:   # (a repeticao da tecla segurada nao recomeca a conta)
                     esc_down = time.monotonic()
-                if event.key == pygame.K_F11 or out_cfg.get('fullscreen'):
-                    fs = not out_cfg.get('fullscreen')
-                    set_output({**out_cfg, 'fullscreen': fs, **({} if fs else {'w': 0, 'h': 0})})   # janela = tamanho padrao
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:   # F11 alterna (mesmo caminho do dash: output_req)
+                fs = not out_cfg.get('fullscreen')
+                set_output({**out_cfg, 'fullscreen': fs, **({} if fs else {'w': 0, 'h': 0})})   # janela = tamanho padrao
             elif event.type == pygame.KEYDOWN:
                 # atalho de SET (campo 'key' de tuning.SCENES): pede a troca; ela e' aplicada
                 # no fim deste frame (bloco "scene_pending" antes do flip), com transicao
@@ -6273,4 +6282,8 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     finally:
+        try:   # (2026-12-05) TODO jeito de fechar (Esc na saida, /quit, SIGTERM) grava o que a grade mudou (antes so' o /quit gravava)
+            dash_server.grid_flush()
+        except Exception as e:  # noqa: BLE001 — fechar nunca trava por isso
+            print('grade -> nao gravou ao fechar:', e)
         dash_server.stop()  # fecha o socket ja -> o dash detecta a queda e mostra "encerrado"

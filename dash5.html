@@ -8289,6 +8289,7 @@ function process(stateOnly){
   if (d.scene_grade && now() - sgTouched > TOUCH_MS && !activeDrag.startsWith('sgrade:') && JSON.stringify(d.scene_grade) !== JSON.stringify(lastSGrade)){ lastSGrade = d.scene_grade; syncSGrade(); }
   if (d.output_fps && now() - fpsTouched > TOUCH_MS && d.output_fps !== outFps){ outFps = d.output_fps; renderFpsSeg(); }
   if (d.output && d.output.window_w) lastOutput = d.output;
+  outEscShow(+((d.output || {}).esc) || 0);
   if (d.pixel_map && now() - pmTouched > TOUCH_MS && JSON.stringify(d.pixel_map) !== JSON.stringify(lastPM)){ lastPM = d.pixel_map; renderPmap(); }
   if (d.screens && now() - scrTouched > TOUCH_MS && activeDrag !== 'rect' && JSON.stringify(d.screens) !== JSON.stringify(lastScreens)){
     lastScreens = d.screens; if (scrSel >= lastScreens.length) scrSel = -1; stgView = null; renderStage(true); renderStageList(); renderCanvas(); renderScrGrade(); }
@@ -9979,6 +9980,15 @@ window.addEventListener('keydown', e => {
   escHold = { raf: requestAnimationFrame(step) };
 }, true);
 window.addEventListener('keyup', e => { if (e.key === 'Escape') escCancel(); }, true);
+// (2026-12-05, bug: "segurar Esc na tela de saida buga o dash") o Esc segurado NA JANELA DE SAIDA enche o MESMO anel aqui (o native
+// manda output.esc 0..1 pelo SSE; a saida e' do publico: nada aparece la'). Em 1 = fechando (o native fecha tudo, este dash junto).
+function outEscShow(u){
+  if (escHold) return;   // segurando aqui no dash: o anel e' o dele
+  const r = document.getElementById('esc-ring');
+  if (u <= 0){ if (r && r.dataset.out) r.remove(); return; }
+  const rr = r || escRing(); rr.dataset.out = '1'; rr.style.setProperty('--u', u);
+  rr.querySelector('b').textContent = u >= 1 ? 'fechando o PRISMA…' : 'segurando Esc na saída: fecha o PRISMA';
+}
 window.addEventListener('blur', escCancel);
 // TAMPA DE PROTECAO (fase 4): o BLACKOUT fica sob uma tampa — o 1o clique LEVANTA (2,5 s), o 2o aperta. A tecla do teclado (.) segue direta.
 for (const id of ['blk']){ const b = document.getElementById(id); if (!b) continue; b.dataset.guard = '1';   // (so' o BLACKOUT: o SOCORRO virou um icone que so' abre a gaveta)

@@ -18,7 +18,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
   do `launcher.py` (`packaging/check_imports.py` acusa).
 - **Release**: tag `vX.Y.Z` → `.github/workflows/release.yml` (`.deb`, `.exe` `packaging/prisma.iss`, zip); tag com `-` = pré.
   `packaging/updater.py` compara `VERSION` com a última Release. Publicado: `v0.1.0-beta.16` (master = branch `dashboard-channels-output`).
-- Dash = Chromium `--app` próprio (`_open_dash_window`; Edge no Windows; `PRISMA_NO_BROWSER=1` nos testes). SEGURAR Esc 2 s → `POST /quit` (dash e janela de saída).
+- Dash = Chromium `--app` próprio (`_open_dash_window`; Edge no Windows; `PRISMA_NO_BROWSER=1` nos testes). SEGURAR Esc 2 s fecha TUDO: no dash `POST /quit`; na saída o
+  native conta (anel no dash por `output.esc`) e Esc TOCADO sai da tela cheia ao SOLTAR (no aperto reabria a janela no meio do segurar).
+  Todo fim passa pelo `finally` (`grid_flush`); o atexit mata o perfil do dash (`plat.kill_by_arg`: alcança a instância que já estava aberta).
 - Hot-reload por mtime: `.frag`, `transitions/*.glsl`, `tuning.py`, `dash_server.py`, `dash_data.py`, `dash*.html`.
   **`native_synth.py`, `ritmo.py` e `telao_sim.py` só reabrindo** (dash novo + native velho não combinam).
 
@@ -111,7 +113,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   overlays/bindings/pool/source_fit SÓ quando mudam (+1 s de refresco, `_SSE_DIFF`).
 
 ## Testes
-`tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL, `tests/escurece_motor.py` e os gestos).
+`tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL, `tests/escurece_motor.py`, `tests/fechar_motor.py` e os gestos).
 `.venv/bin/python src/dash_server.py`, `src/native_synth.py --selfcheck`, `src/plat.py`, `src/dash_data.py`, `src/ritmo.py`,
 `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda); `src/matriz.py [pasta]` = matriz + PNG.
 GESTOS: `tests/dash_gestos.py [palavra]` (Chromium headless via CDP, porta 8799, cena própria) — todo bug de usabilidade vira teste;

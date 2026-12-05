@@ -729,6 +729,29 @@ def kill_tree(p):
         pass
 
 
+def kill_by_arg(arg):
+    """Manda TERM em todo processo cuja linha de comando tem o argumento `arg` EXATO (ex. o perfil PROPRIO do dash,
+    '--user-data-dir=<...>/prisma/dash-browser'): fecha o dash mesmo quando o navegador ja' estava aberto de antes (o Popen
+    novo so' entrega a URL pra instancia velha e sai: o kill_tree dele nao alcanca a janela). Linux: /proc. Windows: nada
+    (o taskkill /T do kill_tree cobre o caso comum). Devolve quantos."""
+    if IS_WIN or not os.path.isdir('/proc'):
+        return 0
+    import signal
+    want, n = arg.encode(), 0
+    for d in os.listdir('/proc'):
+        if not d.isdigit() or int(d) == os.getpid():
+            continue
+        try:
+            with open(f'/proc/{d}/cmdline', 'rb') as f:
+                if want not in f.read().split(b'\0'):
+                    continue
+            os.kill(int(d), signal.SIGTERM)
+            n += 1
+        except OSError:
+            pass
+    return n
+
+
 def quit_self():
     """Pede pro proprio processo sair pelo fluxo normal (handler de SIGTERM do native)."""
     import signal
@@ -780,6 +803,14 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
     assert vc[-1] == '/dev/video9' and '1280x720' in vc and not _is_source_ffmpeg(vc), 'webcam virtual nao e\' fonte orfa'
     assert isinstance(vcam_devices(), list)
     assert IS_WIN or pointer_pos() is None, 'cursor: Linux = None (o dash usa a conta de sempre)'
+    if not IS_WIN:   # kill_by_arg: so' quem tem o argumento EXATO (o perfil do dash) leva TERM
+        _tok = f'--user-data-dir=/tmp/prisma-teste-{os.getpid()}'
+        _a = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)', _tok])
+        _b = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)', _tok + 'x'])
+        time.sleep(0.2)
+        assert kill_by_arg(_tok) == 1, 'kill_by_arg: devia achar SO o processo com o argumento exato'
+        assert _a.wait(5) is not None and _b.poll() is None, 'kill_by_arg matou o errado'
+        _b.kill(); _b.wait()
     if _SETPRIV:   # filho morre junto: pai morto com kill -9 -> o "ffmpeg" (sleep) recebe TERM
         _pai = subprocess.Popen([sys.executable, '-c', 'import subprocess,sys,time;'
                                  f'p=subprocess.Popen({child_cmd(["sleep", "30"])!r});print(p.pid,flush=True);time.sleep(30)'],

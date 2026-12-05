@@ -495,3 +495,14 @@ via chat (o autopiloto foi cancelado): (1) menus sem texto cortado (`t6_menus_se
 entrada, cena, banco e o título de CADA átomo, e mede o texto); (2) o "seguir" do popover parecia repetir os presets (os mesmos
 nomes) — eram os movimentos que JÁ EXISTEM na cena: ficou com título próprio, origem e desenho diferente; o popover escolhe o lado
 que cobre menos módulos (`t6_popover_seguir`). "O que vale hoje" › O MÓDULO SEM PAINEL › REVISÃO 2b.
+
+### 2026-12-05 — bug: segurar Esc na saída não fechava tudo (pedido do usuário)
+"segurar esc para fechar na tela de saída buga o dash, não fecha tudo junto". Causa: com a saída em TELA CHEIA, o 1º Esc já tirava
+da tela cheia no APERTO = a janela era reaberta no meio do segurar; a velha perdia o foco, o SDL mandava o Esc SOLTO (zerava a conta)
+e o resto do Esc segurado caía no dash, que só conta aperto novo (a repetição não) — nada fechava e o dash levava uma rajada de Esc.
+Agora: Esc TOCADO (solto antes de 2 s, com a saída em foco) sai da tela cheia ao SOLTAR; segurado 2 s fecha; o dash mostra o MESMO
+anel (`output.esc` no SSE; a saída é do público, nada aparece lá). De quebra: (1) todo fim (Esc na saída, `/quit`, SIGTERM) grava a
+grade pendente no `finally` (antes só o `/quit`); (2) fechar mata também a instância do navegador do dash que JÁ estava aberta com o
+perfil do PRISMA (o Popen novo só entrega a URL pra ela: o `kill_tree` não alcançava a janela). Testes: `tests/fechar_motor.py`
+(motor de verdade numa cópia, HOME e navegador de mentira) e `t6_esc_na_saida_anel`. O caso do foco (SDL soltando a tecla) não dá
+pra reproduzir sem tela: a prova é o caminho — a janela não é mais reaberta enquanto o Esc está apertado.

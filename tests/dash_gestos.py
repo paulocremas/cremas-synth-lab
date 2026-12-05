@@ -1191,6 +1191,27 @@ def t6_menus_sem_corte(c):
 
 
 @v6
+def t6_esc_na_saida_anel(c):
+    """(2026-12-05, bug: "segurar Esc pra fechar na tela de saida buga o dash, nao fecha tudo junto") o Esc segurado NA JANELA DE
+    SAIDA enche o MESMO anel no dash (o native manda output.esc 0..1 pelo SSE; a saida e' do publico: nada aparece la'); soltar = o
+    anel some; segurar aqui no dash continua sendo o anel dele. (O fechar em si: tests/fechar_motor.py, no motor de verdade.)"""
+    c.js("""window.__P = process; process = function(s){ if (rawD){ const d = JSON.parse(rawD); d.output = Object.assign({}, d.output, { esc: window.__esc });
+      rawD = JSON.stringify(d); } return window.__P(s); }; window.__esc = 0.6; return 1""")
+    try:
+        time.sleep(0.5)
+        r = c.js("const r = document.getElementById('esc-ring'); return r ? [r.dataset.out, getComputedStyle(r).getPropertyValue('--u').trim(), r.textContent] : null")
+        assert r and r[0] == '1' and r[1] == '0.6' and 'saída' in r[2], f'Esc segurado na saída sem o anel no dash: {r}'
+        c.js("window.__esc = 1; return 1")
+        time.sleep(0.3)
+        assert 'fechando' in c.js("return document.getElementById('esc-ring').textContent"), 'em 1 o anel devia dizer que está fechando'
+        c.js("window.__esc = 0; return 1")
+        time.sleep(0.3)
+        assert not c.js("return !!document.getElementById('esc-ring')"), 'soltou o Esc na saída e o anel ficou no dash'
+    finally:
+        c.js("process = window.__P; return 1")
+
+
+@v6
 def t6_popover_seguir(c):
     """(revisão de design 2b, 2026-12-05, pedido: o "seguir" do popover parecia REPETIR os presets — mesmos nomes): a parte de baixo
     diz "andar junto com um que já está na cena" e cada ficha diz DE ONDE vem (o alterador, com a cor do cabo dele | o knob que já
