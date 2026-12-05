@@ -289,7 +289,8 @@ def v6_open(c):
 
 
 def v6(f):
-    """teste do /v6: abre, roda, e SEMPRE volta pro /v5 (o resto da suite e' do v5)"""
+    """teste do /v6: abre, roda, e SEMPRE volta pro /v5 (o resto da suite e' do v5). Depois de cada teste: sem erro de JS e
+    (fase 3) o estado VIVO passa nas INVARIANTES (dash_data.invariants / invariants do dash5) — nenhum gesto deixa a mesa torta."""
     def run(c):
         v6_open(c)
         try:
@@ -297,6 +298,10 @@ def v6(f):
             err = errors(c)
             if err:
                 raise AssertionError('erro de JS no /v6: ' + err[0])
+            time.sleep(0.3)
+            inv = c.js("return typeof invariants === 'function' ? invariants(invState()) : []")
+            if inv:
+                raise AssertionError(f'o gesto deixou o estado TORTO (invariantes): {inv[:6]}')
         finally:
             c.mods = 0
     run.__name__, run.__doc__ = f.__name__, f.__doc__
@@ -2849,6 +2854,10 @@ def t6_js_python_concordam(c):
     assert r[4] == list(DS.LAYER_BLENDS), f'modos de mistura: {r[4]}'
     uni = dict(zip(D.BAND_NAMES, ('subbass', 'lowmid', 'midrange', 'highmid', 'presence', 'treble_hi', 'brilho', 'air')))
     assert {g: [uni[b] for b in bs] for g, bs in r[5].items()} == {g: list(v) for g, v in D.SOUND_GROUPS.items()}, f'grupos grave/medio/agudo: {r[5]}'
+    # (fase 3) INVARIANTES: os mesmos casos, a mesma resposta (dash_data._INV_CASES)
+    for st, want in D._INV_CASES:
+        js = c.js(f"return invariants({json.dumps(st)})")
+        assert [tuple(x) for x in js] == D.invariants(st) == want, f'invariants (JS) != dash_data.invariants:\n JS {js}\n PY {D.invariants(st)}'
 
 
 @v6

@@ -3417,6 +3417,44 @@ function outOneInput(){
   }
   return moved;
 }
+// ===== INVARIANTES (revisao de design, fase 3, 2026-12-05): o ESPELHO de dash_data.invariants — mesma entrada, mesma saida
+// (t6_js_python_concordam). O que TEM que valer depois de qualquer mudanca; [] = ok. Os gestos conferem depois de cada teste.
+// st = {overlays, bindings, scenes: [nome | {name}], sets: [{name, scenes}], active_set}. Pilha de fonte que saiu NAO e' erro
+// ("fora do pool some mas fica lembrado"): os ids dela nao contam. Doc: design/revisao-design/ARQUITETURA.md §3.
+const INV_FAIXA = ['lo', 'hi', 'mais'];
+const stableStr = v => Array.isArray(v) ? '[' + v.map(stableStr).join(',') + ']' : v && typeof v === 'object'
+  ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stableStr(v[k])).join(',') + '}' : JSON.stringify(v);
+function invariants(st){
+  const ov = st.overlays || [], bd = st.bindings || {}, bad = new Set(), add = (c, d) => bad.add(JSON.stringify([c, d]));
+  const items = b => [...((b || {}).shaders || []), ...(((b || {}).matte || {}).items || [])];
+  const keys = new Set(ov.map(chKey)), seen = new Set(), ix = {};
+  const id1 = id => { if (seen.has(id)) add('id_repetido', id); else seen.add(id); };
+  for (const o of ov) if (o.id) id1(o.id);
+  for (const k of Object.keys(bd).sort()){ if (!keys.has(k) && !String(k).startsWith('~')) continue; for (const it of items(bd[k])) if (it.id) id1(it.id); }
+  for (const o of ov) if (o.id) ix[o.id] = chKey(o);   // = graph_index: fileira/no' e cada item de pilha das fileiras
+  for (const o of ov) for (const it of items(bd[chKey(o)])) if (it.id && !(it.id in ix)) ix[it.id] = chKey(o);
+  for (const o of ov){ const refs = [];
+    if (o.kind) (o.layers || []).forEach(L => { if (String(L.from || '').startsWith('@')) refs.push(L.from); });
+    else if (String(o.file || '').startsWith('@')) refs.push(o.file);
+    for (const it of items(bd[chKey(o)])) for (const r of it.ins || []) if (String(r).startsWith('@')) refs.push(r);
+    for (const r of refs) if (r !== '@-' && !(r.slice(1) in ix)) add('fio_solto', `${chKey(o)} -> ${r}`); }
+  const rec = {}, mv = m => { if (!m || typeof m !== 'object' || !m.id) return;
+    const r = stableStr(Object.fromEntries(Object.entries(m).filter(([k]) => !INV_FAIXA.includes(k))));
+    if (!(m.id in rec)) rec[m.id] = r; else if (rec[m.id] !== r) add('movimento_divergente', m.id); };
+  for (const k of [...ov.map(chKey), ...['~post', '~ctl'].filter(k => k in bd)])
+    for (const it of items(bd[k])) for (const m of Object.values(it.mod || {})){ mv(m); for (const e of (m && m.mais) || []) mv(e); }
+  for (const o of ov){ for (const m of Object.values(o.mod || {})) mv(m);
+    for (const L of o.layers || []) for (const m of Object.values(L.mod || {})){ mv(m); for (const e of (m && m.mais) || []) mv(e); } }
+  const names = (st.scenes || []).map(s => typeof s === 'string' ? s : (s || {}).name);
+  for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i))) add('cena_repetida', n);
+  if (st.scenes != null) for (const s of st.sets || []) for (const n of s.scenes || []) if (!names.includes(n)) add('banco_sem_cena', `${s.name}: ${n}`);
+  const act = st.active_set;
+  if (act && act !== 'todas' && st.sets != null && !(st.sets || []).some(s => s.name === act)) add('banco_ativo_sumiu', act);
+  return [...bad].map(x => JSON.parse(x)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
+}
+// o estado VIVO da mesa no formato das invariantes (os bancos do dash tem o "todas" de mentira: fica de fora)
+const invState = () => ({ overlays: lastOverlays, bindings: lastBindings, scenes: allScenes.map(s => s.name),
+  sets: lastSets.filter(s => !s.all).map(s => ({ name: s.name, scenes: s.scenes })), active_set: activeSet });
 function graphFix(){ const g0 = migrateGraph(), g = outOneInput() || g0, a = normalizeNodes(), f = flattenPosts(), b = topoOrder(), c = syncCtls(true); if (g || a || f || b || c){ cvSig = ''; ctlSig = ''; } return g || a || f || b || c; }
 function promoteMirrors(ids){   // o ORIGINAL sumiu: o 1o espelho vira o original (herda knobs/movimento), os outros seguem ele
   for (const id of ids){

@@ -959,6 +959,98 @@ def graph_pull(overlays, bindings, extra=()):
     return need
 
 
+# ===== INVARIANTES (revisão de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §3) =====
+# O que TEM que valer no estado depois de qualquer mudança. Função PURA (sem servidor, sem disco), com espelho no dash5
+# (`invariants`, mesma entrada, mesma saída — teste t6_js_python_concordam). Devolve [(codigo, detalhe)] ordenado; [] = ok.
+# Quem chama: o servidor depois de cada transação (PRISMA_CHECK=1 = falha alto; sem = só avisa no log) e os testes.
+INV_CODES = ('id_repetido', 'fio_solto', 'movimento_divergente', 'cena_repetida', 'banco_sem_cena', 'banco_ativo_sumiu')
+# (pilha de fonte que SAIU não é erro: "fora do pool some mas fica lembrado" — volta com a fonte; os ids dela não contam)
+_MOV_FAIXA = ('lo', 'hi', 'mais')   # o que cada knob tem de SEU num movimento compartilhado; o resto (a receita) é igual pro mesmo id
+
+
+def _mods(overlays, bindings):
+    """(movimento, onde) de TODO movimento da mesa — o forEachMod do dash: pilha e máscara de cada fileira, a fileira, as camadas
+    (com os 'mais' = outros ativadores do mesmo knob), a pilha ~post e os alteradores (~ctl: mod.sinal)."""
+    keys = [node_key(o) for o in overlays or ()] + [k for k in ('~post', '~ctl') if k in (bindings or {})]
+    for k in keys:
+        for j, it in enumerate(_stack_items((bindings or {}).get(k))):
+            for n, m in sorted((it.get('mod') or {}).items()):
+                yield m, f'{k}[{j}].{n}'
+                for x, e in enumerate(m.get('mais') or ()):
+                    yield e, f'{k}[{j}].{n}+{x}'
+    for o in overlays or ():
+        for n, m in sorted((o.get('mod') or {}).items()):
+            yield m, f'{node_key(o)}.{n}'
+        for i, L in enumerate(o.get('layers') or ()):
+            for n, m in sorted((L.get('mod') or {}).items()):
+                yield m, f'{node_key(o)}/{i}.{n}'
+                for x, e in enumerate(m.get('mais') or ()):
+                    yield e, f'{node_key(o)}/{i}.{n}+{x}'
+
+
+def invariants(st):
+    """st = {overlays, bindings, scenes: [nome | {name}], sets: [{name, scenes}], active_set}. Cada chave é opcional."""
+    ov, bd = st.get('overlays') or [], st.get('bindings') or {}
+    bad = set()
+    seen = set()   # ids: fileira, staging/saída e cada item de pilha (átomo, máscara, alterador, MÃO) — um espaço só (graph_index)
+    for o in ov:
+        if o.get('id'):
+            (bad.add(('id_repetido', o['id'])) if o['id'] in seen else seen.add(o['id']))
+    keys = {node_key(o) for o in ov}
+    for k, b in sorted(bd.items()):
+        if k not in keys and not str(k).startswith('~'):
+            continue
+        for it in _stack_items(b):
+            if it.get('id'):
+                (bad.add(('id_repetido', it['id'])) if it['id'] in seen else seen.add(it['id']))
+    ix = graph_index(ov, bd)
+    for o in ov:
+        for r in node_refs(o, bd.get(node_key(o))):
+            if r != '@-' and r[1:] not in ix:
+                bad.add(('fio_solto', f'{node_key(o)} -> {r}'))
+    rec = {}
+    for m, where in _mods(ov, bd):
+        if isinstance(m, dict) and m.get('id'):
+            r = json.dumps({k: v for k, v in m.items() if k not in _MOV_FAIXA}, sort_keys=True)
+            if rec.setdefault(m['id'], r) != r:
+                bad.add(('movimento_divergente', m['id']))
+    names = [s if isinstance(s, str) else (s or {}).get('name') for s in st.get('scenes') or ()]
+    for n in {n for n in names if names.count(n) > 1}:
+        bad.add(('cena_repetida', n))
+    if st.get('scenes') is not None:
+        for s in st.get('sets') or ():
+            for n in s.get('scenes') or ():
+                if n not in names:
+                    bad.add(('banco_sem_cena', f"{s.get('name')}: {n}"))
+    act = st.get('active_set')
+    if act and act != 'todas' and st.get('sets') is not None and act not in [s.get('name') for s in st.get('sets') or ()]:
+        bad.add(('banco_ativo_sumiu', act))
+    return sorted(bad)
+
+
+# os CASOS das invariantes (o self-check daqui e o t6_js_python_concordam usam OS MESMOS): (estado, o que tem que acusar)
+_INV_BOM = {'overlays': [{'file': 'a.png', 'id': 'r1'}, {'file': '@r1', 'id': 'r2'}, {'kind': 'mix', 'id': 'x1', 'layers': [{'from': '@-'}]},
+                         {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@r2', 'mod': {'opacity': {'b': ['kick'], 'id': 'm2', 'lo': 0, 'hi': 1}}}]}],
+            'bindings': {'@r1': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1', 'ins': ['src', '@r1'],
+                                              'mod': {'giro': {'b': ['lfo'], 'lfo': {'f': 'sin'}, 'id': 'm1', 'lo': 0.2, 'hi': 0.8}}}]},
+                         '~ctl': {'shaders': [{'file': 'ctl', 'id': 'c1', 'mod': {'sinal': {'b': ['lfo'], 'lfo': {'f': 'sin'}, 'id': 'm1'}}}]},
+                         'sumiu.png': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1'}]}},   # pilha lembrada de fonte que saiu: o k1 dela nao conta
+            'scenes': ['A', 'B'], 'sets': [{'name': 'show', 'scenes': ['A']}], 'active_set': 'show'}
+_INV_CASES = [
+    (_INV_BOM, []),
+    (dict(_INV_BOM, overlays=_INV_BOM['overlays'] + [{'file': 'b.png', 'id': 'r1'}, {'file': 'c.png', 'id': 'k1'}]),
+     [('id_repetido', 'k1'), ('id_repetido', 'r1')]),
+    (dict(_INV_BOM, overlays=_INV_BOM['overlays'] + [{'kind': 'out', 'id': 'o2', 'layers': [{'from': '@zz'}]}, {'file': '@yy', 'id': 'r9'}]),
+     [('fio_solto', '+o2 -> @zz'), ('fio_solto', '@yy -> @yy')]),
+    (dict(_INV_BOM, bindings=dict(_INV_BOM['bindings'], **{'@r1': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1', 'ins': ['@nada'],
+                                                                                 'mod': {'giro': {'b': ['kick'], 'id': 'm1'}}}]}})),
+     [('fio_solto', '@r1 -> @nada'), ('movimento_divergente', 'm1')]),
+    (dict(_INV_BOM, scenes=['A', 'A', 'B'], sets=[{'name': 'show', 'scenes': ['A', 'C']}], active_set='velho'),
+     [('banco_ativo_sumiu', 'velho'), ('banco_sem_cena', 'show: C'), ('cena_repetida', 'A')]),
+    ({'overlays': [], 'bindings': {}}, []),
+]
+
+
 def resolve_mirrors(bindings):
     """ESPELHOS -> itens de verdade pro motor: knobs, movimento, opacidade, liga/desliga (MIRROR_PROPS) do ORIGINAL;
     fio (ins, post), id (estado = um buffer por LUGAR) e chave da cena do lugar; '_seed' = id do original (o mesmo
@@ -1171,4 +1263,7 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shaders', 'presets', 'atomos', '*.frag'))):
         ck = atom_check(open(f, encoding='utf-8').read())   # os da casa: nem quebra nem aviso (o padrao vale pra eles)
         assert not ck['quebra'] and not ck['avisos'], (os.path.basename(f), ck)
+    for st_, want in _INV_CASES:   # INVARIANTES (fase 3): cada caso acusa exatamente o que deve
+        assert invariants(st_) == want, (invariants(st_), want)
+    assert invariants(dict(_INV_BOM, scenes=None)) == [], 'sem a lista de cenas: nao da pra acusar banco sem cena'
     print('dash_data self-check ok')
