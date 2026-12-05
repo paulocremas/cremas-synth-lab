@@ -51,7 +51,7 @@ testes verdes, commit, entrega e o HANDOFF. Decisões marcadas **(padrão)** vã
 - Mantém `t6_rec_arm_e_banco`, `t6_sets_e_midi_por_set`, `t6_cena_*`, `_botoes_parados`; testes novos: estados da grade = LEDs,
   clique não põe no ar, nome inteiro na barra a 1366 px.
 
-## Fase 3 — framework ATÔMICO (`ARQUITETURA.md`)
+## Fase 3 — framework ATÔMICO (`ARQUITETURA.md`) — FEITA 2026-12-05 (via chat; o que mudou do plano: ARQUITETURA.md, DIARIO.md)
 - **Contrato do módulo** `MODULES` em `dash_data.py` (tipo → entradas, saídas, knobs, eventos, itens do menu) + espelho JS; o
   `t6_js_python_concordam` compara os dois.
 - **Servidor: UM caminho de mutação** `transact(fn)` = trava → cópia profunda → `fn` → `dash_data.invariants(estado)` → `_write_atomic`

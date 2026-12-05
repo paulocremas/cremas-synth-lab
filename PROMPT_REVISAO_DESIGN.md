@@ -121,7 +121,7 @@ transição/grade num lugar só, longe da navegação. Mantenha TODOS os comport
 termine. Ele volta o ESTADO pra EM ANDAMENTO quando aprovar.
 **REVISÃO FEITA (2026-12-05): aprovado com os AJUSTES 2b do HANDOFF. Não parar de novo aqui: 2b → fase 3 → … → 6.**
 
-### Fase 3 — framework dos módulos ATÔMICO (engenharia antes da refatoração)
+### Fase 3 — framework dos módulos ATÔMICO (engenharia antes da refatoração) — FEITA em 2026-12-05 (via chat: ver ARQUITETURA.md)
 Escreva `design/revisao-design/ARQUITETURA.md` e implemente:
 - **Contrato do módulo:** um registro único (tipo → entradas, saídas, knobs, eventos, o que a roda/canvas/MIDI/testes usam), igual
   em JS e Python (estenda o `t6_js_python_concordam`).

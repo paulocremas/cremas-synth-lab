@@ -959,6 +959,37 @@ def graph_pull(overlays, bindings, extra=()):
     return need
 
 
+# ===== CONTRATO DOS MÓDULOS (revisão de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §5) =====
+# UM registro do que cada TIPO de módulo do canvas TEM: família (cor do gabinete), portas que ENTRAM e que SAEM (com o tipo do cabo:
+# img = imagem azul | cv = sinal laranja | ev = evento verde), os controles desenhados, os eventos que ele RECEBE (o cabo de evento mora
+# no DESTINO: o 'acao' dele) e os verbos do menu do botão direito. O dash lê daqui pelo /vocab (VOCAB.modules, nada copiado à mão) e o
+# teste t6_contrato_dos_modulos confere que o canvas de verdade não tem NADA fora do contrato (porta, controle ou item de menu novo =
+# entra aqui primeiro). Portas = as chaves do G6 (a/b/m/out; L = as camadas da mistura/saída; cv = o jack de cada knob/fader).
+_MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras']
+MODULES = {
+    'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['cart', 'adv', 'addc'],
+              'recebe': ['proximo'],
+              'menu': ['enquadrar'] + _MENU_FONTE + ['preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
+    'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
+              'controles': ['knob', 'rot', 'notch', 'btn', 'fader', 'cvj', 'led'], 'recebe': ['alterna', 'opcao:<knob>'],
+              'menu': ['enquadrar', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
+                       'espelhar', 'variações', 'ler o fio A (cena antiga)', 'tirar “só na batida” (cena antiga)',
+                       'só no assunto → máscara (cena antiga)', 'só no fundo → máscara (cena antiga)'] + _MENU_FONTE + ['duplicar', 'apagar']},
+    'mistura': {'fam': ['mistura'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'}, 'controles': ['fader', 'eye', 'cvj'],
+                'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'duplicar', 'apagar']},
+    'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
+              'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'duplicar', 'apagar']},
+    'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': [], 'recebe': [],
+                  'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
+    'evento': {'fam': ['evento'], 'entra': {}, 'sai': {e: 'ev' for e in ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')},
+               'controles': [], 'recebe': [], 'menu': ['enquadrar']},
+    'mao': {'fam': ['mao'], 'entra': {}, 'sai': {'fader': 'cv', 'pad': 'ev'}, 'controles': ['fader', 'pad'], 'recebe': [],
+            'menu': ['enquadrar', 'apagar']},
+}
+# o direito num CONTROLE (knob, fader da entrada, controle da MÃO): o movimento e o MIDI daquele controle + o menu do módulo dele
+MODULE_CTRL_MENU = ['movimento', 'movimento e eventos', 'mistura desta entrada', 'aprender MIDI', 'o módulo']
+
+
 # ===== INVARIANTES (revisão de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §3) =====
 # O que TEM que valer no estado depois de qualquer mudança. Função PURA (sem servidor, sem disco), com espelho no dash5
 # (`invariants`, mesma entrada, mesma saída — teste t6_js_python_concordam). Devolve [(codigo, detalhe)] ordenado; [] = ok.
@@ -1336,4 +1367,10 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     tb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.1, 'x': 0.2}}}, '@r2': {'shaders': []}}
     assert merge3(bb, mb, tb) == {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.9, 'x': 0.2}}},
                                  '@r2': {'shaders': []}}, 'pilhas: knob aqui, liga/desliga e outro knob la\', pilha nova la\''
+    # CONTRATO (fase 3): todo tipo tem tudo; tipo de cabo so' img/cv/ev; os eventos do 'relogio e som' = os do som + o relogio
+    for k_, m_ in MODULES.items():
+        assert set(m_) == {'fam', 'entra', 'sai', 'controles', 'recebe', 'menu'}, (k_, set(m_))
+        assert set(m_['entra'].values()) | set(m_['sai'].values()) <= {'img', 'cv', 'ev'}, k_
+        assert 'enquadrar' in m_['menu'], f'{k_}: todo modulo enquadra (2 cliques)'
+    assert set(MODULES['evento']['sai']) == set(SOUND_EVENTS) | {'batida', 'compasso', 'frase'}, MODULES['evento']['sai']
     print('dash_data self-check ok')

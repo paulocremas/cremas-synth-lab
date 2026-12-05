@@ -85,6 +85,13 @@ entra e do que o alterador recebe, auto-ganho, perfis; AVANÇADO: as 8 faixas em
 3 saídas no palco; teste por bloco na saída real, identificar, exportar PNG, casa de show, setas de 1 px) · Luzes · Arquivos (gestão:
 enviar, renomear, apagar; o que não roda aparece com o motivo) · Controle (MIDI, teclas).
 
+**Estado atômico** (revisão de design, fase 3, 2026-12-05; **decidido pelo padrão — reverter se pedido**; mapa em
+`design/revisao-design/ARQUITETURA.md`): o `tuning.py` só é gravado pelo `_tx` (troca só o valor, confere antes, recusa o que não
+relê igual); invariantes da mesa conferidas depois de cada mudança nos testes; o dash manda tudo pela camada de comandos (`post`),
+com revisão; DUAS ABAS (ou a aba e o pad do MIDI) mexendo na mesma lista = o servidor MESCLA (cada uma fica com a sua; o mesmo campo
+= o pedido mais novo); um gesto da cena ANTERIOR não vaza pra nova (409 + aviso "a mesa mudou em outro lugar"); contrato dos módulos
+`dash_data.MODULES` (porta/controle/menu novo entra lá primeiro).
+
 **Proteção da saída e "a tela escurece"** (fase 0B, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o ANTI-ESTROBO
 SUAVIZA o que pisca (filtro no tempo; o brilho médio fica; força e "a partir de N flashes/s" na Proteção) em vez de baixar o MASTER
 pra 35% — era isso o "escurece do nada". Flash = luminância LINEAR (a do WCAG), lado escuro < 0,80. Só o TETO DE BRILHO ainda baixa
@@ -506,3 +513,14 @@ grade pendente no `finally` (antes só o `/quit`); (2) fechar mata também a ins
 perfil do PRISMA (o Popen novo só entrega a URL pra ela: o `kill_tree` não alcançava a janela). Testes: `tests/fechar_motor.py`
 (motor de verdade numa cópia, HOME e navegador de mentira) e `t6_esc_na_saida_anel`. O caso do foco (SDL soltando a tecla) não dá
 pra reproduzir sem tela: a prova é o caminho — a janela não é mais reaberta enquanto o Esc está apertado.
+
+### 2026-12-05 — revisão de design, fase 3: estado atômico (via chat; decidido pelo padrão — reverter se pedido)
+Plano §Fase 3 + pesquisa §3 (Redux/Elm, event sourcing, CQRS otimista, SSE com id, escrita atômica). Em 5 passos com commit: 3a
+invariantes (Python + JS, mesmos casos, conferidas depois de cada gesto); 3b `_tx` (24 gravações por regex viraram 1 caminho pelo AST;
+conferência rápida pelo leitor de JSON; posições guardadas = 4 ms/12 ms num show de 96 KB; fsync da pasta; módulo tuning patchado em
+todos — o `set_fx`, `set_screens` e `set_output_grade` esqueciam); 3c camada de comandos + MESCLA (divergência do plano: o plano dizia
+"a aba descarta estado mais velho"; só recusar (409) deixaria o fader MORTO enquanto o pad do MIDI mexe na mesma saída — a mescla junta
+os dois); 3d contrato `MODULES` servido no /vocab (divergência: sem espelho copiado à mão no JS — uma fonte só, e o teste confere o
+CANVAS contra ela); 3e fronteira do quadro (a fotografia que o quadro desenha nunca muda por dentro). Achados no caminho: a página
+recém-aberta mandava base 0 (mesclava contra a mesa de quando o app abriu → cena guardada com fio solto — pego pela invariante das
+cenas); a aba adotava foto do meio da fila de pedidos (`inflight`); o 1º aviso de conflito sumia nos 4 s depois de abrir a página.

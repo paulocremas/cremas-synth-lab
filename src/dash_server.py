@@ -2979,7 +2979,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == '/vocab':   # vocabulario do MOVIMENTO (dash: presets, eventos, fontes) — dash_data
             self._send(200, 'application/json', json.dumps(
                 {'presets': dash_data.MOV_PRESETS, 'events': dash_data.EVENTS, 'modes': dash_data.MOV_MODES,
-                 'sources': MOD_SOURCES, 'shapes': dash_data.LFO_SHAPES, 'secoes': dash_data.SECOES}).encode())
+                 'sources': MOD_SOURCES, 'shapes': dash_data.LFO_SHAPES, 'secoes': dash_data.SECOES,
+                 'modules': dash_data.MODULES, 'ctrl_menu': dash_data.MODULE_CTRL_MENU}).encode())   # (fase 3) o CONTRATO dos modulos
         elif path == '/media':
             s = _active_media_set()
             self._send(200, 'application/json', json.dumps(
@@ -4516,6 +4517,30 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert _current_overlays()[0]['file'] == 'default/a.mp4'
     grid_apply({'op': 'src_set', 'id': 's1', 'key': 'velha', 'file': 'default/c.png'})   # chave velha: acha pelo id
     assert _current_overlays()[0]['file'] == 'default/c.png' and _current_overlays()[0]['tray'][-1] == 'default/c.png'
+    # FRONTEIRA DO QUADRO (fase 3, ARQUITETURA.md §6): o quadro desenha uma FOTOGRAFIA da mesa (o render_mix recebe overlays e bindings
+    # UMA vez por quadro). Toda mudanca TROCA a lista por uma nova: nenhuma (grade, leitor, setters, mescla) mexe por DENTRO da que o
+    # quadro esta' desenhando — senao ele ve a mesa mudar no meio. E, com o GL rodando, troca de cena e acao quantizada ESPERAM a fronteira.
+    set_overlays([{'file': 'default/a.mp4', 'id': 's1', 'tray': ['default/a.mp4', 'default/b.mp4']},
+                  {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@s1', 'mod': {'opacity': {'b': ['lfo'], 'id': 'm1', 'lo': 0, 'hi': 1}}}]}])
+    set_bindings({'default/a.mp4': {'shaders': [{'file': 'x.frag', 'id': 'k1', 'mod': {'a': {'b': ['kick'], 'id': 'm2'}}}], 'fx': {'x.frag': {'a': 0.5}}}})
+    foto_ = (_state['overlays'], _state['bindings'])
+    copia_ = json.dumps(foto_, sort_keys=True)
+    for g_ in ({'op': 'layer_off', 'node': '+o1', 'from': '@s1', 'off': 1}, {'op': 'box_off', 'key': 'default/a.mp4', 'off': 1},
+               {'op': 'fx_off', 'key': 'default/a.mp4', 'j': 0, 'off': 1}, {'op': 'src_next', 'key': 'default/a.mp4'},
+               {'op': 'layer_off', 'node': '+o1', 'from': '@s1', 'off': 0}):
+        grid_apply(g_)
+    set_bindings(dash_data.merge3(foto_[1], {'default/b.mp4': {'shaders': []}}, _current_bindings()))
+    set_overlays([dict(o, opacity=0.3) for o in _current_overlays()])
+    assert json.dumps(foto_, sort_keys=True) == copia_, 'uma mudanca mexeu POR DENTRO da fotografia que o quadro esta\' desenhando'
+    _state['gl_running'] = True
+    ov_, q0_ = json.dumps(_state['overlays']), getattr(_tuning, 'SCENE_QUANT', '')
+    request_scene('default')
+    assert json.dumps(_state['overlays']) == ov_ and _state.pop('scene_pending')['name'] == 'default', 'com o GL rodando a troca de cena espera o fim do quadro'
+    _tuning.SCENE_QUANT = 'bar'
+    grid_request({'op': 'box_off', 'key': 'default/b.mp4', 'off': 1})
+    assert json.dumps(_state['overlays']) == ov_ and _state.pop('grid_q')[0]['unit'] == 'bar', 'acao quantizada da grade espera a fronteira (fila do native)'
+    _tuning.SCENE_QUANT = q0_
+    _state['gl_running'] = False
     grid_flush(); _cfg['tuning_path'] = _cfg0   # nada pendente pode sobrar pro tuning de verdade
     ac = _norm_overlays([{'file': 'x.frag', 'acao': {'alterna': 'kick', 'opcao:modo': 'compasso', 'proximo': 'frase', 'opcao:a b': 'kick', 'x': 'kick'}}], dedupe=False)[0]
     assert ac['acao'] == {'alterna': 'kick', 'opcao:modo': 'compasso', 'proximo': 'frase'}, ac   # (fase 3) os verbos do evento-cabo

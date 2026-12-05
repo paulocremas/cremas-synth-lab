@@ -1202,6 +1202,44 @@ def t6_menus_sem_corte(c):
     assert not r['bad'], f'{len(r["bad"])} texto(s) cortado(s) nos menus:\n  ' + '\n  '.join(r['bad'][:40])
 
 
+@v6
+def t6_contrato_dos_modulos(c):
+    """(revisão de design, fase 3, 2026-12-05) o CONTRATO dos módulos (dash_data.MODULES, servido no /vocab) é o que o canvas TEM: cada
+    módulo de verdade (fonte, átomos com B / memória / seletor, mistura, saída, alterador, relógio e som, MÃO) só tem portas, controles,
+    família e itens de menu que estão no contrato — porta/controle/verbo novo entra no contrato primeiro."""
+    import dash_data as D
+    assert c.js("return VOCAB.modules") == json.loads(json.dumps(D.MODULES)), 'o /vocab nao serve o contrato do dash_data'
+    c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src); let i = 0;
+      for (const f of ['Misturar', 'Reação', 'Paleta', 'Contornar'].map(n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'))).filter(Boolean))
+        newNode(ref, [40 + 700 * i++, 1400], newModule(f));
+      newCtl({ kind: 'lfo' }, [40, 2000]); newEvm([800, 2000]); newMao([1600, 2000]); tidy(); cvSig = ''; renderBoxes(); return 1""")
+    time.sleep(1.2)
+    r = c.js("""const M = VOCAB.modules, KIND = { src: 'fonte', atom: 'atomo', mix: 'mistura', out: 'saida' }, bad = [], seen = new Set();
+      const norm = t => t.replace(/^(✓ |\\u2003)/, '').replace(/[ ▸…]+$/, '');
+      const st = window.setTimeout; window.setTimeout = () => 0;
+      const menu = (key, j) => { const m = menuOf(key, j); if (!m) return []; const L = [...m.querySelectorAll('.nm-it b')].map(b => norm(b.textContent)); m.remove(); return L; };
+      try {
+        for (const n of G6.scene.nodes){ const k = KIND[n.an ? 'atom' : n.L && n.L.kind ? n.L.kind : 'src']; seen.add(k); const C = M[k];
+          const ports = Object.entries(n.ports || {}).filter(([p, v]) => Array.isArray(v) ? v.length : v).map(([p]) => p);
+          if (n.cvj && Object.keys(n.cvj).length) ports.push('cv');
+          for (const p of ports) if (!(p in C.entra) && !(p in C.sai)) bad.push(`${k} ${n.name}: porta ${p}`);
+          for (const q of new Set((n.ctrls || []).map(q => q.kind))) if (!C.controles.includes(q)) bad.push(`${k} ${n.name}: controle ${q}`);
+          if (!C.fam.includes(n.fam || 'outros')) bad.push(`${k} ${n.name}: familia ${n.fam}`);
+          for (const t of menu(n.key, n.an ? 0 : -1)) if (!C.menu.includes(t)) bad.push(`${k} ${n.name}: menu "${t}"`); }
+        ctlStore().forEach((q, j) => { seen.add('alterador'); for (const t of menu(CTL_KEY, j)) if (!M.alterador.menu.includes(t)) bad.push(`alterador: menu "${t}"`); });
+        if ((G6.scene.evms || []).length){ seen.add('evento'); for (const t of menu(EV_KEY, -1)) if (!M.evento.menu.includes(t)) bad.push(`evento: menu "${t}"`);
+          const ev = EV_JACKS.map(x => x[0]).sort().join(), ct = Object.keys(M.evento.sai).sort().join(); if (ev !== ct) bad.push(`evento: jacks ${ev} != ${ct}`); }
+        if ((G6.scene.maos || []).length){ seen.add('mao'); for (const t of menu(MAO_KEY, -1)) if (!M.mao.menu.includes(t)) bad.push(`mao: menu "${t}"`); }
+        const an = G6.scene.nodes.find(q => q.an), kn = an && (an.ctrls.find(q => q.kind === 'knob' || q.kind === 'rot') || {}).kn;
+        const out = G6.scene.nodes.find(q => (rowOf(q.key) || {}).kind === 'out' && (rowOf(q.key).layers || []).length);
+        for (const it of [...(kn ? ctrlMenuItems({ key: an.key, j: 0, n: kn.n }, 'x') : []), ...(out ? ctrlMenuItems({ layer: 1, key: out.key, i: 0 }, 'x') : [])])
+          if (!VOCAB.ctrl_menu.includes(it[0])) bad.push(`controle: menu "${it[0]}"`);
+      } finally { window.setTimeout = st; document.querySelectorAll('.nmenu').forEach(x => x.remove()); }
+      return { bad, seen: [...seen].sort() }""")
+    assert r['seen'] == sorted(D.MODULES), f'o teste nao viu todo tipo de modulo: {r["seen"]}'
+    assert not r['bad'], f'{len(r["bad"])} coisa(s) do canvas fora do CONTRATO (dash_data.MODULES):\n  ' + '\n  '.join(r['bad'][:30])
+
+
 def outra_aba(path, body, base):
     """um POST como se fosse OUTRA aba (id proprio + a base dela), direto no servidor dos gestos"""
     req = urllib.request.Request(f'http://127.0.0.1:{PORT}{path}', data=json.dumps(body).encode(), method='POST',

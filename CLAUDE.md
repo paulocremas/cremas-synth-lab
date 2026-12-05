@@ -25,9 +25,13 @@ Cada ferramenta isolada, depois comparar, só então compor.
   **`native_synth.py`, `ritmo.py` e `telao_sim.py` só reabrindo** (dash novo + native velho não combinam).
 
 ## Armadilhas / convenções
-- Setter do `dash_server` grava o `tuning.py` (`_write_atomic`) **e** patcha o módulo `tuning` na hora (o reload do native roda no
+- Setter do `dash_server` grava o `tuning.py` **só pelo `_tx`** (troca só o valor pelo AST, confere a releitura, rev+1) **e** patcha o módulo `tuning` na hora (o reload do native roda no
   loop de áudio, que pode parar). `None` nunca vai pro `tuning.py` (`_scene_with` tira); flags = `1`, não `True`.
-- Sync entre abas = guard por TEMPO (`TOUCH_MS`), não foco. Elemento recriado a cada SSE perde clique/pointer capture — atualizar
+- **ESTADO** (fase 3, `design/revisao-design/ARQUITETURA.md`): mesa viva só por `_set_layers`/`set_bindings`; invariantes `dash_data.invariants` (+ `invariants` no dash) conferidas com `PRISMA_CHECK=1` (gestos e testes do motor). Dash: TODO POST por
+  `post`/`postForm` (id da aba, `X-Prisma-Base`, `rev`); outro mexeu na mesma lista = MESCLA (`merge3`); troca de cena = barreira (409);
+  SSE só adota a mesa com os próprios pedidos respondidos (`inflight`, `revMine`). Contrato `dash_data.MODULES` (no `/vocab`): porta,
+  controle ou item de menu novo entra lá PRIMEIRO (`t6_contrato_dos_modulos`).
+- Sync entre abas = REVISÃO (`rev`/`inflight`/mescla, fase 3) + o guard por TEMPO (`TOUCH_MS`, cinto de segurança), não foco. Elemento recriado a cada SSE perde clique/pointer capture — atualizar
   no lugar. Classe no `body` não pode colidir com classe de componente (`body.blackout`).
 - Set ativo **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido) + transição VIVA em `render_mix` (`lt['old']`).

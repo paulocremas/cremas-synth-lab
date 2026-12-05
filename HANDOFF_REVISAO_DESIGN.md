@@ -1,7 +1,8 @@
 ESTADO: PRECISA DO USUÁRIO (05/12: o usuário cancelou o autopiloto — a revisão segue VIA CHAT; não rodar o autopiloto sem ele pedir)
-FASE ATUAL: 3 — framework atômico (ARQUITETURA.md) · PRÓXIMO PASSO: `git status` (limpo) e a fase 3 pelo PLANO.md §Fase 3 +
-  PESQUISA.md §3. A parada de revisão da fase 2 JÁ ACONTECEU (aprovado + ajustes 2b feitos).
-FEITO: fase 0 (ff09a1e) · fase 0B (b06a964) · hover dos cabos (630dbc9) · 2b (05/12, via chat: menus sem corte, "seguir" com
+FASE ATUAL: 4 — refatoração (sub-fases 4a…) · PRÓXIMO PASSO: `git status` (limpo) e PLANO.md §Fase 4 + o fim do ARQUITETURA.md
+  ("o que ficou para a fase 4"). Caracterização ANTES de cada parte; medir linhas, fps e ms.
+FEITO: fase 3 (05/12, via chat: 3a 930deea · 3b 65b2d9b · 3c aab75b9 · 3d/3e no commit da fase 3; ARQUITETURA.md) ·
+  bug do Esc na saída (2ece1b9) · fase 0 (ff09a1e) · fase 0B (b06a964) · hover dos cabos (630dbc9) · 2b (05/12, via chat: menus sem corte, "seguir" com
   origem, lado do popover; `t6_menus_sem_corte`, `t6_popover_seguir`) · fase 1 (b02d934; menu do módulo, 2 cliques = enquadrar,
   popover de movimento) · fase 2 (commit "revisão de design · fase 2"; entregue no app = só o dash5.html, recarrega sozinho):
   `renderScenes`/`renderBanks`/`bankMenuItems`/`sceneMenuItems`/`trSummary`/`sceneState`/`ledMode`; HTML `#bank-tabs`, `#sc-add-row`,
@@ -11,7 +12,7 @@ DECISÕES PELO PADRÃO: anti-estrobo SUAVIZA + caixa-preta (DECISOES "O que vale
   "O que vale hoje" › "O MÓDULO SEM PAINEL" + histórico fase 1) · CENAS E BANCOS LEGÍVEIS: fichas de banco, cenas numeradas com LED,
   CLIQUE = PRÓXIMA, 2 cliques/GO da linha = no ar, direito = menu da cena, grade de 8 + lista viraram UMA lista (DECISOES "O que vale
   hoje" › "CENAS E BANCOS LEGÍVEIS" + histórico fase 2).
-TESTES: `tests/tudo.sh` verde; gestos 79 ok + 1 FALHA ANTIGA `_pele_unica` (só depois de `t6_evento_cabo`: a cena fixa chega sem
+TESTES: `tests/tudo.sh` verde; gestos 83 ok + 1 FALHA ANTIGA `_pele_unica` (só depois de `t6_evento_cabo`: a cena fixa chega sem
   átomos — fica pra fase 5). `t6_proxima_visivel` virou `t6_cenas_bancos`. `hypothesis` NÃO está no .venv (fase 5).
   Sem node no PC: sintaxe do dash5 = `dash_gestos.boot()` + `Runtime.exceptionThrown`.
 ARMADILHAS: app do usuário ABERTO na 8765 (dados em ~/.local/share/prisma/) — não tocar, não matar. Motor inteiro = CÓPIA +

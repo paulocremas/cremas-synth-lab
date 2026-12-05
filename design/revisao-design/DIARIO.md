@@ -72,3 +72,13 @@
   na esquerda: não cabe à esquerda, abre à direita (correto).
 - Testes: tudo.sh verde; gestos 79 ok + `_pele_unica` (antiga). Entregue (só dash5.html). Fotos `depois/` refeitas.
 
+## 2026-12-05 — bug do Esc na saída + fase 3 (via chat)
+- Esc segurado na saída em TELA CHEIA: o 1º Esc saía da tela cheia no aperto → janela reaberta → o SDL soltava o Esc (foco) → nada
+  fechava e o resto caía no dash. Agora sai da tela cheia ao SOLTAR; anel no dash; grade gravada e dash fechado em todo fim
+  (`tests/fechar_motor.py`, HOME e navegador de mentira). O caso do foco não dá pra reproduzir sem tela: a prova é o caminho.
+- Fase 3 em 5 passos (ARQUITETURA.md). O que deu trabalho: (1) o `_tx` relendo 2× o arquivo inteiro deixava gravar ~60 ms → posições
+  guardadas + leitor de JSON (bloco "um item por linha" juntado de volta); (2) a MESCLA no lugar de só recusar; (3) a página recém-aberta
+  com base 0 estragava a cena guardada (achado pela invariante das CENAS — por isso ela confere cada cena quando grava as cenas);
+  (4) `t6_dentro_do_relevo` intermitente = a aba adotava a foto do meio da fila → `inflight`.
+- Testes: tudo.sh --lento verde; gestos 83 ok + `_pele_unica` (antiga); nenhuma invariante acusada na suíte inteira.
+
