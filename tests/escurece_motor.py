@@ -115,7 +115,7 @@ def main():
             sys.exit(f'porta {PORT} ocupada (outro teste do motor rodando?)')
     tmp = make_copy()
     log = open(os.path.join(tmp, 'native.log'), 'w')
-    env = dict(os.environ, PRISMA_HIDDEN='1', PRISMA_NO_BROWSER='1', PRISMA_PORT=str(PORT))
+    env = dict(os.environ, PRISMA_HIDDEN='1', PRISMA_NO_BROWSER='1', PRISMA_PORT=str(PORT), PRISMA_CHECK='1')   # (fase 3) + invariantes
     proc = subprocess.Popen([PY, 'src/native_synth.py', '--screen'], cwd=tmp, env=env, stdout=log, stderr=subprocess.STDOUT,
                             start_new_session=True)
     fails = []
@@ -194,7 +194,7 @@ def main():
         post('/limits', {'bright': 1.0})
 
         err = [ln for ln in open(os.path.join(tmp, 'native.log')).read().splitlines()
-               if 'Traceback' in ln or 'caixa-preta ->' in ln or 'protecao da saida ->' in ln]
+               if 'Traceback' in ln or 'invariantes ->' in ln or 'caixa-preta ->' in ln or 'protecao da saida ->' in ln]
         check(not err, f'sem erro no log do motor ({err[:3]})')
     finally:
         try:

@@ -95,7 +95,8 @@ def run(case, fails):
     fake = fake_browser(bindir)
     prof = '--user-data-dir=' + os.path.join(home, '.config', 'prisma', 'dash-browser')
     old = subprocess.Popen([fake, '--app=http://velho', prof], start_new_session=True)   # o dash que JA estava aberto (outra execucao)
-    env = dict(os.environ, HOME=home, PRISMA_HIDDEN='1', PRISMA_PORT=str(PORT), PATH=bindir + os.pathsep + os.environ['PATH'])
+    env = dict(os.environ, HOME=home, PRISMA_HIDDEN='1', PRISMA_PORT=str(PORT), PATH=bindir + os.pathsep + os.environ['PATH'],
+               PRISMA_CHECK='1')   # (fase 3) o servidor confere as invariantes
     env.setdefault('XAUTHORITY', os.path.join(os.path.expanduser('~'), '.Xauthority'))   # o X continua achando a chave
     env.pop('PRISMA_NO_BROWSER', None)
     if case == 'esc':
@@ -144,7 +145,7 @@ def run(case, fails):
             ovs = next((ast.literal_eval(n.value) for n in t.body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'OVERLAYS'), [])
             offs = [L.get('off') for o in ovs if o.get('kind') == 'out' for L in o.get('layers', [])]
             check(offs == [1], f'a acao da GRADE de antes do fechar foi pro tuning.py (a camada da saida desligada: {offs})')
-        err = [ln for ln in open(os.path.join(tmp, 'native.log')).read().splitlines() if 'Traceback' in ln or 'nao gravou ao fechar' in ln]
+        err = [ln for ln in open(os.path.join(tmp, 'native.log')).read().splitlines() if 'Traceback' in ln or 'invariantes ->' in ln or 'nao gravou ao fechar' in ln]
         check(not err, f'sem erro no log do motor ({err[:2]})')
     finally:
         for p_ in (proc, old):

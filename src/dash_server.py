@@ -10,7 +10,9 @@ O write-back e literalmente "editar tuning.py como o Paulo edita, so que por sli
 isso a posicao do knob persiste entre execucoes de graca. MIDI/potenciometro fisico depois
 e so mais um chamador de set_knob().
 """
+import ast
 import atexit
+import copy
 import glob
 import json
 import os
@@ -87,6 +89,170 @@ def _write_atomic(path, text):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    if hasattr(os, 'O_DIRECTORY'):   # (fase 3) fsync da PASTA: sem ele a entrada nova pode sumir num crash (POSIX; o Windows nao tem)
+        try:
+            fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+
+
+# ===== REVISAO e TRANSACAO (revisao de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §2) =====
+# REVISAO da mesa = numero que SO' SOBE: +1 a cada gravacao do tuning.py (_tx) e a cada mudanca VIVA das camadas/pilhas
+# (_set_layers/set_bindings). Vai no SSE ('rev') e em TODA resposta HTTP (header X-Prisma-Rev): a aba sabe se o que chegou e' mais
+# velho do que o que ela mesma ja' mandou.
+_rev = {'n': 0, 'lock': threading.Lock()}
+
+
+def rev_now():
+    return _rev['n']
+
+
+def rev_bump(why=''):
+    with _rev['lock']:
+        _rev['n'] += 1
+        n = _rev['n']
+    if _inv['on']:
+        _check_inv(why)
+    return n
+
+
+# INVARIANTES depois de cada mudanca (dash_data.invariants), so' com PRISMA_CHECK=1 (testes/depuracao): avisa ALTO no log e guarda
+# em _inv['hits'] (os gestos conferem depois de cada teste). Ao vivo, sem a variavel, nada roda (custo zero no show).
+_inv = {'on': bool(os.environ.get('PRISMA_CHECK')), 'hits': []}
+
+
+def _check_inv(why=''):
+    try:
+        st = {'overlays': _current_layers('overlays', 'OVERLAYS'), 'bindings': _current_bindings()}
+        if _tuning is not None:
+            st.update(scenes=[sc.get('name') for sc in getattr(_tuning, 'SCENES', None) or []],
+                      sets=getattr(_tuning, 'SHOW_SETS', None), active_set=getattr(_tuning, 'SHOW_SET', None))
+        bad = dash_data.invariants(st)
+    except Exception as e:  # noqa: BLE001 — a checagem nunca derruba o servidor
+        bad = [('erro_na_checagem', repr(e))]
+    if bad:
+        _inv['hits'].append((why, bad))
+        print('invariantes ->', why or '?', bad[:6], flush=True)
+
+
+def _assign_spans(src):
+    """{NOME: [(ini, fim)]}: os bytes (UTF-8) do VALOR de cada atribuicao de topo `NOME = valor` (o 'NOME = ' e o comentario da
+    linha ficam de fora). O col_offset do ast conta BYTES."""
+    b, starts = src.encode('utf-8'), [0]
+    for ln in b.split(b'\n'):
+        starts.append(starts[-1] + len(ln) + 1)
+    out = {}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            v = n.value
+            out.setdefault(n.targets[0].id, []).append((starts[v.lineno - 1] + v.col_offset, starts[v.end_lineno - 1] + v.end_col_offset))
+    return out
+
+
+def _jnorm(v):
+    return json.loads(json.dumps(v, sort_keys=True))
+
+
+_spans_cache = {'text': None, 'spans': None}   # as posicoes do ULTIMO arquivo que o _tx gravou (o caso normal: ninguem mais mexeu)
+
+
+def _spans_of(src):
+    """as posicoes dos valores: as guardadas se o arquivo e' o MESMO texto que o _tx acabou de gravar (sem reler 100 KB a cada
+    gravacao: 30 ms no tuning de um show grande); senao (editado a mao, outra versao) o ast do arquivo inteiro."""
+    if _spans_cache['text'] == src:
+        return _spans_cache['spans']
+    sp = _assign_spans(src)
+    _spans_cache.update(text=src, spans=sp)
+    return sp
+
+
+def _no_json_only(x, name):
+    """true/false/null/NaN do JSON NAO sao Python: no tuning.py viram NameError e o app nao abre"""
+    if x is None or isinstance(x, bool):
+        raise ValueError(f'tuning.py: {name} teria true/false/null (JSON) — nada gravado')
+    for y in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()):
+        _no_json_only(y, name)
+
+
+def _reread(name, text):
+    """o valor que o tuning.py LERIA desse texto. Quase todo texto vem do json.dumps: le com o json (C, ~1 ms em 80 KB; o ast levava
+    30) e recusa o que so' o JSON aceita; o resto (numero com comentario, repr) = o literal do Python."""
+    t = text.strip()
+    if t[:2] in ('[\n', '{\n') and t[-2:] in ('\n]', '\n}'):   # bloco UM ITEM POR LINHA com virgula no fim (SCENES, BINDINGS...):
+        body = [ln.strip() for ln in t[2:-2].split('\n') if ln.strip()]   # tira 1 virgula por linha e junta de volta = o mesmo JSON
+        if all(ln.endswith(',') for ln in body):                           # (string do JSON nunca tem quebra de linha crua)
+            t = t[0] + ','.join(ln[:-1] for ln in body) + t[-1]
+    try:
+        x = json.loads(t, parse_constant=lambda c: _no_json_only(None, name))
+    except json.JSONDecodeError:
+        return ast.literal_eval(text.strip())
+    _no_json_only(x, name)
+    return x
+
+
+def _tx(path, vals, add=None):
+    """O UM CAMINHO de gravacao do tuning.py. vals = {NOME: (texto_do_valor, valor)}; add = {NOME: comentario} pros que podem NASCER
+    no fim do arquivo (tuning.py de versao velha; '' = sem comentario) — fora dele, NOME que nao existe = KeyError.
+    Trava -> le -> troca SO' o valor de cada `NOME = ...` pela posicao do AST (o 'NOME = ', o comentario da linha e o resto ficam;
+    antes cada setter tinha a sua regex, que dependia da formatacao: '}' na coluna 0, o valor numa linha so') -> CONFERE (o texto
+    novo de cada valor e' um literal Python que rele IGUAL ao valor; senao NADA e' gravado: ValueError/SyntaxError — ex. o true/null
+    do JSON, que quebrava o import) -> grava atomico (+ fsync da pasta) -> patcha o modulo tuning na hora (o reload do native pode
+    atrasar) -> revisao + 1. Teste de ARQUITETURA (self-check): _write_atomic e a trava do tuning so' aqui."""
+    path = path or _cfg['tuning_path']
+    for name, (text, v) in vals.items():   # confere ANTES de tocar no arquivo (o valor sozinho)
+        if _jnorm(_reread(name, text)) != _jnorm(v):
+            raise ValueError(f'tuning.py: {name} nao rele igual ao que ia gravar — nada gravado')
+    with _knob_lock:
+        src = open(path, encoding='utf-8').read()
+        spans, b, tail, edits = _spans_of(src), src.encode('utf-8'), [], []
+        for name, (text, _v) in vals.items():
+            if name in spans:
+                edits += [(a, z, name, text.encode('utf-8')) for a, z in spans[name]]
+            elif add is not None and name in add:
+                tail.append((add[name], name, text))
+            else:
+                raise KeyError(f'tuning.py: {name} nao existe')
+        out, pos, nsp, shift = [], 0, {}, 0   # o arquivo novo + as POSICOES novas (sem reler): cada troca empurra o que vem depois
+        cuts = sorted(edits)
+        moved = []
+        for a, z, name, tb in cuts:
+            out.append(b[pos:a])
+            out.append(tb)
+            moved.append((a, z, shift, name, len(tb)))
+            shift += len(tb) - (z - a)
+            pos = z
+        out.append(b[pos:])
+        nb = b''.join(out)
+        for name, sp in spans.items():
+            nsp[name] = []
+            for a, z in sp:
+                d = sum(L - (z_ - a_) for a_, z_, _s, _n, L in moved if z_ <= a)
+                hit = next((m for m in moved if m[0] == a and m[1] == z), None)
+                nsp[name].append((a + d, a + d + hit[4]) if hit else (a + d, z + d))
+        for com, name, text in tail:
+            nb = nb.rstrip(b'\n') + ((f'\n\n# {com}\n' if com else '\n').encode('utf-8'))
+            head = f'{name} = '.encode('utf-8')
+            nsp[name] = [(len(nb) + len(head), len(nb) + len(head) + len(text.encode('utf-8')))]
+            nb += head + text.encode('utf-8') + b'\n'
+        new = nb.decode('utf-8')
+        _write_atomic(path, new)
+        _spans_cache.update(text=new, spans=nsp)
+        if _tuning is not None:
+            for name, (_t, v) in vals.items():
+                setattr(_tuning, name, copy.deepcopy(v))
+    rev_bump('grava ' + ','.join(vals))
+    return new
+
+
+def _tx1(name, value, path=None, add=None, text=None):
+    """atalho: UMA atribuicao; texto padrao = JSON numa linha (sem bool/None: tem que ser Python valido)"""
+    _tx(path, {name: (json.dumps(value, ensure_ascii=False) if text is None else text, value)},
+        add={name: add} if add is not None else None)
+    return value
 
 
 def set_knob(name, value, tuning_path=None):
@@ -98,15 +264,7 @@ def set_knob(name, value, tuning_path=None):
         raise KeyError(name)
     value = max(spec['min'], min(spec['max'], float(value)))
     literal = str(int(round(value))) if spec.get('int') else str(round(value, 4))
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        new, n = re.subn(rf'(?m)^({re.escape(name)} = )[-\d.eE+]+', rf'\g<1>{literal}', src)
-        if n != 1:
-            raise KeyError(f'{name}: {n} ocorrencias em {path} (esperava 1)')
-        _write_atomic(path, new)
-    if _tuning is not None:   # na hora: o reload do native pode demorar (loop de audio parado)
-        setattr(_tuning, name, int(round(value)) if spec.get('int') else round(value, 4))
+    _tx(tuning_path, {name: (literal, int(round(value)) if spec.get('int') else round(value, 4))})   # o comentario da linha fica
     return value
 
 
@@ -139,24 +297,11 @@ def set_band_ranges(overlap, ranges, tuning_path=None, enabled=None):
     ranges = _clamp_ranges(overlap, ranges)
     body = '\n'.join(f'    [{lo}, {hi}],  # {name}' for (lo, hi), name in zip(ranges, _BAND_NAMES))
     block = f'FREQ_BAND_HZ = [\n{body}\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n1 = re.subn(r'(?m)^HZ_OVERLAP = [01]', f'HZ_OVERLAP = {overlap}', src)
-        src, n2 = re.subn(r'(?ms)^FREQ_BAND_HZ = \[.*?^\]', block, src)
-        if n1 != 1 or n2 != 1:
-            raise KeyError(f'tuning.py: HZ_OVERLAP x{n1}, FREQ_BAND_HZ x{n2} (esperava 1 cada)')
-        if enabled is not None:
-            enabled = 1 if enabled else 0
-            src, n3 = re.subn(r'(?m)^BANDS_ENABLED = [01]', f'BANDS_ENABLED = {enabled}', src)
-            if n3 != 1:
-                raise KeyError(f'tuning.py: BANDS_ENABLED x{n3} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:   # na hora (o stream le daqui; o reload do native pode atrasar)
-        _tuning.HZ_OVERLAP = overlap
-        _tuning.FREQ_BAND_HZ = [list(x) for x in ranges]
-        if enabled is not None:
-            _tuning.BANDS_ENABLED = enabled
+    vals = {'HZ_OVERLAP': (str(overlap), overlap), 'FREQ_BAND_HZ': (block[len('FREQ_BAND_HZ = '):], [list(x) for x in ranges])}
+    if enabled is not None:
+        enabled = 1 if enabled else 0
+        vals['BANDS_ENABLED'] = (str(enabled), enabled)
+    _tx(tuning_path, vals)
     out = {'overlap': overlap, 'ranges': ranges}
     if enabled is not None:
         out['enabled'] = enabled
@@ -167,16 +312,7 @@ def _write_var(name, value, comment, tuning_path=None):
     """`NAME = <literal JSON>` numa linha do tuning.py (+ patch do modulo na hora). tuning.py sem a linha
     (pasta de dados de versao velha) ganha ela no fim com o comentario. So' str/numero/lista/dict (sem
     bool/None: o literal sai via json.dumps e tem que ser Python valido)."""
-    line = f'{name} = ' + json.dumps(value, ensure_ascii=False)
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(rf'(?m)^{re.escape(name)} = .*$', lambda _m: line, src)
-        if n == 0:
-            src = src.rstrip('\n') + f'\n\n# {comment}\n' + line + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        setattr(_tuning, name, json.loads(json.dumps(value)))
+    _tx1(name, json.loads(json.dumps(value)), tuning_path, add=comment)
     return value
 
 
@@ -405,24 +541,15 @@ def set_band_tweaks(tweaks, tuning_path=None):
     `tweaks`: {NOME_DA_LISTA: [8 numeros]} — lista ausente do dict fica intocada. Devolve o
     dict do que foi escrito, ja clampado."""
     out = {}
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        for key, (lo, hi) in _BAND_TWEAK_CLAMP.items():
-            if key not in tweaks:
-                continue
-            vals = [round(max(lo, min(hi, float(v))), 4) for v in list(tweaks[key])]
-            if len(vals) != 8:
-                raise ValueError(f'{key}: esperava 8 valores, veio {len(vals)}')
-            src, n = re.subn(rf'(?m)^{key} *= *\[[^\]]*\]',
-                             lambda m, v=vals: re.sub(r'\[.*', repr(v), m.group(0)), src)
-            if n != 1:
-                raise KeyError(f'tuning.py: {key} x{n} (esperava 1)')
-            out[key] = vals
-        _write_atomic(path, src)
-    if _tuning is not None:
-        for key, vals in out.items():
-            setattr(_tuning, key, list(vals))
+    for key, (lo, hi) in _BAND_TWEAK_CLAMP.items():
+        if key not in tweaks:
+            continue
+        vals = [round(max(lo, min(hi, float(v))), 4) for v in list(tweaks[key])]
+        if len(vals) != 8:
+            raise ValueError(f'{key}: esperava 8 valores, veio {len(vals)}')
+        out[key] = vals
+    if out:
+        _tx(tuning_path, {k: (repr(v), list(v)) for k, v in out.items()})
     return out
 
 
@@ -504,15 +631,7 @@ def set_shader(name, tuning_path=None):
     (barra path traversal). Aplica na hora patchando o modulo tuning."""
     if name not in _all_shaders():
         raise KeyError(f'shader desconhecido: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        new, n = re.subn(r'(?m)^(SHADER = )"[^"]*"', rf'\g<1>"{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: SHADER x{n} (esperava 1)')
-        _write_atomic(path, new)
-    if _tuning is not None:
-        _tuning.SHADER = name
+    _tx1('SHADER', name, tuning_path)
     return name
 
 
@@ -520,15 +639,7 @@ def set_active_shader_set(name, tuning_path=None):
     """Reescreve SHADER_SET. `name` tem que ser um set existente (pasta em presets/)."""
     if name not in _list_shader_sets():
         raise ValueError(f'set de shader desconhecido: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^SHADER_SET = "[^"]*"', f'SHADER_SET = "{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: SHADER_SET x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SHADER_SET = name
+    _tx1('SHADER_SET', name, tuning_path)
     return name
 
 
@@ -658,15 +769,7 @@ def _write_keys(block, nested, tuning_path=None):
                 seen.add(v)
         clean[str(setname)] = inner
     text = f'{block} = ' + json.dumps(clean, indent=4)
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(rf'(?ms)^{block} = \{{.*?^\}}', lambda _m: text, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: {block} x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        setattr(_tuning, block, {s: dict(mp) for s, mp in clean.items()})
+    _tx(tuning_path, {block: (text.split(' = ', 1)[1], {s: dict(mp) for s, mp in clean.items()})})
     return clean
 
 
@@ -805,15 +908,7 @@ def _write_media(allm, tuning_path=None):
               **({'bounce': 1} if _bounce_field(m) else {})} for m in allm]
     body = '\n'.join('    ' + json.dumps(m) + ',' for m in clean)
     block = f'MEDIA = [\n{body}\n]' if clean else 'MEDIA = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^MEDIA = \[.*?^\]', lambda _m: block, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: MEDIA x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:   # patch na hora (mesmo objeto do native_synth) — evita GET velho
-        _tuning.MEDIA = [dict(m) for m in clean]
+    _tx(tuning_path, {'MEDIA': (block.split(' = ', 1)[1], [dict(m) for m in clean])})
     return clean
 
 
@@ -1283,18 +1378,11 @@ def _set_layers(key, var, items, save, tuning_path, comment, live=True):
     clean = _norm_overlays(items)
     if _state is not None and live:
         _state[key] = clean
+        rev_bump(key)   # (fase 3) mudanca VIVA da mesa = revisao nova (mesmo sem gravar)
     if save:
         body = '\n'.join('    ' + json.dumps(o) + ',' for o in clean)
         block = f'{var} = [\n{body}\n]' if clean else f'{var} = [\n]'
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(rf'(?ms)^{var} = \[.*?^\]', lambda _m: block, src)   # funcao: \u00ed do json nao e' escape de regex
-            if n == 0:
-                src = src.rstrip('\n') + f'\n\n# {comment}\n' + block + '\n'
-            _write_atomic(path, src)
-        if _tuning is not None:
-            setattr(_tuning, var, [dict(o) for o in clean])
+        _tx(tuning_path, {var: (block.split(' = ', 1)[1], [dict(o) for o in clean])}, add={var: comment})
     return clean
 
 
@@ -1383,20 +1471,13 @@ def set_bindings(b, save=False, tuning_path=None, live=True):
     clean = _norm_bindings(b)
     if _state is not None and live:
         _state['bindings'] = clean
+        rev_bump('bindings')
     if save:
         body = '\n'.join(f'    {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)},'
                          for k, v in clean.items())
         block = f'BINDINGS = {{\n{body}\n}}' if clean else 'BINDINGS = {\n}'
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^BINDINGS = \{.*?^\}', lambda _: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# fonte/midia -> shaders dela (+ forca dos efeitos), dash aba'
-                                          ' Visuals > Sets\n') + block + '\n'
-            _write_atomic(path, src)
-        if _tuning is not None:
-            _tuning.BINDINGS = json.loads(json.dumps(clean))
+        _tx(tuning_path, {'BINDINGS': (block.split(' = ', 1)[1], json.loads(json.dumps(clean)))},
+            add={'BINDINGS': 'fonte/midia -> shaders dela (+ forca dos efeitos), dash aba Visuals > Sets'})
     return clean
 
 
@@ -1491,16 +1572,8 @@ def set_source_fit(key, fit, tuning_path=None):
         cur.pop(key, None)
     body = '\n'.join(f'    {json.dumps(k)}: "fit",' for k in sorted(cur))
     block = f'SOURCE_FIT = {{\n{body}\n}}' if cur else 'SOURCE_FIT = {\n}'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^SOURCE_FIT = \{.*?^\}', lambda _: block, src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# camera/tela: "fit" = encaixa com margens (ausente = estica pra'
-                                      ' preencher), dash aba Visuals > Sets\n') + block + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SOURCE_FIT = cur
+    _tx(tuning_path, {'SOURCE_FIT': (block.split(' = ', 1)[1], cur)},
+        add={'SOURCE_FIT': 'camera/tela: "fit" = encaixa com margens (ausente = estica pra preencher), dash aba Visuals > Sets'})
     fn = _cfg.get('on_set_input')     # a capturada (selecionada) respawna com o -vf novo
     if fn and (_state or {}).get('video_id') == key:
         fn('video', key)
@@ -1622,23 +1695,11 @@ def _write_scenes(scenes, active=None, tuning_path=None):
     json.dumps serve de literal Python aqui: set so tem str/numero/lista/dict (sem bool/None)."""
     body = '\n'.join('    ' + json.dumps(sc, ensure_ascii=False) + ',' for sc in scenes)
     block = f'SCENES = [\n{body}\n]' if scenes else 'SCENES = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^SCENES = \[.*?^\]', lambda _: block, src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# SETS (cenas) da aba Visuals: fonte + camadas + shader + camadas'
-                                      ' de shader + forca dos efeitos (dash, sub-aba Sets)\n') + block + '\n'
-        if active is not None:
-            line = f'SCENE = {json.dumps(active, ensure_ascii=False)}'
-            src, n = re.subn(r'(?m)^SCENE = .*$', lambda _: line, src)
-            if n == 0:
-                src = src.rstrip('\n') + '\n' + line + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SCENES = [dict(sc) for sc in scenes]
-        if active is not None:
-            _tuning.SCENE = active
+    vals = {'SCENES': (block.split(' = ', 1)[1], [dict(sc) for sc in scenes])}
+    if active is not None:
+        vals['SCENE'] = (json.dumps(active, ensure_ascii=False), active)
+    _tx(tuning_path, vals, add={'SCENES': 'SETS (cenas) da aba Visuals: fonte + camadas + shader + camadas de shader + forca dos'
+                                          ' efeitos (dash, sub-aba Sets)', 'SCENE': ''})
     return scenes
 
 
@@ -1674,22 +1735,10 @@ def _write_sets(sets, active=None, tuning_path=None):
     sets = [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
     body = '\n'.join('    ' + json.dumps(s, ensure_ascii=False) + ',' for s in sets)
     block = f'SHOW_SETS = [\n{body}\n]' if sets else 'SHOW_SETS = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^SHOW_SETS = \[.*?^\]', lambda _: block, src)
-        if n == 0:
-            src = src.rstrip('\n') + '\n\n# BANCOS DE CENAS do show (SHOW_SETS): playlists de cenas (dash: cena ▾)\n' + block + '\n'
-        if active is not None:
-            line = f'SHOW_SET = {json.dumps(active, ensure_ascii=False)}'
-            src, n = re.subn(r'(?m)^SHOW_SET = .*$', lambda _: line, src)
-            if n == 0:
-                src = src.rstrip('\n') + '\n' + line + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SHOW_SETS = [dict(s, scenes=list(s['scenes'])) for s in sets]
-        if active is not None:
-            _tuning.SHOW_SET = active
+    vals = {'SHOW_SETS': (block.split(' = ', 1)[1], [dict(s, scenes=list(s['scenes'])) for s in sets])}
+    if active is not None:
+        vals['SHOW_SET'] = (json.dumps(active, ensure_ascii=False), active)
+    _tx(tuning_path, vals, add={'SHOW_SETS': 'BANCOS DE CENAS do show (SHOW_SETS): playlists de cenas (dash: cena ▾)', 'SHOW_SET': ''})
     return sets
 
 
@@ -2037,15 +2086,7 @@ def _scenes_payload():
 def set_active_media_set(name, tuning_path=None, media_dir=None):
     if name not in _list_media_sets(media_dir):
         raise ValueError(f'set de midia desconhecido: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^MEDIA_SET = "[^"]*"', f'MEDIA_SET = "{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: MEDIA_SET x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.MEDIA_SET = name
+    _tx1('MEDIA_SET', name, tuning_path)
     return name
 
 
@@ -2132,15 +2173,7 @@ def set_transition_default(name, tuning_path=None, trans_dir=None):
     name = str(name).strip() or 'none'
     if name != 'none' and name not in _list_transitions(trans_dir):
         raise ValueError(f'transicao desconhecida: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^TRANSITION_DEFAULT = "[^"]*"', f'TRANSITION_DEFAULT = "{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: TRANSITION_DEFAULT x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.TRANSITION_DEFAULT = name
+    _tx1('TRANSITION_DEFAULT', name, tuning_path)
     return name
 
 
@@ -2237,13 +2270,7 @@ def set_fx(fx, tuning_path=None):
     clean = {str(k): max(0.0, min(1.0, float(v))) for k, v in dict(fx).items()}
     body = '\n'.join(f'    {json.dumps(k)}: {round(v, 4)},' for k, v in clean.items())
     block = f'FX = {{\n{body}\n}}' if clean else 'FX = {\n}'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^FX = \{.*?^\}', block, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: FX x{n} (esperava 1)')
-        _write_atomic(path, src)
+    _tx(tuning_path, {'FX': (block.split(' = ', 1)[1], {k: round(v, 4) for k, v in clean.items()})})
     return clean
 
 
@@ -2258,15 +2285,8 @@ def set_output_fps(fps, tuning_path=None):
         raise ValueError(f'fps {fps} fora de {OUTPUT_FPS_CHOICES}')
     if _tuning is not None:
         _tuning.OUTPUT_FPS = fps
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^OUTPUT_FPS = \d+', f'OUTPUT_FPS = {fps}', src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# fps da janela de saida (dash v2 > Saida). A 60 o movimento dos shaders'
-                                      ' fica liso; camera/video continuam no fps deles\n'
-                                      f'OUTPUT_FPS = {fps}\n')
-        _write_atomic(path, src)
+    _tx1('OUTPUT_FPS', fps, tuning_path, add='fps da janela de saida (dash v2 > Saida). A 60 o movimento dos shaders fica liso;'
+                                             ' camera/video continuam no fps deles')
     return fps
 
 
@@ -2324,14 +2344,9 @@ def set_screens(items, save=True, tuning_path=None):
     if save:
         body = '\n'.join('    ' + json.dumps(t, ensure_ascii=False) + ',' for t in clean)
         block = f'SCREENS = [\n{body}\n]' if clean else 'SCREENS = [\n]'
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^SCREENS = \[.*?^\]', lambda m: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima'
-                                          ' a esquerda) + pixels (pw, ph). O canvas e\' o contorno delas\n' + block + '\n')
-            _write_atomic(path, src)
+        _tx(tuning_path, {'SCREENS': (block.split(' = ', 1)[1], [dict(t) for t in clean])},
+            add={'SCREENS': "telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima a esquerda) + pixels (pw, ph)."
+                            " O canvas e' o contorno delas"})
     return clean
 
 
@@ -2344,16 +2359,8 @@ def set_pixel_map(pm, tuning_path=None):
            'w': max(16, min(16384, int(pm.get('w') or 1920))), 'h': max(16, min(16384, int(pm.get('h') or 1080)))}
     if _tuning is not None:
         _tuning.PIXEL_MAP = out
-    line = 'PIXEL_MAP = ' + json.dumps(out)
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^PIXEL_MAP = \{.*\}$', lambda _: line, src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# pixel map da saida (dash v2 > Saida): o canvas vira o raster w x h do'
-                                      ' telao; cada tela com ox/oy (SCREENS) e\' um bloco dele\n'
-                                      + line + '\n')
-        _write_atomic(path, src)
+    _tx1('PIXEL_MAP', out, tuning_path, add="pixel map da saida (dash v2 > Saida): o canvas vira o raster w x h do telao; cada tela"
+                                            " com ox/oy (SCREENS) e' um bloco dele", text=json.dumps(out))
     return out
 
 
@@ -2457,15 +2464,7 @@ def set_out_analysis(enabled, tuning_path=None):
     """Reescreve OUT_ANALYSIS_ENABLED em tuning.py — checkbox "calcular" na tab Output Image
     (liga a leitura pos-shader pros mesmos medidores do Source Image, ver native_synth.main)."""
     enabled = 1 if enabled else 0
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^OUT_ANALYSIS_ENABLED = [01]', f'OUT_ANALYSIS_ENABLED = {enabled}', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: OUT_ANALYSIS_ENABLED x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.OUT_ANALYSIS_ENABLED = enabled
+    _tx1('OUT_ANALYSIS_ENABLED', enabled, tuning_path)
     return enabled
 
 
@@ -2521,14 +2520,8 @@ def set_scene_grade(grade, save=True, tuning_path=None, autosave=True):
         _tuning.SCENE_GRADE = out
     if save:
         block = 'SCENE_GRADE = ' + json.dumps(out, indent=4, sort_keys=True)
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^SCENE_GRADE = \{.*?^\}', lambda _: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# imagem da CENA ativa (calibrar.frag na mistura, antes da transicao);'
-                                          ' copia do campo "grade" do set ativo\n') + block + '\n'
-            _write_atomic(path, src)
+        _tx(tuning_path, {'SCENE_GRADE': (block.split(' = ', 1)[1], out)},
+            add={'SCENE_GRADE': 'imagem da CENA ativa (calibrar.frag na mistura, antes da transicao); copia do campo "grade" do set ativo'})
         if autosave:   # troca de cena em segundo plano: so' grava o bloco (o set ja' tem essa grade)
             save_active_scene(tuning_path)
     return out
@@ -2551,14 +2544,8 @@ def set_output_grade(grade, save=True, tuning_path=None):
         _tuning.OUTPUT_GRADE = out
     if save:
         block = 'OUTPUT_GRADE = ' + json.dumps(out, indent=4, sort_keys=True)
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^OUTPUT_GRADE = \{.*?^\}', lambda _: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# calibracao da saida (telao): shaders/calibrar.frag, knobs na'
-                                          ' aba Output Image. fx ausente = padrao do .frag\n') + block + '\n'
-            _write_atomic(path, src)
+        _tx(tuning_path, {'OUTPUT_GRADE': (block.split(' = ', 1)[1], out)},
+            add={'OUTPUT_GRADE': 'calibracao da saida (telao): shaders/calibrar.frag, knobs na aba Output Image. fx ausente = padrao do .frag'})
     return out
 
 
@@ -2573,15 +2560,7 @@ def set_channels(channels, tuning_path=None):
            'output': str(c.get('output', ''))} for c in channels[:_MAX_CHAN]]
     body = '\n'.join('    ' + json.dumps(c) + ',' for c in ch)
     block = f'CHANNELS = [\n{body}\n]' if ch else 'CHANNELS = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^CHANNELS = \[.*?^\]', block, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: CHANNELS x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.CHANNELS = [dict(c) for c in ch]
+    _tx(tuning_path, {'CHANNELS': (block.split(' = ', 1)[1], [dict(c) for c in ch])})
     return ch
 
 
@@ -2791,6 +2770,7 @@ _EVC = ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')
 
 def _payload():
     return {
+        'rev': rev_now(),   # (fase 3) revisao da mesa (so' sobe): a aba descarta estado mais velho do que o que ela mesma mandou
         'audio': _state.get('audio_dash', {}),   # kick / bands / spectrum — ver dash_data.audio_dash_data
         'image': _state.get('image', {}),
         'out_image': _state.get('out_image', {}) if time.time() - _state.get('out_want', 0) < 1.5 else {},   # so' com o painel na tela (4 KB a 30/s)
@@ -2879,6 +2859,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
+        self.send_header('X-Prisma-Rev', str(rev_now()))   # (fase 3) a revisao DEPOIS deste pedido: a aba ignora SSE mais velho
         self.end_headers()
         self.wfile.write(body)
 
@@ -4495,4 +4476,47 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     shutil.rmtree(root); os.remove(p2)
 
     os.remove(p)
+    # (fase 3) O CAMINHO UNICO de gravacao (_tx): so' o VALOR muda (nome, comentario e formatacao do resto ficam), qualquer formatacao,
+    # acento antes (o ast conta BYTES), recusa o que nao rele igual (sem gravar nada), nasce no fim so' com `add`, revisao sobe
+    p = tempfile.mktemp(suffix='.py')
+    open(p, 'w', encoding='utf-8').write('# ção: acento antes de tudo\nA = 1  # comentário fica\nB = {"x": [1,\n  2]\n    }\nC = "ç"; D = 2\n')
+    r0 = rev_now()
+    _tx(p, {'A': ('7', 7), 'B': ('{"x": [3]}', {'x': [3]}), 'C': ('"ão"', 'ão')})
+    got = open(p, encoding='utf-8').read()
+    assert got == '# ção: acento antes de tudo\nA = 7  # comentário fica\nB = {"x": [3]}\nC = "ão"; D = 2\n', got
+    assert rev_now() == r0 + 1, 'gravar = revisao nova'
+    assert _spans_cache['spans'] == _assign_spans(got), 'as posicoes GUARDADAS (sem reler) != as do arquivo relido'
+    _tx(p, {'B': ('[\n  1,\n  "ç"\n]', [1, 'ç']), 'A': ('12345', 12345)})   # 2a gravacao em cima das posicoes guardadas
+    got = open(p, encoding='utf-8').read()
+    assert got == '# ção: acento antes de tudo\nA = 12345  # comentário fica\nB = [\n  1,\n  "ç"\n]\nC = "ão"; D = 2\n', got
+    assert _spans_cache['spans'] == _assign_spans(got), 'posicoes guardadas erradas depois da 2a gravacao'
+    r0 = rev_now() - 1
+    for bad_ in ({'A': ('null', None)}, {'A': ('true', 1)}, {'A': ('8', 9)}, {'A': ('[1,', [1])}):   # JSON que nao e' Python, valor errado, quebrado
+        try:
+            _tx(p, bad_)
+            raise AssertionError(f'_tx devia recusar {bad_}')
+        except (ValueError, SyntaxError):
+            pass
+    assert open(p, encoding='utf-8').read() == got and rev_now() == r0 + 1, 'recusado = NADA gravado e a revisao nao sobe'
+    try:
+        _tx(p, {'NOVO': ('1', 1)})
+        raise AssertionError('nome que nao existe sem add devia dar KeyError')
+    except KeyError:
+        pass
+    _tx1('NOVO', [1, 'é'], p, add='nasce no fim')
+    assert open(p, encoding='utf-8').read().endswith('\n\n# nasce no fim\nNOVO = [1, "é"]\n')
+    assert _spans_cache['spans'] == _assign_spans(open(p, encoding='utf-8').read()), 'posicoes guardadas erradas depois de nascer'
+    open(p, 'a', encoding='utf-8').write('E = 1\n')   # mexeram POR FORA: o texto nao bate com o guardado -> rele tudo
+    _tx1('E', 2, p)
+    assert open(p, encoding='utf-8').read().endswith('E = 2\n')
+    os.remove(p)
+    # ARQUITETURA (fase 3): o tuning.py so' e' gravado pelo _tx — _write_atomic e a trava do tuning em nenhum outro lugar
+    me = open(os.path.abspath(__file__), encoding='utf-8').read()
+    fns = {n.name: (n.lineno, n.end_lineno) for n in ast.parse(me).body if isinstance(n, ast.FunctionDef)}
+    lines_ = me.split('\n')
+    lines_ = lines_[:next(i for i, ln in enumerate(lines_) if ln.startswith("if __name__ == '__main__'"))]   # o codigo, nao este teste
+    for tok, home in (('_write_atomic(', ('_write_atomic', '_tx')), ('with _knob_lock', ('_tx',))):
+        for i, ln in enumerate(lines_, 1):
+            if tok in ln and not ln.lstrip().startswith('#') and not any(fns[h][0] <= i <= fns[h][1] for h in home if h in fns):
+                raise AssertionError(f'ARQUITETURA: {tok} fora do caminho unico (_tx), linha {i}: {ln.strip()}')
     print('dash_server self-check ok')

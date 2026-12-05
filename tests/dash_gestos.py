@@ -20,8 +20,11 @@ import struct
 import subprocess
 import sys
 import tempfile
+
 import time
 import urllib.request
+
+os.environ.setdefault('PRISMA_CHECK', '1')   # (fase 3) o servidor confere as INVARIANTES depois de cada mudanca
 
 _HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src')   # o src/ do repo
 sys.path.insert(0, _HERE)
@@ -302,6 +305,10 @@ def v6(f):
             inv = c.js("return typeof invariants === 'function' ? invariants(invState()) : []")
             if inv:
                 raise AssertionError(f'o gesto deixou o estado TORTO (invariantes): {inv[:6]}')
+            import dash_server as _ds   # (fase 3) e o SERVIDOR conferiu depois de CADA mudanca (PRISMA_CHECK=1): nenhuma torta no meio
+            hits, _ds._inv['hits'][:] = list(_ds._inv['hits']), []
+            if hits:
+                raise AssertionError(f'mudanca no servidor deixou o estado TORTO (invariantes, {len(hits)}x): {hits[:3]}')
         finally:
             c.mods = 0
     run.__name__, run.__doc__ = f.__name__, f.__doc__
