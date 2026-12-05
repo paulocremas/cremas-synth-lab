@@ -1202,6 +1202,63 @@ def t6_menus_sem_corte(c):
     assert not r['bad'], f'{len(r["bad"])} texto(s) cortado(s) nos menus:\n  ' + '\n  '.join(r['bad'][:40])
 
 
+def outra_aba(path, body, base):
+    """um POST como se fosse OUTRA aba (id proprio + a base dela), direto no servidor dos gestos"""
+    req = urllib.request.Request(f'http://127.0.0.1:{PORT}{path}', data=json.dumps(body).encode(), method='POST',
+                                 headers={'Content-Type': 'application/json', 'X-Prisma-Client': 'outra-aba', 'X-Prisma-Base': str(base)})
+    with urllib.request.urlopen(req, timeout=3) as r:
+        return r.status, r.headers.get('X-Prisma-Merged')
+
+
+@v6
+def t6_duas_abas_mesclam(c):
+    """(revisão de design, fase 3, 2026-12-05: "duas abas mexendo ao mesmo tempo não se desfazem") esta aba mexe numa fileira a
+    partir da mesa que ela TEM; antes de ela adotar, OUTRA aba (ou o pad do MIDI) mexeu noutra fileira e numa pilha. O servidor
+    MESCLA (cada uma fica com a sua) em vez de a lista inteira da última apagar a da outra; depois esta aba adota a mesa junta."""
+    import dash_server as DS
+    rows = c.js("return lastOverlays.filter(o => !o.kind && o.id).slice(0, 2).map(o => o.id)")
+    assert len(rows) == 2, f'a cena fixa devia ter 2 fileiras com id: {rows}'
+    time.sleep(1.2)   # a aba em dia com o servidor
+    base = c.js("mediaTouched = now(); return revBase.ov")   # daqui a 600 ms esta aba NAO adota (o "toque" dela)
+    assert base == DS.rev_now(), f'a base da aba ({base}) devia ser a revisão do servidor ({DS.rev_now()})'
+    other = [dict(o, opacity=0.31) if o.get('id') == rows[1] else o for o in DS._current_layers('overlays', 'OVERLAYS')]
+    assert outra_aba('/overlays', {'overlays': other, 'save': False}, DS.rev_now()) == (200, None)   # a outra: fileira 2
+    c.js(f"lastOverlays.find(o => o.id === {json.dumps(rows[0])}).opacity = 0.62; postOverlays(false); return 1")   # esta: fileira 1
+    time.sleep(0.4)
+    cur = {o['id']: o.get('opacity') for o in DS._current_layers('overlays', 'OVERLAYS') if o.get('id') in rows}
+    assert cur == {rows[0]: 0.62, rows[1]: 0.31}, f'uma aba desfez a outra (devia juntar): {cur}'
+    assert c.js("return revHold.ov"), 'mesclado: a aba devia esperar adotar a mesa junta antes de avançar a base'
+    time.sleep(1.6)   # o SSE manda a mesa de novo (1 s) e a aba adota
+    js = c.js(f"return [lastOverlays.find(o => o.id === {json.dumps(rows[0])}).opacity, lastOverlays.find(o => o.id === {json.dumps(rows[1])}).opacity, revHold.ov]")
+    assert js == [0.62, 0.31, False], f'a aba nao adotou a mesa junta: {js}'
+
+
+@v6
+def t6_troca_de_cena_nao_vaza(c):
+    """(fase 3) um gesto calculado na cena ANTERIOR (a aba ainda nao viu a troca) nao mescla na cena nova: 409, nada aplicado, a aba
+    avisa e adota a cena nova (antes: a lista velha da aba sobrescrevia a cena que acabou de entrar)"""
+    import dash_server as DS
+    cur = c.js("return activeScene")
+    other = next((s['name'] for s in DS._read_scenes() if s.get('name') != cur), None)
+    if not other:
+        c.js("scenePost('/scene-new', { name: 'barreira' }); return 1")
+        time.sleep(0.8)
+        other = 'barreira'
+    time.sleep(1.2)
+    c.js("mediaTouched = now(); window.__toasts = []; window.__T = toast; toast = (m, k) => { __toasts.push(String(m)); return __T(m, k); }; return 1")
+    DS.apply_scene(other)                     # a cena troca (o GO / o motor); esta aba "no meio de um gesto": ainda nao adotou
+    r = c.js("""const o = lastOverlays.find(o => !o.kind); if (o) o.opacity = 0.11;
+      return post('/overlays', { overlays: lastOverlays, save: false }).then(() => 'aceitou', e => String(e))""")
+    assert r == 'conflito', f'o gesto da cena anterior devia ser recusado (409): {r}'
+    toasts = c.js("toast = window.__T; return __toasts")
+    assert any('mesa mudou' in m for m in toasts), f'a aba nao avisou: {toasts}'
+    time.sleep(1.6)
+    js, py = c.js("return lastOverlays"), DS._current_layers('overlays', 'OVERLAYS')
+    assert js == py, f'a aba nao adotou a cena nova:\n aba {js}\n servidor {py}'
+    DS.apply_scene(cur)
+    time.sleep(1.2)
+
+
 @v6
 def t6_esc_na_saida_anel(c):
     """(2026-12-05, bug: "segurar Esc pra fechar na tela de saida buga o dash, nao fecha tudo junto") o Esc segurado NA JANELA DE

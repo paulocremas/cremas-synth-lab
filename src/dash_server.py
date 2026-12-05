@@ -12,6 +12,7 @@ e so mais um chamador de set_knob().
 """
 import ast
 import atexit
+import collections
 import copy
 import glob
 import json
@@ -120,6 +121,34 @@ def rev_bump(why=''):
     return n
 
 
+# MESA COM HISTORICO (fase 3, ARQUITETURA.md §4): "duas abas (ou a aba e o pad do MIDI) mexendo ao mesmo tempo nao se desfazem". O
+# dash manda a lista INTEIRA (camadas | pilhas) calculada da revisao que ele tinha (X-Prisma-Base); se OUTRO (aba, grade, motor) mudou
+# essa lista depois, o servidor MESCLA (dash_data.merge3: so' o que esta aba mudou, por cima do que esta' agora). Historico curto por
+# lista (a base); base mais velha que ele ou que a ultima TROCA DE CENA (barreira: um gesto da cena anterior nao vaza pra nova) = 409.
+_req = threading.local()   # o pedido HTTP deste thread: client = o id da aba (X-Prisma-Client); '' = motor/grade/teste
+_mesa = {'overlays': collections.deque(maxlen=256), 'bindings': collections.deque(maxlen=256), 'barreira': 0}
+
+
+def _mesa_log(key, n, value):
+    _mesa[key].append((n, getattr(_req, 'client', ''), json.dumps(value)))
+
+
+def mesa_merge(key, posted, base, client, current):
+    """-> (o que aplicar, mesclou?); (None, False) = base velha demais ou de antes da troca de cena (409: a aba adota e refaz).
+    Sem client/base (teste, script, aba velha) = aplica como veio."""
+    if base is None or not client:
+        return posted, False
+    h = _mesa[key]
+    if not any(n > base and c != client for n, c, _j in h):
+        return posted, False   # so' esta aba mexeu desde a base: o que ela mandou ja' tem tudo
+    if base < _mesa['barreira']:
+        return None, False
+    snap = next((j for n, _c, j in reversed(h) if n <= base), None)
+    if snap is None:
+        return None, False
+    return dash_data.merge3(json.loads(snap), posted, current), True
+
+
 # INVARIANTES depois de cada mudanca (dash_data.invariants), so' com PRISMA_CHECK=1 (testes/depuracao): avisa ALTO no log e guarda
 # em _inv['hits'] (os gestos conferem depois de cada teste). Ao vivo, sem a variavel, nada roda (custo zero no show).
 _inv = {'on': bool(os.environ.get('PRISMA_CHECK')), 'hits': []}
@@ -132,6 +161,10 @@ def _check_inv(why=''):
             st.update(scenes=[sc.get('name') for sc in getattr(_tuning, 'SCENES', None) or []],
                       sets=getattr(_tuning, 'SHOW_SETS', None), active_set=getattr(_tuning, 'SHOW_SET', None))
         bad = dash_data.invariants(st)
+        if 'SCENES' in why and _tuning is not None:   # gravou as cenas: o grafo de CADA cena guardada tambem tem que fechar
+            for sc in getattr(_tuning, 'SCENES', None) or []:
+                bad += [(c_, f"cena {sc.get('name')}: {d_}") for c_, d_ in
+                        dash_data.invariants({'overlays': sc.get('sources') or [], 'bindings': sc.get('bindings') or {}})]
     except Exception as e:  # noqa: BLE001 — a checagem nunca derruba o servidor
         bad = [('erro_na_checagem', repr(e))]
     if bad:
@@ -1378,7 +1411,9 @@ def _set_layers(key, var, items, save, tuning_path, comment, live=True):
     clean = _norm_overlays(items)
     if _state is not None and live:
         _state[key] = clean
-        rev_bump(key)   # (fase 3) mudanca VIVA da mesa = revisao nova (mesmo sem gravar)
+        n_ = rev_bump(key)   # (fase 3) mudanca VIVA da mesa = revisao nova (mesmo sem gravar)
+        if key == 'overlays':
+            _mesa_log('overlays', n_, clean)
     if save:
         body = '\n'.join('    ' + json.dumps(o) + ',' for o in clean)
         block = f'{var} = [\n{body}\n]' if clean else f'{var} = [\n]'
@@ -1471,7 +1506,7 @@ def set_bindings(b, save=False, tuning_path=None, live=True):
     clean = _norm_bindings(b)
     if _state is not None and live:
         _state['bindings'] = clean
-        rev_bump('bindings')
+        _mesa_log('bindings', rev_bump('bindings'), clean)
     if save:
         body = '\n'.join(f'    {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)},'
                          for k, v in clean.items())
@@ -1879,6 +1914,7 @@ def apply_scene(name, tuning_path=None, defer=False):
             _state['pool'] = _norm_pool(sc.get('pool'))
         set_overlays(sc.get('sources') or [], save=not defer, tuning_path=path)
         set_bindings(sc.get('bindings') or {}, save=not defer, tuning_path=path)
+        _mesa['barreira'] = rev_now()   # (fase 3) um gesto calculado na cena ANTERIOR nao mescla na nova (409: a aba adota)
         set_scene_grade(sc.get('grade') or {}, save=not defer, tuning_path=path)   # sem campo = neutra
         if sc.get('selected'):
             try:
@@ -2855,8 +2891,10 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass  # sem spam de request no stdout do synth
 
-    def _send(self, code, ctype, body):
+    def _send(self, code, ctype, body, extra=None):
         self.send_response(code)
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
         self.send_header('X-Prisma-Rev', str(rev_now()))   # (fase 3) a revisao DEPOIS deste pedido: a aba ignora SSE mais velho
@@ -2988,6 +3026,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split('?')[0]
         length = int(self.headers.get('Content-Length', 0))
+        _req.client = str(self.headers.get('X-Prisma-Client') or '')[:40]   # (fase 3) a aba que pediu (a mesa lembra quem mexeu)
+        bs = str(self.headers.get('X-Prisma-Base') or '')
+        base = int(bs) if bs.isdigit() else None
         if path == '/media-add':  # body = bytes do arquivo; ?name=<orig> — vai direto pro disco
             body = _Body(self.rfile, length)
             try:
@@ -3271,10 +3312,14 @@ class _Handler(BaseHTTPRequestHandler):
         if path == '/overlays':  # {overlays: [{file, opacity}], save: bool} — ao vivo; save grava
             try:
                 b = json.loads(raw.decode())
-                out = set_overlays(b['overlays'], save=bool(b.get('save')))
+                with _GRID_LOCK:   # a mescla e a troca no mesmo passo (a grade tambem muda a mesa)
+                    mine, merged = mesa_merge('overlays', _norm_overlays(b['overlays']), base, _req.client, _current_layers('overlays', 'OVERLAYS'))
+                    if mine is None:
+                        return self._send(409, 'application/json', json.dumps({'conflito': 'overlays', 'rev': rev_now()}).encode())
+                    out = set_overlays(mine, save=bool(b.get('save')))
                 if b.get('save'):
                     save_active_scene()
-                self._send(200, 'application/json', json.dumps(out).encode())
+                self._send(200, 'application/json', json.dumps(out).encode(), {'X-Prisma-Merged': '1'} if merged else None)
             except (KeyError, ValueError, TypeError) as e:
                 self._send(400, 'text/plain', str(e).encode())
             return
@@ -3307,10 +3352,14 @@ class _Handler(BaseHTTPRequestHandler):
         if path == '/bindings':  # {bindings: {fonte: {shaders, fx}}, save: bool} — igual /overlays
             try:
                 b = json.loads(raw.decode())
-                out = set_bindings(b['bindings'], save=bool(b.get('save')))
+                with _GRID_LOCK:
+                    mine, merged = mesa_merge('bindings', _norm_bindings(b['bindings']), base, _req.client, _current_bindings())
+                    if mine is None:
+                        return self._send(409, 'application/json', json.dumps({'conflito': 'bindings', 'rev': rev_now()}).encode())
+                    out = set_bindings(mine, save=bool(b.get('save')))
                 if b.get('save'):
                     save_active_scene()
-                self._send(200, 'application/json', json.dumps(out).encode())
+                self._send(200, 'application/json', json.dumps(out).encode(), {'X-Prisma-Merged': '1'} if merged else None)
             except (KeyError, ValueError, TypeError) as e:
                 self._send(400, 'text/plain', str(e).encode())
             return
@@ -3573,6 +3622,8 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
     = frame atual de uma fonte viva (bytes rgb24, w, h) | None, pra miniatura da mesa."""
     global _state, _tuning
     _state, _tuning = state, tuning_mod
+    _mesa_log('overlays', rev_now(), _current_layers('overlays', 'OVERLAYS'))   # (fase 3) a 1a base da mescla = a mesa que abriu
+    _mesa_log('bindings', rev_now(), _current_bindings())
     port = int(os.environ.get('PRISMA_PORT') or port)   # testes do motor inteiro (fase 0B/5): porta propria, longe do app aberto
     _cfg.update(is_running=is_running, audio_source=audio_source, video_mode=video_mode,
                 tuning_path=tuning_path, on_inputs=on_inputs, on_set_input=on_set_input,
@@ -4510,6 +4561,23 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _tx1('E', 2, p)
     assert open(p, encoding='utf-8').read().endswith('E = 2\n')
     os.remove(p)
+    # MESCLA com historico (fase 3): B mandou a mesa da revisao 1, A mexeu depois -> junta; so' B mexeu -> como veio; antes da
+    # troca de cena ou mais velha que o historico -> 409 (None)
+    _mesa['overlays'].clear()
+    _mesa['barreira'] = 0   # (as trocas de cena de antes, neste self-check)
+    r1_, r2_ = {'file': 'a.png', 'id': 'r1', 'opacity': 1.0}, {'file': 'b.png', 'id': 'r2', 'opacity': 1.0}
+    _mesa['overlays'].extend([(1, '', json.dumps([r1_, r2_])), (2, 'A', json.dumps([dict(r1_, opacity=0.2), r2_]))])
+    cur_ = [dict(r1_, opacity=0.2), r2_]
+    got_, mg_ = mesa_merge('overlays', [r1_, dict(r2_, opacity=0.7)], 1, 'B', cur_)
+    assert mg_ and got_ == [dict(r1_, opacity=0.2), dict(r2_, opacity=0.7)], got_
+    assert mesa_merge('overlays', [r1_], 2, 'B', cur_) == ([r1_], False), 'nada de outro depois da base: como veio'
+    assert mesa_merge('overlays', [r1_], 1, 'A', cur_) == ([r1_], False), 'so\' a propria aba mexeu depois da base: como veio'
+    assert mesa_merge('overlays', [r1_], None, 'B', cur_) == ([r1_], False), 'sem base (script/teste): como veio'
+    assert mesa_merge('overlays', [r1_], 0, 'B', cur_) == (None, False), 'base mais velha que o historico: 409'
+    _mesa['barreira'] = 2
+    assert mesa_merge('overlays', [r1_], 1, 'B', cur_) == (None, False), 'base de antes da troca de cena: 409'
+    _mesa['barreira'] = 0
+    _mesa['overlays'].clear()
     # ARQUITETURA (fase 3): o tuning.py so' e' gravado pelo _tx — _write_atomic e a trava do tuning em nenhum outro lugar
     me = open(os.path.abspath(__file__), encoding='utf-8').read()
     fns = {n.name: (n.lineno, n.end_lineno) for n in ast.parse(me).body if isinstance(n, ast.FunctionDef)}
@@ -4519,4 +4587,10 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         for i, ln in enumerate(lines_, 1):
             if tok in ln and not ln.lstrip().startswith('#') and not any(fns[h][0] <= i <= fns[h][1] for h in home if h in fns):
                 raise AssertionError(f'ARQUITETURA: {tok} fora do caminho unico (_tx), linha {i}: {ln.strip()}')
+    # ARQUITETURA (fase 3), o DASH: todo POST passa pela camada de comandos (post/postForm: id da aba, base, revisao, mescla, 409);
+    # fora dela so' o upload de midia (o corpo e' o arquivo) e o /quit (o app esta' fechando)
+    for i, ln in enumerate(open(_HTML5, encoding='utf-8').read().split('\n'), 1):
+        if "method: 'POST'" in ln and not re.match(r'\s*(const post = |const postForm = |return fetch\(url, \{ method)', ln) \
+                and '/media-add' not in ln and "'/quit'" not in ln:
+            raise AssertionError(f'ARQUITETURA: POST fora da camada de comandos no dash5.html, linha {i}: {ln.strip()[:120]}')
     print('dash_server self-check ok')

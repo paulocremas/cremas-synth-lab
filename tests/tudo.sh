@@ -24,7 +24,7 @@ if [ "${1:-}" = "--lento" ]; then
   roda tests/escurece_motor.py
   roda tests/fechar_motor.py
   echo "== tests/dash_gestos.py (gestos; alguns falham as vezes so' na suite: rode o que falhou sozinho)"
-  "$PY" tests/dash_gestos.py | tail -3 || falhou+=("tests/dash_gestos.py")
+  "$PY" tests/dash_gestos.py | grep -E "^FALHA|ok, [0-9]+ falha" || falhou+=("tests/dash_gestos.py")
 fi
 [ "$antes" = "$(sha1sum src/tuning.py)" ] || falhou+=("um teste MUDOU o src/tuning.py do repositorio")
 if [ ${#falhou[@]} -eq 0 ]; then echo "tudo ok"; else printf 'FALHOU: %s\n' "${falhou[@]}"; exit 1; fi

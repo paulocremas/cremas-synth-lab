@@ -1028,6 +1028,59 @@ def invariants(st):
     return sorted(bad)
 
 
+# ===== MESCLA DE 3 (revisão de design, fase 3, 2026-12-05; ARQUITETURA.md §4): "duas abas (ou a aba e o MIDI) mexendo ao mesmo
+# tempo não se desfazem". O dash manda a mesa INTEIRA (camadas | pilhas); se ela foi calculada de uma revisão (base) MAIS VELHA que
+# uma mudança de OUTRO (aba, pad do MIDI na grade, troca de cena), o servidor aplica só o que ESTA aba mudou (mine × base) por cima
+# do estado atual (theirs). Mesmo campo mudado pelos dois = o pedido mais NOVO (mine) ganha.
+_NADA = object()
+
+
+def _by_id(x):
+    """lista de dicts com identidade ÚNICA em todos -> {chave: item}: 'id' (fileiras, átomos) ou 'from' (as CAMADAS de uma
+    mistura/saída: o pad do MIDI desliga uma, o fader mexe noutra da mesma saída); senão None (lista sem identidade = um valor só)"""
+    if not isinstance(x, list) or not all(isinstance(i, dict) for i in x):
+        return None
+    for k in ('id', 'from'):
+        if all(i.get(k) for i in x):
+            d = {(k, i[k]): i for i in x}
+            if len(d) == len(x):
+                return d
+    return None if x else {}
+
+
+def merge3(base, mine, theirs):
+    """base = a mesa que ESTA aba tinha; mine = o que ela mandou; theirs = a mesa agora. Dict: chave por chave. Lista de dicts com id
+    único (fileiras, átomos da pilha): item por item, na ordem de mine (o que só o outro criou entra no fim; o que esta aba apagou sai;
+    o que o outro apagou e esta aba não mexeu sai). Resto (número, texto, lista sem id): mudou aqui = mine, senão theirs."""
+    if mine == base:
+        return theirs
+    if theirs == base or theirs is _NADA:
+        return mine
+    if isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
+        out = {}
+        for k in list(mine) + [k for k in theirs if k not in mine]:
+            b, m, t = base.get(k, _NADA), mine.get(k, _NADA), theirs.get(k, _NADA)
+            if m is _NADA:   # esta aba NAO tem a chave: tirou (tinha na base) ou nunca viu (o outro criou)
+                if b is _NADA:
+                    out[k] = t
+                continue
+            r = m if b is _NADA and t is _NADA else merge3(b, m, t)
+            if r is not _NADA:
+                out[k] = r
+        return out
+    bb, mm, tt = _by_id(base) if base is not _NADA else {}, _by_id(mine), _by_id(theirs)
+    if bb is not None and mm is not None and tt is not None:
+        out = []
+        for i, m in mm.items():
+            b, t = bb.get(i, _NADA), tt.get(i, _NADA)
+            if t is _NADA and b is not _NADA and m == b:   # o outro apagou, esta aba nao mexeu
+                continue
+            out.append(m if t is _NADA else merge3(b, m, t))
+        out += [t for i, t in tt.items() if i not in mm and i not in bb]   # o que SO' o outro criou
+        return out
+    return mine
+
+
 # os CASOS das invariantes (o self-check daqui e o t6_js_python_concordam usam OS MESMOS): (estado, o que tem que acusar)
 _INV_BOM = {'overlays': [{'file': 'a.png', 'id': 'r1'}, {'file': '@r1', 'id': 'r2'}, {'kind': 'mix', 'id': 'x1', 'layers': [{'from': '@-'}]},
                          {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@r2', 'mod': {'opacity': {'b': ['kick'], 'id': 'm2', 'lo': 0, 'hi': 1}}}]}],
@@ -1266,4 +1319,21 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     for st_, want in _INV_CASES:   # INVARIANTES (fase 3): cada caso acusa exatamente o que deve
         assert invariants(st_) == want, (invariants(st_), want)
     assert invariants(dict(_INV_BOM, scenes=None)) == [], 'sem a lista de cenas: nao da pra acusar banco sem cena'
+    # MESCLA DE 3 (fase 3): o que esta aba mudou por cima do que o outro mudou, sem desfazer o outro
+    r1, r2, r3 = {'id': 'r1', 'opacity': 1.0}, {'id': 'r2', 'opacity': 1.0}, {'id': 'r3', 'file': 'c.png'}
+    B = [r1, r2]
+    assert merge3(B, [dict(r1, opacity=0.5), r2], [r1, dict(r2, off=1)]) == [dict(r1, opacity=0.5), dict(r2, off=1)], 'campos de fileiras diferentes'
+    assert merge3(B, [dict(r1, opacity=0.5), r2], [dict(r1, opacity=0.2), r2]) == [dict(r1, opacity=0.5), r2], 'o MESMO campo: o pedido mais novo ganha'
+    assert merge3(B, [r1, r2, {'id': 'r4'}], [r1, r2, r3]) == [r1, r2, {'id': 'r4'}, r3], 'os dois criaram: os dois ficam'
+    assert merge3(B, [r1], [r1, dict(r2, off=1)]) == [r1], 'esta aba apagou (o outro so\' mexeu) = apagado'
+    assert merge3(B, [r1, r2], [r1]) == [r1] and merge3(B, [r1, dict(r2, opacity=0.3)], [r1]) == [r1, dict(r2, opacity=0.3)], 'o outro apagou'
+    assert merge3(B, B, [r3]) == [r3], 'esta aba nao mudou nada = o estado de agora'
+    out = {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@a'}, {'from': '@b'}]}
+    m_ = merge3([out], [dict(out, layers=[{'from': '@a', 'opacity': 0.4}, {'from': '@b'}])], [dict(out, layers=[{'from': '@a'}, {'from': '@b', 'off': 1}])])
+    assert m_ == [dict(out, layers=[{'from': '@a', 'opacity': 0.4}, {'from': '@b', 'off': 1}])], ('fader numa camada + pad do MIDI noutra da MESMA saida', m_)
+    bb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag'}], 'fx': {'A.frag': {'giro': 0.1, 'x': 0.5}}}}
+    mb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag'}], 'fx': {'A.frag': {'giro': 0.9, 'x': 0.5}}}}
+    tb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.1, 'x': 0.2}}}, '@r2': {'shaders': []}}
+    assert merge3(bb, mb, tb) == {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.9, 'x': 0.2}}},
+                                 '@r2': {'shaders': []}}, 'pilhas: knob aqui, liga/desliga e outro knob la\', pilha nova la\''
     print('dash_data self-check ok')

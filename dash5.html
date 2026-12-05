@@ -1877,10 +1877,33 @@ function wheelX(el){
     e.preventDefault(); el.scrollLeft += e.deltaY * (e.deltaMode ? 33 : 1);
   }, { passive: false });
 }
-const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify(body || {}) }).then(r => r.ok ? r.json().catch(() => ({})) : r.text().then(t => Promise.reject(t)));
+// ===== A CAMADA DE COMANDOS (revisao de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §4): TODA mudanca que o
+// dash manda pro servidor passa por post/postForm (teste de ARQUITETURA no self-check do dash_server: nenhum POST fora daqui, fora o
+// upload de midia e o /quit). Cada pedido leva o id DESTA aba; os da MESA (camadas | pilhas) levam a revisao em que ela se baseou
+// (revBase). A resposta traz a revisao nova (revMine: o SSE mais velho que ela e' descartado — antes so' o relogio de TOUCH_MS).
+// Mesclado (outra aba / o pad do MIDI mexeu na mesma lista) = o servidor juntou os dois: esta aba so' avanca a base quando ADOTAR a
+// mesa do SSE. 409 = base velha demais ou de antes da troca de cena: nada aplicado, esta aba adota o estado do servidor e avisa.
+const TAB_ID = Math.random().toString(36).slice(2, 10), MESA_URL = { '/overlays': 'ov', '/bindings': 'b' };
+const revBase = { ov: null, b: null }, revHold = { ov: false, b: false }, inflight = { ov: 0, b: 0 };   // inflight = pedidos da mesa SEM resposta: o SSE nao troca a mesa (foto do meio da fila)   // null = ainda nao adotou nada (a pagina acabou de abrir): sem base, aplica como veio
+let revMine = 0, revConflT = -1e9;   // (-1e9: o 1o aviso sai mesmo nos 4 s depois de abrir a pagina)
+function revResp(r, k){
+  const v = +r.headers.get('X-Prisma-Rev') || 0;
+  if (r.status === 409){ mesaResync(k); return false; }
+  if (v > revMine) revMine = v;
+  if (k && r.ok){ if (r.headers.get('X-Prisma-Merged')) revHold[k] = true; else if (!revHold[k] && (revBase[k] == null || v > revBase[k])) revBase[k] = v; }
+  return true;
+}
+function mesaResync(k){   // 409: a mesa que esta aba mandou era de antes de outra mudanca que nao mescla — adota a do servidor
+  if (k){ revHold[k] = true; if (k === 'ov') mediaTouched = 0; else bindTouched = 0; }
+  if (performance.now() - revConflT > 4000){ revConflT = performance.now(); toast('a mesa mudou em outro lugar (outra aba, troca de cena): atualizei — refaça o último gesto se faltar', 'err'); }
+}
+const post = (url, body) => { const k = MESA_URL[url];
+  if (k) inflight[k]++;
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prisma-Client': TAB_ID, ...(k && revBase[k] != null ? { 'X-Prisma-Base': String(revBase[k]) } : {}) },
+    body: JSON.stringify(body || {}) }).finally(() => { if (k) inflight[k]--; })
+    .then(r => !revResp(r, k) ? Promise.reject('conflito') : r.ok ? r.json().catch(() => ({})) : r.text().then(t => Promise.reject(t))); };
 const postForm = (url, obj) => fetch(url, { method: 'POST',
-  headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(obj).toString() });
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Prisma-Client': TAB_ID }, body: new URLSearchParams(obj).toString() }).then(r => { revResp(r); return r; });
 const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
@@ -6269,8 +6292,7 @@ function sendOutput(){
   outTouched = now();
   const pin = $('#out-mon').value === PIN_MON ? pinSpec() : null;
   pinSent = pin ? JSON.stringify(pin) : '';
-  fetch('/output', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ monitor: $('#out-mon').value, fullscreen: pin ? false : outFull, w: +$('#out-w').value || 0, h: +$('#out-h').value || 0, ...(pin ? { pin } : {}) }) });
+  post('/output', { monitor: $('#out-mon').value, fullscreen: pin ? false : outFull, w: +$('#out-w').value || 0, h: +$('#out-h').value || 0, ...(pin ? { pin } : {}) }).catch(() => {});
   renderPinBar();
 }
 function renderPinBar(){
@@ -6751,8 +6773,7 @@ async function mapTelao(m, why){
 $('#tl-detect').onclick = async () => {
   const b = $('#tl-detect'), st = $('#tl-status'); b.disabled = true; st.textContent = 'procurando a saída do telão…';
   try {
-    const r = await fetch('/detect-output', { method: 'POST' }), d = await r.json().catch(() => ({}));
-    if (!r.ok) throw d.error || ('HTTP ' + r.status);
+    const d = await post('/detect-output', {}).catch(t => { let e = t; try { e = JSON.parse(t).error || t; } catch {} throw e; });
     await mapTelao(d.monitor, 'telão em');
   } catch (e){
     st.textContent = 'atenção: ' + e; toast('telão: ' + e, 'err');
@@ -8311,14 +8332,19 @@ function process(stateOnly){
   htmlMtime = d.html5_mtime;
   if (d.evc) lastEvc = d.evc;   // contadores dos EVENTOS (o modulo relogio e som pisca)
   if (d.image) for (const g of d.image.grids || []){ const k = { BRILHO: 'luz', MOVIMENTO: 'mov' }[g.name]; if (k) imgLv[k] = imgLv[k] * 0.5 + Math.min(1, Math.max(0, g.total || 0)) * 0.5; }   // = native
-  if (d.bindings && now() - bindTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !activeDrag) lastBindings = d.bindings;   // no meio de um arrasto o stream nao troca o objeto
+  const stale = d.rev != null && d.rev < revMine;   // (fase 3) foto de ANTES da ultima mudanca DESTA aba que o servidor confirmou: mesa velha
+  const okB = now() - bindTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !activeDrag && !stale && !inflight.b;
+  if (d.bindings && okB) lastBindings = d.bindings;   // no meio de um arrasto o stream nao troca o objeto
+  if (d.rev != null && okB && (d.bindings || !revHold.b)){ revBase.b = Math.max(revBase.b || 0, d.rev); revHold.b = false; }   // a mesa desta aba = a do servidor nesta revisao
   if (d.selected !== undefined && now() - selTouched.src >= TOUCH_MS && d.selected !== lastSelected){
     lastSelected = d.selected; if (d.selected && d.selected !== sel.key) sel = { key: d.selected, j: -1 };
   }
   if (d.source_fit && now() - fitTouched >= TOUCH_MS) lastSourceFit = d.source_fit;
   if (d.pool !== undefined && now() - poolTouched >= TOUCH_MS) lastPool = d.pool;
   lastBounceBusy = d.bounce_busy || []; lastAudioMedia = d.audio_media || '';
-  if (d.overlays && now() - mediaTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag) lastOverlays = d.overlays;
+  const okOv = now() - mediaTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !stale && !inflight.ov;
+  if (d.overlays && okOv) lastOverlays = d.overlays;
+  if (d.rev != null && okOv && (d.overlays || !revHold.ov)){ revBase.ov = Math.max(revBase.ov || 0, d.rev); revHold.ov = false; }
   if (now() - Math.max(bindTouched, mediaTouched) >= TOUCH_MS && !drag && !boxDrag && !wireDrag) undoBase = snapMesa();   // no meio de um gesto (ponta de fio solta) a base fica a de antes
   if (now() - Math.max(bindTouched, mediaTouched) >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !knobHeld && (d.overlays || d.bindings) && graphFix()){
     postOverlays(true); postBindings(true); undoBase = snapMesa(); }   // cena antiga (varios atomos numa caixa) -> corrente de nos, uma vez
