@@ -92,8 +92,6 @@ Ainda não:
 ## Plano geral 2026-11-26 (Claude Doc "PRISMA — plano geral: gestos, estética e fluidez") — o que ficou de fora
 - **Verbos de patch com versão** (cada gesto = uma operação pequena + desfazer pela inversa): feito só o "estado por diferença" no SSE;
   as travas `boxDrag`/`TOUCH_MS`/`swallowClick` continuam. Mexe no formato da cena — fazer com calma, com teste de cada gesto.
-- **Duas camadas de canvas** e **separar o `dash5.html` em arquivos**: adiados — o quadro mede < 1 ms; separar exige o launcher/hot-reload
-  conhecerem os arquivos novos e um build novo do executável.
 - **Executável**: o `launcher.py` novo copia só `dash5.html` + `favicon.png`; o binário de agora ainda copia os 4 dashes antigos (por isso
   eles continuam só dentro de `dist/prisma/`). Refazer o build (`packaging/build.sh`) e aí apagar `dist/prisma/dash{,2,3,4}.html`.
 - **Leitor de cartuchos**: controles do VÍDEO (pausa, velocidade, voltar ao início) — o motor não tem; arrastar um cartucho PRA FORA da
@@ -101,12 +99,12 @@ Ainda não:
 - **Evento vira cabo**: gate de verdade com duração (hoje os eventos são instantes: o LIGA ALTERNA a cada evento); pads MIDI e seção
   (`secao:*`, `pad:N`) como jacks no módulo (hoje só pelo cabo que já exista); o evento que dispara ação grava o `tuning.py` a cada vez
   (`grid_apply` com `save=True`) — se pesar, aplicar só ao vivo.
-- **Pele única**: o código do tema `cel` (56 lugares) e o CSS do canvas HTML apagado continuam no arquivo, sem uso; o corpo do PAINEL ainda
-  usa os controles web (só a tampa e o cabeçalho mudaram); a letra condensada não entrou no canvas (decisão fechada dos módulos).
+- **Pele única**: a letra condensada não entrou no canvas (decisão fechada dos módulos). (O tema `cel`, o CSS do canvas HTML e o painel
+  do módulo SAÍRAM na revisão de design, fases 1 e 4a.)
 
 ## Acabamento 2026-11-26 (topo do `dash5.html`, "ACABAMENTO"; fotos e patch em `design/acabamento/`) — o que ficou
-- **Painel do módulo**: só a tampa de borda a borda, separadores mais leves e o nome em 2 linhas; as fichas (parado/normal/soma…) e as
-  linhas continuam web — fazer com as peças do canvas (tecla, seletor de entalhes).
+- **Popover do movimento e menus** (o painel do módulo saiu na revisão de design, fase 1): as fichas continuam web — fazer com as peças
+  do canvas (tecla, seletor de entalhes) se ficar estranho ao lado dos módulos.
 - **Cartucho, fader e seletor**: ainda sem a luz única (sombra/brilho do acabamento); o osciloscópio do alterador podia ter o
   traço com brilho de fósforo (halo do `led()`).
 - **Modo leve**: liga pelo custo do JS (`G6.stats.ms`), que não vê rasterização — medir também o fps real antes de ligar.
@@ -114,8 +112,8 @@ Ainda não:
 ## Poda 2026-11-26 (TOCAR saiu) — próximos cortes
 - **Coluna da direita** (`#right`): as macros viraram o módulo MÃO (repaginada 2026-11-27); o `#right` ainda existe escondido (os
   faders `#macros` registram o MIDI `macro:N`, o `#pgm-p`/`#next-p` são levados pra janela do PROGRAMA) — desmontar com calma.
-- **Código morto que ficou**: os ramos JS do tema `cel` (o CSS saiu), o código depois dos `if (G6) return` (canvas HTML antigo) e a
-  geometria /v5 (`tvH`/`tvGeo`: ainda servem a módulo dobrado e espelho), `s.pub` nas cenas, `renderPalette` (roda escondida).
+- **Código morto**: SAIU na revisão de design 4a (2026-12-05: painéis antigos do `#insp`, o `#cv` HTML, o tema `cel`, a biblioteca
+  escondida — 520 linhas). Fica: a geometria /v5 (`tvH`/`tvGeo`: serve a módulo dobrado e espelho) e `s.pub` nas cenas (dado).
 - **Socorro**: os avisos já moram na boia (2026-11-27); se o "congelar movimentos" e a "imagem crua" ganharem tecla, a gaveta pode virar só o diagnóstico.
 - **Seção como jack** no RELÓGIO E SOM (os pads já são jacks na MÃO; o envelope por seção mostra o nome no gatilho, sem cabo).
 
@@ -123,7 +121,6 @@ Ainda não:
 - **Gaveta ENTRADA**: as colunas das faixas (kick, amp, Sub-bass…) ainda têm os knobs web teal e os campos numéricos crus — fazer com o
   knob/fader do canvas.
 - **Janela de saída** sem dados (sem o native) mostra campos vazios e um quadro preto grande: um "aguardando a saída" no lugar.
-- **Painel do ALTERADOR**: o cabeçalho ainda não tem o material (o do módulo de átomo tem); a frase de ajuda longa podia ir pro `title`.
 
 ## Repaginada 2026-11-27 (proposta B "cantos", topo do `dash5.html`; book `design/repaginada.html`) — o que ficou
 - **Peles (feito 27/11)**: 10 peles escuras no menu ⋯. Ficou: as GAVETAS (Equipamento/Socorro) e o painel do módulo só trocam o material nas peles
@@ -140,11 +137,66 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
 - **F1 · migração única no Python** (ids determinísticos, ao ler a cena; o JS `graphFix` é hoje o migrador de verdade) — risco alto: rodada própria.
 - **F6 · bloco CONTROLES** fora de `BINDINGS` (`~ctl`/`~ev`/`~mao`, com migração) e **F8 · plano do quadro** extraído do `render_mix` (testável no CI).
 - **F7 · `tuning.py` como banco** → `scenes.json`: depois de F1/F2.
-- **Etapa 4**: build novo do executável (`packaging/build.sh`) e só então apagar `dist/prisma/dash{,2,3,4}.html` (o binário de 26/10 ainda copia).
-- **Etapa 7**: dividir o `native_synth.py` (motor_grafo, movimento, captura, análise, saída — nomes NOVOS). **Etapa 8**: o painel em pasta (`painel/`).
-- **Sets de shader/mídia** (v1–v3) no servidor: rotas sem cliente, mas a partida e o self-check de mídia ainda usam — desmontar com calma.
+- **Etapa 7**: dividir o `native_synth.py` (motor_grafo, movimento, captura, análise, saída — nomes NOVOS). (Etapa 8, o painel em pasta = a
+  4d da revisão de design, no fim; a etapa 4, build novo = "Executável" no Plano geral; os sets de shader/mídia = "rotas sem tela", no fim.)
 - **1ª abertura**: a semente do repo agora é VAZIA (com a dica); falta um vídeo de demonstração que possa ir no pacote (a pasta `media/` não está no git).
 - **P6**: várias saídas/telões, warp e borda suave entre projetores. **Entrada**: o `// ritmo:` dos átomos (travar no BPM) segue só declarado.
 - **Motor**: a medida de ms por quadro (HUD) e o erro de shader por arquivo só foram testados de forma estática — conferir abrindo o app.
 - **Limpeza de disco** (fora do git, só apagar à mão): `build/` (536 MB, gerado), `dist/prisma_0.60+9358291_amd64.deb` (27 MB, de 23/09).
 
+
+## Câmera do palco (pesquisa: `pesquisa/camera-palco.md`; decisão 2026-11-28: webcam USB C920/C922, palco pequeno, 30 fps bastam)
+- **MJPEG em alta**: `plat.cam_input_args` pede `yuyv422` 640×480 e SÓ força o formato em `/dev/video0` (a C922 ao lado da webcam
+  do notebook vira `/dev/video2` = formato que a câmera quiser). Pedir MJPEG 720p/1080p em qualquer câmera; a textura
+  (`WIDTH/HEIGHT` 640×480) também precisa subir, senão a resolução extra some.
+- **Zoom da câmera** (zoom falso, no lugar da lente varifocal): recorte por câmera, `zoom` + posição (x, y), feito NA ENTRADA
+  (ffmpeg `crop` antes do `scale`) pra usar todos os pixels do sensor. O átomo Rodar já tem `zoom`, mas só no centro e amplia
+  a imagem já reduzida. Depende do MJPEG em alta.
+- **Aperfeiçoar o rastreio** (`src/rastreio.py`, `track_thread`/`_track_smooth` no native) — SINCRONIA, DETALHE, DETECÇÃO:
+  - Sincronia: o resultado é de um quadro VELHO (tempo do detector + `sleep(0.03)`) desenhado sobre o quadro NOVO — a máscara
+    anda atrás do corpo. Medir ms por detector; carimbar o resultado com a hora do quadro e PREVER até a hora do render
+    (velocidade). Trocar a média fixa (`TRACK_SMOOTH` 0.5 por detecção = atraso) por filtro One Euro (liso parado, rápido
+    em movimento). Suavização e o sumir (`on -= 0.15` por volta) são por VOLTA do laço, não por tempo: mudam com o PC e o detector.
+  - Detalhe: os detectores leem o quadro inteiro em 640×480; rosto/olho/corpo pequenos e longe perdem pontos. Recortar a
+    região (rosto, caixa do corpo) do quadro em ALTA (depende do MJPEG em alta) antes do detector fino.
+  - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
+    câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
+
+## Revisão de design (2026-12-03…05, branch `revisao-design`) — o que ficou
+Feito: fases 0–6 (book local `design/revisao-design/index.html`; decisões em `DECISOES.md` › "decididas pelo padrão"; mapa do estado em
+`design/revisao-design/ARQUITETURA.md`). Sem push: o branch espera o usuário.
+
+**PENDENTE — decisão do usuário** (perguntado no fechamento, 05/12, sem resposta ainda; nada implementado):
+- **Canvas com show GRANDE** (`tests/stress.py escala`): no Chromium sem tela (pintura em software) 55 fps com 40 módulos à vista, 41 com
+  60, ~20 com 150; num show de 150 o JS do quadro também cresce (3,5 → 11,6 ms com 60 à vista: cabos, sprites, controles e a cadeia
+  `ctlInverted → ctlRowsOf → mvUses → forEachMod` por alterador a cada quadro). O modo LEVE automático olha só o ms do JS (> 8 ms), não o
+  fps real — com 30–60 à vista ele nunca liga. Pergunta: medir no APP, na máquina do show (com GPU), antes de otimizar? Ideias: camada de
+  cabos parados em cache (as "duas camadas de canvas" do plano de 26/11), memo do `ctlInverted` por estrutura, leve automático pelo fps real.
+- **Trackers SUPER PRECISOS** (pedido de 05/12, no meio da fase 5) = um PLANO próprio — antes ou depois de fechar a revisão (o merge)?
+  Começar medindo (ms por detector, atraso quadro→render, tremido parado, perda com luz de show) num vídeo de referência e atacar na ordem
+  de "Câmera do palco › Aperfeiçoar o rastreio": sincronia (carimbo + previsão + One Euro), detalhe (recorte em alta), detecção.
+- **Decisões pelo padrão da fase 5 — manter?** (1) o cabo pro nó que OUTRA aba apagou SOME depois da mescla (`solta_fios`); (2) a PRÓXIMA
+  SAI quando a cena dela é apagada (e segue o nome ao renomear). Como reverter: `DECISOES.md` › decididas pelo padrão, itens 8 e 9.
+- **4d — separar o `dash5.html` em arquivos?** (9,5 mil linhas: HTML + CSS + JS num arquivo só). Proposta: `dash5.html` (só o HTML),
+  `dash5.css`, e o JS em ~8 arquivos na ordem de hoje (base e camada de comandos · mesa e cenas · canvas G6 · menus e popover · MIDI ·
+  equipamento · saúde/caixa-preta · o resto). Precisa: o servidor servir os arquivos novos (e o hot-reload olhar o mtime de TODOS, não
+  só do `dash5.html`), o `launcher.py`/`updater.sync_data` copiarem, o `packaging/build.sh`, os workflows e o `check_imports.py`
+  conhecerem, e um build testado (`DIST=<pasta> packaging/build.sh`). Ganha: navegar, diffs menores, achar as coisas. Custa: uma sessão
+  e mexe no release. Recomendação: só vale se o dash continuar mudando muito. (A fase 4a e a 6 acharam 2 cortes pela metade — `portXY`
+  e uma regra CSS — que arquivos menores e um linter pegariam antes.)
+- **Rotas sem tela**: `/shader-set*`, `/media-set*` (sets de shader/mídia por show) e `/shader-key`, `/media-key` (teclas) existem no
+  servidor mas nenhum dash chama desde que o v1–v4 saiu (a partida e o self-check de mídia ainda usam os sets). Tirar (o PRISMA fica sem
+  sets de mídia por pasta) ou devolver a tela?
+
+**Não testado / não feito:**
+- **Câmera nunca presa sob stress**: não testado (o motor de teste usa `--screen` e vídeo: a webcam do app aberto não pode ser tocada).
+  Fazer com o app FECHADO: a cópia do motor com a webcam, trocas de cena e `kill -9`, contando ffmpeg órfão e o `/dev/video*` livre depois.
+- **Soak de 1 h** (`tests/stress.py --soak`): nunca rodado (o `--stress` roda 10 min do motor).
+- **"Trocar efeito…" no menu do módulo** (sobra da fase 1): trocar o átomo no lugar, mantendo os fios; o PLANO sugeria abrir a roda ali —
+  não existia no painel, ficou fora pra não inventar comportamento.
+- **Ordem dos pedidos da mesma aba** (hipótese da fase 6, NÃO provada): o servidor é um thread por pedido e a aba não espera a resposta;
+  um envio ao vivo do arrasto poderia ser processado depois do envio final e a mescla poria o valor velho por cima. Um `seq` por aba na
+  `/mesa` (o servidor ignora a lista de um pedido mais velho que o último aplicado da mesma aba) foi tentado e desfeito: não era a causa
+  da falha que eu via (a causa era o 409 da base parada). Fazer só com um teste que prove a corrida.
+- **Arquitetura**: `TOUCH_MS` pode encolher (com `inflight`/`rev`; medir os gestos); comandos menores que a lista inteira (`layer_set`);
+  o menu e a roda DERIVADOS do contrato `MODULES` (hoje só conferidos contra ele) — `ARQUITETURA.md` › "O que ficou depois da fase 4".

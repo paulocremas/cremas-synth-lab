@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRISMA — revisão de design: antes e depois</title>
+<style>
+  :root { --bg: #121317; --s1: #1a1c21; --s2: #22252b; --line: #2e323a; --tx: #e9e7e3; --tx2: #b4b1ab; --tx3: #85827c;
+          --img: #5aa9ff; --cv: #f0a43a; --ev: #4cc38a; --perigo: #ff6b5e; --mono: ui-monospace, "DejaVu Sans Mono", monospace; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; }
+  header h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -.01em; }
+  header p { color: var(--tx2); margin: 0 0 4px; max-width: 80ch; }
+  nav { position: sticky; top: 0; z-index: 5; background: rgba(18, 19, 23, .94); backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--line); margin: 20px -24px 0; padding: 10px 24px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  nav a { color: var(--tx2); text-decoration: none; font-size: 13.5px; } nav a:hover { color: var(--tx); }
+  h2 { font-size: 21px; margin: 48px 0 10px; padding-top: 8px; }
+  h3 { font-size: 16px; margin: 26px 0 8px; color: var(--tx); }
+  p, li { max-width: 92ch; } li { margin: 3px 0; }
+  .muted { color: var(--tx2); } .small { font-size: 13px; color: var(--tx3); }
+  code { font: 13px var(--mono); background: var(--s2); padding: 1px 5px; border-radius: 4px; color: #dcd6cc; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px;
+         border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  .t-pend { background: #4a3413; color: #ffcf86; } .t-ok { background: #173a2a; color: #9be3bf; } .t-pad { background: #1b2c44; color: #a9cfff; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 12px 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pair { margin: 18px 0 26px; }
+  .pair h4 { margin: 0 0 8px; font-size: 15px; }
+  .pair p { margin: 0 0 10px; color: var(--tx2); font-size: 14px; }
+  figure { margin: 0; }
+  figure a { display: block; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #000; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 12px; color: var(--tx3); margin-top: 4px; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
+  figure.vazio a { display: grid; place-items: center; aspect-ratio: 16 / 9; color: var(--tx3); font-size: 13px; background: var(--s1); }
+  details { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin: 12px 0; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--tx2); font-weight: 600; font-size: 12.5px; letter-spacing: .03em; }
+  td.n { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+  ol.dec > li { margin: 10px 0; }
+  .rev { display: block; font-size: 13px; color: var(--tx3); margin-top: 2px; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+<main>
+<header>
+  <h1>PRISMA — revisão de design</h1>
+  <p>Antes e depois das fases 0 a 6 (3 a 5 de dezembro de 2026, branch <code>revisao-design</code>, sem push). Tudo aqui é local: as
+  fotos estão nas pastas <code>antes/</code> e <code>depois/</code> ao lado deste arquivo. Clique numa foto para vê-la inteira.</p>
+  <p class="small">O texto completo de cada decisão está em <code>DECISOES.md</code>; o mapa do estado, em <code>ARQUITETURA.md</code>; o dia a dia,
+  em <code>DIARIO.md</code>; o que ficou, em <code>BACKLOG.md</code> › "Revisão de design".</p>
+</header>
+<nav>
+  <a href="#resumo">Resumo</a><a href="#pendente">Pendente com você</a><a href="#decisoes">Decisões pelo padrão</a>
+  <a href="#modulo">Fotos: módulo</a><a href="#cenas">Fotos: cenas</a><a href="#resto">Fotos: o resto</a>
+  <a href="#saiu">O que saiu</a><a href="#mudou">O que mudou</a><a href="#numeros">Números da fase 5</a><a href="#bugs">Bugs</a>
+</nav>
+
+<h2 id="resumo">Resumo</h2>
+<div class="card">
+<ul>
+  <li><b>0B · "a saída escurece":</b> a causa era o anti-estrobo baixando o master para 35% com kick + chimbal. Agora ele suaviza o que
+    pisca e uma caixa-preta diz na boia quem escureceu a saída.</li>
+  <li><b>1 · módulo sem painel:</b> o painel grande que abria ao lado saiu. 2 cliques enquadram o módulo, o direito abre um menu curto e o
+    movimento de um knob abre um popover pequeno.</li>
+  <li><b>2 · cenas e bancos legíveis:</b> clicar numa cena marca a PRÓXIMA (não corta mais a imagem). Os bancos viraram fichas e as cenas
+    ganharam número e o LED do REC ARM.</li>
+  <li><b>3 · estado atômico:</b> um caminho só para gravar o show, invariantes conferidas e duas abas (ou aba + MIDI) que se mesclam em
+    vez de se desfazer.</li>
+  <li><b>4 · refatoração:</b> 520 linhas de código morto a menos no dash, as rotas do servidor numa tabela e o comportamento igual
+    (provado contra 319 pedidos gravados).</li>
+  <li><b>5 · stress:</b> testes que medem e falham com número. Acharam 10 defeitos, todos consertados com teste.</li>
+  <li><b>6 · fechamento:</b> documentos, este book e a suíte inteira. Ao refazer as fotos apareceu uma regressão da fase 4 (os títulos da
+    lista da roda). Com a máquina carregada, o stress achou um defeito da mescla de duas abas (o valor final de um fader podia sumir). Os
+    dois estão consertados e têm teste.</li>
+</ul>
+<p class="small" id="suite">Suíte inteira (<code>tests/tudo.sh --lento --stress</code>) em 05/12: <b>tudo ok — self-checks ok, motor ok, gestos 85 ok / 0 falha, stress 63 ok / 0 falha (855 s); 23 min ao todo. A 1ª rodada achou 2 falhas com a máquina carregada; ver Bugs, fase 6</b></p>
+</div>
+
+<h2 id="pendente">Pendente com você</h2>
+<p class="muted">Ficaram em branco no pedido da fase 6. Registradas e não implementadas (BACKLOG › "Revisão de design … o que ficou").</p>
+<div class="card">
+<ol>
+  <li><span class="tag t-pend">pendente</span><b>Canvas com show grande:</b> medir no app, na máquina do show (com GPU), antes de otimizar?
+    Hoje, no Chromium sem tela: 55 fps com 40 módulos à vista, 41 com 60 e cerca de 20 com 150 (tabela da fase 5).</li>
+  <li><span class="tag t-pend">pendente</span><b>Trackers super precisos:</b> plano próprio. Antes ou depois de juntar a revisão no
+    <code>master</code>?</li>
+  <li><span class="tag t-pend">pendente</span><b>Duas decisões da fase 5:</b> o cabo para um nó que outra aba apagou some, e a PRÓXIMA sai
+    quando a cena dela é apagada. Manter? (itens 8 e 9 abaixo, com como reverter)</li>
+  <li><span class="tag t-pend">pendente</span><b>4d, o dash em arquivos:</b> separar o <code>dash5.html</code> (9,5 mil linhas) em HTML + CSS + ~8 JS?
+    Mexe no empacotamento e no release.</li>
+  <li><span class="tag t-pend">pendente</span><b>Rotas sem tela:</b> <code>/shader-set*</code>, <code>/media-set*</code>,
+    <code>/shader-key</code> e <code>/media-key</code> não têm mais quem chame. Tirar ou devolver a tela?</li>
+</ol>
+<p class="small">Não testado: a câmera nunca presa sob stress (o teste do motor não pode tocar na webcam com o app aberto) e o soak de 1 h.</p>
+</div>
+
+<h2 id="decisoes">Decisões tomadas pelo padrão — e como reverter</h2>
+<p class="muted">Escolhas que eu fiz seguindo a pesquisa ou o padrão de mercado, sem você confirmar. Basta pedir para reverter qualquer uma.</p>
+<ol class="dec">
+  <li><span class="tag t-pad">0B</span><b>O anti-estrobo suaviza no tempo</b> em vez de baixar o master; o flash é medido em luminância linear (WCAG).
+    <span class="rev">Reverter: voltar o <code>Limiter</code> de antes do commit <code>b06a964</code>. O modo velho não ficou como opção.</span></li>
+  <li><span class="tag t-pad">0B</span><b>A caixa-preta só acusa escuro que fica 2 s</b>; pulso do show (kick, estrobo) não conta.
+    <span class="rev">Reverter ou ajustar: <code>DURA_S</code> e <code>MEDIA_N</code> em <code>src/caixa_preta.py</code>.</span></li>
+  <li><span class="tag t-pad">1</span><b>Módulo sem painel:</b> 2 cliques enquadram, o direito abre o menu e o movimento vai num popover.
+    <span class="rev">Reverter: o painel foi apagado na 4a (<code>c4597b6</code>); dá para recuperá-lo de <code>c4597b6^</code>.</span></li>
+  <li><span class="tag t-ok">aprovada</span><b>Clique na cena = PRÓXIMA</b>, 2 cliques = no ar, bancos em fichas e uma lista numerada
+    (o plano previa uma grade de 8 + lista). Você aprovou nas fotos e avalia no app.
+    <span class="rev">Reverter: o clique simples (<code>padClick</code>) em <code>renderScenes</code>.</span></li>
+  <li><span class="tag t-pad">3</span><b>Duas abas (ou aba + MIDI) se mesclam</b>; no mesmo campo vale o pedido mais novo, e um gesto da cena
+    anterior dá 409 com aviso.
+    <span class="rev">Reverter: <code>mesa_merge</code> recusar (409) sempre que a base for velha.</span></li>
+  <li><span class="tag t-pad">3</span><b>Contrato dos módulos</b> (<code>dash_data.MODULES</code>) servido no <code>/vocab</code>, sem cópia à mão no JS.
+    <span class="rev">Estrutural; não há o que reverter na tela.</span></li>
+  <li><span class="tag t-pad">5</span><b>A mesa de um gesto vai num pedido só</b> (<code>/mesa</code>).
+    <span class="rev">Reverter: o dash voltar a mandar <code>/overlays</code> + <code>/bindings</code> (que continuam existindo).</span></li>
+  <li><span class="tag t-pend">pendente</span><b>O cabo para um nó que outra aba apagou some</b> depois da mescla (<code>solta_fios</code>);
+    duas abas criando a mesma fonte não colidem (<code>chaves_unicas</code>).
+    <span class="rev">Reverter: a mescla recusar (409) em vez de soltar o cabo.</span></li>
+  <li><span class="tag t-pend">pendente</span><b>A PRÓXIMA segue o nome</b> quando a cena é renomeada e <b>sai</b> quando a cena é apagada.
+    <span class="rev">Reverter: em <code>rename_scene</code> e <code>delete_scene</code> (<code>dash_server.py</code>).</span></li>
+  <li><span class="tag t-pad">5</span><b>Consertos sem escolha de gosto:</b> cenas e bancos gravados juntos e um de cada vez (trava com ordem fixa),
+    <code>.tmp</code> de gravação morta apagado ao abrir, estado do servidor que sobrevive ao hot-reload, MIDI/roda/teclado contando
+    como toque, o laço do dash que não morre num erro e (fase 6) a foto da base de cada aba, que mantém a mescla quando o histórico passa dela.
+    <span class="rev">Ficam, a não ser que você peça.</span></li>
+</ol>
+
+<h2 id="modulo">Fotos — o módulo (fase 1)</h2>
+<div class="pair"><h4>Direito no átomo</h4><p>Antes, o painel grande repetia fader, olho e liga, e trazia os movimentos de cada knob, a mistura e
+  os botões de cena antiga. Agora é um menu de verbos, cada um com uma linha do que faz; os submenus abrem no lugar.</p>
+  <div class="grid2"><figure><a href="antes/05-painel.png" target="_blank"><img loading="lazy" src="antes/05-painel.png" alt="antes: painel do átomo"></a><figcaption>antes</figcaption></figure>
+  <figure><a href="depois/05-menu-modulo.png" target="_blank"><img loading="lazy" src="depois/05-menu-modulo.png" alt="depois: menu do módulo"></a><figcaption>depois</figcaption></figure></div></div>
+<div class="pair"><h4>Movimento de um knob = popover</h4><p>Um popover pequeno ao lado do módulo, com os presets à vista e "ou andar junto com
+  um da cena" (os movimentos que já existem, com borda tracejada e a origem). Ele abre do lado que cobre menos módulos. Antes não havia
+  popover: isso morava no painel.</p>
+  <div class="grid2"><figure><a href="antes/06-painel-alterador.png" target="_blank"><img loading="lazy" src="antes/06-painel-alterador.png" alt="antes: painel do alterador"></a><figcaption>antes · painel do alterador</figcaption></figure>
+  <figure><a href="depois/06-popover-movimento.png" target="_blank"><img loading="lazy" src="depois/06-popover-movimento.png" alt="depois: popover de movimento"></a><figcaption>depois · popover do knob</figcaption></figure></div>
+  <div class="grid2" style="margin-top:14px"><figure class="vazio"><a>(não existia)</a></figure>
+  <figure><a href="depois/06-popover-alterador.png" target="_blank"><img loading="lazy" src="depois/06-popover-alterador.png" alt="depois: popover do alterador"></a><figcaption>depois · popover do alterador (sinal)</figcaption></figure></div></div>
+<div class="pair"><h4>Cada tipo de módulo</h4><p>Fonte, átomo, mistura, saída, alterador, evento e MÃO: antes o painel, agora o menu do direito.
+  Antes, o evento e a MÃO não faziam nada com 2 cliques; agora todo tipo enquadra.</p>
+  <div class="grid2">
+    <figure><a href="antes/p1-fonte.png" target="_blank"><img loading="lazy" src="antes/p1-fonte.png" alt=""></a><figcaption>antes · fonte</figcaption></figure>
+    <figure><a href="depois/p1-fonte.png" target="_blank"><img loading="lazy" src="depois/p1-fonte.png" alt=""></a><figcaption>depois · fonte</figcaption></figure>
+    <figure><a href="antes/p2-atomo.png" target="_blank"><img loading="lazy" src="antes/p2-atomo.png" alt=""></a><figcaption>antes · átomo</figcaption></figure>
+    <figure><a href="depois/p2-atomo.png" target="_blank"><img loading="lazy" src="depois/p2-atomo.png" alt=""></a><figcaption>depois · átomo</figcaption></figure>
+    <figure><a href="antes/p3-mistura.png" target="_blank"><img loading="lazy" src="antes/p3-mistura.png" alt=""></a><figcaption>antes · mistura</figcaption></figure>
+    <figure><a href="depois/p3-mistura.png" target="_blank"><img loading="lazy" src="depois/p3-mistura.png" alt=""></a><figcaption>depois · mistura</figcaption></figure>
+    <figure><a href="antes/p4-saida.png" target="_blank"><img loading="lazy" src="antes/p4-saida.png" alt=""></a><figcaption>antes · saída</figcaption></figure>
+    <figure><a href="depois/p4-saida.png" target="_blank"><img loading="lazy" src="depois/p4-saida.png" alt=""></a><figcaption>depois · saída</figcaption></figure>
+    <figure><a href="antes/p5-alterador.png" target="_blank"><img loading="lazy" src="antes/p5-alterador.png" alt=""></a><figcaption>antes · alterador</figcaption></figure>
+    <figure><a href="depois/p5-alterador.png" target="_blank"><img loading="lazy" src="depois/p5-alterador.png" alt=""></a><figcaption>depois · alterador</figcaption></figure>
+    <figure><a href="antes/p6-evento.png" target="_blank"><img loading="lazy" src="antes/p6-evento.png" alt=""></a><figcaption>antes · relógio e som</figcaption></figure>
+    <figure><a href="depois/p6-evento.png" target="_blank"><img loading="lazy" src="depois/p6-evento.png" alt=""></a><figcaption>depois · relógio e som</figcaption></figure>
+    <figure><a href="antes/p7-mao.png" target="_blank"><img loading="lazy" src="antes/p7-mao.png" alt=""></a><figcaption>antes · MÃO</figcaption></figure>
+    <figure><a href="depois/p7-mao.png" target="_blank"><img loading="lazy" src="depois/p7-mao.png" alt=""></a><figcaption>depois · MÃO</figcaption></figure>
+  </div></div>
+
+<h2 id="cenas">Fotos — cenas e bancos (fase 2)</h2>
+<div class="pair"><h4>O painel "cena ▾"</h4><p>Bancos em fichas (a acesa é o ativo), cenas numeradas pela posição (= o REC ARM) com o LED do
+  aparelho (cinza = tem, verde = no ar, laranja = PRÓXIMA), "+ cena nova", e TODAS AS CENAS e TRANSIÇÃO recolhidas embaixo. Na barra
+  de cima, o banco (pequeno, azul) fica em cima do nome inteiro da cena.</p>
+  <div class="grid2">
+    <figure><a href="antes/07-cenas.png" target="_blank"><img loading="lazy" src="antes/07-cenas.png" alt=""></a><figcaption>antes · cena padrão</figcaption></figure>
+    <figure><a href="depois/07-cenas.png" target="_blank"><img loading="lazy" src="depois/07-cenas.png" alt=""></a><figcaption>depois · cena padrão</figcaption></figure>
+    <figure><a href="antes/p8-cenas-banco.png" target="_blank"><img loading="lazy" src="antes/p8-cenas-banco.png" alt=""></a><figcaption>antes · banco com 10 cenas</figcaption></figure>
+    <figure><a href="depois/p8-cenas-banco.png" target="_blank"><img loading="lazy" src="depois/p8-cenas-banco.png" alt=""></a><figcaption>depois · banco com 10 cenas (faixa 1–8 · 9–10)</figcaption></figure>
+    <figure><a href="antes/p9-cena-engrenagem.png" target="_blank"><img loading="lazy" src="antes/p9-cena-engrenagem.png" alt=""></a><figcaption>antes · a engrenagem da cena</figcaption></figure>
+    <figure><a href="depois/p9-cena-menu.png" target="_blank"><img loading="lazy" src="depois/p9-cena-menu.png" alt=""></a><figcaption>depois · direito = menu da cena</figcaption></figure>
+    <figure><a href="antes/p10-cenas-midimix.png" target="_blank"><img loading="lazy" src="antes/p10-cenas-midimix.png" alt=""></a><figcaption>antes · com o MIDI Mix (R1…R8)</figcaption></figure>
+    <figure><a href="depois/p10-cenas-midimix.png" target="_blank"><img loading="lazy" src="depois/p10-cenas-midimix.png" alt=""></a><figcaption>depois · com o MIDI Mix (número azul = REC ARM)</figcaption></figure>
+    <figure class="vazio"><a>(não existia)</a></figure>
+    <figure><a href="depois/p9b-cenas-recolhidos-abertos.png" target="_blank"><img loading="lazy" src="depois/p9b-cenas-recolhidos-abertos.png" alt=""></a><figcaption>depois · todas as cenas e transição abertas</figcaption></figure>
+  </div></div>
+
+<h2 id="resto">Fotos — o resto (conferência: sem mudança de propósito)</h2>
+<p class="muted">Superfícies que a revisão não redesenhou. Servem para ver que nada mudou sem querer. Foi assim, comparando as fotos, que a fase 6 achou a
+  regressão da roda (em <a href="#bugs">Bugs</a>).</p>
+<details><summary>Tela, roda, programa, cabos, tempo, equipamento, socorro, famílias, MÃO (16 pares)</summary>
+<div class="grid2" style="margin-top:12px">
+  <figure><a href="antes/01-tela.png" target="_blank"><img loading="lazy" src="antes/01-tela.png" alt="antes: tela inteira"></a><figcaption>antes · tela inteira</figcaption></figure>
+  <figure><a href="depois/01-tela.png" target="_blank"><img loading="lazy" src="depois/01-tela.png" alt="depois: tela inteira"></a><figcaption>depois · tela inteira</figcaption></figure>
+  <figure><a href="antes/02-perto.png" target="_blank"><img loading="lazy" src="antes/02-perto.png" alt="antes: de perto"></a><figcaption>antes · de perto</figcaption></figure>
+  <figure><a href="depois/02-perto.png" target="_blank"><img loading="lazy" src="depois/02-perto.png" alt="depois: de perto"></a><figcaption>depois · de perto</figcaption></figure>
+  <figure><a href="antes/03-roda.png" target="_blank"><img loading="lazy" src="antes/03-roda.png" alt="antes: roda"></a><figcaption>antes · roda</figcaption></figure>
+  <figure><a href="depois/03-roda.png" target="_blank"><img loading="lazy" src="depois/03-roda.png" alt="depois: roda"></a><figcaption>depois · roda</figcaption></figure>
+  <figure><a href="antes/04-roda-lista.png" target="_blank"><img loading="lazy" src="antes/04-roda-lista.png" alt="antes: roda · lista"></a><figcaption>antes · roda · lista</figcaption></figure>
+  <figure><a href="depois/04-roda-lista.png" target="_blank"><img loading="lazy" src="depois/04-roda-lista.png" alt="depois: roda · lista"></a><figcaption>depois · roda · lista</figcaption></figure>
+  <figure><a href="antes/08-programa.png" target="_blank"><img loading="lazy" src="antes/08-programa.png" alt="antes: programa"></a><figcaption>antes · programa</figcaption></figure>
+  <figure><a href="depois/08-programa.png" target="_blank"><img loading="lazy" src="depois/08-programa.png" alt="depois: programa"></a><figcaption>depois · programa</figcaption></figure>
+  <figure><a href="antes/09-cabos.png" target="_blank"><img loading="lazy" src="antes/09-cabos.png" alt="antes: cabos"></a><figcaption>antes · cabos</figcaption></figure>
+  <figure><a href="depois/09-cabos.png" target="_blank"><img loading="lazy" src="depois/09-cabos.png" alt="depois: cabos"></a><figcaption>depois · cabos</figcaption></figure>
+  <figure><a href="antes/10-tempo.png" target="_blank"><img loading="lazy" src="antes/10-tempo.png" alt="antes: tempo"></a><figcaption>antes · tempo</figcaption></figure>
+  <figure><a href="depois/10-tempo.png" target="_blank"><img loading="lazy" src="depois/10-tempo.png" alt="depois: tempo"></a><figcaption>depois · tempo</figcaption></figure>
+  <figure><a href="antes/11-equip-entrada.png" target="_blank"><img loading="lazy" src="antes/11-equip-entrada.png" alt="antes: equipamento · entrada"></a><figcaption>antes · equipamento · entrada</figcaption></figure>
+  <figure><a href="depois/11-equip-entrada.png" target="_blank"><img loading="lazy" src="depois/11-equip-entrada.png" alt="depois: equipamento · entrada"></a><figcaption>depois · equipamento · entrada</figcaption></figure>
+  <figure><a href="antes/11-equip-saida.png" target="_blank"><img loading="lazy" src="antes/11-equip-saida.png" alt="antes: equipamento · saída"></a><figcaption>antes · equipamento · saída</figcaption></figure>
+  <figure><a href="depois/11-equip-saida.png" target="_blank"><img loading="lazy" src="depois/11-equip-saida.png" alt="depois: equipamento · saída"></a><figcaption>depois · equipamento · saída</figcaption></figure>
+  <figure><a href="antes/11-equip-telao.png" target="_blank"><img loading="lazy" src="antes/11-equip-telao.png" alt="antes: equipamento · telão"></a><figcaption>antes · equipamento · telão</figcaption></figure>
+  <figure><a href="depois/11-equip-telao.png" target="_blank"><img loading="lazy" src="depois/11-equip-telao.png" alt="depois: equipamento · telão"></a><figcaption>depois · equipamento · telão</figcaption></figure>
+  <figure><a href="antes/11-equip-luzes.png" target="_blank"><img loading="lazy" src="antes/11-equip-luzes.png" alt="antes: equipamento · luzes"></a><figcaption>antes · equipamento · luzes</figcaption></figure>
+  <figure><a href="depois/11-equip-luzes.png" target="_blank"><img loading="lazy" src="depois/11-equip-luzes.png" alt="depois: equipamento · luzes"></a><figcaption>depois · equipamento · luzes</figcaption></figure>
+  <figure><a href="antes/11-equip-lib.png" target="_blank"><img loading="lazy" src="antes/11-equip-lib.png" alt="antes: equipamento · arquivos"></a><figcaption>antes · equipamento · arquivos</figcaption></figure>
+  <figure><a href="depois/11-equip-lib.png" target="_blank"><img loading="lazy" src="depois/11-equip-lib.png" alt="depois: equipamento · arquivos"></a><figcaption>depois · equipamento · arquivos</figcaption></figure>
+  <figure><a href="antes/11-equip-controle.png" target="_blank"><img loading="lazy" src="antes/11-equip-controle.png" alt="antes: equipamento · controle"></a><figcaption>antes · equipamento · controle</figcaption></figure>
+  <figure><a href="depois/11-equip-controle.png" target="_blank"><img loading="lazy" src="depois/11-equip-controle.png" alt="depois: equipamento · controle"></a><figcaption>depois · equipamento · controle</figcaption></figure>
+  <figure><a href="antes/12-socorro.png" target="_blank"><img loading="lazy" src="antes/12-socorro.png" alt="antes: socorro"></a><figcaption>antes · socorro</figcaption></figure>
+  <figure><a href="depois/12-socorro.png" target="_blank"><img loading="lazy" src="depois/12-socorro.png" alt="depois: socorro"></a><figcaption>depois · socorro</figcaption></figure>
+  <figure><a href="antes/13-familias.png" target="_blank"><img loading="lazy" src="antes/13-familias.png" alt="antes: famílias"></a><figcaption>antes · famílias</figcaption></figure>
+  <figure><a href="depois/13-familias.png" target="_blank"><img loading="lazy" src="depois/13-familias.png" alt="depois: famílias"></a><figcaption>depois · famílias</figcaption></figure>
+  <figure><a href="antes/14-mao-envelope.png" target="_blank"><img loading="lazy" src="antes/14-mao-envelope.png" alt="antes: MÃO e envelope"></a><figcaption>antes · MÃO e envelope</figcaption></figure>
+  <figure><a href="depois/14-mao-envelope.png" target="_blank"><img loading="lazy" src="depois/14-mao-envelope.png" alt="depois: MÃO e envelope"></a><figcaption>depois · MÃO e envelope</figcaption></figure>
+</div></details>
+
+<h2 id="saiu">O que saiu</h2>
+<div class="card"><ul>
+  <li><b>O painel do módulo</b> (<code>#insp</code> com tudo): o fader, o olho, o liga e a lixeira repetidos; "vem de / vai para" e os chips
+    de ir até (o fio já faz: direito no fio › ir à origem/destino); a lista de knobs (o direito no knob faz); o texto longo do alterador e
+    da saída; "átomos depois da mistura" (virou dica); a declaração ♪/vê (o pictograma diz). Os botões de cena antiga só aparecem quando
+    a cena tem.</li>
+  <li><b>Nas cenas:</b> a engrenagem de cada cena (virou o menu do direito), o "próx" de cada linha (o clique faz), o SEGURAR (o clique
+    faz), o <code>&lt;select&gt;</code> do banco (virou fichas), o ☀ e o + só-ícone do cabeçalho (viraram "+ cena nova" e "cor da cena", com
+    texto) e o "R1…R8" (o número da posição já é o REC ARM).</li>
+  <li><b>Código morto (4a):</b> os painéis antigos do <code>#insp</code>, o <code>#cv</code> HTML, o tema <code>cel</code> e a biblioteca escondida:
+    10 063 → 9 541 linhas, com fps e ms iguais.</li>
+  <li><b>O anti-estrobo baixando o master</b> para 35% (era o "a tela escurece do nada").</li>
+</ul></div>
+
+<h2 id="mudou">O que mudou por dentro</h2>
+<div class="card"><ul>
+  <li><b>Gravar o show:</b> só pelo <code>_tx</code>. Ele troca só o valor pelo AST, confere antes de gravar e grava atômico; antes eram 24
+    regex que dependiam da formatação.</li>
+  <li><b>Travas</b> sempre na ordem <code>_SHOW_LOCK</code> → <code>_GRID_LOCK</code> → <code>_knob_lock</code>. Cenas e bancos vão numa
+    gravação só.</li>
+  <li><b>Revisão</b> (<code>rev</code>) no SSE e em toda resposta. A aba só adota a mesa do servidor com os próprios pedidos respondidos.</li>
+  <li><b>Mescla</b> de duas abas (<code>merge3</code>) + <code>solta_fios</code>/<code>chaves_unicas</code>. Troca de cena = barreira (409).</li>
+  <li><b>Invariantes</b> (Python e JS com os mesmos casos) conferidas depois de cada gesto nos testes (<code>PRISMA_CHECK=1</code>).</li>
+  <li><b>Contrato dos módulos</b> <code>MODULES</code>: porta, controle ou item de menu novo entra lá primeiro.</li>
+  <li><b>Rotas POST</b> numa tabela (<code>@rota</code>) com um tratamento de erro só: 11 casos que derrubavam a conexão agora respondem 400.</li>
+  <li><b>Hot-reload</b> do servidor (toda entrega com o app aberto) não zera mais a revisão nem o histórico (<code>_fica</code>).</li>
+  <li><b>Testes novos:</b> <code>tests/stress.py</code> (rápido no <code>tudo.sh</code>; <code>--stress</code>; <code>--soak</code>),
+    <code>escurece_motor.py</code>, <code>fechar_motor.py</code>, <code>medir_dash.py</code>, <code>paineis_foto.py</code> e os gestos novos.</li>
+</ul></div>
+
+<h2 id="numeros">Números da fase 5 (stress)</h2>
+<p class="muted">Cada teste mede e compara com um limite; passar do limite = falha com o número. Valores de uma rodada em 05/12 (fase 6),
+  semente 20261205. Os limites do <code>escala</code> são trava contra piora, não meta.</p>
+<table>
+  <tr><th>Teste</th><th>O que faz</th><th>Medido</th><th>Cobrado</th></tr>
+  <tr><td class="n">estado</td><td>Hypothesis: duas abas + a grade fazendo gestos aleatórios em cenas, bancos, PRÓXIMA/GO e no grafo; invariantes e <code>tuning.py</code> relido a cada passo</td><td>121 casos, 5 795 passos, 66 GO, 61 × 409</td><td>0 falhas distintas</td></tr>
+  <tr><td class="n">disco</td><td><code>kill -9</code> no meio da gravação do <code>tuning.py</code></td><td>40 mortes, 27 versões vistas no meio; 8 <code>.tmp</code> antes de reabrir</td><td>0 arquivo pela metade; 0 <code>.tmp</code> depois</td></tr>
+  <tr><td class="n">servidor_concorrente</td><td>8 threads mexendo em cenas e bancos ao mesmo tempo, 15 s</td><td>196 cenas criadas, nenhuma perdida; 0 exceções</td><td>0 perdida, 0 trava (deadlock); antes do conserto: 450 acusações em 4 s</td></tr>
+  <tr><td class="n">recarga</td><td>hot-reload do servidor no meio de duas abas</td><td>revisão 8 → 9, histórico 3 → 4; as duas abas com o valor delas</td><td>nada volta, nada se perde</td></tr>
+  <tr><td class="n">monkey</td><td>gestos aleatórios com semente no dash (clique, arrasto, direito, teclas, roda, pinça, cenas)</td><td>350 gestos; fps mediana 60 (p5 49, mín 39)</td><td>erro de JS 0; fps ≥ 55; memória/DOM sem crescer; arrasto nunca põe cena no ar</td></tr>
+  <tr><td class="n">abas</td><td>5 abas arrastando ao mesmo tempo; uma perde a rede 2 s; o servidor recarrega no meio</td><td>todas convergem; nenhum valor final perdido (3/3 com load 14)</td><td>0 perdidos; 0 erro de JS; invariantes ok</td></tr>
+  <tr><td class="n">midi</td><td>MIDI Mix de mentira: 1 000 CC/s por 5 s em 8 knobs + rajadas de SEND ALL + BANK/REC ARM martelados</td><td>1 000 CC/s; 25 pedidos/s no pico; 60 fps; 10 LEDs/s; GO 8 de 8</td><td>knob final = último CC; ≤ 120 pedidos/s; fps ≥ 55; 1 GO por rajada</td></tr>
+  <tr><td class="n">escala</td><td>show de 150 nós, 200 cenas, 50 bancos (<code>tuning.py</code> de 293 KB)</td><td>gravar 76 ms; trocar de cena 89 ms no servidor, 102–169 ms até o canvas; abrir 470 ms; painel de cenas 18 ms; SSE 44 KB</td><td>trava contra piora: fps ≥ 18 parado com 60 à vista (medido 24,6; 10,4 ms de JS), ≥ 15 com os 150 (20,2), ≥ 10 andando (15,4), ≥ 30 arrastando (41,3)</td></tr>
+  <tr><td class="n">motor</td><td>o native de verdade numa cópia (porta 8795, sem webcam): 4 cenas trocando a cada 100 ms por 10 min</td><td>5 994 trocas, 0 perdidas; fps 30 → 30; memória +0,5 MB; 1 ffmpeg no pico (medido na fase 5d)</td><td>0 escurecimento sem culpado; 0 ffmpeg órfão; 0 processo vivo depois</td></tr>
+</table>
+<p class="small">O fps do canvas é do Chromium SEM tela (pintura em software: 77% do quadro fica fora do JS). Na máquina do show, com GPU, deve ser outro número — por isso a pendência 1. O <code>monkey</code> em 05/12 rodou com o seu PRISMA aberto e a máquina carregada (load 9–14).</p>
+
+<h2 id="bugs">Bugs achados e consertados</h2>
+<table>
+  <tr><th>Fase</th><th>O que acontecia</th><th>Conserto</th></tr>
+  <tr><td class="n">0B</td><td>A saída ficava a 35% o tempo todo com kick + chimbal (o anti-estrobo disparando de verdade, medido com gama).</td><td>Suaviza no tempo; flash em luminância linear.</td></tr>
+  <tr><td class="n">0B</td><td>Um visual pulsando no kick dava 80 "escureceu" por minuto; o anti-estrobo entrando era acusado.</td><td>A caixa-preta só acusa escuro que fica 2 s, na média de 0,5 s.</td></tr>
+  <tr><td class="n">Esc</td><td>Segurar Esc na saída em tela cheia não fechava nada e mandava uma rajada de Esc para o dash.</td><td>Esc tocado sai da tela cheia ao soltar; anel no dash; a grade é gravada em todo fim.</td></tr>
+  <tr><td class="n">3</td><td>A página recém-aberta mesclava contra a mesa de quando o app abriu, e a cena era gravada com fio solto.</td><td>Sem base até adotar a 1ª foto.</td></tr>
+  <tr><td class="n">3</td><td>A aba adotava uma foto do meio da fila de pedidos (<code>t6_dentro_do_relevo</code> intermitente).</td><td><code>inflight</code>.</td></tr>
+  <tr><td class="n">3</td><td><code>set_fx</code>, <code>set_screens</code> e <code>set_output_grade</code> não atualizavam o módulo <code>tuning</code> na hora.</td><td>Todos pelo <code>_tx</code>.</td></tr>
+  <tr><td class="n">4c</td><td>11 pedidos malformados derrubavam a conexão.</td><td>400 com a mensagem.</td></tr>
+  <tr><td class="n">5a</td><td>A PRÓXIMA ficava com o nome velho depois de renomear (o GO dava 400) e apontava para a cena apagada.</td><td>Segue o nome / sai.</td></tr>
+  <tr><td class="n">5a</td><td>Renomear, apagar ou criar uma cena gravava SCENES e SHOW_SETS separados (o banco ficava apontando para o nada entre os dois).</td><td><code>_write_show</code>, uma gravação.</td></tr>
+  <tr><td class="n">5a</td><td>A mesa ia em dois pedidos: o motor, o SSE e as outras abas viam camadas novas com pilhas velhas.</td><td><code>/mesa</code> + <code>lote_da_mesa</code>.</td></tr>
+  <tr><td class="n">5a</td><td>Na mescla: fio solto (apagar × ligar), <code>file</code> de uma aba com o <code>dup</code> da outra, e uma de duas fontes criadas juntas descartada.</td><td><code>solta_fios</code>, chave junta, <code>chaves_unicas</code>.</td></tr>
+  <tr><td class="n">5a</td><td>Duas abas + MIDI + auto-save: 450 acusações em 4 s (banco criado que sumia, banco ativo apontando para o nada).</td><td><code>_SHOW_LOCK</code> com ordem fixa.</td></tr>
+  <tr><td class="n">5a</td><td>O <code>.tmp</code> de um processo morto ficava na pasta.</td><td><code>_limpa_tmp</code> ao abrir.</td></tr>
+  <tr><td class="n">5b</td><td>O hot-reload do servidor zerava a revisão e o histórico: uma aba desfazia a outra (fader e módulo voltavam).</td><td><code>_fica</code>.</td></tr>
+  <tr><td class="n">5b</td><td>O MIDI mexia sem marcar o toque: o fader da Proteção brigava com o MIDI e gravava o valor errado.</td><td><code>io.touch()</code> no MIDI e no <code>nudge</code>.</td></tr>
+  <tr><td class="n">5b</td><td>A "falha antiga" <code>_pele_unica</code> era o dash CONGELADO: código da plaqueta de um cabo de evento sem módulo dentro de um comentário desde <code>4924d75</code>.</td><td>O código de volta; o laço agenda o próximo quadro antes de tudo.</td></tr>
+  <tr><td class="n">5d</td><td>Entregar com o app aberto derrubaria o servidor do dash (<code>plat.pid_vivo</code> não existe no <code>plat.py</code> velho).</td><td>Tolerância (<code>hasattr</code>) + teste.</td></tr>
+  <tr><td class="n">6</td><td>Com a máquina carregada, duas abas arrastando sem parar: a base delas ficava parada e, depois de 256 revisões, todo pedido virava 409 — o do soltar também, e o valor final sumia (81 × 409 numa rodada).</td><td>A foto da base de cada aba fica guardada enquanto ela usa aquela base.</td></tr>
+  <tr><td class="n">6</td><td>(teste) O <code>midi</code> cobrava o último CC num controle com piso (a distância das variações não desce de 0,05).</td><td>O esperado = o que o próprio controle faz com aquele CC; o limite é o mesmo.</td></tr>
+  <tr><td class="n">6</td><td>Os títulos da lista da roda ("FONTES", "COR") viraram texto comum: a 4a cortou só a 1ª linha de uma regra CSS e a 2ª, solta, engolia a regra <code>.pgt</code>.</td><td>A linha saiu; o self-check do <code>dash_server</code> confere as chaves do CSS.</td></tr>
+</table>
+<figure style="max-width:640px;margin-top:10px"><a href="achado-fase6-roda.png" target="_blank"><img loading="lazy" src="achado-fase6-roda.png" alt="títulos da roda: certo à esquerda, quebrado à direita"></a>
+  <figcaption>fase 6 · à esquerda, como deve ser (e como ficou); à direita, a regressão da 4a</figcaption></figure>
+</main>

@@ -38,6 +38,7 @@ import dash_data
 import plat   # Linux x Windows: monitores, captura, audio, pipes (ver plat.py)
 import luzes  # refletores/fitas LED (Art-Net) seguindo a saida + o som
 import ritmo  # BPM/fase (TAP, troca no compasso) + tom da musica (cor do tom)
+import caixa_preta  # (fase 0B) a saida escureceu? os ultimos 30 s e os CULPADOS em ordem
 
 plat.init_process()   # Windows: DPI-aware (pixel fisico; senao o pixel map nao e' 1:1)
 
@@ -1029,42 +1030,116 @@ def _auto_levels(frame, w, h, prev=None, k=1.0):
 
 
 class Limiter:
-    """PROTECAO DA SAIDA (tuning.LIMITS = {'on', 'bright', 'flash'}): ganho 0..1 que o loop GL aplica no
-    MASTER. step(t, luma) a cada frame com a luminancia MEDIA da saida ja' limitada (0..1); a conta usa
-    o nivel SEM o ganho (luma / g), entao nao oscila. Brilho: media acima do teto -> ganho = teto/nivel.
-    Anti-estrobo (WCAG 2.3.1): inversoes claro<->escuro de >= FLASH_STEP no ultimo segundo; mais de 3
-    flashes/s (6 inversoes) -> ganho FLASH_GAIN ate 1 s depois de parar. Desce rapido, sobe devagar."""
-    FLASH_STEP, FLASH_GAIN, HOLD_S, ATTACK_S, RELEASE_S = 0.10, 0.35, 1.0, 0.05, 1.0
+    """PROTECAO DA SAIDA (tuning.LIMITS = {'on', 'flash', 'forca', 'limiar', 'bright'}). step(t, luma) a cada quadro com a
+    luminancia MEDIA da MISTURA da cena (0..1) — medida ANTES da protecao, entao nada de dividir pelo ganho.
+    ANTI-ESTROBO (WCAG 2.3.1): inversoes claro<->escuro de >= FLASH_STEP no ultimo segundo; mais de `limiar` flashes/s
+    (2 inversoes = 1 flash) -> `suave` vai a 1 (rapido) e segura HOLD_S depois de parar, depois volta devagar. `suave`
+    = quanto o FILTRO NO TEMPO age (o native mistura cada quadro com os anteriores, ANTIFLASH_SRC: o flash vira um pulso
+    lento e a MEDIA fica). Antes (ate' 2026-12-03) baixava o MASTER pra 0,35: com kick + chimbal (> 3 piscadas/s) a
+    saida inteira ficava a 35% quase o tempo todo — o "a tela escurece do nada" (revisao de design, fase 0B).
+    FLASH NA LUMINANCIA LINEAR (`lin`, 2026-12-04): o WCAG mede luminancia RELATIVA (linear), nao o valor com gama do pixel —
+    no escuro o sRGB exagera (+0,11 de chimbal sobre um fundo a 0,25 = so' +0,056 linear: nao e' flash). E so' conta o par em que
+    o lado ESCURO esta' abaixo de DARK_MAX (0,80, a definicao do WCAG 2.x): tremer entre dois claros nao e' flash.
+    TETO DE BRILHO (bright < 1): media acima do teto -> ganho g = teto/nivel no master (esse escurece, e' o pedido)."""
+    FLASH_STEP, HOLD_S, ATTACK_S, RELEASE_S, DARK_MAX = 0.10, 1.0, 0.05, 1.0, 0.80
+    TAU_MIN, TAU_MAX = 0.05, 0.5    # filtro no tempo: constante de tempo com forca 0 .. 1 (s)
 
     def __init__(self):
-        self.g, self.ext, self.dir, self.flips, self.flash_t, self.t = 1.0, None, 0, collections.deque(), -1e9, None
+        self.g, self.suave, self.ext, self.dir, self.flips, self.flash_t, self.t = 1.0, 0.0, None, 0, collections.deque(), -1e9, None
         self.why = ''
 
-    def step(self, t, luma, bright=1.0, flash=True):
-        raw = luma / max(self.g, 0.05)                    # o que sairia sem a protecao
+    def piscadas(self):
+        """flashes no ultimo segundo (2 inversoes = 1 flash)"""
+        return len(self.flips) / 2.0
+
+    def step(self, t, luma, bright=1.0, flash=True, limiar=3, lin=None):
+        raw = luma                                         # teto de brilho: a media como sempre (o fader 'brilho maximo')
+        x = luma if lin is None else lin                   # flash: a luminancia LINEAR (o native manda; sem ela, a media)
         if self.ext is None:
-            self.ext = raw
-        d = raw - self.ext
+            self.ext = x
+        d = x - self.ext
         if (self.dir >= 0 and d <= -self.FLASH_STEP) or (self.dir <= 0 and d >= self.FLASH_STEP):
-            if self.dir != 0:
+            if self.dir != 0 and min(self.ext, x) < self.DARK_MAX:
                 self.flips.append(t)                       # inverteu: mais meio flash
-            self.dir, self.ext = (1 if d > 0 else -1), raw
-        elif (self.dir > 0 and raw > self.ext) or (self.dir < 0 and raw < self.ext) or self.dir == 0:
-            self.ext = raw if self.dir != 0 else self.ext   # segue o extremo na mesma direcao
+            self.dir, self.ext = (1 if d > 0 else -1), x
+        elif (self.dir > 0 and x > self.ext) or (self.dir < 0 and x < self.ext):
+            self.ext = x                                   # segue o extremo na mesma direcao
         while self.flips and t - self.flips[0] > 1.0:
             self.flips.popleft()
-        if flash and len(self.flips) > 6:
+        if flash and len(self.flips) > 2 * max(1, int(limiar)):
             self.flash_t = t
-        target, self.why = 1.0, ''
-        if flash and t - self.flash_t < self.HOLD_S:
-            target, self.why = self.FLASH_GAIN, 'flash'
-        if bright < 1.0 and raw > bright and bright / raw < target:
-            target, self.why = bright / raw, 'brilho'
+        s_tgt = 1.0 if flash and t - self.flash_t < self.HOLD_S else 0.0
+        g_tgt = bright / raw if bright < 1.0 and raw > bright else 1.0
         dt = 0.0 if self.t is None else max(0.0, t - self.t)
         self.t = t
-        tau = self.ATTACK_S if target < self.g else self.RELEASE_S
-        self.g += (target - self.g) * (1.0 - math.exp(-dt / tau)) if dt else 0.0
+        if dt:
+            self.g += (g_tgt - self.g) * (1.0 - math.exp(-dt / (self.ATTACK_S if g_tgt < self.g else self.RELEASE_S)))
+            self.suave += (s_tgt - self.suave) * (1.0 - math.exp(-dt / (self.ATTACK_S if s_tgt > self.suave else self.RELEASE_S)))
+        self.why = 'flash' if self.suave > 0.05 else 'brilho' if self.g < 0.98 else ''
         return self.g
+
+
+def _luma_lin(img):
+    """Luminancia RELATIVA media (linear, a do WCAG) de uma imagem uint8 sRGB pequena (a leitura de 16 px do Limiter)."""
+    v = img[..., :3].astype(np.float32) / 255.0
+    v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    return float((v[..., 0] * 0.2126 + v[..., 1] * 0.7152 + v[..., 2] * 0.0722).mean())
+
+
+def _entrada_luma(frames):
+    """Luminancia media das FONTES cruas da mistura (amostra ~1/200 dos pixels): a caixa-preta so' acusa escurecimento
+    da SAIDA que a entrada nao explica. None = nenhuma fonte com quadro (ramos/geradores)."""
+    vals = []
+    for _, _, f in frames or ():
+        if f is None or len(f) < 3:
+            continue
+        px = f.reshape(-1, 3)[::211]
+        vals.append(float((px[:, 0] * 0.2126 + px[:, 1] * 0.7152 + px[:, 2] * 0.0722).mean()) / 255.0)
+    return sum(vals) / len(vals) if vals else None
+
+
+def _trans_dark(nome, p):
+    """Quanto a transicao `nome` deixa passar no progresso p (1 = nada; dip_black no meio = 0)."""
+    n = (nome or '').lower()
+    return abs(1.0 - 2.0 * max(0.0, min(1.0, p))) if ('black' in n or 'preto' in n) else 1.0
+
+
+def _cxp_mult(grade, g_lim, scene_tr, lay, stale, levels, suave=0.0):
+    """Os multiplicadores que podem escurecer a saida AGORA (caixa_preta.CaixaPreta.push). antiestrobo: o filtro no tempo
+    nao escurece a MEDIA, mas tira o pico do flash — entrando (suave 0 -> 1) conta como meia queda."""
+    m = {'antiestrobo': 1.0 - 0.5 * max(0.0, min(1.0, suave)), 'protecao': float(g_lim), 'master': max(0.0, min(1.0, float(grade.get('master', 1.0)))),
+         'efeitos': max(0.0, min(1.0, float(grade.get('fxamt', 1.0))))}
+    if scene_tr:
+        p = (time.perf_counter() - scene_tr['t0']) / max(0.001, scene_tr['ms'] / 1000.0)
+        m['transicao'] = _trans_dark(scene_tr.get('nome'), p)
+    else:
+        m['transicao'] = 1.0
+    for n, a in (lay or {}).items():
+        m['camada:' + n] = round(float(a), 3)
+    for n in stale or ():
+        m['fonte:' + n] = 0.0
+    for n, (g_, o_) in (levels or {}).items():
+        m['nivel:' + n] = round(max(0.0, 0.5 * g_ + o_) / 0.5, 3)
+    return m
+
+
+def _cxp_info(lim, scene_tr, st, acao):
+    i = {'protecao_why': lim.why, 'piscadas': lim.piscadas(), 'mv_freeze': int(st.get('mv_freeze') or 0),
+         'cena': str(getattr(tuning, 'SCENE', '') or '')}
+    if scene_tr:
+        i['transicao'] = scene_tr.get('nome') or ''
+    for n, ev in (acao or {}).items():
+        i['acao:' + n] = ev
+    return i
+
+
+def antiflash_k(suave, forca, dt):
+    """Quanto do quadro NOVO entra no filtro no tempo (1 = sem filtro): saida = mix(anterior, novo, k). suave 0..1 (o
+    Limiter), forca 0..1 (tuning.LIMITS['forca']: mais = flash mais contido e mais rastro no que se mexe)."""
+    tau = suave * (Limiter.TAU_MIN + max(0.0, min(1.0, forca)) * (Limiter.TAU_MAX - Limiter.TAU_MIN))
+    if tau < 1e-3 or dt <= 0:
+        return 1.0
+    return 1.0 - math.exp(-dt / tau)
 
 
 def _smooth(store, key, target, k, frame, start=None):
@@ -3701,6 +3776,32 @@ STATE_UNIT = 14  # u_state: o ESTADO do atomo (ATOMO v2 §6: buffer duplo 16F pr
 STATE_MAX_STEPS = 2   # passo fixo: no maximo 2x os passos de 1/60 s num quadro (queda de fps nao espirala)
 
 
+# ANTI-ESTROBO (Limiter.suave > 0; fase 0B 2026-12-03): filtro NO TEMPO na mistura — saida = mix(anterior, novo, k).
+# O flash vira um pulso lento e o nivel medio FICA (antes o master ia a 0,35 e a saida inteira escurecia).
+ANTIFLASH_SRC = """
+#ifdef GL_ES
+precision highp float;
+#endif
+uniform sampler2D u_prev;
+uniform sampler2D u_cur;
+uniform vec2 u_res;
+uniform float u_k;
+void main() {
+    vec2 uv = gl_FragCoord.xy / u_res;
+    gl_FragColor = vec4(mix(texture2D(u_prev, uv).rgb, texture2D(u_cur, uv).rgb, u_k), 1.0);
+}
+"""
+
+
+def build_antiflash_program():
+    p = build_program(ANTIFLASH_SRC)
+    _use_basic(p)
+    u = _locs(p, 'u_prev', 'u_cur', 'u_res', 'u_k')
+    glUniform1i(u['u_prev'], LAYER_BLEND_UNIT_BASE)
+    glUniform1i(u['u_cur'], LAYER_BLEND_UNIT_LAYER)
+    return p, u
+
+
 def build_output_map_program():
     p = build_program(OUTPUT_MAP_SRC)
     _use_basic(p)
@@ -3940,6 +4041,8 @@ def main():
     blend_prog, blend_u = build_layer_blend_program()
     stack_prog, stack_u = build_stack_program()
     map_prog, map_u = build_output_map_program()
+    af_prog, af_u = build_antiflash_program()
+    af_st = {'i': 0, 'ok': False}   # anti-estrobo: qual das 2 texturas (own 'af0'/'af1') tem o quadro anterior filtrado
     ltargets = [None]   # make_layer_targets(...) sob demanda (camada ativa ou transicao de set)
     poly_tex = [None, None]   # textura dos poligonos das telas (_poly_tex) + o que ela tem
     lane_out = {}   # canal -> saida da raia (topo->baixo), so' das que algum modulo le ('ins'; 'fb' = a propria)
@@ -4110,6 +4213,12 @@ def main():
     try_pv = {'fbo': None, 'tex': None, 'wh': None, 'i': 0}      # dash v4: previa FORA DO AR (versoes de um canal)
     STEP_PV_HZ, STEP_PV_W = 8, 160
     limiter, lim_g = Limiter(), [1.0]
+    luma_mix, luma_out = [0.0], [0.0]   # luminancia da MISTURA (protecao) e da SAIDA pronta (caixa-preta)
+    out_acc = [0.0, 0]                  # caixa-preta: soma/quantos quadros desde a ultima amostra (a amostra = a MEDIA deles:
+                                        # 1 quadro a cada 0,1 s de um pulso no kick 'bate' com o BPM e inventa queda lenta)
+    out_lpv = {'fbo': None, 'tex': None, 'wh': None}   # CAIXA-PRETA: leitura minuscula da saida pronta
+    cxp, cxp_snap = caixa_preta.CaixaPreta(), [None]   # cxp_snap = (quadro, entrada, mult, info) a casar com a leitura do quadro seguinte
+    bb_lay, bb_acao = {}, {}           # opacidade EFETIVA de cada camada neste quadro (+ a que um evento desligou)
     # previa de cada FONTE JA COM OS EFEITOS (canvas do Palco v2: GET /frame?which=fx): a textura
     # da fonte depois da pilha (lt['src']) reduzida por blit, so' das pedidas (state['fx_want'])
     FX_PV_HZ, FX_PV_W = 10, 360   # 360 (era 240): a tela da mini TV do dash5 aparece grande no zoom
@@ -4174,23 +4283,32 @@ def main():
                'prev_val': [None], 'prev_mean': [None]}
     esc_down = None   # (plano fase 4, 2026-11-26) SEGURAR Esc 2 s fecha o app — 3x Esc tambem cancelava coisas e fechava junto
     ESC_HOLD_S = 2.0
+    # (2026-12-05, bug: "segurar Esc na tela de saida buga o dash, nao fecha tudo junto") Esc TOCADO sai da tela cheia ao SOLTAR.
+    # Antes saia no APERTO: a janela era reaberta no meio do segurar, perdia o foco, o SDL mandava o Esc SOLTO (zerava a conta) e o
+    # resto do Esc segurado caia no dash (que so' conta aperto novo: nada fechava e o dash levava uma rajada de Esc).
     while running:
-        if esc_down is not None and time.monotonic() - esc_down >= ESC_HOLD_S:
-            running = False
-            break
+        if esc_down is not None:
+            held = time.monotonic() - esc_down
+            state['output']['esc'] = round(min(1.0, held / ESC_HOLD_S), 2)   # o ANEL no dash (a saida e' do publico: nada aparece la')
+            if held >= ESC_HOLD_S:
+                print('saida: Esc segurado 2 s -> fecha o PRISMA', flush=True)
+                running = False
+                break
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYUP and event.key == pygame.K_ESCAPE:
-                esc_down = None
-            elif event.type == pygame.KEYDOWN and event.key in (pygame.K_ESCAPE, pygame.K_F11):
-                # Esc SAI da tela cheia (1 Esc so nao fecha: era o gesto natural e derrubava o
-                # show); SEGURAR Esc 2 s fecha o app. F11 alterna. Mesmo caminho do dash (output_req)
-                if event.key == pygame.K_ESCAPE and esc_down is None:
+                tapped, esc_down = esc_down is not None, None
+                state['output']['esc'] = 0
+                # o "solto" que o SDL manda quando a janela PERDE O FOCO nao e' toque (o foco ja' e' outro quando ele chega)
+                if tapped and out_cfg.get('fullscreen') and pygame.key.get_focused():
+                    set_output({**out_cfg, 'fullscreen': False, 'w': 0, 'h': 0})   # 1 Esc so' sai da tela cheia (nao derruba o show)
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                if esc_down is None:   # (a repeticao da tecla segurada nao recomeca a conta)
                     esc_down = time.monotonic()
-                if event.key == pygame.K_F11 or out_cfg.get('fullscreen'):
-                    fs = not out_cfg.get('fullscreen')
-                    set_output({**out_cfg, 'fullscreen': fs, **({} if fs else {'w': 0, 'h': 0})})   # janela = tamanho padrao
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:   # F11 alterna (mesmo caminho do dash: output_req)
+                fs = not out_cfg.get('fullscreen')
+                set_output({**out_cfg, 'fullscreen': fs, **({} if fs else {'w': 0, 'h': 0})})   # janela = tamanho padrao
             elif event.type == pygame.KEYDOWN:
                 # atalho de SET (campo 'key' de tuning.SCENES): pede a troca; ela e' aplicada
                 # no fim deste frame (bloco "scene_pending" antes do flip), com transicao
@@ -4228,6 +4346,8 @@ def main():
             blend_prog, blend_u = build_layer_blend_program()
             stack_prog, stack_u = build_stack_program()
             map_prog, map_u = build_output_map_program()
+            af_prog, af_u = build_antiflash_program()
+            af_st['ok'] = False
             ltargets[0] = None           # FBO/texturas das camadas eram do contexto velho
             poly_tex[:] = [None, None]   # idem a dos poligonos
             src_tex.clear()              # texturas por fonte idem (sem glDelete: o contexto ja foi)
@@ -5072,6 +5192,11 @@ def main():
                 om = (L.get('mod') or {}).get('opacity')
                 if om and a > 0.002:                    # MOVIMENTO na opacidade da camada (ducking: abaixa no kick)
                     a = _mod_total(a, om, state, row_trk.get(k))
+                if live:                                # CAIXA-PRETA: a opacidade que valeu (o mais aberto se a fonte aparece 2x)
+                    nm_ = os.path.basename(str(k))
+                    bb_lay[nm_] = max(bb_lay.get(nm_, 0.0), a)
+                    if L.get('off') and L.get('acao'):
+                        bb_acao[nm_] = next(iter(L['acao'].values()))
                 if a <= 0.002:
                     return None
                 mode = dash_server.LAYER_BLENDS.index(L['blend']) if L.get('blend') in dash_server.LAYER_BLENDS else 0
@@ -5190,9 +5315,51 @@ def main():
                     oi = 1 - oi
             return pair[oi]
 
+        bb_lay.clear()
+        bb_acao.clear()
         mixed = render_mix(lt['out'], {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
                                        'pool': state.get('pool'), 'grade': getattr(tuning, 'SCENE_GRADE', None)},
                            src_frames, _alpha_now, True)
+        # PROTECAO DA SAIDA (Limiter; tuning.LIMITS; fase 0B 2026-12-03): mede a MISTURA a 16 px (leitura async, quase de
+        # graca; ANTES de transicao/master/protecao — o ganho nao entra na conta) e, com estrobo, SUAVIZA NO TEMPO
+        # (ANTIFLASH_SRC) em vez de escurecer tudo. O teto de brilho (bright < 1) continua no master (lim_g -> g_dim).
+        lim = getattr(tuning, 'LIMITS', None) or {}
+        if lim.get('on', 1):
+            try:
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mixed, 0)
+                img = pv_grab(lim_pv, 'lim', (0, 0, CMP_W, CMP_H), 16, max(2, int(round(16 * CMP_H / max(1, CMP_W)))))
+                if img is not None:
+                    luma_mix[0] = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
+                    lim_g[0] = limiter.step(time.monotonic(), luma_mix[0], float(lim.get('bright', 1.0)), bool(lim.get('flash', 1)),
+                                            int(lim.get('limiar', 3) or 3), lin=_luma_lin(img))
+                k_af = antiflash_k(limiter.suave, float(lim.get('forca', 0.8)), sm_dt)
+                if k_af < 0.999:
+                    if 'af0' not in own:                # textura nova (comeco, canvas mudou): o filtro comeca do quadro atual
+                        af_st['ok'] = False
+                    prv, nxt_ = own_tex('af%d' % af_st['i']), own_tex('af%d' % (1 - af_st['i']))
+                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nxt_, 0)
+                    _use_basic(af_prog)
+                    glUniform2f(af_u['u_res'], CMP_W, CMP_H)
+                    glUniform1f(af_u['u_k'], k_af if af_st['ok'] else 1.0)
+                    glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
+                    glBindTexture(GL_TEXTURE_2D, prv)
+                    glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
+                    glBindTexture(GL_TEXTURE_2D, mixed)
+                    glDrawArrays(GL_TRIANGLES, 0, 3)
+                    mixed, af_st['i'], af_st['ok'] = nxt_, 1 - af_st['i'], True
+                else:
+                    af_st['ok'] = False
+            except Exception as e:
+                if lim_pv.get('err') != str(e):
+                    print('protecao da saida ->', e)
+                    lim_pv['err'] = str(e)
+            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+        else:
+            lim_g[0], limiter.why, limiter.suave, af_st['ok'] = 1.0, '', 0.0, False
+        state['limit'] = {'g': round(lim_g[0], 2), 'why': limiter.why, 'suave': round(limiter.suave, 2),
+                          'piscadas': limiter.piscadas()}
         for t_ in [t_ for t_ in tap_tex if t_ not in live_taps[0]]:   # modulo que ninguem mais le: solta o tap
             glDeleteTextures([tap_tex.pop(t_)])
         if frame_n % 120 == 0:   # ESTADO de atomo que saiu da cena (300 quadros sem uso): libera os buffers
@@ -5384,24 +5551,42 @@ def main():
             return (int(round(cbox[0] * WIN_W)), int(round(cbox[1] * WIN_H)),
                     int(round((cbox[0] + cbox[2]) * WIN_W)), int(round((cbox[1] + cbox[3]) * WIN_H)))
 
-        # PROTECAO DA SAIDA (Limiter; tuning.LIMITS): a saida pronta a 16 px, TODO frame (leitura async =
-        # quase de graca) -> luminancia media -> ganho do proximo frame (no master: g_dim). Estrobo/brilho.
-        lim = getattr(tuning, 'LIMITS', None) or {}
-        if lim.get('on', 1):
-            try:
-                pw = 16
-                img = pv_grab(lim_pv, 'lim', read_canvas(), pw, max(2, int(round(pw * FIT_H / max(1, FIT_W)))))
-                if img is not None:
-                    luma = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
-                    lim_g[0] = limiter.step(time.monotonic(), luma, float(lim.get('bright', 1.0)), bool(lim.get('flash', 1)))
-            except Exception as e:
-                if lim_pv.get('err') != str(e):
-                    print('protecao da saida ->', e)
-                    lim_pv['err'] = str(e)
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-        else:
-            lim_g[0], limiter.why = 1.0, ''
-        state['limit'] = {'g': round(lim_g[0], 2), 'why': limiter.why if lim_g[0] < 0.98 else ''}
+        # CAIXA-PRETA (src/caixa_preta.py; fase 0B): a SAIDA pronta a 16 px (async) -> luminancia; a ~10 Hz junta cada
+        # multiplicador que pode escurecer e empurra no anel (barato: dicts pequenos). Escureceu sem culpado = retrato.
+        try:
+            img = pv_grab(out_lpv, 'outl', read_canvas(), 16, max(2, int(round(16 * FIT_H / max(1, FIT_W)))))
+            if img is not None:
+                luma_out[0] = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
+                out_acc[0] += luma_out[0]
+                out_acc[1] += 1
+        except Exception as e:
+            if out_lpv.get('err') != str(e):
+                print('caixa-preta (leitura) ->', e)
+                out_lpv['err'] = str(e)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        # a leitura async devolve o quadro ANTERIOR: os multiplicadores vao no retrato DAQUELE quadro (cxp_snap), senao
+        # num estrobo a luz de um quadro casa com a opacidade de outro e o culpado sai errado
+        tb_ = time.monotonic()
+        try:
+            if cxp_snap[0] and cxp_snap[0][0] == frame_n - 1:
+                l_ = out_acc[0] / out_acc[1] if out_acc[1] else luma_out[0]
+                out_acc[:] = [0.0, 0]
+                r_ = cxp.push(tb_, l_, *cxp_snap[0][1:], mistura=luma_mix[0])
+                if r_:
+                    print('saida escureceu ->', r_['resumo'])
+                    state['escureceu'] = cxp.ultimo()
+                    state['escureceu_todos'] = cxp.todos()
+            cxp_snap[0] = None
+            if cxp.quer(tb_ + 0.02):
+                cxp_snap[0] = (frame_n, _entrada_luma(src_frames),
+                               _cxp_mult(grade, lim_g[0], scene_tr, bb_lay, (state.get('health') or {}).get('stale'),
+                                         {os.path.basename(str(k_)): e_[0] for k_, e_ in auto_lv.items() if e_ and e_[0]}, limiter.suave),
+                               _cxp_info(limiter, scene_tr, state, bb_acao))
+        except Exception as e:
+            cxp_snap[0] = None
+            if out_lpv.get('cerr') != str(e):
+                print('caixa-preta ->', e)
+                out_lpv['cerr'] = str(e)
 
         # WEBCAM VIRTUAL (tuning.VCAM -> vcam_thread): o palco pronto (sem o raster do telao) encaixado num
         # quadro 16:9 fixo com barras pretas, blit na GPU + PBO; a thread escreve o ultimo que ficou pronto
@@ -5555,7 +5740,8 @@ def main():
                 if tpath and nb > 0 and state.get('bpm'):
                     tms = nb * 60000.0 / state['bpm']
                 prog_t = trans_program(tpath) if tpath else None
-                scene_tr = {'prog': prog_t, 'ms': tms, 't0': time.perf_counter(), 'old': old_sc} if prog_t and old_sc else None
+                scene_tr = {'prog': prog_t, 'ms': tms, 't0': time.perf_counter(), 'old': old_sc,
+                            'nome': os.path.basename(tpath)} if prog_t and old_sc else None
                 if scene_tr:
                     state['scene_from'] = old_sc        # _sync_overlays mantem as fontes dela abertas
 
@@ -5943,21 +6129,51 @@ def _selfcheck():
     assert _smooth(st_, 'c', 1.0, 0.5, 300, start=0.0) == 0.5 and _smooth(st_, 'c', 1.0, 0.5, 300) == 0.5, 'lida 2x no MESMO quadro: anda uma vez so (previa da saida)'
     assert _smooth(st_, 'c', 1.0, 0.5, 301) == 0.75, 'quadro seguinte: anda de novo'
     print('native_synth smooth self-check ok')
-    # protecao: estrobo a 8 Hz (preto/branco) e' contido; pulso a 1 Hz passa; imagem clara com teto 0.6 desce
+    # PROTECAO (fase 0B 2026-12-03): a luminancia e' a da MISTURA (antes da protecao), o filtro no tempo e' simulado
+    # aqui num escalar (o ANTIFLASH_SRC faz o mesmo por pixel). Estrobo: contido SEM escurecer (media fica); pulso no
+    # kick (1 flash por batida) passa; kick + chimbal (> 3/s) e' suavizado mas o master NAO desce; teto de brilho desce.
+    s2l = lambda v: v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    def prot(src, secs, forca=0.8, linear=False, **kw):
+        L, y, ys = Limiter(), None, []
+        for f in range(int(secs * 60)):
+            t = f / 60
+            x = src(t)
+            L.step(t, x, lin=s2l(min(1.0, x)) if linear else None, **kw)
+            k = antiflash_k(L.suave, forca, 1 / 60)
+            y = x if y is None else y + (x - y) * k
+            ys.append((t, y, L.g, L.why))
+        last = [q[1] for q in ys if q[0] > secs - 1.0]
+        return L, max(last) - min(last), sum(last) / len(last), min(q[2] for q in ys)
+    L, amp, avg, gmin = prot(lambda t: 1.0 if int(t * 16) % 2 else 0.0, 3)        # estrobo 8 Hz preto/branco
+    assert L.why == 'flash' and L.piscadas() >= 7 and amp < 0.10 and 0.4 < avg < 0.6 and gmin == 1.0, (L.why, amp, avg, gmin)
+    bpm_b = 60 / 128
+    L, amp, avg, gmin = prot(lambda t: 0.25 + 0.6 * math.exp(-((t % bpm_b) / 0.08)), 4)   # pulso no kick a 128 BPM
+    assert L.why == '' and L.suave < 0.01 and amp > 0.5, ('kick passa inteiro', L.why, amp)
+    L, amp, avg, gmin = prot(lambda t: 0.25 + 0.6 * math.exp(-((t % bpm_b) / 0.08)) + 0.18 * ((t % (bpm_b / 2)) < 0.03), 4)
+    assert L.why == 'flash' and gmin == 1.0 and avg > 0.25, ('kick + chimbal: suaviza, nao escurece', L.why, gmin, avg)
+    L, amp, avg, gmin = prot(lambda t: 0.9, 2, bright=0.6)
+    assert L.why == 'brilho' and abs(0.9 * L.g - 0.6) < 0.03, (L.why, L.g)
+    L, amp, avg, gmin = prot(lambda t: 1.0 if int(t * 16) % 2 else 0.0, 3, flash=False)
+    assert L.why == '' and amp > 0.9, 'anti-estrobo desligado = passa'
+    L, amp, avg, gmin = prot(lambda t: 1.0 if int(t * 8) % 2 else 0.0, 3, limiar=5)     # 4 flashes/s com limiar 5 = passa
+    assert L.why == '' and amp > 0.9, ('limiar 5', L.why)
+    # (2026-12-04) LINEAR: chimbal moderado (+0,11 sRGB sobre o kick a 0,25 = +0,056 linear) NAO e' flash pro WCAG -> nao age;
+    # o mesmo medido com gama agia (era o 'escurece do nada' com chimbal). Estrobo preto/branco continua contido. Tremer entre
+    # dois CLAROS (0,9 <-> 1,0 linear, o escuro acima de 0,80) nao e' flash.
+    chimbal = lambda t: 0.25 + 0.6 * math.exp(-((t % bpm_b) / 0.08)) + 0.11 * ((t % (bpm_b / 2)) < 0.03)
+    L, amp, avg, gmin = prot(chimbal, 4, linear=True)
+    assert L.why == '' and L.suave < 0.01, ('chimbal moderado em linear = nao e flash', L.why, L.piscadas())
+    L, amp, avg, gmin = prot(chimbal, 4)
+    assert L.why == 'flash', 'o mesmo medido com gama agia (o defeito antigo)'
+    L, amp, avg, gmin = prot(lambda t: 1.0 if int(t * 16) % 2 else 0.0, 3, linear=True)
+    assert L.why == 'flash' and amp < 0.10, ('estrobo em linear', L.why, amp)
     L = Limiter()
-    for f in range(120):                               # 2 s a 60 fps, estrobo 8 Hz
-        t = f / 60
-        g = L.step(t, (1.0 if int(t * 16) % 2 else 0.0) * L.g)
-    assert L.why == 'flash' and g < 0.45, (L.why, g)
-    L = Limiter()
-    for f in range(180):                               # 3 s, pulso a 1 Hz (2 inversoes/s) = permitido
-        t = f / 60
-        g = L.step(t, (1.0 if int(t * 2) % 2 else 0.2) * L.g)
-    assert L.why == '' and g > 0.95, (L.why, g)
-    L = Limiter()
-    for f in range(120):
-        g = L.step(f / 60, 0.9 * L.g, bright=0.6)
-    assert L.why == 'brilho' and abs(0.9 * g - 0.6) < 0.03, (L.why, g)
+    for f in range(180):
+        L.step(f / 60, 0.0, lin=1.0 if int(f / 60 * 16) % 2 else 0.85)
+    assert L.why == '' and L.piscadas() == 0, ('dois claros nao piscam (WCAG: o escuro < 0,80)', L.piscadas())
+    assert abs(_luma_lin(np.full((2, 2, 3), 255, np.uint8)) - 1.0) < 1e-6 and abs(_luma_lin(np.full((2, 2, 3), 128, np.uint8)) - 0.2158) < 0.002
+    assert antiflash_k(0.0, 1.0, 1 / 60) == 1.0 and antiflash_k(1.0, 1.0, 1 / 60) < antiflash_k(1.0, 0.2, 1 / 60) < 1.0
+    assert _trans_dark('dip_black.glsl', 0.5) == 0.0 and _trans_dark('dip_black.glsl', 0.0) == 1.0 and _trans_dark('wipe.glsl', 0.5) == 1.0
     print('native_synth limiter self-check ok')
     # auto-nivel: imagem escura (faixa 0.1..0.3) e clara (0.6..0.95) saem na MESMA faixa depois do ajuste
     for lo_, hi_ in ((0.15, 0.45), (0.6, 0.95)):
@@ -5988,6 +6204,49 @@ def _selfcheck():
     assert not fails, 'matriz de emergencia:\n  ' + '\n  '.join(fails)
     if fails is not None:   # com GL: o PADRAO DE TESTE POR BLOCO (revisao geral P2) desenha borda de 1 px, numero e fundo de cada bloco
         _selfcheck_test_card()
+        _selfcheck_antiflash()
+
+
+def _selfcheck_antiflash():
+    """(fase 0B) o PASSE do anti-estrobo na GPU: estrobo 8 Hz preto/branco por 3 s com o Limiter de verdade -> o ultimo
+    segundo varia < 10% e a media fica no meio (nao escurece)."""
+    W, H = 32, 18
+    prog, u = build_antiflash_program()
+    vbo = glGenBuffers(1); glBindBuffer(GL_ARRAY_BUFFER, vbo)
+    glBufferData(GL_ARRAY_BUFFER, np.array([-1, -1, 3, -1, -1, 3], np.float32), GL_STATIC_DRAW)
+    texs = glGenTextures(4)
+    for t_ in texs:
+        glBindTexture(GL_TEXTURE_2D, t_)
+        for pn, pv in ((GL_TEXTURE_MIN_FILTER, GL_NEAREST), (GL_TEXTURE_MAG_FILTER, GL_NEAREST)):
+            glTexParameteri(GL_TEXTURE_2D, pn, pv)
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, W, H, 0, GL_RGB, GL_UNSIGNED_BYTE, None)
+    white, black = texs[2], texs[3]
+    for t_, v in ((white, 255), (black, 0)):
+        glBindTexture(GL_TEXTURE_2D, t_)
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, W, H, GL_RGB, GL_UNSIGNED_BYTE, np.full((H, W, 3), v, np.uint8))
+    fbo = glGenFramebuffers(1)
+    glViewport(0, 0, W, H)
+    L, i, ok, ys = Limiter(), 0, False, []
+    for f in range(180):
+        t = f / 60
+        cur = white if int(t * 16) % 2 else black
+        L.step(t, 1.0 if cur == white else 0.0)
+        k = antiflash_k(L.suave, 0.8, 1 / 60)
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texs[1 - i], 0)
+        _use_basic(prog)
+        glUniform2f(u['u_res'], W, H); glUniform1f(u['u_k'], k if ok else 1.0)
+        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE); glBindTexture(GL_TEXTURE_2D, texs[i])
+        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER); glBindTexture(GL_TEXTURE_2D, cur)
+        glDrawArrays(GL_TRIANGLES, 0, 3)
+        i, ok = 1 - i, True
+        if t > 2.0:
+            ys.append(float(np.frombuffer(glReadPixels(W // 2, H // 2, 1, 1, GL_RGB, GL_UNSIGNED_BYTE), np.uint8)[0]) / 255.0)
+    glActiveTexture(GL_TEXTURE0)
+    glDeleteFramebuffers(1, [fbo]); glDeleteTextures(list(texs)); glBindFramebuffer(GL_FRAMEBUFFER, 0)
+    amp, avg = max(ys) - min(ys), sum(ys) / len(ys)
+    assert L.why == 'flash' and amp < 0.12 and 0.35 < avg < 0.65, ('anti-estrobo na GPU', L.why, amp, avg)
+    print(f'native_synth anti-estrobo na GPU ok (variacao {amp:.2f}, media {avg:.2f})')
 
 
 def _selfcheck_test_card():
@@ -6023,4 +6282,8 @@ if __name__ == '__main__':
     except KeyboardInterrupt:
         pass
     finally:
+        try:   # (2026-12-05) TODO jeito de fechar (Esc na saida, /quit, SIGTERM) grava o que a grade mudou (antes so' o /quit gravava)
+            dash_server.grid_flush()
+        except Exception as e:  # noqa: BLE001 — fechar nunca trava por isso
+            print('grade -> nao gravou ao fechar:', e)
         dash_server.stop()  # fecha o socket ja -> o dash detecta a queda e mostra "encerrado"

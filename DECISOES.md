@@ -4,22 +4,101 @@ Antes ficavam num comentário de 330 linhas no topo do `dash5.html`, em ordem de
 **o que vale hoje** aqui em cima (curto, sem histórico) e o **histórico inteiro** embaixo, sem cortes (de onde veio cada escolha, com as fontes).
 Decisão nova: acrescente no fim do histórico **e** ajuste "o que vale hoje". O topo do `dash5.html` só aponta pra cá.
 
-## O que vale hoje (2026-11-27)
+## O que vale hoje (2026-12-05)
 
-**Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ cena ▾ ▶, próx, GO),
+**Decididas PELO PADRÃO na revisão de design (fases 0B–5, 2026-12-03…05) — reverter se pedido.** Uma linha cada; o detalhe está
+onde a linha aponta (o histórico, embaixo, tem a pesquisa e o porquê). Book com fotos antes/depois: `design/revisao-design/index.html`.
+1. **Anti-estrobo SUAVIZA no tempo** em vez de baixar o master pra 35%; flash medido em luminância linear (WCAG). → "Proteção da saída",
+   histórico 0B. Reverter: o `Limiter` do commit antes de `b06a964` (o modo velho não ficou como opção).
+2. **Caixa-preta** acusa só escuro que FICA 2 s (pulso do show não conta) e avisa na boia. → mesma seção. Reverter: `DURA_S`/`MEDIA_N`
+   em `src/caixa_preta.py`.
+3. **Módulo sem painel**: 2 cliques = enquadrar, direito = menu do módulo, movimento = popover; o `#insp` grande saiu. → "O MÓDULO SEM
+   PAINEL", histórico fase 1 e 2b. Reverter: o painel foi apagado na 4a (`c4597b6`) — voltar = recuperar de `c4597b6^`.
+4. **Clique na cena = PRÓXIMA** (2 cliques = no ar); bancos = fichas; UMA lista numerada com o LED do REC ARM (o plano tinha grade de 8
+   + lista); saíram engrenagem, "próx", segurar, `<select>` do banco, "R1…R8". → "CENAS E BANCOS LEGÍVEIS", histórico fase 2. O usuário
+   aprovou nas fotos (2b) e avalia no app. Reverter: `padClick` (o clique simples) em `renderScenes`.
+5. **Duas abas (ou aba + MIDI) MESCLAM** em vez de uma recusar a outra; o mesmo campo = o pedido mais novo; gesto da cena anterior =
+   409 + aviso. → "Estado atômico", ARQUITETURA §4, histórico fase 3. Reverter: `mesa_merge` devolver 409 sempre que a base é velha.
+6. **Contrato dos módulos** `dash_data.MODULES` servido no `/vocab` (sem espelho copiado no JS). → ARQUITETURA §5.
+7. **A mesa de um gesto num pedido só** (`/mesa`); `/overlays` e `/bindings` ficam pros scripts. → ARQUITETURA §4, histórico 5a.
+8. **Cabo pro nó que OUTRA aba apagou SOME** depois da mescla (`solta_fios`); duas abas criando a mesma fonte não colidem
+   (`chaves_unicas`). → histórico 5a. PENDENTE com o usuário (BACKLOG › fase 6). Reverter: a mescla recusar (409) em vez de soltar.
+9. **A PRÓXIMA segue o nome** ao renomear a cena e **SAI** ao apagar a cena dela. → histórico 5a. PENDENTE com o usuário. Reverter: em
+   `rename_scene`/`delete_scene` do `dash_server`.
+10. **Consertos sem escolha de gosto** (ficam, salvo pedido): cenas e bancos numa gravação só e um de cada vez (`_SHOW_LOCK`, ordem fixa);
+   `.tmp` de gravação morta apagado ao abrir; estado do servidor sobrevive ao hot-reload (`_fica`); MIDI/roda/teclado = toque
+   (`io.touch`); o laço do dash não morre num erro; a foto da base de cada aba mantém a mescla quando o histórico passa dela (fase 6).
+   → ARQUITETURA §2, §4 e "O dash não congela", histórico 5a, 5b/5c e 6.
+
+**Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ banco/cena ▾ ▶, PRÓXIMA, GO),
 EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela) e BLACKOUT (tampa no botão; tecla `.` direta).
 A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arrumar, cabos, programa, pele). PROGRAMA = monitor no canto.
 
 **Canvas (o "jogo" G6, desenhado num `<canvas>`):**
 - Módulo horizontal (`hzLayout`): tela na largura toda, jacks de imagem à esquerda (in, B, másc, opac), OUT à direita, knob-jack (a tampa
   do knob é a porca do jack), seletores (tecla / entalhes / rotativo). Família = material e cor do gabinete.
-- Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Cor do cabo = o TIPO (imagem azul,
+- Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Mouse num cabo = o resto apaga DEVAGAR e ele ganha brilho (2026-12-04). Cor do cabo = o TIPO (imagem azul,
   sinal âmbar, evento verde), tom estável pela identidade. Módulo solto num fio entra no meio; sacudir tira da corrente.
 - Roda (2 cliques no vazio, Enter, ou cabo solto no vazio) = UMA lista: já abre com a BUSCA em foco, ★ favoritos e ↺ recentes no topo;
   as fatias (famílias) em volta. Com um módulo escolhido, o novo entra DEPOIS dele. Cabo no vazio = "depois de X", só o que lê o cabo.
 - Navegar: touchpad rola, pinça = zoom, roda do mouse = zoom; knob só gira com Alt. H = caber tudo, G = enquadra o escolhido (de novo
   = volta), Ctrl+F = ir até um módulo. De longe (< 42%) o nome numa plaqueta de tamanho fixo. Alvos ≥ 24 px na tela.
-- Direito parado: no módulo = painel; no fio = ir à origem / destino / tirar; num knob/fader/pad = aprender MIDI ali.
+- **O MÓDULO SEM PAINEL** (revisão de design, fase 1, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o painel grande que
+  abria ao lado (`#insp` com tudo) SAIU. 2 cliques no módulo = ENQUADRAR (= G; de novo, sem ter mexido a vista, volta) em TODO tipo.
+  Direito parado no módulo = MENU DO MÓDULO (`moduleMenu`/`nodeMenuItems`): título + 1 linha, cada item = verbo + 1 linha do que faz,
+  ✓ = estado, ▸ = escolha (submenu NO LUGAR, com "‹ voltar" — touchpad: nada de flyout no hover). Direito num controle = movimento
+  (o POPOVER pequeno `openPop`, ao lado do módulo: presets à vista + "abrir…") + aprender MIDI + "o módulo ▸"; no fader de uma
+  entrada: "movimento e eventos" (abaixa/pulsa/respira + entra em/sai em) e "mistura desta entrada". Alterador: direito › sinal.
+  No fio = ir à origem / destino / tirar. O que já está NO módulo (fader, olho, liga, knobs, teclas) não se repete em lugar nenhum.
+  Cena antiga (lê a fonte crua, "só na batida", região v4) = um item de conserto que só aparece quando a cena tem.
+  REVISÃO 2b (2026-12-05, pedido do usuário na revisão das fotos): NADA cortado com "…" nos menus — rótulo e explicação quebram em até
+  2 linhas (título: 3); o título do átomo = a categoria + a 1ª FRASE da descrição (`firstSentence`/`atomHead`; o "knob = …" já está nos
+  knobs). No popover, "seguir" = "ou andar junto com um da cena": cada ficha diz DE ONDE vem (módulo alterador + a cor do cabo dele |
+  "já move: giro de Matiz"), borda tracejada ≠ preset (`mvWhere`, `.chip.mvlink`). O popover abre do lado que cobre MENOS módulos
+  (`G6.boxRects`), e o lado fica enquanto couber.
+- **CENAS E BANCOS LEGÍVEIS** (revisão de design, fase 2, 2026-12-04; **decidido pelo padrão — reverter se pedido**): barra de cima
+  = ◀ [BANCO em cima, pequeno, azul · CENA NO AR embaixo, inteira] ▶ · PRÓXIMA nome · GO. O "cena ▾" de cima pra baixo: BANCOS = FICHAS
+  (a acesa = o ativo; clique abre sem cortar; direito = abrir/renomear/apagar; "+ banco") · as CENAS numeradas pela POSIÇÃO (1, 2… = o
+  lugar no banco = o REC ARM) com o LED do aparelho na frente (cinza = tem · verde = NO AR · laranja = PRÓXIMA; piscando como o LED
+  configurado em Controle) e, banco com mais de 8, a faixa "1–8 · nos REC ARM ‹ ›" de cada página · "+ cena nova" · TODAS AS CENAS
+  (as de fora do banco, com "+") e TRANSIÇÃO (grade, dura, entra com; o resumo na linha) RECOLHIDAS embaixo.
+  **CLIQUE numa cena = PRÓXIMA** (standby, nada corta: Ableton "escolher ≠ disparar", QLab standby/GO); a PRÓXIMA ganha **GO ▶** na
+  própria linha; **2 cliques = no ar** (por tempo, 450 ms: a lista é recriada no 1º); **direito = MENU DA CENA** (pôr no ar agora,
+  marcar/desmarcar PRÓXIMA, renomear, tecla, transição de entrada DELA, tirar do banco, apagar). Arrastar = ordem (igual).
+  SAÍRAM: a engrenagem de cada cena (virou o menu), o "próx" de cada linha (o clique faz), o SEGURAR (o clique faz), o `<select>` do
+  banco (fichas), o ☀ e o + só-ícone do cabeçalho ("+ cena nova" e "cor da cena" com texto), "R1…R8" (o número da posição já é o REC ARM;
+  com o MIDI Mix o número fica azul). Teclado e MIDI iguais (letra segurada, 1–9, Espaço = GO, REC ARM, BANK, SOLO+BANK, SEND ALL).
+- MIDI (2026-12-02): o perfil do dash já nasce com a permissão de MIDI (`_no_translate` → `midi_sysex`; sem ela o Brave/Chrome recusa
+  calado). Learn = BARRA fixa no topo (`midiBar`: o passo + o alvo + a última mensagem que chegou); no canvas o alvo pulsa e o
+  mapeado mostra o CC. LEDs: botão mapeado acende (nota de volta; chave = estado, cena = a no ar). 1º Esc no learn só sai dele (sem anel).
+  Learn só aceita o TIPO certo (ação = botão; valor = knob/fader; encoder = os dois, botão = +1).
+- BANCO DE CENAS (2026-12-02; na tela era "set"): banco = PLAYLIST de cenas (chaves internas seguem `SHOW_SETS`/`SHOW_SET`, `/set-cmd`,
+  `set:prev|next`; ≠ `MEDIA_SET`); "todas" = virtual, sempre o 1º. ◀ ▶ / PRÓXIMA / GO andam DENTRO do banco; trocar de banco não corta
+  (a 1ª dele vira PRÓXIMA). Banco no botão da cena (em cima da cena, fase 2). Fichas só com o nome (sem a contagem). ORDEM = ARRASTAR a cena na
+  lista (o ↑ ↓ saiu): vira arrasto só depois de 8 px, passar da metade da vizinha já troca, o clique de depois é engolido (nunca põe no
+  ar), Esc cancela; em "todas" arrastar = a ordem das próprias cenas (`SCENES`).
+  MIDI em 3 camadas (localStorage): global · POR BANCO (botões EXTRAS de cena, pelo nome) · POR CENA (knobs dos módulos); cena > banco > global.
+  MIDI Mix: BANK ◀ ▶ = banco anterior/seguinte (automático uma vez); com um banco só, BANK não faz nada (nunca marca PRÓXIMA escondido).
+  SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
+  REC ARM 1–8 (notas 3, 6 … 24) = as cenas 1–8 do banco POR POSIÇÃO (camada automática `recAuto`, ids `rec:N`; sem learn, o learn recusa
+  essas notas; mapa velho nelas sai uma vez). Apertar = PRÓXIMA (de novo = desmarca; a que está no ar só avisa); GO / SEND ALL leva.
+  LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
+  de 8 que seguem a cena no ar; SOLO + BANK ◀ ▶ (ou ‹ › na faixa da página) troca a página. Na lista, o NÚMERO azul = o REC ARM da cena (fase 2).
+  GO AVANÇA (já era assim desde a PRÓXIMA: `take_cue`): depois do GO a seguinte do banco vira PRÓXIMA (dá a volta no fim; banco de 1
+  cena = sem PRÓXIMA); o visor diz "GO → X · PRÓXIMA: Y". GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
+  DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
+  (REC ARM = o nome da cena), os LEDs iguais aos do aparelho e o controle mexido piscando. CCs = o padrão de fábrica.
+  Fiel ao aparelho (2026-12-03, foto): 9 colunas — knobs ×3 com SEND ALL / BANK LEFT / BANK RIGHT à direita, MUTE + SOLO, REC ARM,
+  1–8 + MASTER, faders; rótulos impressos; cores da mesa (MUTE laranja, REC ARM vermelho, BANK laranja, SEND ALL/SOLO brancos).
+  PEÇA FÍSICA (`hwOf`/`hwName`/`hwImg`): toda mensagem do MIDI Mix vira o nome da peça ("fader 1", "knob 5 do meio", "REC ARM 3") e um
+  SELO = número da coluna + a peça desenhada na cor da mesa (knob: 3 bolinhas com a da fileira acesa). Nas listas, na barra do learn,
+  no learn do canvas e DE LONGE (< 42%): embaixo da plaqueta de cada módulo os selos do que está ligado nele nesta cena + anel azul
+  no controle (`farMidi`). LEDs do REC ARM CONFIGURÁVEIS (Controle, LS `v6recLed`): tem cena / no ar / PRÓXIMA = pisca lento, pisca
+  rápido, aceso ou apagado (padrão: aceso / lento / rápido).
+  DIGITAL = FÍSICO (2026-12-03): no desenho, ponteiro/tampa = a POSIÇÃO do aparelho (último valor que chegou, LS `v6midiPhys`;
+  apagadinho = ainda não lido; SEND ALL lê todos); ponto azul = o VALOR DO APP no alvo; longe (soft takeover esperando) = anel
+  laranja + "↻ pegar" / "↑ pegar" e o lado pra passar (`mixPhys`).
+- Envelope: INVERTER de cima vira todas as ligações; a teclinha ↗/↘ de CADA linha inverte só aquela (`ctlInvert(id, i)`).
 - Desfazer guardado POR CENA + refazer (Ctrl+Shift+Z / Ctrl+Y). Cena por letra = SEGURAR a letra (tocar só avisa).
 
 **Movimento:** o que mexe no knob é um ALTERADOR (o corpo no canvas, pilha `~ctl`) e o que ele faz é o MOVIMENTO (`mod[knob]`).
@@ -29,6 +108,26 @@ Eventos (relógio e som, `~ev`) viram cabo verde até um LIGA, seletor, ▶▶ d
 entra e do que o alterador recebe, auto-ganho, perfis; AVANÇADO: as 8 faixas em português) · Saída · TELÃO (1 palco, 2 raster,
 3 saídas no palco; teste por bloco na saída real, identificar, exportar PNG, casa de show, setas de 1 px) · Luzes · Arquivos (gestão:
 enviar, renomear, apagar; o que não roda aparece com o motivo) · Controle (MIDI, teclas).
+
+**Estado atômico** (revisão de design, fase 3, 2026-12-05; **decidido pelo padrão — reverter se pedido**; mapa em
+`design/revisao-design/ARQUITETURA.md`): o `tuning.py` só é gravado pelo `_tx` (troca só o valor, confere antes, recusa o que não
+relê igual); invariantes da mesa conferidas depois de cada mudança nos testes; o dash manda tudo pela camada de comandos (`post`),
+com revisão; DUAS ABAS (ou a aba e o pad do MIDI) mexendo na mesma lista = o servidor MESCLA (cada uma fica com a sua; o mesmo campo
+= o pedido mais novo); um gesto da cena ANTERIOR não vaza pra nova (409 + aviso "a mesa mudou em outro lugar"); contrato dos módulos
+`dash_data.MODULES` (porta/controle/menu novo entra lá primeiro).
+FASE 5 (stress, 2026-12-05; **decidido pelo padrão — reverter se pedido**): a mesa de um gesto vai num pedido só (`/mesa`: camadas +
+pilhas juntas; em dois pedidos o motor, o SSE e as outras abas viam a mesa pela metade); depois de uma MESCLA o cabo que aponta pra nó
+que a outra aba apagou SOLTA, a chave do nó (`file`+`dup`) mescla junta e duas abas criando a mesma fonte não colidem; cenas e bancos
+gravam numa gravação só e um de cada vez (trava do show); a PRÓXIMA segue o nome ao renomear e sai ao apagar; o temporário de uma
+gravação que morreu no meio (`kill -9`) é apagado ao abrir; o hot-reload do servidor (toda entrega com o app aberto) não zera a revisão
+nem o histórico da mescla; mexer num controle pelo MIDI, roda ou teclado conta como TOQUE (o SSE não devolve o valor velho no meio); o
+laço do dash agenda o próximo quadro antes de tudo (um erro num quadro não congela mais o painel).
+
+**Proteção da saída e "a tela escurece"** (fase 0B, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o ANTI-ESTROBO
+SUAVIZA o que pisca (filtro no tempo; o brilho médio fica; força e "a partir de N flashes/s" na Proteção) em vez de baixar o MASTER
+pra 35% — era isso o "escurece do nada". Flash = luminância LINEAR (a do WCAG), lado escuro < 0,80. Só o TETO DE BRILHO ainda baixa
+o master. CAIXA-PRETA (`src/caixa_preta.py`): a saída caiu à metade em 1,5 s e FICOU escura 2 s → a boia acende "a saída escureceu
+por: …" com os culpados em ordem; pulso do próprio show (kick, estrobo, dip_black normal) não conta.
 
 **Pele e acabamento:** 10 peles, todas escuras (menu ⋯ › pele); uma luz de cima, sombra em camadas no sprite, LED com halo, cabo
 aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (medir o fps, não só o ms). Legibilidade antes de tudo.
@@ -363,3 +462,160 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
     liga/opcao/proximo) muda so' o estado vivo e grava com atraso (dash_server.grid_flush, GRID_SAVE_S 1,5 s; troca de cena e /quit gravam
     antes) — antes cada kick com acao regravava o tuning.py. Testes t6_desfazer_por_cena, t6_cena_segurar; selfcheck do dash_server.
 ```
+    2026-12-02 (bancos de cenas + REC ARM): pedido "facilitar a navegacao e a atribuicao de botoes a sets e cenas; REC ARM 1..8 = as cenas
+    1..8 do set na ordem do navegador, automatico; ordem com arrasta e solta; sem o (N); set vira BANCO DE CENAS". Pesquisa: Ableton
+    (Session View + APC: o "anel" de 8 que anda com BANK; LED apagado = vazio, cor = tem clip, outra = tocando, piscando = na fila), Resolume
+    (atalho "by position" = o LUGAR, vs "this clip" = a cena), grandMA (paginas de executores), sintetizador (banco de 8 programas). Escolha:
+    REC ARM = POR POSICAO (automatico, segue criar/por/arrastar) e o learn por banco fica pra botoes EXTRAS POR NOME; como o LED do MIDI Mix
+    tem uma cor so', o estado vai no RITMO (fixo / lento / rapido) — fixo pro caso comum (tem cena) pra nao virar arvore de natal. Mais de 8 =
+    paginas que seguem a cena no ar (o banco de 8 e' o tamanho "natural"); SOLO = SHIFT (SOLO + BANK = pagina). Teste t6_rec_arm_e_banco;
+    selfcheck do dash_server (arrastar em "todas").
+    2026-12-02 (proposta aprovada: 1 e 3): "GO avanca sozinho" JA' existia (take_cue, desde a PROXIMA) — faltava aparecer: o visor diz a
+    PROXIMA nova; banco de 1 cena nao deixa a do ar como PROXIMA; GO DUPLO protegido (GO_GUARD_S 0,5 s; pedal/botao que quica ou 2 toques
+    nao pulam cena). Desenho do MIDI Mix em HTML (mixDraw; LEDs = os mesmos de midiLeds via mixDrawLeds; mixHit = o controle mexido).
+    Recusadas por ora: MUTE 1-8 = banco direto (tiraria o MUTE do learn livre) e "aprender uma fileira" (so' se trocar de controlador).
+    2026-12-03 (pedido com a foto do MIDI Mix: "identificar pra qual knob ou parte do MIDI a atribuicao se refere; no zoom-out simplificado
+    mostrar quais knobs/faders/botoes estao atribuidos na cena; por cor, baseado na mesa; reproduzir o MIDI certo; ele fica piscando,
+    da' pra configurar?"): desenho refeito pela foto; identificacao = nome da peca + SELO (coluna + a peca na cor da mesa — nao 8 cores
+    por coluna: brigaria com "cor = significado" do canvas; a cor que entra e' a da PROPRIA mesa: MUTE laranja, REC ARM vermelho);
+    de longe os selos embaixo do modulo + anel no controle; LEDs do REC ARM por estado (4 jeitos cada). Conserto achado pelo teste: as 3
+    celulas da direita eram criadas em toda fileira e o LED/piscada ia pra uma copia fora do desenho.
+    2026-12-04 (pedido: "ao inves dos cabos adjacentes ficarem instantaneamente transparentes ao dar hover num cabo, quero que eles vao
+    perdendo o brilho devagar e a corda do hover ganhe um brilho, esta' muito subito"): HOVER GRADUAL. Cada cabo tem o proprio nivel
+    (`cabLv`/`cabEase`: apagado 0..1 + brilho 0..1) que DESLIZA (exponencial, `CAB_DIM_S` 0,22 s pra apagar, `CAB_BACK_S` 0,14 s pra voltar,
+    `CAB_GLOW_S` 0,12 s pro brilho); o cabo em foco (o do mouse, ou os do modulo embaixo dele) ganha HALO na propria cor (2 tracos largos e
+    fracos, sem desfoque: custo de 2 strokes so' nele), o tubo mais claro e o sinal andando acende junto. Leve = na hora. Teste:
+    `t6_cabo_hover_devagar`.
+    2026-12-03/04 (revisao de design, FASE 0B — pedido: "as vezes a tela de saida simplesmente escurece"; decidido pelo padrao,
+    reverter se pedido): CAUSA PROVADA em simulacao e no motor de teste — o anti-estrobo (WCAG 2.3.1, ligado por padrao) baixava o
+    MASTER pra 0,35 com > 3 flashes/s; kick + chimbal ou pulso em colcheia = a saida a 35% o TEMPO TODO (a pista "dividir pelo ganho
+    de um quadro atrasado" foi DERRUBADA: com ou sem o atraso da o mesmo). E media o flash no valor com gama: chimbal de +0,11 sRGB
+    sobre fundo 0,25 = +0,056 linear, abaixo do WCAG, e mesmo assim disparava. Conserto (pesquisa: Kdenlive Photosensitivity e as
+    patentes de correcao de flash baixam a VARIACAO, nao o nivel; nenhum software grande de VJ tem limitador): (1) o Limiter mede a
+    MISTURA (antes de master/transicao: blackout e dip_black nao contam como flash) em luminancia LINEAR, so' conta o par com o lado
+    escuro < 0,80; (2) agindo, SUAVIZA NO TEMPO (ANTIFLASH_SRC; `forca` 0,8 = o estrobo 8/s preto/branco varia < 10%; mais fraco
+    deixava acima do degrau do WCAG; `limiar` 2..6 flashes/s); (3) o aviso diz o que faz ("ANTI-ESTROBO suavizando · N piscadas/s").
+    CAIXA-PRETA (src/caixa_preta.py, puro): anel de 30 s a 10 Hz com o brilho da saida (media dos quadros entre amostras), da
+    mistura, das fontes e cada multiplicador que escurece (protecao, master, efeitos, transicao, camadas, fonte travada, auto-nivel);
+    queda > 50% em 1,5 s (na media de 0,5 s) que FICA 2 s sem a fonte ter escurecido = retrato com os CULPADOS do instante da queda
+    -> SSE `escureceu` (boia + SOCORRO com o conserto) e GET /escureceu. Pulso nao conta (sem isso um visual no kick dava 80
+    "escureceu" por minuto). Teste no motor INTEIRO: tests/escurece_motor.py (copia, PRISMA_PORT 8796, --screen: nunca a webcam).
+
+### 2026-12-04 — revisão de design, fase 1: o módulo sem "aba abrindo" (decidido pelo padrão — reverter se pedido)
+Pedido: "não gosto dessa aba abrindo e tem muito botão lá que eu nem sei como usar". Pesquisa (`design/revisao-design/PESQUISA.md`):
+VCV Rack (menu do módulo, sem inspetor), Blender/Figma (popover/painel só com o essencial), NN/g *progressive disclosure*.
+Inventário (`design/revisao-design/INVENTARIO.md`): o painel REPETIA o módulo (fader, olho, liga, lixo), tinha 2 cabeçalhos no átomo,
+ícones sem texto e botões de cena antiga. O que mudou:
+- 2 cliques = ENQUADRAR (antes: o painel; no RELÓGIO E SOM e na MÃO não faziam nada). De novo sem mexer a vista = volta.
+- Direito parado = MENU DO MÓDULO (antes: o painel). Itens por tipo = a coluna "destino" do inventário.
+- O movimento de UM controle = POPOVER de 300 px ao lado do módulo (mora no `#insp`; fora dele o `#insp` nunca abre).
+- SAÍRAM (duplicavam outra coisa): o fader/olho/liga/lixo repetidos; "vem de / vai para" e os chips de ir até (o fio já faz, direito no
+  fio › ir à origem/destino); a lista de knobs → movimento (o direito no knob); o texto longo do alterador e da saída; "átomos depois da
+  mistura" (dica); a declaração ♪/vê (o pictograma diz).
+- FICOU SEM MUDAR: o dado (`acao`, `estado`, `ins`, `blend`, `rect`…) — só o lugar de mexer mudou.
+- Testes: `t6_painel` (uma das 2 falhas antigas) virou `t6_menu_modulo`; `t6_menu_nada_sem_caminho` prova cada ação do painel velho
+  no menu (e os consertos de cena antiga só quando a cena tem).
+
+
+### 2026-12-04 — revisão de design, fase 2: cenas e bancos legíveis (decidido pelo padrão — reverter se pedido)
+Pedido: "revisão do design das cenas e bancos, que está confuso de visualizar". Pesquisa (`PESQUISA.md` §2): Ableton Session View
+(escolher ≠ disparar; cena = fileira), QLab (standby + GO, a próxima sempre à vista), grandMA (páginas de executores), Elektron/Prophet
+(banco de 8–16 programas com LED por estado), Resolume (by position). Inventário: `INVENTARIO.md` §G. O que mudou (e o que saiu) está em
+"O que vale hoje" › CENAS E BANCOS LEGÍVEIS. Divergência do PLANO: a "grade de 8 + lista" virou UMA lista numerada com o LED (a grade
+repetia a lista num painel de 300 px; o número da posição já diz o REC ARM — preferir tirar). O clique que punha NO AR virou PRÓXIMA:
+era o gesto mais perigoso do show (um clique errado cortava a imagem). Testes: `t6_proxima_visivel` virou `t6_cenas_bancos` (fichas,
+LED por posição, clique = PRÓXIMA com GO na linha, menu da cena, todas as cenas, transição recolhida, barra com banco e cena inteiros a
+1366 px); `t6_rec_arm_e_banco` (o tremido de 5 px agora marca a PRÓXIMA; 2 cliques = no ar). Fotos: `design/revisao-design/depois/p8–p10`.
+
+### 2026-12-05 — revisão de design, 2b: os ajustes da revisão das fases 1 e 2 (pedido do usuário)
+O usuário revisou as fotos `depois/` e aprovou as fases 1 e 2 (clique na cena = PRÓXIMA fica; ele avalia no app). Ajustes, feitos
+via chat (o autopiloto foi cancelado): (1) menus sem texto cortado (`t6_menus_sem_corte` abre o menu de TODO tipo, submenus, knob,
+entrada, cena, banco e o título de CADA átomo, e mede o texto); (2) o "seguir" do popover parecia repetir os presets (os mesmos
+nomes) — eram os movimentos que JÁ EXISTEM na cena: ficou com título próprio, origem e desenho diferente; o popover escolhe o lado
+que cobre menos módulos (`t6_popover_seguir`). "O que vale hoje" › O MÓDULO SEM PAINEL › REVISÃO 2b.
+
+### 2026-12-05 — bug: segurar Esc na saída não fechava tudo (pedido do usuário)
+"segurar esc para fechar na tela de saída buga o dash, não fecha tudo junto". Causa: com a saída em TELA CHEIA, o 1º Esc já tirava
+da tela cheia no APERTO = a janela era reaberta no meio do segurar; a velha perdia o foco, o SDL mandava o Esc SOLTO (zerava a conta)
+e o resto do Esc segurado caía no dash, que só conta aperto novo (a repetição não) — nada fechava e o dash levava uma rajada de Esc.
+Agora: Esc TOCADO (solto antes de 2 s, com a saída em foco) sai da tela cheia ao SOLTAR; segurado 2 s fecha; o dash mostra o MESMO
+anel (`output.esc` no SSE; a saída é do público, nada aparece lá). De quebra: (1) todo fim (Esc na saída, `/quit`, SIGTERM) grava a
+grade pendente no `finally` (antes só o `/quit`); (2) fechar mata também a instância do navegador do dash que JÁ estava aberta com o
+perfil do PRISMA (o Popen novo só entrega a URL pra ela: o `kill_tree` não alcançava a janela). Testes: `tests/fechar_motor.py`
+(motor de verdade numa cópia, HOME e navegador de mentira) e `t6_esc_na_saida_anel`. O caso do foco (SDL soltando a tecla) não dá
+pra reproduzir sem tela: a prova é o caminho — a janela não é mais reaberta enquanto o Esc está apertado.
+
+### 2026-12-05 — revisão de design, fase 3: estado atômico (via chat; decidido pelo padrão — reverter se pedido)
+Plano §Fase 3 + pesquisa §3 (Redux/Elm, event sourcing, CQRS otimista, SSE com id, escrita atômica). Em 5 passos com commit: 3a
+invariantes (Python + JS, mesmos casos, conferidas depois de cada gesto); 3b `_tx` (24 gravações por regex viraram 1 caminho pelo AST;
+conferência rápida pelo leitor de JSON; posições guardadas = 4 ms/12 ms num show de 96 KB; fsync da pasta; módulo tuning patchado em
+todos — o `set_fx`, `set_screens` e `set_output_grade` esqueciam); 3c camada de comandos + MESCLA (divergência do plano: o plano dizia
+"a aba descarta estado mais velho"; só recusar (409) deixaria o fader MORTO enquanto o pad do MIDI mexe na mesma saída — a mescla junta
+os dois); 3d contrato `MODULES` servido no /vocab (divergência: sem espelho copiado à mão no JS — uma fonte só, e o teste confere o
+CANVAS contra ela); 3e fronteira do quadro (a fotografia que o quadro desenha nunca muda por dentro). Achados no caminho: a página
+recém-aberta mandava base 0 (mesclava contra a mesa de quando o app abriu → cena guardada com fio solto — pego pela invariante das
+cenas); a aba adotava foto do meio da fila de pedidos (`inflight`); o 1º aviso de conflito sumia nos 4 s depois de abrir a página.
+
+### 2026-12-05 — revisão de design, fase 4: refatoração (via chat; comportamento igual)
+4a código morto do dash pela ANÁLISE DE ALCANCE (função que só é citada dentro de função morta, repetida até estabilizar) + o que nunca
+roda (o rabo do `renderCtl` depois do `return`, o `#cv` HTML com `pointer-events: none`, o tema `cel` fixado em `foto`, a biblioteca com
+`display: none !important`): 10 063 → 9 541 linhas. 4b "a mesa mudou"/"as cenas mudaram" num lugar só (`mesa()`, `cenasMudaram()`; só as
+formas EXATAMENTE iguais — 3 que estavam sob `if` sem chaves foram consertadas à mão). 4c rotas POST numa tabela (`@rota`) com um erro só
+(provado contra 319 pedidos gravados: 308 iguais, 11 que derrubavam a conexão agora respondem 400) + blocos do `tuning.py` num formato só
+(o arquivo sai byte a byte igual). Medido a cada passo (`tests/medir_dash.py`): 60 fps, ~0,75 ms parado / ~1,1 ms andando, 7 MB — igual.
+Ficou com o usuário (BACKLOG): a 4d (dash em arquivos) e as rotas de sets/teclas de shader e mídia que não têm mais tela.
+
+### 2026-12-05 — revisão de design, fase 5a: stress do ESTADO e do DISCO (via chat; decidido pelo padrão — reverter se pedido)
+`tests/stress.py` (rápido no `tudo.sh`, `--stress`, `--soak`). Hypothesis `RuleBasedStateMachine` contra o `dash_server` (cenas, bancos,
+PRÓXIMA/GO, 2 abas + a grade no grafo), `kill -9` na gravação e threads de verdade no servidor. Cada achado virou conserto + teste:
+(1) PRÓXIMA com o nome velho depois de renomear (o GO dava 400) e apontando pra cena apagada → segue o nome / sai; (2) renomear/apagar/
+criar cena gravava SCENES e SHOW_SETS em duas vezes (o banco apontava pra cena que não existia entre elas; o PC caindo ali tirava a cena
+do banco) → `_write_show`, uma gravação; (3) a mesa em DOIS pedidos (`/overlays` + `/bindings`) → `/mesa`, o dash junta numa microtarefa
+(`mesaEnvia`), o servidor troca as duas num LOTE (`lote_da_mesa`) e o SSE lê as duas sob a mesma trava; (4) MESCLA: a aba A apaga um nó
+enquanto a B liga um cabo nele → fio solto gravado → `dash_data.solta_fios` depois da mescla; o `file` de uma aba com o `dup` da outra
+(pilha órfã) → `file`+`dup` mesclam juntos; as duas abas criam a mesma fonte (mesmo `dup`) e o servidor descartava uma → `chaves_unicas`;
+(5) ler-mudar-gravar das cenas/bancos sem trava comum: duas abas (ou aba + MIDI + auto-save) apagavam o que a outra gravou (banco criado
+que sumia, banco ativo apontando pra nada — 450 acusações em 4 s) → `_SHOW_LOCK` (ordem: show → grade → arquivo; a da grade sem disco,
+o motor não espera fsync) e o auto-save lê "qual cena" + "a mesa" no mesmo instante (podia gravar a mesa da cena nova DENTRO da velha);
+(6) `.tmp` do processo morto ficava na pasta → `_limpa_tmp` no `start()` (`plat.pid_vivo`; Windows: pela idade).
+
+### 2026-12-05 — revisão de design, fase 5b/5c: stress do NAVEGADOR, do MIDI e da ESCALA (via chat; decidido pelo padrão — reverter se pedido)
+Monkey com semente, 5 abas com rede caindo e hot-reload, MIDI a 1000 CC/s, show de 150 nós/200 cenas/50 bancos. Achados e consertos:
+(1) HOT-RELOAD do `dash_server` (o native recarrega o arquivo quando ele muda — TODA entrega com o app aberto): a revisão voltava a 0 e o
+histórico da mescla sumia → as abas achavam todo SSE "velho" e a lista inteira de uma aba desfazia a da outra (fader e módulo arrastado
+voltavam); as travas novas não seguravam quem tinha a velha; a gravação pendente da grade se perdia → `_fica(...)`: o estado do módulo
+sobrevive ao `importlib.reload` (`_cfg` também: sem ele um teste meu gravou no `src/tuning.py` do repo — restaurado do git; o `stress.py`
+agora falha se o tuning do repo mudar); (2) MIDI/roda/teclado mexiam no controle SEM marcar o toque: nos faders da Proteção (`live()`
+vazio) o SSE devolvia o valor do servidor a cada quadro e o fader brigava com o MIDI (o commit gravava o valor errado) → `io.touch()` no
+`set` do MIDI e no `nudge`; (3) o "a cena fixa chega sem átomos" da `_pele_unica` era o dash CONGELADO: em `drawEvCables` o código da
+plaqueta de um cabo de evento SEM módulo de origem (evento de seção/pad, ou o RELÓGIO E SOM fora da cena) tinha ido parar dentro de um
+comentário (desde `4924d75`, revisão geral E2) → `ReferenceError` a cada quadro e o laço do dash morria (nada mais redesenhava nem lia o
+SSE) → o código de volta + o laço agenda o próximo quadro ANTES de tudo + gesto `t6_evento_sem_modulo`. A `_pele_unica` passa.
+ESCALA (não consertado — decisão do usuário): no Chromium sem tela (pintura em software) o canvas faz 55 fps com 40 módulos à vista,
+41 com 60, ~20 com 150; num show de 150 o JS do quadro também cresce (3,5 → 11,6 ms com 60 à vista). O resto (abrir 0,5 s, trocar de cena
+0,2 s, painel de cenas 20 ms, gravar com 200 cenas 80 ms) está folgado. Os limites do `escala` ficaram como TRAVA CONTRA PIORA.
+
+### 2026-12-05 — revisão de design, fase 5d: o MOTOR sob stress (via chat)
+`tests/stress.py motor`: o native de verdade numa cópia (porta 8795, janela oculta, `--screen`, HOME próprio + PRISMA_NO_BROWSER +
+navegador de mentira: nada encosta no dash aberto nem na webcam), 4 cenas (imagem, VÍDEO com ffmpeg, dip_black / padrão / corte) trocando
+a cada 100 ms por 10 min: 5 994 trocas, 0 pedido perdido, fps 30 → 30, memória 305,8 → 306,3 MB depois do aquecimento, 1 ffmpeg no pico,
+2 retratos da caixa-preta (ambos COM culpado: transição, cena), 0 erro/invariante no log, 0 ffmpeg órfão e 0 processo vivo depois de
+fechar. Nada a consertar no motor. Achado na entrega: o `start()` novo chamava `plat.pid_vivo`, que o app aberto não tem até reabrir (o
+`plat.py` não recarrega) — o hot-reload derrubaria o servidor do dash; `_limpa_tmp` agora decide pela idade quando não tem (teste `disco`).
+
+### 2026-12-05 — revisão de design, fase 6: fechamento (via chat)
+CLAUDE.md, este arquivo ("decididas pelo padrão" numa lista em cima), BACKLOG (o que ficou, sem duplicata), memória e o book local
+`design/revisao-design/index.html` (antes/depois, o que saiu, o que mudou, como reverter, números da fase 5). Achado ao refazer as fotos:
+a 4a tinha cortado só a 1ª linha da regra CSS `#pal-cats button` — a 2ª ficou solta (`…; }` no nível de cima) e o navegador ENGOLIA a
+regra seguinte, a `.pgt`: os títulos da lista da roda ("FONTES", "COR") viravam texto comum. Os testes não viam (nenhum mede estilo; só a
+comparação das fotos com as de antes). Conserto: a linha órfã saiu; o self-check do `dash_server` confere as chaves do CSS do dash5.
+Foto trocada em `depois/`: só a `06-popover-movimento` (o título "ou andar junto com um da cena" da 2b veio depois das fotos); as outras
+batem com as atuais (< 1,5% dos pixels, telas animadas).
+A suíte longa com a MÁQUINA CARREGADA (o app aberto a ~60% de CPU, load 11–14 em 12 núcleos; na fase 5 ela estava livre) achou 2 coisas:
+(1) DEFEITO: duas abas arrastando sem parar → a base de cada uma fica PARADA (mesclada = `revHold`, e com pedido sempre no ar ela não
+adota o SSE); quando o histórico da mescla (256 revisões por lista) passava da base, TODO pedido virava 409 — o do soltar também, e o
+valor final sumia (81 × 409 numa rodada; com o histórico de 4096, zero e passa). Conserto: a FOTO da base de cada aba fica guardada
+(`_mesa['fotos']`) enquanto ela usar aquela base; sem a foto continua 409. Self-check + `stress.py abas` 3/3 com load 14.
+(2) TESTE: o `midi` cobrava o último CC num controle com PISO (`var:dist` ≥ 0,05 = 6/127; o último CC dele calhou 0 porque a sequência
+depende do relógio) → o esperado passou a ser o que o próprio controle faz com aquele CC. O limite (0 knobs errados) é o mesmo.
+Hipótese NÃO provada (BACKLOG): pedidos da mesma aba chegando fora de ordem (o servidor é um thread por pedido).

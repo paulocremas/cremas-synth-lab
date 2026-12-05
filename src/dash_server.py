@@ -10,7 +10,10 @@ O write-back e literalmente "editar tuning.py como o Paulo edita, so que por sli
 isso a posicao do knob persiste entre execucoes de graca. MIDI/potenciometro fisico depois
 e so mais um chamador de set_knob().
 """
+import ast
 import atexit
+import collections
+import copy
 import glob
 import json
 import os
@@ -68,12 +71,20 @@ _SPEC = {k["name"]: k for k in KNOBS}
 _BAND_NAMES = ['Sub-bass', 'Low-mid', 'Midrange', 'High-mid', 'Presence', 'Treble', 'Brilliance', 'Air']
 _HZ_MIN, _HZ_MAX = 20, 20000
 _MAX_CHAN = 8  # teto (nao tamanho fixo) — tuning.CHANNELS e lista livre, add/remove no dash
-_knob_lock = threading.Lock()  # serializa read-modify-write do tuning.py (set_knob + set_band_ranges)
+# SOBREVIVE AO HOT-RELOAD (fase 5, stress): o native recarrega este arquivo (importlib.reload) quando ele muda no disco — com o app
+# aberto, toda ENTREGA faz isso. O reload re-executa o modulo no MESMO dicionario: o que esta' abaixo com _fica(...) continua o que
+# era (antes: revisao voltava a 0 e o historico da MESCLA sumia -> as abas achavam todo SSE "velho" e a lista inteira de uma aba
+# desfazia a da outra; as travas novas nao seguravam quem estava com a velha; a gravacao pendente da grade se perdia).
+def _fica(nome, novo):
+    return globals()[nome] if nome in globals() else novo
 
-_state = {}
-_tuning = None
-_cfg = {'is_running': lambda: True, 'audio_source': '', 'video_mode': '', 'tuning_path': _DEFAULT_TUNING,
-        'on_inputs': None, 'on_set_input': None, 'on_set_output': None}  # callbacks (native_synth)
+
+_knob_lock = _fica('_knob_lock', threading.Lock())  # serializa read-modify-write do tuning.py (set_knob + set_band_ranges)
+
+_state = _fica('_state', {})
+_tuning = _fica('_tuning', None)
+_cfg = _fica('_cfg', {'is_running': lambda: True, 'audio_source': '', 'video_mode': '', 'tuning_path': _DEFAULT_TUNING,
+                      'on_inputs': None, 'on_set_input': None, 'on_set_output': None})  # callbacks (native_synth); o tuning_path do start() fica
 
 
 def _write_atomic(path, text):
@@ -87,6 +98,294 @@ def _write_atomic(path, text):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, path)
+    if hasattr(os, 'O_DIRECTORY'):   # (fase 3) fsync da PASTA: sem ele a entrada nova pode sumir num crash (POSIX; o Windows nao tem)
+        try:
+            fd = os.open(os.path.dirname(os.path.abspath(path)), os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        except OSError:
+            pass
+
+
+def _limpa_tmp(path, idade=60):
+    """(fase 5, stress: kill -9 no meio da gravacao) o temporario do _write_atomic ({path}.{pid}.{thread}.tmp) de um processo que
+    MORREU ficava na pasta pra sempre: ao abrir, apaga os de processo morto (Windows, onde nao da' pra saber: os com mais de `idade` s —
+    uma gravacao leva milissegundos). Devolve quantos."""
+    n = 0
+    for f in glob.glob(glob.escape(path) + '.*.tmp'):
+        pid = f[len(path) + 1:].split('.')[0]
+        if not pid.isdigit() or int(pid) == os.getpid():
+            continue
+        vivo = plat.pid_vivo(int(pid)) if hasattr(plat, 'pid_vivo') else None   # (o plat.py so' recarrega reabrindo: no hot-reload pode ser o velho)
+        try:
+            if vivo is False or (vivo is None and time.time() - os.path.getmtime(f) > idade):
+                os.remove(f)
+                n += 1
+        except OSError:
+            pass
+    return n
+
+
+# ===== REVISAO e TRANSACAO (revisao de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §2) =====
+# REVISAO da mesa = numero que SO' SOBE: +1 a cada gravacao do tuning.py (_tx) e a cada mudanca VIVA das camadas/pilhas
+# (_set_layers/set_bindings). Vai no SSE ('rev') e em TODA resposta HTTP (header X-Prisma-Rev): a aba sabe se o que chegou e' mais
+# velho do que o que ela mesma ja' mandou.
+_rev = _fica('_rev', {'n': 0, 'lock': threading.Lock()})
+
+
+def rev_now():
+    return _rev['n']
+
+
+_lote = threading.local()   # (fase 5) dentro de um LOTE da mesa (camadas + pilhas juntas) as invariantes esperam o fim dele
+
+
+def rev_bump(why=''):
+    with _rev['lock']:
+        _rev['n'] += 1
+        n = _rev['n']
+    if _inv['on'] and not getattr(_lote, 'on', False):
+        _check_inv(why)
+    return n
+
+
+_SHOW_LOCK = _fica('_SHOW_LOCK', threading.RLock())
+# (fase 5, stress) LER-MUDAR-GRAVAR do SHOW (cenas, bancos e a mesa no disco): um de cada vez. Antes cada funcao lia SCENES/SHOW_SETS,
+# mudava e gravava sozinha: duas ao mesmo tempo (duas abas, a aba e o MIDI, o auto-save) = a ultima apagava o que a outra gravou
+# (banco criado que sumia, banco ativo apontando pra nada). ORDEM DAS TRAVAS: _SHOW_LOCK -> _GRID_LOCK -> _knob_lock (a do _tx).
+# Nunca pegar a do show segurando a da grade (deadlock); com PRISMA_CHECK=1 isso vira erro. A da grade e' curta e SEM disco: o motor
+# pega ela na troca de cena (fim do quadro) e nao pode esperar um fsync.
+
+
+class _trava_show:
+    def __enter__(self):
+        if _inv['on'] and _GRID_LOCK._is_owned() and not _SHOW_LOCK._is_owned():
+            raise RuntimeError('ordem das travas: a do SHOW tem que vir ANTES da da GRADE (deadlock)')
+        _SHOW_LOCK.acquire()
+
+    def __exit__(self, *exc):
+        _SHOW_LOCK.release()
+
+
+def _no_show(f):
+    """a funcao inteira com a trava do show (le-muda-grava cenas/bancos/mesa no disco sem ninguem no meio)"""
+    def g(*a, **k):
+        with _trava_show():
+            return f(*a, **k)
+    g.__name__, g.__doc__, g.__wrapped__ = f.__name__, f.__doc__, f
+    return g
+
+
+class lote_da_mesa:
+    """`with lote_da_mesa('x'):` = varias trocas da mesa viram UMA (fase 5, stress: em dois passos o motor, o SSE e as invariantes viam
+    a mesa pela METADE — camadas novas com pilhas velhas, cabo pra no' que ainda nao existia). Trava a _GRID_LOCK (o SSE le as duas
+    listas sob ela) e confere as invariantes uma vez, no fim."""
+    def __init__(self, why):
+        self.why = why
+
+    def __enter__(self):
+        _GRID_LOCK.acquire()
+        self.prev = getattr(_lote, 'on', False)
+        _lote.on = True
+        return self
+
+    def __exit__(self, *exc):
+        _lote.on = self.prev
+        try:
+            if _inv['on'] and not self.prev and exc[0] is None:
+                _check_inv(self.why)
+        finally:
+            _GRID_LOCK.release()
+
+
+# MESA COM HISTORICO (fase 3, ARQUITETURA.md §4): "duas abas (ou a aba e o pad do MIDI) mexendo ao mesmo tempo nao se desfazem". O
+# dash manda a lista INTEIRA (camadas | pilhas) calculada da revisao que ele tinha (X-Prisma-Base); se OUTRO (aba, grade, motor) mudou
+# essa lista depois, o servidor MESCLA (dash_data.merge3: so' o que esta aba mudou, por cima do que esta' agora). Historico curto por
+# lista (a base); base mais velha que ele ou que a ultima TROCA DE CENA (barreira: um gesto da cena anterior nao vaza pra nova) = 409.
+_req = threading.local()   # o pedido HTTP deste thread: client = o id da aba (X-Prisma-Client); '' = motor/grade/teste
+_mesa = _fica('_mesa', {'overlays': collections.deque(maxlen=256), 'bindings': collections.deque(maxlen=256), 'barreira': 0})
+# A FOTO DA BASE DE CADA ABA (fase 6, stress `abas` com a maquina carregada): arrastando sem parar a aba sempre tem pedido no ar e nao
+# adota o SSE; mesclada, a base dela fica PARADA (revHold). Quando o historico (256) passava dela, TODO pedido virava 409 — inclusive o
+# do soltar, e o valor final sumia. A foto da base que a aba esta' usando fica guardada aqui: {(aba, lista): (base, json)}
+_mesa.setdefault('fotos', {})
+
+
+def _mesa_log(key, n, value):
+    _mesa[key].append((n, getattr(_req, 'client', ''), json.dumps(value)))
+
+
+def mesa_merge(key, posted, base, client, current):
+    """-> (o que aplicar, mesclou?); (None, False) = base velha demais ou de antes da troca de cena (409: a aba adota e refaz).
+    Sem client/base (teste, script, aba velha) = aplica como veio."""
+    if base is None or not client:
+        return posted, False
+    h, fotos = _mesa[key], _mesa['fotos']
+    snap = next((j for n, _c, j in reversed(h) if n <= base), None)   # o historico ainda cobre desde a base
+    if snap is not None:
+        if len(fotos) > 200:
+            fotos.clear()
+        fotos[(client, key)] = (base, snap)
+        if not any(n > base and c != client for n, c, _j in h):
+            return posted, False   # so' esta aba mexeu desde a base: o que ela mandou ja' tem tudo
+    if base < _mesa['barreira']:
+        return None, False
+    if snap is None:   # o historico ja' passou da base: a foto que esta aba guardou (a mesma base) ou 409
+        f = fotos.get((client, key))
+        if not f or f[0] != base:
+            return None, False
+        snap = f[1]
+    return dash_data.merge3(json.loads(snap), posted, current), True
+
+
+# INVARIANTES depois de cada mudanca (dash_data.invariants), so' com PRISMA_CHECK=1 (testes/depuracao): avisa ALTO no log e guarda
+# em _inv['hits'] (os gestos conferem depois de cada teste). Ao vivo, sem a variavel, nada roda (custo zero no show).
+_inv = _fica('_inv', {'on': bool(os.environ.get('PRISMA_CHECK')), 'hits': []})
+
+
+def _check_inv(why=''):
+    try:
+        st = {'overlays': _current_layers('overlays', 'OVERLAYS'), 'bindings': _current_bindings()}
+        if _tuning is not None:
+            st.update(scenes=[sc.get('name') for sc in getattr(_tuning, 'SCENES', None) or []],
+                      sets=getattr(_tuning, 'SHOW_SETS', None), active_set=getattr(_tuning, 'SHOW_SET', None))
+        bad = dash_data.invariants(st)
+        if 'SCENES' in why and _tuning is not None:   # gravou as cenas: o grafo de CADA cena guardada tambem tem que fechar
+            for sc in getattr(_tuning, 'SCENES', None) or []:
+                bad += [(c_, f"cena {sc.get('name')}: {d_}") for c_, d_ in
+                        dash_data.invariants({'overlays': sc.get('sources') or [], 'bindings': sc.get('bindings') or {}})]
+    except Exception as e:  # noqa: BLE001 — a checagem nunca derruba o servidor
+        bad = [('erro_na_checagem', repr(e))]
+    if bad:
+        _inv['hits'].append((why, bad))
+        print('invariantes ->', why or '?', bad[:6], flush=True)
+
+
+def _assign_spans(src):
+    """{NOME: [(ini, fim)]}: os bytes (UTF-8) do VALOR de cada atribuicao de topo `NOME = valor` (o 'NOME = ' e o comentario da
+    linha ficam de fora). O col_offset do ast conta BYTES."""
+    b, starts = src.encode('utf-8'), [0]
+    for ln in b.split(b'\n'):
+        starts.append(starts[-1] + len(ln) + 1)
+    out = {}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            v = n.value
+            out.setdefault(n.targets[0].id, []).append((starts[v.lineno - 1] + v.col_offset, starts[v.end_lineno - 1] + v.end_col_offset))
+    return out
+
+
+def _jnorm(v):
+    return json.loads(json.dumps(v, sort_keys=True))
+
+
+_spans_cache = _fica('_spans_cache', {'text': None, 'spans': None})   # as posicoes do ULTIMO arquivo que o _tx gravou (o caso normal: ninguem mais mexeu)
+
+
+def _spans_of(src):
+    """as posicoes dos valores: as guardadas se o arquivo e' o MESMO texto que o _tx acabou de gravar (sem reler 100 KB a cada
+    gravacao: 30 ms no tuning de um show grande); senao (editado a mao, outra versao) o ast do arquivo inteiro."""
+    if _spans_cache['text'] == src:
+        return _spans_cache['spans']
+    sp = _assign_spans(src)
+    _spans_cache.update(text=src, spans=sp)
+    return sp
+
+
+def _no_json_only(x, name):
+    """true/false/null/NaN do JSON NAO sao Python: no tuning.py viram NameError e o app nao abre"""
+    if x is None or isinstance(x, bool):
+        raise ValueError(f'tuning.py: {name} teria true/false/null (JSON) — nada gravado')
+    for y in (x.values() if isinstance(x, dict) else x if isinstance(x, list) else ()):
+        _no_json_only(y, name)
+
+
+def _reread(name, text):
+    """o valor que o tuning.py LERIA desse texto. Quase todo texto vem do json.dumps: le com o json (C, ~1 ms em 80 KB; o ast levava
+    30) e recusa o que so' o JSON aceita; o resto (numero com comentario, repr) = o literal do Python."""
+    t = text.strip()
+    if t[:2] in ('[\n', '{\n') and t[-2:] in ('\n]', '\n}'):   # bloco UM ITEM POR LINHA com virgula no fim (SCENES, BINDINGS...):
+        body = [ln.strip() for ln in t[2:-2].split('\n') if ln.strip()]   # tira 1 virgula por linha e junta de volta = o mesmo JSON
+        if all(ln.endswith(',') for ln in body):                           # (string do JSON nunca tem quebra de linha crua)
+            t = t[0] + ','.join(ln[:-1] for ln in body) + t[-1]
+    try:
+        x = json.loads(t, parse_constant=lambda c: _no_json_only(None, name))
+    except json.JSONDecodeError:
+        return ast.literal_eval(text.strip())
+    _no_json_only(x, name)
+    return x
+
+
+def _tx(path, vals, add=None):
+    """O UM CAMINHO de gravacao do tuning.py. vals = {NOME: (texto_do_valor, valor)}; add = {NOME: comentario} pros que podem NASCER
+    no fim do arquivo (tuning.py de versao velha; '' = sem comentario) — fora dele, NOME que nao existe = KeyError.
+    Trava -> le -> troca SO' o valor de cada `NOME = ...` pela posicao do AST (o 'NOME = ', o comentario da linha e o resto ficam;
+    antes cada setter tinha a sua regex, que dependia da formatacao: '}' na coluna 0, o valor numa linha so') -> CONFERE (o texto
+    novo de cada valor e' um literal Python que rele IGUAL ao valor; senao NADA e' gravado: ValueError/SyntaxError — ex. o true/null
+    do JSON, que quebrava o import) -> grava atomico (+ fsync da pasta) -> patcha o modulo tuning na hora (o reload do native pode
+    atrasar) -> revisao + 1. Teste de ARQUITETURA (self-check): _write_atomic e a trava do tuning so' aqui."""
+    path = path or _cfg['tuning_path']
+    for name, (text, v) in vals.items():   # confere ANTES de tocar no arquivo (o valor sozinho)
+        if _jnorm(_reread(name, text)) != _jnorm(v):
+            raise ValueError(f'tuning.py: {name} nao rele igual ao que ia gravar — nada gravado')
+    with _knob_lock:
+        src = open(path, encoding='utf-8').read()
+        spans, b, tail, edits = _spans_of(src), src.encode('utf-8'), [], []
+        for name, (text, _v) in vals.items():
+            if name in spans:
+                edits += [(a, z, name, text.encode('utf-8')) for a, z in spans[name]]
+            elif add is not None and name in add:
+                tail.append((add[name], name, text))
+            else:
+                raise KeyError(f'tuning.py: {name} nao existe')
+        out, pos, nsp, shift = [], 0, {}, 0   # o arquivo novo + as POSICOES novas (sem reler): cada troca empurra o que vem depois
+        cuts = sorted(edits)
+        moved = []
+        for a, z, name, tb in cuts:
+            out.append(b[pos:a])
+            out.append(tb)
+            moved.append((a, z, shift, name, len(tb)))
+            shift += len(tb) - (z - a)
+            pos = z
+        out.append(b[pos:])
+        nb = b''.join(out)
+        for name, sp in spans.items():
+            nsp[name] = []
+            for a, z in sp:
+                d = sum(L - (z_ - a_) for a_, z_, _s, _n, L in moved if z_ <= a)
+                hit = next((m for m in moved if m[0] == a and m[1] == z), None)
+                nsp[name].append((a + d, a + d + hit[4]) if hit else (a + d, z + d))
+        for com, name, text in tail:
+            nb = nb.rstrip(b'\n') + ((f'\n\n# {com}\n' if com else '\n').encode('utf-8'))
+            head = f'{name} = '.encode('utf-8')
+            nsp[name] = [(len(nb) + len(head), len(nb) + len(head) + len(text.encode('utf-8')))]
+            nb += head + text.encode('utf-8') + b'\n'
+        new = nb.decode('utf-8')
+        _write_atomic(path, new)
+        _spans_cache.update(text=new, spans=nsp)
+        if _tuning is not None:
+            for name, (_t, v) in vals.items():
+                setattr(_tuning, name, copy.deepcopy(v))
+    rev_bump('grava ' + ','.join(vals))
+    return new
+
+
+def _linhas(itens, ascii=True):
+    """o TEXTO do valor de um bloco LISTA do tuning.py, um item por linha (le-se bem num diff; o _reread junta de volta)"""
+    return '[\n' + ''.join('    ' + json.dumps(x, ensure_ascii=ascii) + ',\n' for x in itens) + ']' if itens else '[\n]'
+
+
+def _linhas_dict(d, val=lambda v: json.dumps(v, ensure_ascii=False), ascii=False):
+    """o TEXTO do valor de um bloco DICT do tuning.py, uma chave por linha (val = como escrever o valor)"""
+    return '{\n' + ''.join(f'    {json.dumps(k, ensure_ascii=ascii)}: {val(v)},\n' for k, v in d.items()) + '}' if d else '{\n}'
+
+
+def _tx1(name, value, path=None, add=None, text=None):
+    """atalho: UMA atribuicao; texto padrao = JSON numa linha (sem bool/None: tem que ser Python valido)"""
+    _tx(path, {name: (json.dumps(value, ensure_ascii=False) if text is None else text, value)},
+        add={name: add} if add is not None else None)
+    return value
 
 
 def set_knob(name, value, tuning_path=None):
@@ -98,15 +397,7 @@ def set_knob(name, value, tuning_path=None):
         raise KeyError(name)
     value = max(spec['min'], min(spec['max'], float(value)))
     literal = str(int(round(value))) if spec.get('int') else str(round(value, 4))
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        new, n = re.subn(rf'(?m)^({re.escape(name)} = )[-\d.eE+]+', rf'\g<1>{literal}', src)
-        if n != 1:
-            raise KeyError(f'{name}: {n} ocorrencias em {path} (esperava 1)')
-        _write_atomic(path, new)
-    if _tuning is not None:   # na hora: o reload do native pode demorar (loop de audio parado)
-        setattr(_tuning, name, int(round(value)) if spec.get('int') else round(value, 4))
+    _tx(tuning_path, {name: (literal, int(round(value)) if spec.get('int') else round(value, 4))})   # o comentario da linha fica
     return value
 
 
@@ -138,25 +429,11 @@ def set_band_ranges(overlap, ranges, tuning_path=None, enabled=None):
     overlap = 1 if overlap else 0
     ranges = _clamp_ranges(overlap, ranges)
     body = '\n'.join(f'    [{lo}, {hi}],  # {name}' for (lo, hi), name in zip(ranges, _BAND_NAMES))
-    block = f'FREQ_BAND_HZ = [\n{body}\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n1 = re.subn(r'(?m)^HZ_OVERLAP = [01]', f'HZ_OVERLAP = {overlap}', src)
-        src, n2 = re.subn(r'(?ms)^FREQ_BAND_HZ = \[.*?^\]', block, src)
-        if n1 != 1 or n2 != 1:
-            raise KeyError(f'tuning.py: HZ_OVERLAP x{n1}, FREQ_BAND_HZ x{n2} (esperava 1 cada)')
-        if enabled is not None:
-            enabled = 1 if enabled else 0
-            src, n3 = re.subn(r'(?m)^BANDS_ENABLED = [01]', f'BANDS_ENABLED = {enabled}', src)
-            if n3 != 1:
-                raise KeyError(f'tuning.py: BANDS_ENABLED x{n3} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:   # na hora (o stream le daqui; o reload do native pode atrasar)
-        _tuning.HZ_OVERLAP = overlap
-        _tuning.FREQ_BAND_HZ = [list(x) for x in ranges]
-        if enabled is not None:
-            _tuning.BANDS_ENABLED = enabled
+    vals = {'HZ_OVERLAP': (str(overlap), overlap), 'FREQ_BAND_HZ': (f'[\n{body}\n]', [list(x) for x in ranges])}
+    if enabled is not None:
+        enabled = 1 if enabled else 0
+        vals['BANDS_ENABLED'] = (str(enabled), enabled)
+    _tx(tuning_path, vals)
     out = {'overlap': overlap, 'ranges': ranges}
     if enabled is not None:
         out['enabled'] = enabled
@@ -167,16 +444,7 @@ def _write_var(name, value, comment, tuning_path=None):
     """`NAME = <literal JSON>` numa linha do tuning.py (+ patch do modulo na hora). tuning.py sem a linha
     (pasta de dados de versao velha) ganha ela no fim com o comentario. So' str/numero/lista/dict (sem
     bool/None: o literal sai via json.dumps e tem que ser Python valido)."""
-    line = f'{name} = ' + json.dumps(value, ensure_ascii=False)
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(rf'(?m)^{re.escape(name)} = .*$', lambda _m: line, src)
-        if n == 0:
-            src = src.rstrip('\n') + f'\n\n# {comment}\n' + line + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        setattr(_tuning, name, json.loads(json.dumps(value)))
+    _tx1(name, json.loads(json.dumps(value)), tuning_path, add=comment)
     return value
 
 
@@ -330,21 +598,30 @@ def set_macros(v, save=False, tuning_path=None):
 
 
 def _limits_cfg():
+    """PROTECAO DA SAIDA (native Limiter). forca/limiar = o ANTI-ESTROBO (fase 0B, 2026-12-03: suaviza no tempo em vez de
+    baixar o master — 'flash' 1 de antes vale o mesmo)."""
     g = getattr(_tuning, 'LIMITS', None) or {}
     return {'on': int(bool(g.get('on', 1))), 'flash': int(bool(g.get('flash', 1))),
+            'forca': round(max(0.0, min(1.0, float(g.get('forca', 0.8)))), 2),
+            'limiar': max(2, min(6, int(g.get('limiar', 3) or 3))),
             'bright': round(max(0.2, min(1.0, float(g.get('bright', 1.0)))), 2)}
 
 
 def set_limits(cfg, tuning_path=None):
-    """PROTECAO DA SAIDA (native Limiter): {'on', 'flash' (anti-estrobo, WCAG 2.3.1), 'bright' (teto
-    da luminancia media 0.2..1; 1 = sem teto)} -> tuning.LIMITS. So' muda o que vier."""
+    """PROTECAO DA SAIDA (native Limiter): {'on', 'flash' (anti-estrobo, WCAG 2.3.1), 'forca' (0..1: quanto o filtro no
+    tempo segura o flash), 'limiar' (flashes/s que disparam, 2..6; WCAG = 3), 'bright' (teto da luminancia media 0.2..1;
+    1 = sem teto)} -> tuning.LIMITS. So' muda o que vier."""
     cur = _limits_cfg()
     for k in ('on', 'flash'):
         if k in cfg:
             cur[k] = int(bool(cfg[k]))
+    if 'forca' in cfg:
+        cur['forca'] = round(max(0.0, min(1.0, float(cfg['forca']))), 2)
+    if 'limiar' in cfg:
+        cur['limiar'] = max(2, min(6, int(cfg['limiar'])))
     if 'bright' in cfg:
         cur['bright'] = round(max(0.2, min(1.0, float(cfg['bright']))), 2)
-    return _write_var('LIMITS', cur, 'PROTECAO da saida: anti-estrobo (flash) + teto de brilho medio (bright, 1 = sem)', tuning_path)
+    return _write_var('LIMITS', cur, 'PROTECAO da saida: anti-estrobo (flash, forca, limiar flashes/s) + teto de brilho medio (bright, 1 = sem)', tuning_path)
 
 
 def set_vcam(cfg, tuning_path=None):
@@ -396,24 +673,15 @@ def set_band_tweaks(tweaks, tuning_path=None):
     `tweaks`: {NOME_DA_LISTA: [8 numeros]} — lista ausente do dict fica intocada. Devolve o
     dict do que foi escrito, ja clampado."""
     out = {}
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        for key, (lo, hi) in _BAND_TWEAK_CLAMP.items():
-            if key not in tweaks:
-                continue
-            vals = [round(max(lo, min(hi, float(v))), 4) for v in list(tweaks[key])]
-            if len(vals) != 8:
-                raise ValueError(f'{key}: esperava 8 valores, veio {len(vals)}')
-            src, n = re.subn(rf'(?m)^{key} *= *\[[^\]]*\]',
-                             lambda m, v=vals: re.sub(r'\[.*', repr(v), m.group(0)), src)
-            if n != 1:
-                raise KeyError(f'tuning.py: {key} x{n} (esperava 1)')
-            out[key] = vals
-        _write_atomic(path, src)
-    if _tuning is not None:
-        for key, vals in out.items():
-            setattr(_tuning, key, list(vals))
+    for key, (lo, hi) in _BAND_TWEAK_CLAMP.items():
+        if key not in tweaks:
+            continue
+        vals = [round(max(lo, min(hi, float(v))), 4) for v in list(tweaks[key])]
+        if len(vals) != 8:
+            raise ValueError(f'{key}: esperava 8 valores, veio {len(vals)}')
+        out[key] = vals
+    if out:
+        _tx(tuning_path, {k: (repr(v), list(v)) for k, v in out.items()})
     return out
 
 
@@ -495,15 +763,7 @@ def set_shader(name, tuning_path=None):
     (barra path traversal). Aplica na hora patchando o modulo tuning."""
     if name not in _all_shaders():
         raise KeyError(f'shader desconhecido: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        new, n = re.subn(r'(?m)^(SHADER = )"[^"]*"', rf'\g<1>"{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: SHADER x{n} (esperava 1)')
-        _write_atomic(path, new)
-    if _tuning is not None:
-        _tuning.SHADER = name
+    _tx1('SHADER', name, tuning_path)
     return name
 
 
@@ -511,15 +771,7 @@ def set_active_shader_set(name, tuning_path=None):
     """Reescreve SHADER_SET. `name` tem que ser um set existente (pasta em presets/)."""
     if name not in _list_shader_sets():
         raise ValueError(f'set de shader desconhecido: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^SHADER_SET = "[^"]*"', f'SHADER_SET = "{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: SHADER_SET x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SHADER_SET = name
+    _tx1('SHADER_SET', name, tuning_path)
     return name
 
 
@@ -648,16 +900,7 @@ def _write_keys(block, nested, tuning_path=None):
                 inner[k] = v
                 seen.add(v)
         clean[str(setname)] = inner
-    text = f'{block} = ' + json.dumps(clean, indent=4)
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(rf'(?ms)^{block} = \{{.*?^\}}', lambda _m: text, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: {block} x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        setattr(_tuning, block, {s: dict(mp) for s, mp in clean.items()})
+    _tx(tuning_path, {block: (json.dumps(clean, indent=4), {s: dict(mp) for s, mp in clean.items()})})
     return clean
 
 
@@ -794,17 +1037,7 @@ def _write_media(allm, tuning_path=None):
               'transition': str(m.get('transition', '') or ''),
               # 1, nao True: o bloco sai via json.dumps e `true` nao e Python valido no tuning.py
               **({'bounce': 1} if _bounce_field(m) else {})} for m in allm]
-    body = '\n'.join('    ' + json.dumps(m) + ',' for m in clean)
-    block = f'MEDIA = [\n{body}\n]' if clean else 'MEDIA = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^MEDIA = \[.*?^\]', lambda _m: block, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: MEDIA x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:   # patch na hora (mesmo objeto do native_synth) — evita GET velho
-        _tuning.MEDIA = [dict(m) for m in clean]
+    _tx(tuning_path, {'MEDIA': (_linhas(clean), [dict(m) for m in clean])})
     return clean
 
 
@@ -1274,19 +1507,30 @@ def _set_layers(key, var, items, save, tuning_path, comment, live=True):
     clean = _norm_overlays(items)
     if _state is not None and live:
         _state[key] = clean
+        n_ = rev_bump(key)   # (fase 3) mudanca VIVA da mesa = revisao nova (mesmo sem gravar)
+        if key == 'overlays':
+            _mesa_log('overlays', n_, clean)
     if save:
-        body = '\n'.join('    ' + json.dumps(o) + ',' for o in clean)
-        block = f'{var} = [\n{body}\n]' if clean else f'{var} = [\n]'
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(rf'(?ms)^{var} = \[.*?^\]', lambda _m: block, src)   # funcao: \u00ed do json nao e' escape de regex
-            if n == 0:
-                src = src.rstrip('\n') + f'\n\n# {comment}\n' + block + '\n'
-            _write_atomic(path, src)
-        if _tuning is not None:
-            setattr(_tuning, var, [dict(o) for o in clean])
+        if _state is not None and live and key == 'overlays':
+            _grava_mesa(tuning_path)   # (fase 5) a mesa VIVA inteira, depois de quem mudou por ultimo (nunca uma foto mais velha)
+        else:
+            with _trava_show():
+                _tx(tuning_path, {var: (_linhas(clean), [dict(o) for o in clean])}, add={var: comment})
     return clean
+
+
+_ADD_MESA = {'OVERLAYS': 'camadas de midia por cima da fonte (dash, aba Visuals)',
+             'BINDINGS': 'fonte/midia -> shaders dela (+ forca dos efeitos), dash aba Visuals > Sets'}
+
+
+def _grava_mesa(tuning_path=None):
+    """(fase 5) GRAVA a mesa viva (OVERLAYS + BINDINGS) numa gravacao so': a foto e' tirada DENTRO da trava do show (quem grava por
+    ultimo grava a mesa mais nova — antes cada pedido gravava a SUA lista e dois pedidos cruzados deixavam no disco a mais velha)."""
+    with _trava_show():
+        with _GRID_LOCK:
+            ov, bd = _norm_overlays(_current_layers('overlays', 'OVERLAYS')), _norm_bindings(_current_bindings())
+        _tx(tuning_path, {'OVERLAYS': (_linhas(ov), [dict(o) for o in ov]), 'BINDINGS': (_linhas_dict(bd), json.loads(json.dumps(bd)))},
+            add=_ADD_MESA)
 
 
 def _current_layers(key, var):
@@ -1374,20 +1618,13 @@ def set_bindings(b, save=False, tuning_path=None, live=True):
     clean = _norm_bindings(b)
     if _state is not None and live:
         _state['bindings'] = clean
+        _mesa_log('bindings', rev_bump('bindings'), clean)
     if save:
-        body = '\n'.join(f'    {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)},'
-                         for k, v in clean.items())
-        block = f'BINDINGS = {{\n{body}\n}}' if clean else 'BINDINGS = {\n}'
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^BINDINGS = \{.*?^\}', lambda _: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# fonte/midia -> shaders dela (+ forca dos efeitos), dash aba'
-                                          ' Visuals > Sets\n') + block + '\n'
-            _write_atomic(path, src)
-        if _tuning is not None:
-            _tuning.BINDINGS = json.loads(json.dumps(clean))
+        if _state is not None and live:
+            _grava_mesa(tuning_path)
+        else:
+            with _trava_show():
+                _tx(tuning_path, {'BINDINGS': (_linhas_dict(clean), json.loads(json.dumps(clean)))}, add={'BINDINGS': _ADD_MESA['BINDINGS']})
     return clean
 
 
@@ -1480,18 +1717,8 @@ def set_source_fit(key, fit, tuning_path=None):
         cur[key] = 'fit'
     else:
         cur.pop(key, None)
-    body = '\n'.join(f'    {json.dumps(k)}: "fit",' for k in sorted(cur))
-    block = f'SOURCE_FIT = {{\n{body}\n}}' if cur else 'SOURCE_FIT = {\n}'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^SOURCE_FIT = \{.*?^\}', lambda _: block, src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# camera/tela: "fit" = encaixa com margens (ausente = estica pra'
-                                      ' preencher), dash aba Visuals > Sets\n') + block + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SOURCE_FIT = cur
+    _tx(tuning_path, {'SOURCE_FIT': (_linhas_dict({k: cur[k] for k in sorted(cur)}, val=lambda v: '"fit"', ascii=True), cur)},
+        add={'SOURCE_FIT': 'camera/tela: "fit" = encaixa com margens (ausente = estica pra preencher), dash aba Visuals > Sets'})
     fn = _cfg.get('on_set_input')     # a capturada (selecionada) respawna com o -vf novo
     if fn and (_state or {}).get('video_id') == key:
         fn('video', key)
@@ -1579,7 +1806,7 @@ def _remap_pool(pool, files=None, shaders=None):
 # chama no fim de um frame, pra capturar a imagem que sai e rodar a transicao de ENTRADA do set
 # — campo 'transition': '' = TRANSITION_DEFAULT, 'none' = corte seco, '<x>.glsl').
 # Tecla (campo 'key') troca de set na janela do native_synth ou no dash.
-_applying = [False]   # dentro do apply_scene: os setters nao auto-salvam (o set ja e' a fonte)
+_applying = _fica('_applying', [False])   # dentro do apply_scene: os setters nao auto-salvam (o set ja e' a fonte)
 
 
 def _upgrade_scene(sc):
@@ -1608,36 +1835,153 @@ def _active_scene_name():
     return str(getattr(_tuning, 'SCENE', '') or '')
 
 
+_ADD_SHOW = {'SCENES': 'SETS (cenas) da aba Visuals: fonte + camadas + shader + camadas de shader + forca dos efeitos (dash, sub-aba Sets)',
+             'SCENE': '', 'SHOW_SETS': 'BANCOS DE CENAS do show (SHOW_SETS): playlists de cenas (dash: cena ▾)', 'SHOW_SET': ''}
+
+
+def _write_show(scenes=None, active=None, sets=None, active_set=None, tuning_path=None):
+    """Cenas (SCENES, SCENE) e bancos (SHOW_SETS, SHOW_SET) numa GRAVACAO SO' (fase 5: renomear/apagar/criar cena mexe nos dois;
+    em duas gravacoes, entre elas — ou com o PC caindo ali — o banco apontava pra cena que nao existia e a releitura tirava a cena
+    do banco). Acrescenta os blocos se o tuning.py e' antigo. json.dumps serve de literal Python (so' str/numero/lista/dict)."""
+    vals = {}
+    if scenes is not None:
+        vals['SCENES'] = (_linhas(scenes, ascii=False), [dict(sc) for sc in scenes])
+    if active is not None:
+        vals['SCENE'] = (json.dumps(active, ensure_ascii=False), active)
+    if sets is not None:
+        sets = [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
+        vals['SHOW_SETS'] = (_linhas(sets, ascii=False), [dict(s, scenes=list(s['scenes'])) for s in sets])
+    if active_set is not None:
+        vals['SHOW_SET'] = (json.dumps(active_set, ensure_ascii=False), active_set)
+    _tx(tuning_path, vals, add=_ADD_SHOW)
+
+
 def _write_scenes(scenes, active=None, tuning_path=None):
-    """Reescreve SCENES (e SCENE se `active`); acrescenta os blocos se o tuning.py e' antigo.
-    json.dumps serve de literal Python aqui: set so tem str/numero/lista/dict (sem bool/None)."""
-    body = '\n'.join('    ' + json.dumps(sc, ensure_ascii=False) + ',' for sc in scenes)
-    block = f'SCENES = [\n{body}\n]' if scenes else 'SCENES = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^SCENES = \[.*?^\]', lambda _: block, src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# SETS (cenas) da aba Visuals: fonte + camadas + shader + camadas'
-                                      ' de shader + forca dos efeitos (dash, sub-aba Sets)\n') + block + '\n'
-        if active is not None:
-            line = f'SCENE = {json.dumps(active, ensure_ascii=False)}'
-            src, n = re.subn(r'(?m)^SCENE = .*$', lambda _: line, src)
-            if n == 0:
-                src = src.rstrip('\n') + '\n' + line + '\n'
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.SCENES = [dict(sc) for sc in scenes]
-        if active is not None:
-            _tuning.SCENE = active
+    """Reescreve SCENES (e SCENE se `active`)."""
+    _write_show(scenes, active, tuning_path=tuning_path)
     return scenes
 
 
+# SETS DO SHOW (2026-12-02, pedido: "alem de cenas quero sets que vao conter varias cenas"): set = PLAYLIST ordenada de nomes de
+# cena (a mesma cena pode estar em varios; editar a cena muda em todos). SHOW_SETS/SHOW_SET no tuning.py (MEDIA_SET e' outra coisa:
+# a pasta de midia). Sem SHOW_SETS = um set virtual "todas" com todas as cenas (nada gravado ate' mexer). ◀ ▶, PROXIMA e GO andam
+# DENTRO do set ativo; trocar de set NAO corta a imagem: so' marca a 1a cena dele como PROXIMA (o GO leva).
+ALL_SET = 'todas'
+
+
+def _read_sets():
+    names = [sc.get('name') for sc in _read_scenes()]
+    raw = getattr(_tuning, 'SHOW_SETS', None) or []
+    sets = [{'name': str(s.get('name', '')), 'scenes': [n for n in (s.get('scenes') or []) if n in names]} for s in raw
+            if s.get('name') and s.get('name') != ALL_SET]
+    return [{'name': ALL_SET, 'scenes': names, 'all': 1}] + sets   # 'todas' = SEMPRE a 1a, virtual (nao grava, nao edita)
+
+
+def _active_set_name(sets=None):
+    sets = sets if sets is not None else _read_sets()
+    cur = str(getattr(_tuning, 'SHOW_SET', '') or '')
+    return cur if any(s['name'] == cur for s in sets) else sets[0]['name']
+
+
+def _set_order():
+    """Os nomes das cenas do set ativo, na ordem (o que ◀ ▶ / PROXIMA / GO percorrem)."""
+    sets = _read_sets()
+    a = _active_set_name(sets)
+    return next(s['scenes'] for s in sets if s['name'] == a)
+
+
+def _write_sets(sets, active=None, tuning_path=None):
+    _write_show(sets=sets, active_set=active, tuning_path=tuning_path)
+    return [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
+
+
+@_no_show
+def set_cmd(b, tuning_path=None):
+    """/set-cmd {op, ...}: new {name} (nasce com a cena no ar) | rename {name, newname} | del {name} | select {name} |
+    step {d: +-1} (BANK do MIDI) | add {name, scene, at?} | remove {name, scene} | move {name, scene, to}."""
+    op = b.get('op')
+    sets = _read_sets()
+    active = _active_set_name(sets)
+    names = [sc.get('name') for sc in _read_scenes()]
+    find = lambda n: next((s for s in sets if s['name'] == n), None)
+    def need(n, edit=True):
+        s = find(n)
+        if s is None:
+            raise ValueError(f'banco de cenas desconhecido: {n!r}')
+        if edit and s.get('all'):
+            raise ValueError(f'"{ALL_SET}" e\' a lista de todas as cenas: crie um banco pra montar o seu')
+        return s
+    new_active = None
+    if op == 'new':
+        n = str(b.get('name', '')).strip()
+        if not n:
+            raise ValueError('nome vazio')
+        if find(n):
+            raise ValueError(f'banco ja existe: {n}')
+        cur = _active_scene_name()
+        sets.append({'name': n, 'scenes': [cur] if cur in names else []})
+        new_active = n
+    elif op == 'rename':
+        s, nn = need(b.get('name')), str(b.get('newname', '')).strip()
+        if not nn:
+            raise ValueError('nome vazio')
+        if nn != s['name'] and find(nn):
+            raise ValueError(f'banco ja existe: {nn}')
+        if active == s['name']:
+            new_active = nn
+        s['name'] = nn
+    elif op == 'del':
+        need(b.get('name'))
+        sets = [s for s in sets if s['name'] != b.get('name')]
+        if active == b.get('name'):
+            new_active = sets[0]['name']
+    elif op in ('select', 'step'):
+        if op == 'step':
+            i = next(i for i, s in enumerate(sets) if s['name'] == active)
+            new_active = sets[(i + (1 if int(b.get('d') or 1) > 0 else -1)) % len(sets)]['name']
+        else:
+            new_active = need(b.get('name'), edit=False)['name']
+    elif op == 'move' and b.get('name') == ALL_SET:   # (2026-12-02) arrastar em "todas" = a ordem das PROPRIAS cenas (SCENES)
+        scenes = _read_scenes()
+        sc = next((x for x in scenes if x.get('name') == b.get('scene')), None)
+        if sc is None:
+            raise ValueError(f'cena desconhecida: {b.get("scene")!r}')
+        rest = [x for x in scenes if x is not sc]
+        at = max(0, min(len(rest), int(b.get('to') or 0)))
+        _write_scenes(rest[:at] + [sc] + rest[at:], tuning_path=tuning_path)
+        return active
+    elif op in ('add', 'remove', 'move'):
+        s, sc = need(b.get('name')), b.get('scene')
+        if sc not in names:
+            raise ValueError(f'cena desconhecida: {sc!r}')
+        if op == 'remove':
+            s['scenes'] = [x for x in s['scenes'] if x != sc]
+        else:
+            rest = [x for x in s['scenes'] if x != sc]
+            at = b.get('to', b.get('at'))
+            at = len(rest) if at is None else max(0, min(len(rest), int(at)))
+            s['scenes'] = rest[:at] + [sc] + rest[at:]
+    else:
+        raise ValueError(f'op desconhecida: {op!r}')
+    if op in ('select', 'step') and new_active == active:   # (2026-12-02) mesmo set (so' existe 1): nao mexe em NADA — antes marcava
+        return active                                        # outra cena como PROXIMA em silencio e o GO seguinte a jogava no ar
+    _write_sets(sets, active=new_active, tuning_path=tuning_path)
+    if op in ('select', 'step') and _state is not None:   # trocar de set NAO corta: a 1a cena dele vira a PROXIMA
+        order = _set_order()
+        first = next((n for n in order if n != _active_scene_name()), '') if order else ''
+        try:
+            set_cue(first)
+        except ValueError:
+            pass
+    return _active_set_name()
+
+
 def scene_capture():
-    """O estado ao vivo, nos campos de um set ('pool' None = tudo disponivel -> campo some)."""
-    g = _current_scene_grade()
-    return {'selected': _current_selected(), 'sources': _current_overlays(), 'bindings': _current_bindings(),
-            'pool': _current_pool(), 'grade': g if (g['fx'] or not g['on']) else None}
+    """O estado ao vivo, nos campos de um set ('pool' None = tudo disponivel -> campo some). Um momento so' (a trava da grade)."""
+    with _GRID_LOCK:
+        g = _current_scene_grade()
+        return {'selected': _current_selected(), 'sources': _current_overlays(), 'bindings': _current_bindings(),
+                'pool': _current_pool(), 'grade': g if (g['fx'] or not g['on']) else None}
 
 
 def _scene_with(sc, cap):
@@ -1646,15 +1990,17 @@ def _scene_with(sc, cap):
     return {k: v for k, v in new.items() if v is not None}
 
 
+@_no_show
 def save_active_scene(tuning_path=None):
     """Auto-save: copia o estado ao vivo pro set ativo (chamado depois de cada edicao)."""
     if _applying[0] or _tuning is None or _state is None:
         return
-    name = _active_scene_name()
+    with _GRID_LOCK:   # (fase 5) QUAL cena esta' no ar e a MESA dela no mesmo instante: a troca de cena no motor muda os dois sob esta
+        name, cap = _active_scene_name(), scene_capture()   # trava (antes dava pra gravar a mesa da cena NOVA dentro da VELHA)
     scenes = _read_scenes()
     for sc in scenes:
         if sc.get('name') == name:
-            new = _scene_with(sc, scene_capture())
+            new = _scene_with(sc, cap)
             if new != sc:
                 sc.clear()          # substitui (update manteria campo que voltou a None: pool, grade)
                 sc.update(new)
@@ -1669,14 +2015,21 @@ def _find_scene(name, scenes=None):
     return sc
 
 
-_persist = {'gen': 0, 'lock': threading.Lock()}   # gravacao da troca de cena em segundo plano
+_persist = _fica('_persist', {'gen': 0, 'lock': threading.Lock()})   # gravacao da troca de cena em segundo plano
 
 
 def apply_scene(name, tuning_path=None, defer=False):
     """Carrega o set `name` no estado ao vivo e marca como ativo. Devolve o set.
     defer=True (loop GL): o estado vivo muda JA' e o tuning.py e' gravado numa thread — gravar
     (4 blocos + fsync) levava 10-17 ms DENTRO do frame da transicao = 1 frame perdido bem na troca.
-    Trocas seguidas: so' a ultima grava (gen)."""
+    Trocas seguidas: so' a ultima grava (gen). Sem defer: com a trava do show (ninguem grava cena no meio)."""
+    if defer:
+        return _apply_scene(name, tuning_path, True)
+    with _trava_show():
+        return _apply_scene(name, tuning_path, False)
+
+
+def _apply_scene(name, tuning_path, defer):
     scenes = _read_scenes()
     sc = _find_scene(name, scenes)
     path = tuning_path or _cfg['tuning_path']
@@ -1684,12 +2037,16 @@ def apply_scene(name, tuning_path=None, defer=False):
     try:
         if not defer:
             _write_scenes(scenes, active=name, tuning_path=path)
-        elif _tuning is not None:
-            _tuning.SCENE = name
-        if _state is not None:
-            _state['pool'] = _norm_pool(sc.get('pool'))
-        set_overlays(sc.get('sources') or [], save=not defer, tuning_path=path)
-        set_bindings(sc.get('bindings') or {}, save=not defer, tuning_path=path)
+        with lote_da_mesa('troca de cena'):   # (fase 5) a cena nova entra INTEIRA: nome, camadas e pilhas de uma vez (o motor, o SSE e o
+            if defer and _tuning is not None:  # auto-save veem a velha ou a nova, nunca camadas novas com pilhas velhas)
+                _tuning.SCENE = name
+            if _state is not None:
+                _state['pool'] = _norm_pool(sc.get('pool'))
+            set_overlays(sc.get('sources') or [], tuning_path=path)
+            set_bindings(sc.get('bindings') or {}, tuning_path=path)
+            _mesa['barreira'] = rev_now()   # (fase 3) um gesto calculado na cena ANTERIOR nao mescla na nova (409: a aba adota)
+        if not defer:
+            _grava_mesa(path)
         set_scene_grade(sc.get('grade') or {}, save=not defer, tuning_path=path)   # sem campo = neutra
         if sc.get('selected'):
             try:
@@ -1707,13 +2064,12 @@ def apply_scene(name, tuning_path=None, defer=False):
 
 def _persist_scene(name, sc, path, gen):
     """So' GRAVA a troca de cena (o estado vivo ja' foi posto pelo apply_scene(defer=True))."""
-    with _persist['lock']:
+    with _persist['lock'], _trava_show():
         if gen != _persist['gen']:      # trocou de novo enquanto esperava: a mais nova grava
             return
         try:
             _write_scenes(_read_scenes(), active=name, tuning_path=path)
-            set_overlays(sc.get('sources') or [], save=True, tuning_path=path, live=False)
-            set_bindings(sc.get('bindings') or {}, save=True, tuning_path=path, live=False)
+            _grava_mesa(path)   # (fase 5) a mesa VIVA (se uma aba ja' mexeu depois da troca, e' a dela)
             set_scene_grade(sc.get('grade') or {}, save=True, tuning_path=path, autosave=False)
         except (OSError, KeyError) as e:
             print('cena: troca nao gravou no tuning.py ->', e)
@@ -1723,7 +2079,7 @@ def set_cue(name=None, step=0):
     """PROXIMA cena (preview, sem ir pro ar): por nome, ou step +-1 na ordem da lista (encoder MIDI; parte
     da proxima ou, sem ela, da ativa). '' = limpa. O native abre as fontes dela (aquecimento) e desenha a
     previa quando pedida (state['scene_cue_sc']). Devolve o nome (ou '')."""
-    names = [sc['name'] for sc in _read_scenes()]
+    names = _set_order()   # (2026-12-02) dentro do SET ativo
     if step and names:
         cur = _state.get('scene_cue') or _active_scene_name()
         i = names.index(cur) if cur in names else -1
@@ -1739,16 +2095,24 @@ def set_cue(name=None, step=0):
     return name
 
 
+GO_GUARD_S = 0.5   # GO DUPLO (2026-12-02, como o "double GO protection" do QLab): 2 GO em menos que isso = o 2o nao conta
+
+
+@_no_show
 def take_cue():
-    """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e a proxima passa a ser a SEGUINTE da
-    lista (setlist). Devolve a que entrou."""
+    """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e a proxima passa a ser a SEGUINTE do
+    banco (setlist; da' a volta no fim). Devolve a que entrou ('' = GO duplo ignorado)."""
     name = _state.get('scene_cue')
     if not name:
         raise ValueError('nenhuma cena marcada como proxima')
+    t = time.monotonic()
+    if t - _state.get('go_t', -1e9) < GO_GUARD_S:   # botao que quica / 2 toques sem querer: nao pula uma cena
+        return ''
+    _state['go_t'] = t
     request_scene(name)
-    names = [sc['name'] for sc in _read_scenes()]
-    if len(names) > 1 and name in names:
-        set_cue(names[(names.index(name) + 1) % len(names)])
+    names = _set_order()   # (2026-12-02) a seguinte DO BANCO
+    nxt = names[(names.index(name) + 1) % len(names)] if name in names else ''
+    set_cue(nxt if nxt != name else '')   # banco de 1 cena (ou cena fora do banco): nao fica a do ar como PROXIMA
     return name
 
 
@@ -1764,6 +2128,7 @@ def request_scene(name):
     return name
 
 
+@_no_show
 def create_scene(name, tuning_path=None):
     """Set novo = copia do estado ao vivo; vira o ativo (sem transicao: a imagem e' a mesma)."""
     name = str(name).strip()
@@ -1773,10 +2138,18 @@ def create_scene(name, tuning_path=None):
     if any(sc.get('name') == name for sc in scenes):
         raise ValueError(f'scene ja existe: {name}')
     scenes.append(_scene_with({'name': name, 'key': '', 'transition': ''}, scene_capture()))
-    _write_scenes(scenes, active=name, tuning_path=tuning_path)
+    sets = None
+    if _active_set_name() != ALL_SET:   # cena nova entra no fim do SET ativo (na MESMA gravacao)
+        sets = _read_sets()
+        a = _active_set_name(sets)
+        for s in sets:
+            if s['name'] == a and name not in s['scenes']:
+                s['scenes'].append(name)
+    _write_show(scenes, name, sets, tuning_path=tuning_path)
     return name
 
 
+@_no_show
 def rename_scene(name, newname, tuning_path=None):
     newname = str(newname).strip()
     scenes = _read_scenes()
@@ -1787,10 +2160,20 @@ def rename_scene(name, newname, tuning_path=None):
         raise ValueError(f'scene ja existe: {newname}')
     sc['name'] = newname
     active = newname if _active_scene_name() == name else None
-    _write_scenes(scenes, active=active, tuning_path=tuning_path)
+    sets = getattr(_tuning, 'SHOW_SETS', None) and _read_sets()   # (antes de gravar: _read_sets filtra pelos nomes que existem)
+    for s in sets or ():
+        s['scenes'] = [newname if x == name else x for x in s['scenes']]
+    _write_show(scenes, active, sets or None, tuning_path=tuning_path)
+    if _state is not None:   # (fase 5) a PROXIMA e a troca pendente seguem o nome (antes: a PROXIMA ficava com o velho e o GO dava 400)
+        if _state.get('scene_cue') == name:
+            _state['scene_cue'] = newname
+        pend = _state.get('scene_pending')
+        if isinstance(pend, dict) and pend.get('name') == name:
+            pend['name'] = newname
     return newname
 
 
+@_no_show
 def delete_scene(name, tuning_path=None):
     """Apaga um set (tem que sobrar pelo menos 1). Se era o ativo, vai pro primeiro que sobrou."""
     scenes = _read_scenes()
@@ -1799,12 +2182,16 @@ def delete_scene(name, tuning_path=None):
         raise ValueError('precisa sobrar pelo menos uma scene')
     scenes = [x for x in scenes if x.get('name') != name]
     was_active = _active_scene_name() == name
-    _write_scenes(scenes, tuning_path=tuning_path)
+    sets = [dict(s, scenes=[x for x in s['scenes'] if x != name]) for s in _read_sets()] if getattr(_tuning, 'SHOW_SETS', None) else None
+    _write_show(scenes, None, sets, tuning_path=tuning_path)
+    if _state is not None and _state.get('scene_cue') == name:   # (fase 5) a PROXIMA apagada sai (antes apontava pra cena que nao existe)
+        set_cue('')
     if was_active:
         request_scene(scenes[0]['name'])
     return name
 
 
+@_no_show
 def set_scene_key(name, key, tuning_path=None):
     """Tecla (a-z/0-9) do set; '' desvincula. Tecla e' unica: sai de outro set que a tinha."""
     key = str(key or '').lower()
@@ -1820,6 +2207,7 @@ def set_scene_key(name, key, tuning_path=None):
     return key
 
 
+@_no_show
 def set_scene_transition(name, tn, tuning_path=None):
     """Transicao de ENTRADA do set: '' (padrao), 'none' (corte seco) ou um .glsl existente."""
     tn = str(tn or '')
@@ -1840,6 +2228,7 @@ def scene_transition_name(name):
     return tn or str(getattr(_tuning, 'TRANSITION_DEFAULT', 'none') or 'none')
 
 
+@_no_show
 def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=None):
     """Renomear/apagar na Biblioteca -> atualiza as referencias em TODOS os sets e nas ligacoes
     vivas. files: {file de midia: novo | None}; shaders: {caminho: novo | None};
@@ -1870,21 +2259,13 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
 def _scenes_payload():
     return {'list': [{'name': sc.get('name', ''), 'key': sc.get('key', ''),
                       'transition': sc.get('transition', '')} for sc in _read_scenes()],
-            'active': _active_scene_name()}
+            'active': _active_scene_name(), 'sets': _read_sets(), 'set': _active_set_name()}
 
 
 def set_active_media_set(name, tuning_path=None, media_dir=None):
     if name not in _list_media_sets(media_dir):
         raise ValueError(f'set de midia desconhecido: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^MEDIA_SET = "[^"]*"', f'MEDIA_SET = "{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: MEDIA_SET x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.MEDIA_SET = name
+    _tx1('MEDIA_SET', name, tuning_path)
     return name
 
 
@@ -1971,15 +2352,7 @@ def set_transition_default(name, tuning_path=None, trans_dir=None):
     name = str(name).strip() or 'none'
     if name != 'none' and name not in _list_transitions(trans_dir):
         raise ValueError(f'transicao desconhecida: {name!r}')
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^TRANSITION_DEFAULT = "[^"]*"', f'TRANSITION_DEFAULT = "{name}"', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: TRANSITION_DEFAULT x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.TRANSITION_DEFAULT = name
+    _tx1('TRANSITION_DEFAULT', name, tuning_path)
     return name
 
 
@@ -2074,15 +2447,7 @@ def set_fx(fx, tuning_path=None):
     clampado 0..1. Mirror de set_channels (POST reescreve o bloco todo). Devolve o dict
     normalizado."""
     clean = {str(k): max(0.0, min(1.0, float(v))) for k, v in dict(fx).items()}
-    body = '\n'.join(f'    {json.dumps(k)}: {round(v, 4)},' for k, v in clean.items())
-    block = f'FX = {{\n{body}\n}}' if clean else 'FX = {\n}'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^FX = \{.*?^\}', block, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: FX x{n} (esperava 1)')
-        _write_atomic(path, src)
+    _tx(tuning_path, {'FX': (_linhas_dict(clean, val=lambda v: str(round(v, 4)), ascii=True), {k: round(v, 4) for k, v in clean.items()})})
     return clean
 
 
@@ -2097,15 +2462,8 @@ def set_output_fps(fps, tuning_path=None):
         raise ValueError(f'fps {fps} fora de {OUTPUT_FPS_CHOICES}')
     if _tuning is not None:
         _tuning.OUTPUT_FPS = fps
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^OUTPUT_FPS = \d+', f'OUTPUT_FPS = {fps}', src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# fps da janela de saida (dash v2 > Saida). A 60 o movimento dos shaders'
-                                      ' fica liso; camera/video continuam no fps deles\n'
-                                      f'OUTPUT_FPS = {fps}\n')
-        _write_atomic(path, src)
+    _tx1('OUTPUT_FPS', fps, tuning_path, add='fps da janela de saida (dash v2 > Saida). A 60 o movimento dos shaders fica liso;'
+                                             ' camera/video continuam no fps deles')
     return fps
 
 
@@ -2161,16 +2519,9 @@ def set_screens(items, save=True, tuning_path=None):
     if _tuning is not None:
         _tuning.SCREENS = clean
     if save:
-        body = '\n'.join('    ' + json.dumps(t, ensure_ascii=False) + ',' for t in clean)
-        block = f'SCREENS = [\n{body}\n]' if clean else 'SCREENS = [\n]'
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^SCREENS = \[.*?^\]', lambda m: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima'
-                                          ' a esquerda) + pixels (pw, ph). O canvas e\' o contorno delas\n' + block + '\n')
-            _write_atomic(path, src)
+        _tx(tuning_path, {'SCREENS': (_linhas(clean, ascii=False), [dict(t) for t in clean])},
+            add={'SCREENS': "telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima a esquerda) + pixels (pw, ph)."
+                            " O canvas e' o contorno delas"})
     return clean
 
 
@@ -2183,16 +2534,8 @@ def set_pixel_map(pm, tuning_path=None):
            'w': max(16, min(16384, int(pm.get('w') or 1920))), 'h': max(16, min(16384, int(pm.get('h') or 1080)))}
     if _tuning is not None:
         _tuning.PIXEL_MAP = out
-    line = 'PIXEL_MAP = ' + json.dumps(out)
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^PIXEL_MAP = \{.*\}$', lambda _: line, src)
-        if n == 0:
-            src = src.rstrip('\n') + ('\n\n# pixel map da saida (dash v2 > Saida): o canvas vira o raster w x h do'
-                                      ' telao; cada tela com ox/oy (SCREENS) e\' um bloco dele\n'
-                                      + line + '\n')
-        _write_atomic(path, src)
+    _tx1('PIXEL_MAP', out, tuning_path, add="pixel map da saida (dash v2 > Saida): o canvas vira o raster w x h do telao; cada tela"
+                                            " com ox/oy (SCREENS) e' um bloco dele", text=json.dumps(out))
     return out
 
 
@@ -2296,15 +2639,7 @@ def set_out_analysis(enabled, tuning_path=None):
     """Reescreve OUT_ANALYSIS_ENABLED em tuning.py — checkbox "calcular" na tab Output Image
     (liga a leitura pos-shader pros mesmos medidores do Source Image, ver native_synth.main)."""
     enabled = 1 if enabled else 0
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?m)^OUT_ANALYSIS_ENABLED = [01]', f'OUT_ANALYSIS_ENABLED = {enabled}', src)
-        if n != 1:
-            raise KeyError(f'tuning.py: OUT_ANALYSIS_ENABLED x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.OUT_ANALYSIS_ENABLED = enabled
+    _tx1('OUT_ANALYSIS_ENABLED', enabled, tuning_path)
     return enabled
 
 
@@ -2359,15 +2694,8 @@ def set_scene_grade(grade, save=True, tuning_path=None, autosave=True):
     if _tuning is not None:
         _tuning.SCENE_GRADE = out
     if save:
-        block = 'SCENE_GRADE = ' + json.dumps(out, indent=4, sort_keys=True)
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^SCENE_GRADE = \{.*?^\}', lambda _: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# imagem da CENA ativa (calibrar.frag na mistura, antes da transicao);'
-                                          ' copia do campo "grade" do set ativo\n') + block + '\n'
-            _write_atomic(path, src)
+        _tx(tuning_path, {'SCENE_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
+            add={'SCENE_GRADE': 'imagem da CENA ativa (calibrar.frag na mistura, antes da transicao); copia do campo "grade" do set ativo'})
         if autosave:   # troca de cena em segundo plano: so' grava o bloco (o set ja' tem essa grade)
             save_active_scene(tuning_path)
     return out
@@ -2389,15 +2717,8 @@ def set_output_grade(grade, save=True, tuning_path=None):
     if _tuning is not None:
         _tuning.OUTPUT_GRADE = out
     if save:
-        block = 'OUTPUT_GRADE = ' + json.dumps(out, indent=4, sort_keys=True)
-        path = tuning_path or _cfg['tuning_path']
-        with _knob_lock:
-            src = open(path, encoding='utf-8').read()
-            src, n = re.subn(r'(?ms)^OUTPUT_GRADE = \{.*?^\}', lambda _: block, src)
-            if n == 0:
-                src = src.rstrip('\n') + ('\n\n# calibracao da saida (telao): shaders/calibrar.frag, knobs na'
-                                          ' aba Output Image. fx ausente = padrao do .frag\n') + block + '\n'
-            _write_atomic(path, src)
+        _tx(tuning_path, {'OUTPUT_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
+            add={'OUTPUT_GRADE': 'calibracao da saida (telao): shaders/calibrar.frag, knobs na aba Output Image. fx ausente = padrao do .frag'})
     return out
 
 
@@ -2410,17 +2731,7 @@ def set_channels(channels, tuning_path=None):
     normalizada, no tamanho que veio (ate o teto)."""
     ch = [{'name': str(c.get('name', ''))[:24], 'src': str(c.get('src', '')),
            'output': str(c.get('output', ''))} for c in channels[:_MAX_CHAN]]
-    body = '\n'.join('    ' + json.dumps(c) + ',' for c in ch)
-    block = f'CHANNELS = [\n{body}\n]' if ch else 'CHANNELS = [\n]'
-    path = tuning_path or _cfg['tuning_path']
-    with _knob_lock:
-        src = open(path, encoding='utf-8').read()
-        src, n = re.subn(r'(?ms)^CHANNELS = \[.*?^\]', block, src)
-        if n != 1:
-            raise KeyError(f'tuning.py: CHANNELS x{n} (esperava 1)')
-        _write_atomic(path, src)
-    if _tuning is not None:
-        _tuning.CHANNELS = [dict(c) for c in ch]
+    _tx(tuning_path, {'CHANNELS': (_linhas(ch), [dict(c) for c in ch])})
     return ch
 
 
@@ -2485,8 +2796,8 @@ def grid_request(g):
 # A GRADE NAO GRAVA A CADA EVENTO (revisao geral F2, 2026-11-27): um kick com acao chamava set_*(save=True) + save_active_scene() a cada
 # disparo (~4 regravacoes de 20 KB/s, threads concorrentes perdiam atualizacao). Agora a acao muda SO' o estado vivo (sob _GRID_LOCK) e o
 # disco espera GRID_SAVE_S parado (_grid_persist_later); trocar de cena / sair grava antes (grid_flush).
-_GRID_LOCK = threading.RLock()
-_grid_save_t = None
+_GRID_LOCK = _fica('_GRID_LOCK', threading.RLock())
+_grid_save_t = _fica('_grid_save_t', None)
 GRID_SAVE_S = 1.5
 
 
@@ -2505,15 +2816,14 @@ def grid_flush():
     global _grid_save_t
     with _GRID_LOCK:
         t, _grid_save_t = _grid_save_t, None
-        if t is None:
-            return False
-        t.cancel()
-        if _state is None or not _cfg.get('tuning_path'):
-            return False
-        set_bindings(_current_bindings(), save=True)
-        set_overlays([dict(o) for o in _current_layers('overlays', 'OVERLAYS')], save=True)
-        save_active_scene()
-        return True
+    if t is None:
+        return False
+    t.cancel()
+    if _state is None or not _cfg.get('tuning_path'):
+        return False
+    _grava_mesa()   # (fase 5) fora da trava da grade: o disco nao segura o motor
+    save_active_scene()
+    return True
 
 
 atexit.register(grid_flush)
@@ -2521,7 +2831,7 @@ atexit.register(grid_flush)
 
 def grid_apply(g):
     """Aplica UMA acao da grade (chamado pelo native na fronteira, numa thread; ou na hora). So' o estado vivo: o disco = grid_flush."""
-    with _GRID_LOCK:
+    with lote_da_mesa('grade ' + str(g.get('op'))):   # o leitor (src_swap) troca pilhas E camadas: as duas juntas
         return _grid_apply(g)
 
 
@@ -2621,7 +2931,10 @@ def src_swap(g):
                         it['ins'] = [new]
             set_bindings(b, save=False)
     set_overlays(cur, save=False)
-    _pool_add('sources', f)
+    pool = _current_pool()   # o cartucho novo entra no set ativo SO' no vivo (estamos dentro da trava da grade: o disco = grid_flush)
+    if pool and 'sources' in pool and f not in pool['sources'] and _state is not None:
+        pool['sources'].append(f)
+        _state['pool'] = _norm_pool(pool)
     return new
 
 
@@ -2629,7 +2942,10 @@ _EVC = ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')
 
 
 def _payload():
+    with _GRID_LOCK:   # (fase 5) camadas, pilhas e a revisao de UM momento (a /mesa troca as duas sob esta trava)
+        mesa_viva, rev = (_current_overlays(), _current_bindings()), rev_now()
     return {
+        'rev': rev,   # (fase 3) revisao da mesa (so' sobe): a aba descarta estado mais velho do que o que ela mesma mandou
         'audio': _state.get('audio_dash', {}),   # kick / bands / spectrum — ver dash_data.audio_dash_data
         'image': _state.get('image', {}),
         'out_image': _state.get('out_image', {}) if time.time() - _state.get('out_want', 0) < 1.5 else {},   # so' com o painel na tela (4 KB a 30/s)
@@ -2648,6 +2964,7 @@ def _payload():
         'grid': [{k: g.get(k) for k in ('op', 'key', 'j', 'off', 'name', 'unit')} for g in list(_state.get('grid_q') or [])],
         'cue': _state.get('scene_cue') or '',                         # PROXIMA cena (preview/GO)
         'limit': dict(_state.get('limit') or {}, cfg=_limits_cfg()),
+        'escureceu': _state.get('escureceu'),   # (fase 0B) CAIXA-PRETA: o ultimo "a saida escureceu por: ..." (n sobe a cada novo)
         'silencio': {'cfg': {k: v for k, v in (getattr(_tuning, 'SILENCIO', None) or {}).items() if k in ('quando', 'amp', 'fonte')},
                      'cal': _state.get('cal') or {}},   # CALIBRAR SILENCIO: quando/ruido + a medicao em andamento (left) ou o resultado (msg)
         'vcam': dict(_state.get('vcam') or {}, cfg=dash_data.vcam_cfg(getattr(_tuning, 'VCAM', None))),   # webcam virtual    # protecao: ganho agora + motivo   # ritmo.py: BPM, TAP, tom, compasso
@@ -2690,8 +3007,8 @@ def _payload():
         # o objeto que um <input> de renomear referencia nao e trocado embaixo dele a 20 Hz.
         'media_active': _media_active_name(),
         # videos com rebate sendo pre-renderizados agora (file relativo a media/, igual MEDIA)
-        'overlays': _current_overlays(),   # camadas vivas (sincroniza abas/janelas do dash)
-        'bindings': _current_bindings(),  # shaders + forcas por fonte (sincroniza abas do dash)
+        'overlays': mesa_viva[0],   # camadas vivas (sincroniza abas/janelas do dash)
+        'bindings': mesa_viva[1],  # shaders + forcas por fonte (sincroniza abas do dash)
         'selected': _current_selected(),  # fonte selecionada (lista de efeitos mostra a dela)
         'source_fit': dict(getattr(_tuning, 'SOURCE_FIT', None) or {}),   # camera/tela em 'fit'
         'pool': _current_pool(),          # disponiveis no set ativo (None = tudo)
@@ -2709,14 +3026,437 @@ def _media_active_name():
     return v.get('name', '') if v.get('mode') == 'media' else ''
 
 
+# ===== ROTAS POST (revisao de design 4c, 2026-12-05): uma TABELA rota -> funcao, no lugar de 50 `if path == ...` com o mesmo
+# try/responde/except copiado em cada um. A funcao recebe (raw, path, base) e DEVOLVE a resposta: dict/list = JSON 200; bytes = 200
+# com esse corpo; tupla (codigo, tipo, corpo[, cabecalhos]) = a resposta inteira. Erro de pedido (corpo que nao e' JSON, campo
+# faltando, tipo errado, lista no lugar de objeto) ou de disco = 400 com a mensagem — o mesmo pra todas (antes cada rota tinha o seu
+# conjunto: corpo `[]` ou um OSError derrubavam a conexao em 11 delas). Rota nova = uma funcao com @rota.
+_POST = {}
+_OK = b'{"ok":true}'
+_ERRO_PEDIDO = (KeyError, ValueError, TypeError, AttributeError, IndexError, OSError)
+
+
+def rota(*paths):
+    def reg(f):
+        for p in paths:
+            _POST[p] = f
+        return f
+    return reg
+
+
+def _j(raw, vazio=False):
+    """o corpo JSON do pedido (vazio=True: corpo vazio = {})"""
+    return json.loads(raw.decode() or ('{}' if vazio else ''))
+
+
+@rota('/bands')
+def _r_bands(raw, path, base):
+    b = _j(raw)
+    return set_band_ranges(b.get('overlap'), b['ranges'], enabled=b.get('enabled'))
+
+
+@rota('/cue')   # {name} marca | {step: +-1} encoder | {take: 1} GO | {name: ''} limpa
+def _r_cue(raw, path, base):
+    b = _j(raw, vazio=True)
+    out = take_cue() if b.get('take') else set_cue(b.get('name'), int(b.get('step') or 0))
+    return {'cue': _state.get('scene_cue') or '', 'went': out if b.get('take') else ''}
+
+
+@rota('/try')   # {key, variants: [{shaders}]} — previa fora do ar; variants [] para
+def _r_try(raw, path, base):
+    b = _j(raw)
+    return {'n': set_try(b.get('key'), b.get('variants'))}
+
+
+@rota('/vcam')   # {on, w, fps}
+def _r_vcam(raw, path, base):
+    return set_vcam(_j(raw))
+
+
+@rota('/limits')   # {on, flash, forca, limiar, bright}
+def _r_limits(raw, path, base):
+    return set_limits(_j(raw))
+
+
+@rota('/macros')   # {v: [4 x 0..1], save}
+def _r_macros(raw, path, base):
+    b = _j(raw)
+    return set_macros(b['v'], save=bool(b.get('save')))
+
+
+@rota('/grid')   # acao discreta na GRADE (liga/desliga atomo ou caixa, disparar evento): grid_request
+def _r_grid(raw, path, base):
+    return grid_request(_j(raw))
+
+
+@rota('/warp')   # knob: ARRASTO INFINITO — {x, y} px fisicos da tela -> o cursor volta pra la' (plat)
+def _r_warp(raw, path, base):
+    b = _j(raw)
+    if b.get('get'):   # {get: 1} = onde o cursor esta' agora (px fisicos; Windows) -> {ok, x, y} | {ok: false}
+        pos = plat.pointer_pos()
+        return {'ok': True, 'x': pos[0], 'y': pos[1]} if pos else {'ok': False}
+    return {'ok': plat.warp_pointer(int(b['x']), int(b['y']))}
+
+
+@rota('/tempo-cmd')   # bloco da musica: {cmd: x2|d2|one|nudge|frase1|secao, arg?} -> native audio_thread
+def _r_tempo_cmd(raw, path, base):
+    b = _j(raw)
+    if b.get('cmd') not in ('x2', 'd2', 'one', 'nudge', 'frase1', 'secao'):
+        raise ValueError('cmd desconhecido')
+    arg = max(-0.25, min(0.25, float(b.get('arg') or 0))) if b['cmd'] == 'nudge' else b.get('arg')
+    if b['cmd'] == 'secao' and arg not in dash_data.SECOES:
+        raise ValueError('secao desconhecida')
+    _state.setdefault('tempo_cmd', []).append((b['cmd'], arg, time.monotonic()))
+    return b'{}'
+
+
+@rota('/state-cmd')   # {id, op: semear|limpar} -> o atomo com estado <id> semeia / zera JA' (native run_state)
+def _r_state_cmd(raw, path, base):
+    return state_cmd(_j(raw))
+
+
+@rota('/mv-freeze')   # SOCORRO: {on: 0|1} congela todos os movimentos onde estao (native _mod_value)
+def _r_mv_freeze(raw, path, base):
+    _state['mv_freeze'] = int(bool(_j(raw, vazio=True).get('on')))
+    return {'on': _state['mv_freeze']}
+
+
+@rota('/tap')   # toque do TAP (botao/MIDI): o relogio do servidor marca (native audio_thread consome)
+def _r_tap(raw, path, base):
+    _state.setdefault('tap_q', []).append(time.monotonic())
+    return b'{}'
+
+
+@rota('/tempo')   # {auto: 1} volta pro BPM detectado | {quant, beats, colors} config
+def _r_tempo(raw, path, base):
+    b = _j(raw, vazio=True)
+    if b.get('auto'):
+        _state['tempo_auto'] = True
+    return set_tempo_cfg({k: b[k] for k in ('quant', 'beats', 'colors', 'bars') if k in b})
+
+
+@rota('/lights')   # {cfg} -> tuning.LIGHTS (aba Luzes)
+def _r_lights(raw, path, base):
+    return set_lights(_j(raw))
+
+
+@rota('/lights/discover')   # quem responde na rede (ArtPoll + WLED), ~2 s
+def _r_lights_discover(raw, path, base):
+    return luzes.discover()
+
+
+@rota('/lights/scan')   # {src, unis, n, settle, host} comeca | {stop: 1} para (native light_scan_thread); corpo ruim = {}
+def _r_lights_scan(raw, path, base):
+    try:
+        b = _j(raw, vazio=True)
+    except ValueError:
+        b = {}
+    if not isinstance(b, dict):
+        b = {}
+    if b.get('stop'):
+        _state['light_scan_stop'] = True
+    else:
+        _state['light_scan_req'] = b
+    return b'{}'
+
+
+@rota('/bands-off')   # {off: ['kick', 'Sub-bass', ...]}
+def _r_bands_off(raw, path, base):
+    return {'off': set_bands_off(_j(raw)['off'])}
+
+
+@rota('/casa', '/map-test')   # casa de show (P4) | padrao de teste por bloco / identificar (P2)
+def _r_casa(raw, path, base):
+    b = _j(raw, vazio=True)
+    return casa(b.get('op', 'listar'), b.get('nome', '')) if path == '/casa' else map_test(b)
+
+
+@rota('/audio-perfil')   # {op: listar | salvar | abrir | apagar, nome} — perfis de entrada (A5)
+def _r_audio_perfil(raw, path, base):
+    b = _j(raw, vazio=True)
+    return audio_perfil(b.get('op', 'listar'), b.get('nome', ''))
+
+
+@rota('/silencio')   # {op: 'medir' | 'limpar'} — CALIBRAR SILENCIO
+def _r_silencio(raw, path, base):
+    return calibrar_silencio(_j(raw).get('op'))
+
+
+@rota('/band-gate')   # {gate: {'Sub-bass': {th: 0.3, m: 'ativa'|'teto'}, 'amp': ...}}
+def _r_band_gate(raw, path, base):
+    return {'gate': set_band_gate(_j(raw)['gate'])}
+
+
+@rota('/tweaks')
+def _r_tweaks(raw, path, base):
+    return set_band_tweaks(_j(raw))
+
+
+@rota('/channels')
+def _r_channels(raw, path, base):
+    return set_channels(_j(raw)['channels'])
+
+
+@rota('/new-shader')
+def _r_new_shader(raw, path, base):
+    rel = new_shader(_j(raw)['name'])
+    _pool_add('shaders', rel)
+    return {'shader': rel}
+
+
+@rota('/rename-shader')
+def _r_rename_shader(raw, path, base):
+    b = _j(raw)
+    return {'shader': rename_shader(b['name'], b['newname'])}
+
+
+@rota('/delete-shader')
+def _r_delete_shader(raw, path, base):
+    delete_shader(_j(raw)['name'])
+    return _OK
+
+
+@rota('/shader-key')
+def _r_shader_key(raw, path, base):
+    b = _j(raw)
+    return bind_shader_key(b['name'], b.get('key', ''))
+
+
+@rota('/transition-default', '/new-transition', '/rename-transition', '/delete-transition')
+def _r_transition(raw, path, base):
+    b = _j(raw)
+    if path == '/transition-default':
+        set_transition_default(b['name'])
+    elif path == '/new-transition':
+        new_transition(b['name'])
+    elif path == '/rename-transition':
+        rename_transition(b['name'], b['newname'])
+    else:
+        delete_transition(b['name'])
+    return _transitions_payload()
+
+
+@rota('/shader-set', '/shader-set-new', '/shader-set-del', '/media-set', '/media-set-new', '/media-set-del')
+def _r_sets_de_arquivos(raw, path, base):
+    name = _j(raw)['name']
+    fn = {'/shader-set': set_active_shader_set, '/shader-set-new': create_shader_set,
+          '/shader-set-del': delete_shader_set, '/media-set': set_active_media_set,
+          '/media-set-new': create_media_set, '/media-set-del': delete_media_set}[path]
+    out = fn(name)
+    # trocar/apagar o set de midia ativo pode mudar o que toca -> reaplica
+    if path.startswith('/media-set') and _cfg.get('on_set_input') and (_state.get('video') or {}).get('mode') == 'media':
+        _cfg['on_set_input']('video', 'media')
+    return {'name': out}
+
+
+@rota('/media')   # reescreve os itens do set ativo em MEDIA (fit toggle, rename)
+def _r_media(raw, path, base):
+    b = _j(raw)
+    out = set_media(b['media'], b.get('set'))
+    # se o item TOCANDO agora mudou (fit sobretudo), reaplica pro ffmpeg respawnar — set_media so mexe no tuning.py, nao no
+    # state['video'] que o video_thread observa
+    fn = _cfg.get('on_set_input')
+    if fn and (_state.get('video') or {}).get('mode') == 'media':
+        fn('video', 'media')
+    return out
+
+
+@rota('/media-del')
+def _r_media_del(raw, path, base):
+    b = _j(raw)
+    delete_media(b['name'], b.get('set'))
+    return _OK
+
+
+@rota('/media-key')
+def _r_media_key(raw, path, base):
+    b = _j(raw)
+    return bind_media_key(b['name'], b.get('key', ''))
+
+
+_MESA_K = {'overlays': 'ov', 'bindings': 'b'}   # o nome curto de cada lista (o dash: revBase.ov / revBase.b; header X-Prisma-Merged)
+
+
+def _mesa_post(pedido, save):
+    """A MESA que a aba mandou: pedido = {'overlays' | 'bindings': (lista inteira, base)}. Cada lista com a MESCLA (fase 3); as duas
+    trocadas JUNTAS num lote (fase 5). 409 = alguma base velha ou de antes da troca de cena: NADA aplicado. Mesclou -> os cabos que
+    apontam pra no' que o outro apagou soltam (dash_data.solta_fios). -> (lido, {lista: o que ficou}, [listas mescladas])"""
+    with lote_da_mesa('mesa'):
+        cur = {'overlays': _current_layers('overlays', 'OVERLAYS'), 'bindings': _current_bindings()}
+        novo, mescl = {}, []
+        for key, (val, base) in pedido.items():
+            mine, merged = mesa_merge(key, (_norm_overlays if key == 'overlays' else _norm_bindings)(val), base, _req.client, cur[key])
+            if mine is None:
+                return 409, {'conflito': key, 'rev': rev_now()}, []
+            novo[key] = mine
+            if merged:
+                mescl.append(key)
+        if mescl:   # a mescla pode juntar o que nenhuma das abas tinha: chave repetida (as duas criaram a mesma fonte), cabo pro apagado
+            ov, bd = novo.get('overlays', cur['overlays']), novo.get('bindings', cur['bindings'])
+            ov, bd, n1 = dash_data.chaves_unicas(ov, bd, cur['overlays'], cur['bindings'],
+                                                 _norm_bindings(pedido['bindings'][0]) if 'bindings' in pedido else None,
+                                                 _norm_overlays(pedido['overlays'][0]) if 'overlays' in pedido else None)
+            ov, bd, n2 = dash_data.solta_fios(ov, bd)
+            if n1 or n2:
+                novo.update(overlays=ov, bindings=bd)
+                mescl = ['overlays', 'bindings']
+        out = {}
+        for key in ('overlays', 'bindings'):   # (camadas antes: e' a ordem de sempre do dash)
+            if key in novo:
+                out[key] = (set_overlays if key == 'overlays' else set_bindings)(novo[key])
+    if save:   # o disco FORA da trava da grade (fase 5)
+        _grava_mesa()
+        save_active_scene()
+    return 200, out, mescl
+
+
+def _mesa_resp(code, out, mescl, so=None):
+    body = out if so is None or code != 200 else out[so]
+    return code, 'application/json', json.dumps(body).encode(), {'X-Prisma-Merged': ','.join(_MESA_K[k] for k in mescl)} if mescl else None
+
+
+@rota('/mesa')   # (fase 5) {overlays?, bindings?, save, base: {ov, b}}: camadas e pilhas do MESMO gesto num pedido so' (o dash5 junta)
+def _r_mesa(raw, path, base):
+    b = _j(raw)
+    bs = b.get('base') if isinstance(b.get('base'), dict) else {}
+    ped = {k: (b[k], bs.get(_MESA_K[k]) if isinstance(bs.get(_MESA_K[k]), int) else None) for k in ('overlays', 'bindings') if k in b}
+    if not ped:
+        raise ValueError('mesa vazia: mande overlays e/ou bindings')
+    return _mesa_resp(*_mesa_post(ped, bool(b.get('save'))))
+
+
+@rota('/overlays')   # {overlays: [{file, opacity}], save: bool} — ao vivo; save grava (scripts e testes; o dash5 usa a /mesa)
+def _r_overlays(raw, path, base):
+    b = _j(raw)
+    return _mesa_resp(*_mesa_post({'overlays': (b['overlays'], base)}, bool(b.get('save'))), so='overlays')
+
+
+@rota('/bindings')   # {bindings: {fonte: {shaders, fx}}, save: bool} — igual /overlays
+def _r_bindings(raw, path, base):
+    b = _j(raw)
+    return _mesa_resp(*_mesa_post({'bindings': (b['bindings'], base)}, bool(b.get('save'))), so='bindings')
+
+
+@rota('/set-cmd')   # SETS do show (playlists de cenas)
+def _r_set_cmd(raw, path, base):
+    set_cmd(_j(raw))
+    return dict(_scenes_payload(), cue=(_state or {}).get('scene_cue') or '')
+
+
+@rota('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition')
+def _r_scene(raw, path, base):
+    b = _j(raw)
+    if path == '/scene':
+        request_scene(b['name'])
+    elif path == '/scene-new':
+        create_scene(b['name'])
+    elif path == '/scene-rename':
+        rename_scene(b['name'], b['newname'])
+    elif path == '/scene-del':
+        delete_scene(b['name'])
+    elif path == '/scene-key':
+        set_scene_key(b['name'], b.get('key', ''))
+    else:
+        set_scene_transition(b['name'], b.get('transition', ''))
+    return _scenes_payload()
+
+
+@rota('/pool')   # {pool: {sources?: [...], shaders?: [...]}} — disponiveis no set ativo
+def _r_pool(raw, path, base):
+    return {'pool': set_pool(_j(raw)['pool'])}
+
+
+@rota('/source-fit')   # {src: 'webcam:..' | 'screen:..', fit: 'fill' | 'fit'}
+def _r_source_fit(raw, path, base):
+    b = _j(raw)
+    return {'fit': set_source_fit(b['src'], b.get('fit'))}
+
+
+@rota('/select')   # {src: chave da fonte} — so a selecao (lista de efeitos + captura)
+def _r_select(raw, path, base):
+    out = select_source(_j(raw)['src'])
+    save_active_scene()
+    return {'selected': out}
+
+
+@rota('/scene-grade')   # {grade: {on, fx: {knob: 0..1}}, save}
+def _r_scene_grade(raw, path, base):
+    b = _j(raw)
+    return {'grade': set_scene_grade(b['grade'], save=bool(b.get('save', True)))}
+
+
+@rota('/output-grade')   # {grade: {on, test, fx: {knob: 0..1}}, save}
+def _r_output_grade(raw, path, base):
+    b = _j(raw)
+    return {'grade': set_output_grade(b['grade'], save=bool(b.get('save', True)))}
+
+
+@rota('/screens')   # {screens: [{name, x, y, w, h, pw, ph}], save: bool}
+def _r_screens(raw, path, base):
+    b = _j(raw)
+    return {'screens': set_screens(b['screens'], save=bool(b.get('save', True)))}
+
+
+@rota('/pixelmap')   # {on, w, h}
+def _r_pixelmap(raw, path, base):
+    return {'pixel_map': set_pixel_map(_j(raw))}
+
+
+@rota('/detect-output')   # -> {monitor, monitors} | 404 {error}
+def _r_detect_output(raw, path, base):
+    try:
+        return detect_led_output()
+    except (LookupError, OSError, subprocess.SubprocessError) as e:
+        return 404, 'application/json', json.dumps({'error': str(e)}).encode()
+
+
+@rota('/output-fps')   # {fps: 24|30|50|60}
+def _r_output_fps(raw, path, base):
+    return {'fps': set_output_fps(_j(raw)['fps'])}
+
+
+@rota('/out-analysis')
+def _r_out_analysis(raw, path, base):
+    return {'enabled': set_out_analysis(_j(raw).get('enabled'))}
+
+
+@rota('/quit')   # Esc segurado 2 s = Alt+F4 em tudo: SIGTERM no proprio processo -> o handle_sigterm do native zera running (sai pelo
+def _r_quit(raw, path, base):   # fluxo normal) e o atexit fecha o navegador do dash
+    grid_flush()   # o que a grade mudou e ainda nao foi pro disco (F2)
+    threading.Timer(0.1, plat.quit_self).start()
+    return _OK
+
+
+@rota('/output')
+def _r_output(raw, path, base):
+    _cfg.get('on_set_output')(_j(raw))
+    return _OK
+
+
+@rota('/knob')   # formulario: name=...&value=...
+def _r_knob(raw, path, base):
+    q = urllib.parse.parse_qs(raw.decode())
+    return {'value': set_knob(q['name'][0], q['value'][0])}
+
+
+@rota('/input')   # formulario: kind=...&id=...
+def _r_input(raw, path, base):
+    q = urllib.parse.parse_qs(raw.decode())
+    _cfg.get('on_set_input')(q['kind'][0], q['id'][0])
+    return _OK
+
+
 class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass  # sem spam de request no stdout do synth
 
-    def _send(self, code, ctype, body):
+    def _send(self, code, ctype, body, extra=None):
         self.send_response(code)
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(body)))
+        self.send_header('X-Prisma-Rev', str(rev_now()))   # (fase 3) a revisao DEPOIS deste pedido: a aba ignora SSE mais velho
         self.end_headers()
         self.wfile.write(body)
 
@@ -2793,10 +3533,13 @@ class _Handler(BaseHTTPRequestHandler):
                  'meta': _shader_meta(al),
                  'keys': _read_keys_for('SHADER_KEYS', s),
                  'set': s, 'sets': _list_shader_sets()}).encode())
+        elif path == '/escureceu':   # (fase 0B) CAIXA-PRETA: todos os retratos guardados (culpados + os 5 s antes)
+            self._send(200, 'application/json', json.dumps({'retratos': list(_state.get('escureceu_todos') or [])}).encode())
         elif path == '/vocab':   # vocabulario do MOVIMENTO (dash: presets, eventos, fontes) — dash_data
             self._send(200, 'application/json', json.dumps(
                 {'presets': dash_data.MOV_PRESETS, 'events': dash_data.EVENTS, 'modes': dash_data.MOV_MODES,
-                 'sources': MOD_SOURCES, 'shapes': dash_data.LFO_SHAPES, 'secoes': dash_data.SECOES}).encode())
+                 'sources': MOD_SOURCES, 'shapes': dash_data.LFO_SHAPES, 'secoes': dash_data.SECOES,
+                 'modules': dash_data.MODULES, 'ctrl_menu': dash_data.MODULE_CTRL_MENU}).encode())   # (fase 3) o CONTRATO dos modulos
         elif path == '/media':
             s = _active_media_set()
             self._send(200, 'application/json', json.dumps(
@@ -2843,6 +3586,9 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = self.path.split('?')[0]
         length = int(self.headers.get('Content-Length', 0))
+        _req.client = str(self.headers.get('X-Prisma-Client') or '')[:40]   # (fase 3) a aba que pediu (a mesa lembra quem mexeu)
+        bs = str(self.headers.get('X-Prisma-Base') or '')
+        base = int(bs) if bs.isdigit() else None
         if path == '/media-add':  # body = bytes do arquivo; ?name=<orig> — vai direto pro disco
             body = _Body(self.rfile, length)
             try:
@@ -2855,418 +3601,16 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(400, 'text/plain', str(e).encode())
             return
         raw = self.rfile.read(length)
-        if path == '/bands':
-            try:
-                b = json.loads(raw.decode())
-                out = set_band_ranges(b.get('overlap'), b['ranges'], enabled=b.get('enabled'))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/cue':   # {name} marca | {step: +-1} encoder | {take: 1} GO | {name: ''} limpa
-            try:
-                b = json.loads(raw.decode() or '{}')
-                out = take_cue() if b.get('take') else set_cue(b.get('name'), int(b.get('step') or 0))
-                self._send(200, 'application/json', json.dumps({'cue': _state.get('scene_cue') or '', 'went': out if b.get('take') else ''}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/try':   # {key, variants: [{shaders}]} — previa fora do ar (dash v4); variants [] para
-            try:
-                b = json.loads(raw.decode())
-                self._send(200, 'application/json', json.dumps({'n': set_try(b.get('key'), b.get('variants'))}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/vcam':   # {on, w, fps}
-            try:
-                self._send(200, 'application/json', json.dumps(set_vcam(json.loads(raw.decode()))).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/limits':   # {on, flash, bright}
-            try:
-                self._send(200, 'application/json', json.dumps(set_limits(json.loads(raw.decode()))).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/macros':   # {v: [4 x 0..1], save}
-            try:
-                b = json.loads(raw.decode())
-                out = set_macros(b['v'], save=bool(b.get('save')))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/grid':   # acao discreta na GRADE (liga/desliga atomo ou caixa, disparar evento): grid_request
-            try:
-                out = grid_request(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/warp':   # knob: ARRASTO INFINITO — {x, y} px fisicos da tela -> o cursor volta pra la' (plat)
-            try:
-                b = json.loads(raw.decode())
-                if b.get('get'):   # {get: 1} = onde o cursor esta' agora (px fisicos; Windows) -> {ok, x, y} | {ok: false}
-                    pos = plat.pointer_pos()
-                    self._send(200, 'application/json', json.dumps({'ok': True, 'x': pos[0], 'y': pos[1]} if pos else {'ok': False}).encode())
-                    return
-                ok = plat.warp_pointer(int(b['x']), int(b['y']))
-            except (ValueError, KeyError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-                return
-            self._send(200, 'application/json', json.dumps({'ok': ok}).encode())
-            return
-        if path == '/tempo-cmd':   # bloco da musica: {cmd: x2|d2|one|nudge|frase1|secao, arg?} -> native audio_thread
-            try:
-                b = json.loads(raw.decode())
-                if b.get('cmd') not in ('x2', 'd2', 'one', 'nudge', 'frase1', 'secao'):
-                    raise ValueError('cmd desconhecido')
-                arg = max(-0.25, min(0.25, float(b.get('arg') or 0))) if b['cmd'] == 'nudge' else b.get('arg')
-                if b['cmd'] == 'secao' and arg not in dash_data.SECOES:
-                    raise ValueError('secao desconhecida')
-                _state.setdefault('tempo_cmd', []).append((b['cmd'], arg, time.monotonic()))
-                self._send(200, 'application/json', b'{}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/state-cmd':   # {id, op: semear|limpar} -> o atomo com estado <id> semeia / zera JA' (native run_state)
-            try:
-                self._send(200, 'application/json', json.dumps(state_cmd(json.loads(raw.decode()))).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/mv-freeze':   # SOCORRO: {on: 0|1} congela todos os movimentos onde estao (native _mod_value)
-            try:
-                _state['mv_freeze'] = int(bool(json.loads(raw.decode() or '{}').get('on')))
-                self._send(200, 'application/json', json.dumps({'on': _state['mv_freeze']}).encode())
-            except (ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/tap':   # toque do TAP (botao/MIDI): o relogio do servidor marca (native audio_thread consome)
-            _state.setdefault('tap_q', []).append(time.monotonic())
-            self._send(200, 'application/json', b'{}')
-            return
-        if path == '/tempo':   # {auto: 1} volta pro BPM detectado | {quant, beats, colors} config
-            try:
-                b = json.loads(raw.decode() or '{}')
-                if b.get('auto'):
-                    _state['tempo_auto'] = True
-                out = set_tempo_cfg({k: b[k] for k in ('quant', 'beats', 'colors', 'bars') if k in b})
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/lights':   # {cfg} -> tuning.LIGHTS (aba Luzes)
-            try:
-                out = set_lights(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/lights/discover':   # quem responde na rede (ArtPoll + WLED), ~2 s
-            self._send(200, 'application/json', json.dumps(luzes.discover()).encode())
-            return
-        if path == '/lights/scan':   # {src, unis, n, settle, host} comeca | {stop: 1} para (native light_scan_thread)
-            try:
-                b = json.loads(raw.decode() or '{}')
-            except ValueError:
-                b = {}
-            if b.get('stop'):
-                _state['light_scan_stop'] = True
-            else:
-                _state['light_scan_req'] = b
-            self._send(200, 'application/json', b'{}')
-            return
-        if path == '/bands-off':   # {off: ['kick', 'Sub-bass', ...]}
-            try:
-                out = set_bands_off(json.loads(raw.decode())['off'])
-                self._send(200, 'application/json', json.dumps({'off': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/casa', '/map-test'):   # casa de show (P4) | padrao de teste por bloco / identificar (P2)
-            try:
-                b = json.loads(raw.decode() or '{}')
-                out = casa(b.get('op', 'listar'), b.get('nome', '')) if path == '/casa' else map_test(b)
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError, OSError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/audio-perfil':   # {op: listar | salvar | abrir | apagar, nome} — perfis de entrada (A5)
-            try:
-                b = json.loads(raw.decode() or '{}')
-                self._send(200, 'application/json', json.dumps(audio_perfil(b.get('op', 'listar'), b.get('nome', ''))).encode())
-            except (KeyError, ValueError, TypeError, OSError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/silencio':   # {op: 'medir' | 'limpar'} — CALIBRAR SILENCIO
-            try:
-                self._send(200, 'application/json', json.dumps(calibrar_silencio(json.loads(raw.decode()).get('op'))).encode())
-            except (ValueError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/band-gate':   # {gate: {'Sub-bass': {th: 0.3, m: 'ativa'|'teto'}, 'amp': ...}}
-            try:
-                out = set_band_gate(json.loads(raw.decode())['gate'])
-                self._send(200, 'application/json', json.dumps({'gate': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/tweaks':
-            try:
-                b = json.loads(raw.decode())
-                out = set_band_tweaks(b)
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/channels':
-            try:
-                b = json.loads(raw.decode())
-                out = set_channels(b['channels'])
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/new-shader':
-            try:
-                b = json.loads(raw.decode())
-                rel = new_shader(b['name'])
-                _pool_add('shaders', rel)
-                self._send(200, 'application/json', json.dumps({'shader': rel}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/rename-shader':
-            try:
-                b = json.loads(raw.decode())
-                rel = rename_shader(b['name'], b['newname'])
-                self._send(200, 'application/json', json.dumps({'shader': rel}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/delete-shader':
-            try:
-                b = json.loads(raw.decode())
-                delete_shader(b['name'])
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/shader-key':
-            try:
-                b = json.loads(raw.decode())
-                out = bind_shader_key(b['name'], b.get('key', ''))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/transition-default', '/new-transition', '/rename-transition', '/delete-transition'):
-            try:
-                b = json.loads(raw.decode())
-                if path == '/transition-default':
-                    set_transition_default(b['name'])
-                elif path == '/new-transition':
-                    new_transition(b['name'])
-                elif path == '/rename-transition':
-                    rename_transition(b['name'], b['newname'])
-                else:
-                    delete_transition(b['name'])
-                self._send(200, 'application/json', json.dumps(_transitions_payload()).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/shader-set', '/shader-set-new', '/shader-set-del',
-                    '/media-set', '/media-set-new', '/media-set-del'):
-            try:
-                name = json.loads(raw.decode())['name']
-                fn = {'/shader-set': set_active_shader_set, '/shader-set-new': create_shader_set,
-                      '/shader-set-del': delete_shader_set, '/media-set': set_active_media_set,
-                      '/media-set-new': create_media_set, '/media-set-del': delete_media_set}[path]
-                out = fn(name)
-                # trocar/apagar o set de midia ativo pode mudar o que toca -> reaplica
-                if path.startswith('/media-set') and _cfg.get('on_set_input') \
-                        and (_state.get('video') or {}).get('mode') == 'media':
-                    _cfg['on_set_input']('video', 'media')
-                self._send(200, 'application/json', json.dumps({'name': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/media':  # reescreve os itens do set ativo em MEDIA (fit toggle, rename)
-            try:
-                b = json.loads(raw.decode())
-                out = set_media(b['media'], b.get('set'))
-                # se o item TOCANDO agora mudou (fit sobretudo), reaplica pro ffmpeg respawnar —
-                # set_media so mexe no tuning.py, nao no state['video'] que o video_thread observa
-                fn = _cfg.get('on_set_input')
-                if fn and (_state.get('video') or {}).get('mode') == 'media':
-                    fn('video', 'media')
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/media-del':
-            try:
-                b = json.loads(raw.decode())
-                delete_media(b['name'], b.get('set'))
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/media-key':
-            try:
-                b = json.loads(raw.decode())
-                out = bind_media_key(b['name'], b.get('key', ''))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/overlays':  # {overlays: [{file, opacity}], save: bool} — ao vivo; save grava
-            try:
-                b = json.loads(raw.decode())
-                out = set_overlays(b['overlays'], save=bool(b.get('save')))
-                if b.get('save'):
-                    save_active_scene()
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition'):
-            try:
-                b = json.loads(raw.decode())
-                if path == '/scene':
-                    request_scene(b['name'])
-                elif path == '/scene-new':
-                    create_scene(b['name'])
-                elif path == '/scene-rename':
-                    rename_scene(b['name'], b['newname'])
-                elif path == '/scene-del':
-                    delete_scene(b['name'])
-                elif path == '/scene-key':
-                    set_scene_key(b['name'], b.get('key', ''))
-                else:
-                    set_scene_transition(b['name'], b.get('transition', ''))
-                self._send(200, 'application/json', json.dumps(_scenes_payload()).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/bindings':  # {bindings: {fonte: {shaders, fx}}, save: bool} — igual /overlays
-            try:
-                b = json.loads(raw.decode())
-                out = set_bindings(b['bindings'], save=bool(b.get('save')))
-                if b.get('save'):
-                    save_active_scene()
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/pool':  # {pool: {sources?: [...], shaders?: [...]}} — disponiveis no set ativo
-            try:
-                out = set_pool(json.loads(raw.decode())['pool'])
-                self._send(200, 'application/json', json.dumps({'pool': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/source-fit':  # {src: 'webcam:..' | 'screen:..', fit: 'fill' | 'fit'}
-            try:
-                b = json.loads(raw.decode())
-                out = set_source_fit(b['src'], b.get('fit'))
-                self._send(200, 'application/json', json.dumps({'fit': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/select':  # {src: chave da fonte} — so a selecao (lista de efeitos + captura)
-            try:
-                out = select_source(json.loads(raw.decode())['src'])
-                save_active_scene()
-                self._send(200, 'application/json', json.dumps({'selected': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/scene-grade':  # {grade: {on, fx: {knob: 0..1}}, save}
-            try:
-                b = json.loads(raw.decode())
-                out = set_scene_grade(b['grade'], save=bool(b.get('save', True)))
-                self._send(200, 'application/json', json.dumps({'grade': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError, OSError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/output-grade':  # {grade: {on, test, fx: {knob: 0..1}}, save}
-            try:
-                b = json.loads(raw.decode())
-                out = set_output_grade(b['grade'], save=bool(b.get('save', True)))
-                self._send(200, 'application/json', json.dumps({'grade': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/screens':  # {screens: [{name, x, y, w, h, pw, ph}], save: bool}
-            try:
-                b = json.loads(raw.decode())
-                out = set_screens(b['screens'], save=bool(b.get('save', True)))
-                self._send(200, 'application/json', json.dumps({'screens': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/pixelmap':  # {on, w, h}
-            try:
-                out = set_pixel_map(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps({'pixel_map': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/detect-output':  # -> {monitor, monitors} | 404 {error}
-            try:
-                self._send(200, 'application/json', json.dumps(detect_led_output()).encode())
-            except (LookupError, OSError, subprocess.SubprocessError) as e:
-                self._send(404, 'application/json', json.dumps({'error': str(e)}).encode())
-            return
-        if path == '/output-fps':  # {fps: 24|30|50|60}
-            try:
-                out = set_output_fps(json.loads(raw.decode())['fps'])
-                self._send(200, 'application/json', json.dumps({'fps': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/out-analysis':
-            try:
-                b = json.loads(raw.decode())
-                out = set_out_analysis(b.get('enabled'))
-                self._send(200, 'application/json', json.dumps({'enabled': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/quit':   # Esc segurado 2 s no dash = Alt+F4 em tudo: SIGTERM no proprio processo -> o
-            # handle_sigterm do native zera running (sai pelo fluxo normal) e o atexit fecha o Brave
-            grid_flush()   # o que a grade mudou e ainda nao foi pro disco (F2)
-            self._send(200, 'application/json', b'{"ok":true}')
-            threading.Timer(0.1, plat.quit_self).start()
-            return
-        if path == '/output':
-            fn = _cfg.get('on_set_output')
-            try:
-                fn(json.loads(raw.decode()))
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        q = urllib.parse.parse_qs(raw.decode())
-        if path == '/knob':
-            try:
-                v = set_knob(q['name'][0], q['value'][0])
-                self._send(200, 'application/json', json.dumps({'value': v}).encode())
-            except (KeyError, ValueError, IndexError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-        elif path == '/input':
-            fn = _cfg.get('on_set_input')
-            try:
-                fn(q['kind'][0], q['id'][0])
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, IndexError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-        else:
-            self._send(404, 'text/plain', b'nope')
+        f = _POST.get(path)   # (4c) a TABELA de rotas: a funcao devolve a resposta; erro do pedido = 400 com a mensagem
+        if f is None:
+            return self._send(404, 'text/plain', b'nope')
+        try:
+            out = f(raw, path, base)
+        except _ERRO_PEDIDO as e:
+            return self._send(400, 'text/plain', str(e).encode())
+        if isinstance(out, tuple):
+            return self._send(*out)
+        self._send(200, 'application/json', out if isinstance(out, bytes) else json.dumps(out).encode())
 
 
 def stop():
@@ -3421,9 +3765,14 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
     = frame atual de uma fonte viva (bytes rgb24, w, h) | None, pra miniatura da mesa."""
     global _state, _tuning
     _state, _tuning = state, tuning_mod
+    _mesa_log('overlays', rev_now(), _current_layers('overlays', 'OVERLAYS'))   # (fase 3) a 1a base da mescla = a mesa que abriu
+    _mesa_log('bindings', rev_now(), _current_bindings())
+    port = int(os.environ.get('PRISMA_PORT') or port)   # testes do motor inteiro (fase 0B/5): porta propria, longe do app aberto
     _cfg.update(is_running=is_running, audio_source=audio_source, video_mode=video_mode,
                 tuning_path=tuning_path, on_inputs=on_inputs, on_set_input=on_set_input,
                 on_set_output=on_set_output, on_thumb=on_thumb, on_frame=on_frame)
+    if _limpa_tmp(tuning_path):
+        print('dash: temporario(s) do tuning.py de um processo que morreu no meio da gravacao: apagado(s)')
     try:
         _migrate_default_to_folder()
     except (OSError, KeyError, ValueError) as e:
@@ -3451,19 +3800,34 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
 _APP_BROWSERS = ('brave-browser', 'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge')
 
 
-def _no_translate(prof):
-    """Desliga a oferta de traducao no perfil do dash (o Brave ignora --disable-features=Translate
-    e o lang/notranslate da pagina). Grava no Preferences ANTES de abrir: com o navegador aberto
-    ele sobrescreve o arquivo."""
+def _no_translate(prof, origin=None):
+    """Prepara o perfil do dash. Grava no Preferences ANTES de abrir: com o navegador aberto ele
+    sobrescreve o arquivo.
+    - desliga a oferta de traducao (o Brave ignora --disable-features=Translate e o notranslate);
+    - (2026-12-02) LIBERA O MIDI pro dash: no Chromium/Brave/Edge de hoje ate' o Web MIDI simples
+      exige a permissao "controlar dispositivos MIDI" (content setting midi_sysex); sem ela o
+      requestMIDIAccess falha calado e o controlador "nao funciona". O dash so' fala com 127.0.0.1."""
     path = os.path.join(prof, 'Default', 'Preferences')
     try:
         with open(path, encoding='utf-8') as f:
             prefs = json.load(f)
     except (OSError, ValueError):
         prefs = {}
-    if prefs.get('translate', {}).get('enabled') is False:
+    changed = False
+    if prefs.get('translate', {}).get('enabled') is not False:
+        prefs.setdefault('translate', {})['enabled'] = False
+        changed = True
+    if origin:
+        ex = prefs.setdefault('profile', {}).setdefault('content_settings', {}).setdefault('exceptions', {})
+        stamp = str(int((time.time() + 11644473600) * 1e6))   # relogio do Chromium (microssegundos desde 1601)
+        for kind in ('midi_sysex', 'midi'):
+            d = ex.setdefault(kind, {})
+            pat = origin + ',*'
+            if (d.get(pat) or {}).get('setting') != 1:
+                d[pat] = {'last_modified': stamp, 'setting': 1}
+                changed = True
+    if not changed:
         return
-    prefs.setdefault('translate', {})['enabled'] = False
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', encoding='utf-8') as f:
@@ -3503,7 +3867,7 @@ def _open_dash_window(url):
         prof = os.path.join(plat.config_dir(), 'dash-browser')
         try:
             os.makedirs(prof, exist_ok=True)
-            _no_translate(prof)
+            _no_translate(prof, '/'.join(url.split('/')[:3]))   # origem do dash (http://127.0.0.1:PORTA)
             # --start-maximized (nao --kiosk): janela normal ocupando a tela, com barra de titulo pra
             # arrastar pra outro monitor (maximiza de novo ao soltar no topo / Super+Shift+seta);
             # o perfil lembra o monitor na proxima abertura. --class=prisma = mesmo WM_CLASS da janela
@@ -3518,6 +3882,7 @@ def _open_dash_window(url):
         else:
             def _close():
                 plat.kill_tree(p)
+                plat.kill_by_arg('--user-data-dir=' + prof)   # (2026-12-05) a janela da instancia que JA estava aberta (perfil so' do PRISMA)
             atexit.register(_close)
             if not plat.IS_WIN:   # wmctrl
                 threading.Thread(target=_raise_output_over_dash, daemon=True).start()
@@ -3684,7 +4049,9 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     ns = {}; exec(open(p, encoding='utf-8').read(), ns); assert ns['MACROS'] == [1.0, 0.0, 0.5, 0.0], 'macros gravados'
     assert _norm_mod1({'b': ['m2', 'air', 'nada']}) == {'b': ['air', 'm2']}, 'macro = fonte do ♪'
     assert set_vcam({'on': 1, 'w': 640}, p) == {'on': 1, 'w': 640, 'h': 360, 'fps': 30}
-    assert set_limits({'bright': 0.05, 'flash': 0}, p) == {'on': 1, 'flash': 0, 'bright': 0.2}, 'teto minimo 0.2'
+    assert set_limits({'bright': 0.05, 'flash': 0}, p) == {'on': 1, 'flash': 0, 'forca': 0.8, 'limiar': 3, 'bright': 0.2}, 'teto minimo 0.2'
+    lm_ = set_limits({'forca': 7, 'limiar': 1}, p)
+    assert (lm_['forca'], lm_['limiar']) == (1.0, 2) and set_limits({'limiar': 9}, p)['limiar'] == 6, ('forca 0..1, limiar 2..6', lm_)
     st_cue = globals()['_state']
     globals()['_state'] = {}
     ns_ = [sc['name'] for sc in _read_scenes()]
@@ -4209,9 +4576,56 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert 'presets/default/b.frag' not in _find_scene('prn')['pool']['shaders']
     rename_transition('fade.glsl', 'glow', p2, _TRANS)
     assert _find_scene('prn')['transition'] == 'glow.glsl'
+    # SETS do show (2026-12-02): sem SHOW_SETS = 'todas'; set = playlist; PROXIMA/GO andam DENTRO do set; trocar set so' marca a PROXIMA
+    assert [s['name'] for s in _read_sets()] == [ALL_SET] and _set_order() == [sc['name'] for sc in _read_scenes()]
+    try:
+        set_cmd({'op': 'remove', 'name': ALL_SET, 'scene': 'B'}, p2); assert False, '"todas" nao se edita'
+    except ValueError:
+        pass
+    st_s0 = globals()['_state']; globals()['_state'] = {}
+    set_cmd({'op': 'step', 'd': 1}, p2)
+    assert 'scene_cue' not in _state, 'BANK com um set so nao pode marcar PROXIMA (o GO jogaria outra cena no ar)'
+    globals()['_state'] = st_s0
+    st_s = globals()['_state']; globals()['_state'] = {}
+    set_cmd({'op': 'new', 'name': 'sexta'}, p2)
+    assert _active_set_name() == 'sexta' and _set_order() == ['default'], _read_sets()
+    set_cmd({'op': 'add', 'name': 'sexta', 'scene': 'B'}, p2); set_cmd({'op': 'add', 'name': 'sexta', 'scene': 'prn', 'at': 0}, p2)
+    assert _set_order() == ['prn', 'default', 'B']
+    set_cmd({'op': 'move', 'name': 'sexta', 'scene': 'B', 'to': 0}, p2)
+    assert _set_order() == ['B', 'prn', 'default']
+    o0 = [sc['name'] for sc in _read_scenes()]
+    set_cmd({'op': 'move', 'name': ALL_SET, 'scene': o0[0], 'to': len(o0) - 1}, p2)
+    assert [sc['name'] for sc in _read_scenes()] == o0[1:] + o0[:1] and _active_set_name() == 'sexta', 'arrastar em "todas" = a ordem das cenas'
+    set_cmd({'op': 'move', 'name': ALL_SET, 'scene': o0[0], 'to': 0}, p2)
+    assert [sc['name'] for sc in _read_scenes()] == o0
+    assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem do set'
+    set_cue('B'); _state.pop('go_t', None)
+    assert take_cue() == 'B' and _state.get('scene_cue') == 'prn', 'GO: a seguinte do banco vira a PROXIMA'
+    assert take_cue() == '' and _state.get('scene_cue') == 'prn', 'GO duplo (< GO_GUARD_S) nao pula cena'
+    _state['go_t'] = -1e9
+    assert take_cue() == 'prn' and _state.get('scene_cue') == 'default', 'GO de novo anda mais uma'
+    _state['go_t'] = -1e9
+    assert take_cue() == 'default' and _state.get('scene_cue') == 'B', 'no fim do banco da a volta'
+    _state.pop('go_t', None); set_cue('')
+    set_cmd({'op': 'new', 'name': 'ensaio'}, p2)
+    set_cmd({'op': 'step', 'd': -1}, p2)
+    assert _active_set_name() == 'sexta' and _state.get('scene_cue') == 'B', 'BANK: set anterior + a 1a cena dele vira a PROXIMA'
+    set_cmd({'op': 'remove', 'name': 'sexta', 'scene': 'default'}, p2)
+    assert _set_order() == ['B', 'prn']
     rename_scene('prn', 'Show 1', p2)
     assert _find_scene('Show 1')['key'] == 'x'
+    assert _set_order() == ['B', 'Show 1'], 'renomear a cena segue no set'
+    set_cmd({'op': 'rename', 'name': 'sexta', 'newname': 'sábado'}, p2)
+    assert _active_set_name() == 'sábado'
+    ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
+    assert [s['name'] for s in ns['SHOW_SETS']] == ['sábado', 'ensaio'] and ns['SHOW_SET'] == 'sábado', ('sets no tuning.py', ns.get('SHOW_SETS'), ns.get('SHOW_SET'))
+    globals()['_state'] = st_s
     delete_scene('B', p2); delete_scene('Show 1', p2)
+    assert _set_order() == [], 'apagar a cena tira do set'
+    set_cmd({'op': 'del', 'name': 'sábado'}, p2)
+    assert _active_set_name() == ALL_SET, 'apagou o ativo: volta pra "todas"'
+    set_cmd({'op': 'del', 'name': 'ensaio'}, p2)
+    assert [s['name'] for s in _read_sets()] == [ALL_SET]
     try:
         delete_scene('default', p2); assert False, 'apagou o ultimo set'
     except ValueError:
@@ -4247,6 +4661,30 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert _current_overlays()[0]['file'] == 'default/a.mp4'
     grid_apply({'op': 'src_set', 'id': 's1', 'key': 'velha', 'file': 'default/c.png'})   # chave velha: acha pelo id
     assert _current_overlays()[0]['file'] == 'default/c.png' and _current_overlays()[0]['tray'][-1] == 'default/c.png'
+    # FRONTEIRA DO QUADRO (fase 3, ARQUITETURA.md §6): o quadro desenha uma FOTOGRAFIA da mesa (o render_mix recebe overlays e bindings
+    # UMA vez por quadro). Toda mudanca TROCA a lista por uma nova: nenhuma (grade, leitor, setters, mescla) mexe por DENTRO da que o
+    # quadro esta' desenhando — senao ele ve a mesa mudar no meio. E, com o GL rodando, troca de cena e acao quantizada ESPERAM a fronteira.
+    set_overlays([{'file': 'default/a.mp4', 'id': 's1', 'tray': ['default/a.mp4', 'default/b.mp4']},
+                  {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@s1', 'mod': {'opacity': {'b': ['lfo'], 'id': 'm1', 'lo': 0, 'hi': 1}}}]}])
+    set_bindings({'default/a.mp4': {'shaders': [{'file': 'x.frag', 'id': 'k1', 'mod': {'a': {'b': ['kick'], 'id': 'm2'}}}], 'fx': {'x.frag': {'a': 0.5}}}})
+    foto_ = (_state['overlays'], _state['bindings'])
+    copia_ = json.dumps(foto_, sort_keys=True)
+    for g_ in ({'op': 'layer_off', 'node': '+o1', 'from': '@s1', 'off': 1}, {'op': 'box_off', 'key': 'default/a.mp4', 'off': 1},
+               {'op': 'fx_off', 'key': 'default/a.mp4', 'j': 0, 'off': 1}, {'op': 'src_next', 'key': 'default/a.mp4'},
+               {'op': 'layer_off', 'node': '+o1', 'from': '@s1', 'off': 0}):
+        grid_apply(g_)
+    set_bindings(dash_data.merge3(foto_[1], {'default/b.mp4': {'shaders': []}}, _current_bindings()))
+    set_overlays([dict(o, opacity=0.3) for o in _current_overlays()])
+    assert json.dumps(foto_, sort_keys=True) == copia_, 'uma mudanca mexeu POR DENTRO da fotografia que o quadro esta\' desenhando'
+    _state['gl_running'] = True
+    ov_, q0_ = json.dumps(_state['overlays']), getattr(_tuning, 'SCENE_QUANT', '')
+    request_scene('default')
+    assert json.dumps(_state['overlays']) == ov_ and _state.pop('scene_pending')['name'] == 'default', 'com o GL rodando a troca de cena espera o fim do quadro'
+    _tuning.SCENE_QUANT = 'bar'
+    grid_request({'op': 'box_off', 'key': 'default/b.mp4', 'off': 1})
+    assert json.dumps(_state['overlays']) == ov_ and _state.pop('grid_q')[0]['unit'] == 'bar', 'acao quantizada da grade espera a fronteira (fila do native)'
+    _tuning.SCENE_QUANT = q0_
+    _state['gl_running'] = False
     grid_flush(); _cfg['tuning_path'] = _cfg0   # nada pendente pode sobrar pro tuning de verdade
     ac = _norm_overlays([{'file': 'x.frag', 'acao': {'alterna': 'kick', 'opcao:modo': 'compasso', 'proximo': 'frase', 'opcao:a b': 'kick', 'x': 'kick'}}], dedupe=False)[0]
     assert ac['acao'] == {'alterna': 'kick', 'opcao:modo': 'compasso', 'proximo': 'frase'}, ac   # (fase 3) os verbos do evento-cabo
@@ -4258,4 +4696,87 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     shutil.rmtree(root); os.remove(p2)
 
     os.remove(p)
+    # (fase 3) O CAMINHO UNICO de gravacao (_tx): so' o VALOR muda (nome, comentario e formatacao do resto ficam), qualquer formatacao,
+    # acento antes (o ast conta BYTES), recusa o que nao rele igual (sem gravar nada), nasce no fim so' com `add`, revisao sobe
+    p = tempfile.mktemp(suffix='.py')
+    open(p, 'w', encoding='utf-8').write('# ção: acento antes de tudo\nA = 1  # comentário fica\nB = {"x": [1,\n  2]\n    }\nC = "ç"; D = 2\n')
+    r0 = rev_now()
+    _tx(p, {'A': ('7', 7), 'B': ('{"x": [3]}', {'x': [3]}), 'C': ('"ão"', 'ão')})
+    got = open(p, encoding='utf-8').read()
+    assert got == '# ção: acento antes de tudo\nA = 7  # comentário fica\nB = {"x": [3]}\nC = "ão"; D = 2\n', got
+    assert rev_now() == r0 + 1, 'gravar = revisao nova'
+    assert _spans_cache['spans'] == _assign_spans(got), 'as posicoes GUARDADAS (sem reler) != as do arquivo relido'
+    _tx(p, {'B': ('[\n  1,\n  "ç"\n]', [1, 'ç']), 'A': ('12345', 12345)})   # 2a gravacao em cima das posicoes guardadas
+    got = open(p, encoding='utf-8').read()
+    assert got == '# ção: acento antes de tudo\nA = 12345  # comentário fica\nB = [\n  1,\n  "ç"\n]\nC = "ão"; D = 2\n', got
+    assert _spans_cache['spans'] == _assign_spans(got), 'posicoes guardadas erradas depois da 2a gravacao'
+    r0 = rev_now() - 1
+    for bad_ in ({'A': ('null', None)}, {'A': ('true', 1)}, {'A': ('8', 9)}, {'A': ('[1,', [1])}):   # JSON que nao e' Python, valor errado, quebrado
+        try:
+            _tx(p, bad_)
+            raise AssertionError(f'_tx devia recusar {bad_}')
+        except (ValueError, SyntaxError):
+            pass
+    assert open(p, encoding='utf-8').read() == got and rev_now() == r0 + 1, 'recusado = NADA gravado e a revisao nao sobe'
+    try:
+        _tx(p, {'NOVO': ('1', 1)})
+        raise AssertionError('nome que nao existe sem add devia dar KeyError')
+    except KeyError:
+        pass
+    _tx1('NOVO', [1, 'é'], p, add='nasce no fim')
+    assert open(p, encoding='utf-8').read().endswith('\n\n# nasce no fim\nNOVO = [1, "é"]\n')
+    assert _spans_cache['spans'] == _assign_spans(open(p, encoding='utf-8').read()), 'posicoes guardadas erradas depois de nascer'
+    open(p, 'a', encoding='utf-8').write('E = 1\n')   # mexeram POR FORA: o texto nao bate com o guardado -> rele tudo
+    _tx1('E', 2, p)
+    assert open(p, encoding='utf-8').read().endswith('E = 2\n')
+    os.remove(p)
+    # MESCLA com historico (fase 3): B mandou a mesa da revisao 1, A mexeu depois -> junta; so' B mexeu -> como veio; antes da
+    # troca de cena ou mais velha que o historico -> 409 (None)
+    _mesa['overlays'].clear()
+    _mesa['barreira'] = 0   # (as trocas de cena de antes, neste self-check)
+    r1_, r2_ = {'file': 'a.png', 'id': 'r1', 'opacity': 1.0}, {'file': 'b.png', 'id': 'r2', 'opacity': 1.0}
+    _mesa['overlays'].extend([(1, '', json.dumps([r1_, r2_])), (2, 'A', json.dumps([dict(r1_, opacity=0.2), r2_]))])
+    cur_ = [dict(r1_, opacity=0.2), r2_]
+    got_, mg_ = mesa_merge('overlays', [r1_, dict(r2_, opacity=0.7)], 1, 'B', cur_)
+    assert mg_ and got_ == [dict(r1_, opacity=0.2), dict(r2_, opacity=0.7)], got_
+    assert mesa_merge('overlays', [r1_], 2, 'B', cur_) == ([r1_], False), 'nada de outro depois da base: como veio'
+    assert mesa_merge('overlays', [r1_], 1, 'A', cur_) == ([r1_], False), 'so\' a propria aba mexeu depois da base: como veio'
+    assert mesa_merge('overlays', [r1_], None, 'B', cur_) == ([r1_], False), 'sem base (script/teste): como veio'
+    assert mesa_merge('overlays', [r1_], 0, 'B', cur_) == (None, False), 'base mais velha que o historico: 409'
+    _mesa['barreira'] = 2
+    assert mesa_merge('overlays', [r1_], 1, 'B', cur_) == (None, False), 'base de antes da troca de cena: 409'
+    _mesa['barreira'] = 0
+    # (fase 6) o historico PASSOU da base de B (arrastando sem parar, B nao adota o SSE): a foto que B guardou da base 1 ainda mescla
+    _mesa['overlays'].popleft()
+    _mesa['overlays'].append((3, 'A', json.dumps([dict(r1_, opacity=0.3), r2_])))
+    cur_ = [dict(r1_, opacity=0.3), r2_]
+    got_, mg_ = mesa_merge('overlays', [r1_, dict(r2_, opacity=0.9)], 1, 'B', cur_)
+    assert mg_ and got_ == [dict(r1_, opacity=0.3), dict(r2_, opacity=0.9)], ('historico passou da base: a foto da aba mescla', got_)
+    assert mesa_merge('overlays', [r1_], 1, 'C', cur_) == (None, False), 'sem a foto (outra aba): 409'
+    _mesa['fotos'].clear()
+    _mesa['overlays'].clear()
+    # ARQUITETURA (fase 3): o tuning.py so' e' gravado pelo _tx — _write_atomic e a trava do tuning em nenhum outro lugar
+    me = open(os.path.abspath(__file__), encoding='utf-8').read()
+    fns = {n.name: (n.lineno, n.end_lineno) for n in ast.parse(me).body if isinstance(n, ast.FunctionDef)}
+    lines_ = me.split('\n')
+    lines_ = lines_[:next(i for i, ln in enumerate(lines_) if ln.startswith("if __name__ == '__main__'"))]   # o codigo, nao este teste
+    for tok, home in (('_write_atomic(', ('_write_atomic', '_tx')), ('with _knob_lock', ('_tx',))):
+        for i, ln in enumerate(lines_, 1):
+            if tok in ln and not ln.lstrip().startswith('#') and not any(fns[h][0] <= i <= fns[h][1] for h in home if h in fns):
+                raise AssertionError(f'ARQUITETURA: {tok} fora do caminho unico (_tx), linha {i}: {ln.strip()}')
+    # ARQUITETURA (fase 3), o DASH: todo POST passa pela camada de comandos (post/postForm: id da aba, base, revisao, mescla, 409);
+    # fora dela so' o upload de midia (o corpo e' o arquivo) e o /quit (o app esta' fechando)
+    for i, ln in enumerate(open(_HTML5, encoding='utf-8').read().split('\n'), 1):
+        if "method: 'POST'" in ln and not re.match(r'\s*(const post = |const postForm = |return fetch\(url, \{ method)', ln) \
+                and '/media-add' not in ln and "'/quit'" not in ln:
+            raise AssertionError(f'ARQUITETURA: POST fora da camada de comandos no dash5.html, linha {i}: {ln.strip()[:120]}')
+    # CSS do dash5 (fase 6): um corte que leva so' a 1a linha de uma regra deixa a 2a solta ('...; }' no nivel de cima) e o navegador
+    # ENGOLE a regra seguinte inteira, calado (a 4a tirou assim o estilo dos titulos da lista da roda, '.pgt')
+    for css in re.findall(r'<style[^>]*>(.*?)</style>', open(_HTML5, encoding='utf-8').read(), re.S):
+        fundo = 0
+        sem = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+        for k, ch in enumerate(sem):
+            fundo += (ch == '{') - (ch == '}')
+            assert fundo >= 0, f'CSS do dash5.html: chave }} sobrando (regra cortada pela metade?) perto de: {sem[max(0, k - 120):k + 1]!r}'
+        assert fundo == 0, 'CSS do dash5.html: chave aberta sem fechar'
     print('dash_server self-check ok')

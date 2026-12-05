@@ -959,6 +959,283 @@ def graph_pull(overlays, bindings, extra=()):
     return need
 
 
+# ===== CONTRATO DOS MÓDULOS (revisão de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §5) =====
+# UM registro do que cada TIPO de módulo do canvas TEM: família (cor do gabinete), portas que ENTRAM e que SAEM (com o tipo do cabo:
+# img = imagem azul | cv = sinal laranja | ev = evento verde), os controles desenhados, os eventos que ele RECEBE (o cabo de evento mora
+# no DESTINO: o 'acao' dele) e os verbos do menu do botão direito. O dash lê daqui pelo /vocab (VOCAB.modules, nada copiado à mão) e o
+# teste t6_contrato_dos_modulos confere que o canvas de verdade não tem NADA fora do contrato (porta, controle ou item de menu novo =
+# entra aqui primeiro). Portas = as chaves do G6 (a/b/m/out; L = as camadas da mistura/saída; cv = o jack de cada knob/fader).
+_MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras']
+MODULES = {
+    'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['cart', 'adv', 'addc'],
+              'recebe': ['proximo'],
+              'menu': ['enquadrar'] + _MENU_FONTE + ['preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
+    'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
+              'controles': ['knob', 'rot', 'notch', 'btn', 'fader', 'cvj', 'led'], 'recebe': ['alterna', 'opcao:<knob>'],
+              'menu': ['enquadrar', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
+                       'espelhar', 'variações', 'ler o fio A (cena antiga)', 'tirar “só na batida” (cena antiga)',
+                       'só no assunto → máscara (cena antiga)', 'só no fundo → máscara (cena antiga)'] + _MENU_FONTE + ['duplicar', 'apagar']},
+    'mistura': {'fam': ['mistura'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'}, 'controles': ['fader', 'eye', 'cvj'],
+                'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'duplicar', 'apagar']},
+    'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
+              'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'duplicar', 'apagar']},
+    'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': [], 'recebe': [],
+                  'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
+    'evento': {'fam': ['evento'], 'entra': {}, 'sai': {e: 'ev' for e in ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')},
+               'controles': [], 'recebe': [], 'menu': ['enquadrar']},
+    'mao': {'fam': ['mao'], 'entra': {}, 'sai': {'fader': 'cv', 'pad': 'ev'}, 'controles': ['fader', 'pad'], 'recebe': [],
+            'menu': ['enquadrar', 'apagar']},
+}
+# o direito num CONTROLE (knob, fader da entrada, controle da MÃO): o movimento e o MIDI daquele controle + o menu do módulo dele
+MODULE_CTRL_MENU = ['movimento', 'movimento e eventos', 'mistura desta entrada', 'aprender MIDI', 'o módulo']
+
+
+# ===== INVARIANTES (revisão de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §3) =====
+# O que TEM que valer no estado depois de qualquer mudança. Função PURA (sem servidor, sem disco), com espelho no dash5
+# (`invariants`, mesma entrada, mesma saída — teste t6_js_python_concordam). Devolve [(codigo, detalhe)] ordenado; [] = ok.
+# Quem chama: o servidor depois de cada transação (PRISMA_CHECK=1 = falha alto; sem = só avisa no log) e os testes.
+INV_CODES = ('id_repetido', 'fio_solto', 'movimento_divergente', 'cena_repetida', 'banco_sem_cena', 'banco_ativo_sumiu')
+# (pilha de fonte que SAIU não é erro: "fora do pool some mas fica lembrado" — volta com a fonte; os ids dela não contam)
+_MOV_FAIXA = ('lo', 'hi', 'mais')   # o que cada knob tem de SEU num movimento compartilhado; o resto (a receita) é igual pro mesmo id
+
+
+def _mods(overlays, bindings):
+    """(movimento, onde) de TODO movimento da mesa — o forEachMod do dash: pilha e máscara de cada fileira, a fileira, as camadas
+    (com os 'mais' = outros ativadores do mesmo knob), a pilha ~post e os alteradores (~ctl: mod.sinal)."""
+    keys = [node_key(o) for o in overlays or ()] + [k for k in ('~post', '~ctl') if k in (bindings or {})]
+    for k in keys:
+        for j, it in enumerate(_stack_items((bindings or {}).get(k))):
+            for n, m in sorted((it.get('mod') or {}).items()):
+                yield m, f'{k}[{j}].{n}'
+                for x, e in enumerate(m.get('mais') or ()):
+                    yield e, f'{k}[{j}].{n}+{x}'
+    for o in overlays or ():
+        for n, m in sorted((o.get('mod') or {}).items()):
+            yield m, f'{node_key(o)}.{n}'
+        for i, L in enumerate(o.get('layers') or ()):
+            for n, m in sorted((L.get('mod') or {}).items()):
+                yield m, f'{node_key(o)}/{i}.{n}'
+                for x, e in enumerate(m.get('mais') or ()):
+                    yield e, f'{node_key(o)}/{i}.{n}+{x}'
+
+
+def invariants(st):
+    """st = {overlays, bindings, scenes: [nome | {name}], sets: [{name, scenes}], active_set}. Cada chave é opcional."""
+    ov, bd = st.get('overlays') or [], st.get('bindings') or {}
+    bad = set()
+    seen = set()   # ids: fileira, staging/saída e cada item de pilha (átomo, máscara, alterador, MÃO) — um espaço só (graph_index)
+    for o in ov:
+        if o.get('id'):
+            (bad.add(('id_repetido', o['id'])) if o['id'] in seen else seen.add(o['id']))
+    keys = {node_key(o) for o in ov}
+    for k, b in sorted(bd.items()):
+        if k not in keys and not str(k).startswith('~'):
+            continue
+        for it in _stack_items(b):
+            if it.get('id'):
+                (bad.add(('id_repetido', it['id'])) if it['id'] in seen else seen.add(it['id']))
+    ix = graph_index(ov, bd)
+    for o in ov:
+        for r in node_refs(o, bd.get(node_key(o))):
+            if r != '@-' and r[1:] not in ix:
+                bad.add(('fio_solto', f'{node_key(o)} -> {r}'))
+    rec = {}
+    for m, where in _mods(ov, bd):
+        if isinstance(m, dict) and m.get('id'):
+            r = json.dumps({k: v for k, v in m.items() if k not in _MOV_FAIXA}, sort_keys=True)
+            if rec.setdefault(m['id'], r) != r:
+                bad.add(('movimento_divergente', m['id']))
+    names = [s if isinstance(s, str) else (s or {}).get('name') for s in st.get('scenes') or ()]
+    for n in {n for n in names if names.count(n) > 1}:
+        bad.add(('cena_repetida', n))
+    if st.get('scenes') is not None:
+        for s in st.get('sets') or ():
+            for n in s.get('scenes') or ():
+                if n not in names:
+                    bad.add(('banco_sem_cena', f"{s.get('name')}: {n}"))
+    act = st.get('active_set')
+    if act and act != 'todas' and st.get('sets') is not None and act not in [s.get('name') for s in st.get('sets') or ()]:
+        bad.add(('banco_ativo_sumiu', act))
+    return sorted(bad)
+
+
+def solta_fios(overlays, bindings):
+    """Depois de uma MESCLA (revisão de design, fase 5; ARQUITETURA.md §4): a outra aba apagou um nó enquanto esta ligava um cabo
+    nele -> o cabo SOLTA, como o removeRow faria: a camada sai da mistura/saída, a entrada A fica sem entrada ('@-'; a pilha vai
+    junto pra chave nova), a entrada B e a Luma da máscara saem. -> (overlays, bindings, quantos soltaram); nada = os MESMOS objetos.
+    Só o servidor usa (depois do merge3); fora da mescla um fio solto é defeito de quem mandou e as invariantes acusam."""
+    ov, bd, n = json.loads(json.dumps(overlays or [])), json.loads(json.dumps(bindings or {})), 0
+    for _ in range(8):   # soltar a Luma tira um id: repete até parar (na prática 1 volta)
+        ix, n0 = graph_index(ov, bd), n
+        miss = lambda r: isinstance(r, str) and r.startswith('@') and r != '@-' and r[1:] not in ix
+        for o in ov:
+            if o.get('kind') in NODE_KINDS:
+                keep = [L for L in o.get('layers') or [] if not miss(L.get('from'))]
+                n += len(o.get('layers') or []) - len(keep)
+                o['layers'] = keep
+        for o in [o for o in ov if o.get('kind') not in NODE_KINDS and miss(o.get('file'))]:
+            old = node_key(o)
+            o['file'] = '@-'
+            same = [r for r in ov if r is not o and r.get('kind') not in NODE_KINDS and r.get('file') == '@-']
+            if same:
+                o['dup'] = max(int(r.get('dup') or 1) for r in same) + 1
+            else:
+                o.pop('dup', None)
+            if old in bd:
+                bd[node_key(o)] = bd.pop(old)
+            n += 1
+        for k in [node_key(o) for o in ov]:
+            b = bd.get(k) or {}
+            for it in b.get('shaders') or []:
+                if any(miss(r) for r in it.get('ins') or ()):
+                    it.pop('ins')
+                    n += 1
+            mt = b.get('matte')
+            if mt:
+                keep = [x for x in mt.get('items') or [] if not any(miss(r) for r in x.get('ins') or ())]
+                n += len(mt.get('items') or []) - len(keep)
+                if keep:
+                    mt['items'] = keep
+                else:
+                    b.pop('matte')
+        if n == n0:
+            break
+    return (ov, bd, n) if n else (overlays, bindings, 0)
+
+
+# ===== MESCLA DE 3 (revisão de design, fase 3, 2026-12-05; ARQUITETURA.md §4): "duas abas (ou a aba e o MIDI) mexendo ao mesmo
+# tempo não se desfazem". O dash manda a mesa INTEIRA (camadas | pilhas); se ela foi calculada de uma revisão (base) MAIS VELHA que
+# uma mudança de OUTRO (aba, pad do MIDI na grade, troca de cena), o servidor aplica só o que ESTA aba mudou (mine × base) por cima
+# do estado atual (theirs). Mesmo campo mudado pelos dois = o pedido mais NOVO (mine) ganha.
+_NADA = object()
+
+
+def _by_id(x):
+    """lista de dicts com identidade ÚNICA em todos -> {chave: item}: 'id' (fileiras, átomos) ou 'from' (as CAMADAS de uma
+    mistura/saída: o pad do MIDI desliga uma, o fader mexe noutra da mesma saída); senão None (lista sem identidade = um valor só)"""
+    if not isinstance(x, list) or not all(isinstance(i, dict) for i in x):
+        return None
+    for k in ('id', 'from'):
+        if all(i.get(k) for i in x):
+            d = {(k, i[k]): i for i in x}
+            if len(d) == len(x):
+                return d
+    return None if x else {}
+
+
+_JUNTOS = ('file', 'dup')   # (fase 5) a CHAVE do nó (file#dup) mescla como UM campo: o file de uma aba com o dup da outra = pilha órfã
+
+
+def merge3(base, mine, theirs):
+    """base = a mesa que ESTA aba tinha; mine = o que ela mandou; theirs = a mesa agora. Dict: chave por chave (file + dup juntos).
+    Lista de dicts com id único (fileiras, átomos da pilha): item por item, na ordem de mine (o que só o outro criou entra no fim; o
+    que esta aba apagou sai; o que o outro apagou e esta aba não mexeu sai). Resto (número, texto, lista sem id): mudou aqui = mine,
+    senão theirs."""
+    if mine == base:
+        return theirs
+    if theirs == base or theirs is _NADA:
+        return mine
+    if isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
+        out = {}
+        g = lambda d: tuple(d.get(k, _NADA) for k in _JUNTOS)
+        uni = _JUNTOS if 'file' in mine or 'file' in theirs else ()
+        src = mine if g(mine) != g(base) else theirs
+        for k in list(mine) + [k for k in theirs if k not in mine]:
+            if k in uni:
+                if k in src:
+                    out[k] = src[k]
+                continue
+            b, m, t = base.get(k, _NADA), mine.get(k, _NADA), theirs.get(k, _NADA)
+            if m is _NADA:   # esta aba NAO tem a chave: tirou (tinha na base) ou nunca viu (o outro criou)
+                if b is _NADA:
+                    out[k] = t
+                continue
+            r = m if b is _NADA and t is _NADA else merge3(b, m, t)
+            if r is not _NADA:
+                out[k] = r
+        return out
+    bb, mm, tt = _by_id(base) if base is not _NADA else {}, _by_id(mine), _by_id(theirs)
+    if bb is not None and mm is not None and tt is not None:
+        out = []
+        for i, m in mm.items():
+            b, t = bb.get(i, _NADA), tt.get(i, _NADA)
+            if t is _NADA and b is not _NADA and m == b:   # o outro apagou, esta aba nao mexeu
+                continue
+            out.append(m if t is _NADA else merge3(b, m, t))
+        out += [t for i, t in tt.items() if i not in mm and i not in bb]   # o que SO' o outro criou
+        return out
+    return mine
+
+
+def chaves_unicas(overlays, bindings, theirs_ov, theirs_bd, mine_bd, mine_ov=None):
+    """Depois da MESCLA (fase 5): duas abas criaram ao mesmo tempo a mesma fonte (cada uma calculou o mesmo dup: chave file#dup igual,
+    ids diferentes) -> o servidor descartava uma na normalização e o cabo que lia ela soltava. Em cada colisão fica com a chave quem
+    JÁ a tinha no servidor (theirs); a outra volta pra chave que o servidor deu a ela (a aba ainda não tinha visto a renumeração) ou
+    ganha um dup novo, e leva a pilha que ESTA aba mandou pra ela (mine_bd na chave velha). -> (overlays, bindings, quantas trocaram);
+    nada = os MESMOS objetos."""
+    row = lambda o: o.get('kind') not in NODE_KINDS
+    tro = {o['id']: o for o in theirs_ov or () if row(o) and o.get('id')}
+    tkey = {i: node_key(o) for i, o in tro.items()}
+    mkey = {o['id']: node_key(o) for o in mine_ov or () if row(o) and o.get('id')}
+    grupos = {}
+    for o in overlays or ():
+        if row(o):
+            grupos.setdefault(node_key(o), []).append(o)
+    colide = {k: g for k, g in grupos.items() if len(g) > 1}
+    if not colide:
+        return overlays, bindings, 0
+    ov, bd = json.loads(json.dumps(overlays)), json.loads(json.dumps(bindings or {}))
+    por_pos = {id(o0): o for o0, o in zip(overlays, ov)}
+    usadas, n = set(grupos), 0
+    for k, g in colide.items():
+        fica = next((o for o in g if tkey.get(o.get('id')) == k), None) or next((o for o in g if o.get('id') in tkey), g[0])
+        for o0 in g:
+            if o0 is fica:
+                continue
+            o, tk = por_pos[id(o0)], tkey.get(o0.get('id'))
+            if tk and tk != k and tk not in usadas:   # a chave que o servidor já tinha dado a ela
+                o['file'] = tro[o['id']]['file']
+                if tro[o['id']].get('dup'):
+                    o['dup'] = tro[o['id']]['dup']
+                else:
+                    o.pop('dup', None)
+            else:
+                o['dup'] = max(int(r.get('dup') or 1) for r in ov if row(r) and r.get('file') == o['file']) + 1
+            nk = node_key(o)
+            usadas.add(nk)
+            if o0.get('id') and mkey.get(o0['id']) == k and mine_bd is not None and k in mine_bd:   # a pilha que ESTA aba mandou pra ela
+                bd[nk] = json.loads(json.dumps(mine_bd[k]))
+                if k in (theirs_bd or {}) and tkey.get(fica.get('id')) == k:
+                    bd[k] = json.loads(json.dumps(theirs_bd[k]))
+            else:
+                bd.setdefault(nk, {'shaders': [], 'fx': {}})
+            n += 1
+    return ov, bd, n
+
+
+# os CASOS das invariantes (o self-check daqui e o t6_js_python_concordam usam OS MESMOS): (estado, o que tem que acusar)
+_INV_BOM = {'overlays': [{'file': 'a.png', 'id': 'r1'}, {'file': '@r1', 'id': 'r2'}, {'kind': 'mix', 'id': 'x1', 'layers': [{'from': '@-'}]},
+                         {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@r2', 'mod': {'opacity': {'b': ['kick'], 'id': 'm2', 'lo': 0, 'hi': 1}}}]}],
+            'bindings': {'@r1': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1', 'ins': ['src', '@r1'],
+                                              'mod': {'giro': {'b': ['lfo'], 'lfo': {'f': 'sin'}, 'id': 'm1', 'lo': 0.2, 'hi': 0.8}}}]},
+                         '~ctl': {'shaders': [{'file': 'ctl', 'id': 'c1', 'mod': {'sinal': {'b': ['lfo'], 'lfo': {'f': 'sin'}, 'id': 'm1'}}}]},
+                         'sumiu.png': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1'}]}},   # pilha lembrada de fonte que saiu: o k1 dela nao conta
+            'scenes': ['A', 'B'], 'sets': [{'name': 'show', 'scenes': ['A']}], 'active_set': 'show'}
+_INV_CASES = [
+    (_INV_BOM, []),
+    (dict(_INV_BOM, overlays=_INV_BOM['overlays'] + [{'file': 'b.png', 'id': 'r1'}, {'file': 'c.png', 'id': 'k1'}]),
+     [('id_repetido', 'k1'), ('id_repetido', 'r1')]),
+    (dict(_INV_BOM, overlays=_INV_BOM['overlays'] + [{'kind': 'out', 'id': 'o2', 'layers': [{'from': '@zz'}]}, {'file': '@yy', 'id': 'r9'}]),
+     [('fio_solto', '+o2 -> @zz'), ('fio_solto', '@yy -> @yy')]),
+    (dict(_INV_BOM, bindings=dict(_INV_BOM['bindings'], **{'@r1': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1', 'ins': ['@nada'],
+                                                                                 'mod': {'giro': {'b': ['kick'], 'id': 'm1'}}}]}})),
+     [('fio_solto', '@r1 -> @nada'), ('movimento_divergente', 'm1')]),
+    (dict(_INV_BOM, scenes=['A', 'A', 'B'], sets=[{'name': 'show', 'scenes': ['A', 'C']}], active_set='velho'),
+     [('banco_ativo_sumiu', 'velho'), ('banco_sem_cena', 'show: C'), ('cena_repetida', 'A')]),
+    ({'overlays': [], 'bindings': {}}, []),
+]
+
+
 def resolve_mirrors(bindings):
     """ESPELHOS -> itens de verdade pro motor: knobs, movimento, opacidade, liga/desliga (MIRROR_PROPS) do ORIGINAL;
     fio (ins, post), id (estado = um buffer por LUGAR) e chave da cena do lugar; '_seed' = id do original (o mesmo
@@ -1171,4 +1448,47 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shaders', 'presets', 'atomos', '*.frag'))):
         ck = atom_check(open(f, encoding='utf-8').read())   # os da casa: nem quebra nem aviso (o padrao vale pra eles)
         assert not ck['quebra'] and not ck['avisos'], (os.path.basename(f), ck)
+    for st_, want in _INV_CASES:   # INVARIANTES (fase 3): cada caso acusa exatamente o que deve, e so' com os codigos da lista
+        assert invariants(st_) == want, (invariants(st_), want)
+        assert {c for c, _d in want} <= set(INV_CODES), want
+    assert {c for _s, w in _INV_CASES for c, _d in w} == set(INV_CODES), 'todo codigo de invariante tem um caso de teste'
+    assert invariants(dict(_INV_BOM, scenes=None)) == [], 'sem a lista de cenas: nao da pra acusar banco sem cena'
+    # MESCLA DE 3 (fase 3): o que esta aba mudou por cima do que o outro mudou, sem desfazer o outro
+    r1, r2, r3 = {'id': 'r1', 'opacity': 1.0}, {'id': 'r2', 'opacity': 1.0}, {'id': 'r3', 'file': 'c.png'}
+    B = [r1, r2]
+    assert merge3(B, [dict(r1, opacity=0.5), r2], [r1, dict(r2, off=1)]) == [dict(r1, opacity=0.5), dict(r2, off=1)], 'campos de fileiras diferentes'
+    assert merge3(B, [dict(r1, opacity=0.5), r2], [dict(r1, opacity=0.2), r2]) == [dict(r1, opacity=0.5), r2], 'o MESMO campo: o pedido mais novo ganha'
+    assert merge3(B, [r1, r2, {'id': 'r4'}], [r1, r2, r3]) == [r1, r2, {'id': 'r4'}, r3], 'os dois criaram: os dois ficam'
+    assert merge3(B, [r1], [r1, dict(r2, off=1)]) == [r1], 'esta aba apagou (o outro so\' mexeu) = apagado'
+    assert merge3(B, [r1, r2], [r1]) == [r1] and merge3(B, [r1, dict(r2, opacity=0.3)], [r1]) == [r1, dict(r2, opacity=0.3)], 'o outro apagou'
+    assert merge3(B, B, [r3]) == [r3], 'esta aba nao mudou nada = o estado de agora'
+    # (fase 5, stress) a CHAVE do nó mescla junta: esta aba religou a entrada (file), a outra também (file + dup) -> a desta inteira
+    assert merge3({'id': 'r', 'file': '@a'}, {'id': 'r', 'file': '@b'}, {'id': 'r', 'file': '@c', 'dup': 2}) == {'id': 'r', 'file': '@b'}
+    assert merge3({'id': 'r', 'file': '@a', 'opacity': 1}, {'id': 'r', 'file': '@a', 'opacity': 0.5}, {'id': 'r', 'file': '@c', 'dup': 2, 'opacity': 1}) \
+        == {'id': 'r', 'file': '@c', 'opacity': 0.5, 'dup': 2}, 'so\' a outra mexeu na chave: a dela inteira'
+    # duas abas criaram a MESMA fonte (dup 2 nas duas): a de agora fica, a desta aba vira dup 3 com a pilha dela
+    tv = [{'file': 'cam', 'id': 's1'}, {'file': 'cam', 'dup': 2, 'id': 'a1'}]
+    mv = [{'file': 'cam', 'id': 's1'}, {'file': 'cam', 'dup': 2, 'id': 'b1'}]
+    cu = chaves_unicas(merge3([{'file': 'cam', 'id': 's1'}], mv, tv), {}, tv, {'cam#2': {'shaders': [{'id': 'ka'}]}}, {'cam#2': {'shaders': [{'id': 'kb'}]}}, mv)
+    assert [(node_key(o), o['id']) for o in cu[0]] == [('cam', 's1'), ('cam#3', 'b1'), ('cam#2', 'a1')] and cu[2] == 1, cu
+    assert cu[1] == {'cam#3': {'shaders': [{'id': 'kb'}]}, 'cam#2': {'shaders': [{'id': 'ka'}]}}, cu[1]
+    # ...e a aba manda de NOVO com a chave velha (ainda não adotou a renumeração): b1 volta pra cam#3 (a do servidor), a1 fica na cam#2
+    tv2 = cu[0]
+    cu2 = chaves_unicas(merge3([{'file': 'cam', 'id': 's1'}], mv, tv2), {}, tv2, cu[1], {'cam#2': {'shaders': [{'id': 'kb', 'off': 1}]}}, mv)
+    assert sorted((node_key(o), o['id']) for o in cu2[0]) == [('cam', 's1'), ('cam#2', 'a1'), ('cam#3', 'b1')], cu2[0]
+    assert cu2[1]['cam#3'] == {'shaders': [{'id': 'kb', 'off': 1}]} and cu2[1]['cam#2'] == {'shaders': [{'id': 'ka'}]}, cu2[1]
+    out = {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@a'}, {'from': '@b'}]}
+    m_ = merge3([out], [dict(out, layers=[{'from': '@a', 'opacity': 0.4}, {'from': '@b'}])], [dict(out, layers=[{'from': '@a'}, {'from': '@b', 'off': 1}])])
+    assert m_ == [dict(out, layers=[{'from': '@a', 'opacity': 0.4}, {'from': '@b', 'off': 1}])], ('fader numa camada + pad do MIDI noutra da MESMA saida', m_)
+    bb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag'}], 'fx': {'A.frag': {'giro': 0.1, 'x': 0.5}}}}
+    mb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag'}], 'fx': {'A.frag': {'giro': 0.9, 'x': 0.5}}}}
+    tb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.1, 'x': 0.2}}}, '@r2': {'shaders': []}}
+    assert merge3(bb, mb, tb) == {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.9, 'x': 0.2}}},
+                                 '@r2': {'shaders': []}}, 'pilhas: knob aqui, liga/desliga e outro knob la\', pilha nova la\''
+    # CONTRATO (fase 3): todo tipo tem tudo; tipo de cabo so' img/cv/ev; os eventos do 'relogio e som' = os do som + o relogio
+    for k_, m_ in MODULES.items():
+        assert set(m_) == {'fam', 'entra', 'sai', 'controles', 'recebe', 'menu'}, (k_, set(m_))
+        assert set(m_['entra'].values()) | set(m_['sai'].values()) <= {'img', 'cv', 'ev'}, k_
+        assert 'enquadrar' in m_['menu'], f'{k_}: todo modulo enquadra (2 cliques)'
+    assert set(MODULES['evento']['sai']) == set(SOUND_EVENTS) | {'batida', 'compasso', 'frase'}, MODULES['evento']['sai']
     print('dash_data self-check ok')

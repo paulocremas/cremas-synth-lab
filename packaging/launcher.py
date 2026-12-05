@@ -26,7 +26,7 @@ import updater
 # imports so pra o PyInstaller enxergar e empacotar o que o native_synth.py/dash_*/plat usam
 # (o app roda dos .py soltos; packaging/check_imports.py confere que nada falta aqui)
 if False:
-    import argparse, atexit, collections, colorsys, concurrent.futures, copy, ctypes, ctypes.wintypes, glob, hashlib, importlib  # noqa
+    import argparse, ast, atexit, collections, colorsys, concurrent.futures, copy, ctypes, ctypes.wintypes, glob, hashlib, importlib  # noqa
     import io, json, math, re, select, signal, socket, subprocess  # noqa
     import fcntl  # noqa  (so' existe no Linux: plat._v4l2_captures)
     import msvcrt  # noqa  (so' existe no Windows: plat.readable)
