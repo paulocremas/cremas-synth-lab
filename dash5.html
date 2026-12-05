@@ -1759,24 +1759,27 @@ function wheelX(el){
 // Mesclado (outra aba / o pad do MIDI mexeu na mesma lista) = o servidor juntou os dois: esta aba so' avanca a base quando ADOTAR a
 // mesa do SSE. 409 = base velha demais ou de antes da troca de cena: nada aplicado, esta aba adota o estado do servidor e avisa.
 const TAB_ID = Math.random().toString(36).slice(2, 10), MESA_URL = { '/overlays': 'ov', '/bindings': 'b' };
+const mesaKs = (url, body) => url === '/mesa' ? [body.overlays && 'ov', body.bindings && 'b'].filter(Boolean) : MESA_URL[url] ? [MESA_URL[url]] : [];
 const revBase = { ov: null, b: null }, revHold = { ov: false, b: false }, inflight = { ov: 0, b: 0 };   // inflight = pedidos da mesa SEM resposta: o SSE nao troca a mesa (foto do meio da fila)   // null = ainda nao adotou nada (a pagina acabou de abrir): sem base, aplica como veio
 let revMine = 0, revConflT = -1e9;   // (-1e9: o 1o aviso sai mesmo nos 4 s depois de abrir a pagina)
-function revResp(r, k){
-  const v = +r.headers.get('X-Prisma-Rev') || 0;
-  if (r.status === 409){ mesaResync(k); return false; }
+function revResp(r, ks){   // ks = as listas da mesa que o pedido levou ('ov', 'b'); X-Prisma-Merged = as que o servidor MESCLOU ('1' = a rota de uma lista)
+  ks = ks || []; const v = +r.headers.get('X-Prisma-Rev') || 0, merged = (r.headers.get('X-Prisma-Merged') || '').split(',');
+  if (r.status === 409){ mesaResync(ks); return false; }
   if (v > revMine) revMine = v;
-  if (k && r.ok){ if (r.headers.get('X-Prisma-Merged')) revHold[k] = true; else if (!revHold[k] && (revBase[k] == null || v > revBase[k])) revBase[k] = v; }
+  if (r.ok) for (const k of ks){ if (merged.includes(k) || merged.includes('1')) revHold[k] = true; else if (!revHold[k] && (revBase[k] == null || v > revBase[k])) revBase[k] = v; }
   return true;
 }
-function mesaResync(k){   // 409: a mesa que esta aba mandou era de antes de outra mudanca que nao mescla — adota a do servidor
-  if (k){ revHold[k] = true; if (k === 'ov') mediaTouched = 0; else bindTouched = 0; }
+function mesaResync(ks){   // 409: a mesa que esta aba mandou era de antes de outra mudanca que nao mescla — adota a do servidor
+  for (const k of ks || []){ revHold[k] = true; if (k === 'ov') mediaTouched = 0; else bindTouched = 0; }
   if (performance.now() - revConflT > 4000){ revConflT = performance.now(); toast('a mesa mudou em outro lugar (outra aba, troca de cena): atualizei — refaça o último gesto se faltar', 'err'); }
 }
-const post = (url, body) => { const k = MESA_URL[url];
-  if (k) inflight[k]++;
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prisma-Client': TAB_ID, ...(k && revBase[k] != null ? { 'X-Prisma-Base': String(revBase[k]) } : {}) },
-    body: JSON.stringify(body || {}) }).finally(() => { if (k) inflight[k]--; })
-    .then(r => !revResp(r, k) ? Promise.reject('conflito') : r.ok ? r.json().catch(() => ({})) : r.text().then(t => Promise.reject(t))); };
+const post = (url, body) => { const ks = mesaKs(url, body || {});
+  for (const k of ks) inflight[k]++;
+  if (url === '/mesa') body = Object.assign({}, body, { base: { ov: revBase.ov, b: revBase.b } });   // a base de cada lista (null = ainda nao adotou)
+  const one = url !== '/mesa' && ks.length && revBase[ks[0]] != null ? { 'X-Prisma-Base': String(revBase[ks[0]]) } : {};
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prisma-Client': TAB_ID, ...one },
+    body: JSON.stringify(body || {}) }).finally(() => { for (const k of ks) inflight[k]--; })
+    .then(r => !revResp(r, ks) ? Promise.reject('conflito') : r.ok ? r.json().catch(() => ({})) : r.text().then(t => Promise.reject(t))); };
 const postForm = (url, obj) => fetch(url, { method: 'POST',
   headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Prisma-Client': TAB_ID }, body: new URLSearchParams(obj).toString() }).then(r => { revResp(r); return r; });
 const LS = {
@@ -2352,7 +2355,7 @@ function dragCtl(w, o, axis, dflt, io){
   };
   w._dragEnd = end;
   w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end); w.addEventListener('lostpointercapture', end);
-  const nudge = v => { put(v); io.live(); clearTimeout(w._t); w._t = setTimeout(() => io.commit(), 350); };
+  const nudge = v => { put(v); io.touch(); io.live(); clearTimeout(w._t); w._t = setTimeout(() => io.commit(), 350); };   // (fase 5) mexer = TOCAR: sem o touch o SSE devolvia o valor velho no meio (Proteção: live() vazio)
   w.addEventListener('wheel', e => {
     e.preventDefault(); e.stopPropagation();   // a roda no knob mexe o knob, nao o zoom do canvas
     const d = (e.deltaY || e.deltaX) * (e.deltaMode ? 33 : 1);
@@ -2367,7 +2370,7 @@ function dragCtl(w, o, axis, dflt, io){
     if ((e.key === 'Delete' || e.key === 'Backspace') && (selWire || hoverWire)) return;   // fio escolhido/embaixo do mouse: o Delete e' DELE
     e.preventDefault(); e.stopPropagation(); nudge(v);
   });
-  if (o.id) reg(o.id, { kind: 'cont', get: o.get, set: v => { put(v); io.live(); }, commit: io.commit, label: o.mlabel || o.label, el: w });
+  if (o.id) reg(o.id, { kind: 'cont', get: o.get, set: v => { put(v); io.touch(); io.live(); }, commit: io.commit, label: o.mlabel || o.label, el: w });   // (fase 5) o MIDI também TOCA
 }
 // o clique que o navegador gera ao SOLTAR um arrasto de knob/fader nao chega em ninguem: no canvas ele reselecionava o no' e
 // refazia tudo (o knob girado era recriado). Um ouvinte so' (captura), nao um por controle
@@ -3337,10 +3340,19 @@ function dropEmptyNode(key){   // no' de efeito que ficou sem atomo (atomo movid
   const o = rowOf(key); if (!o || !isTapKey(o.file) || stackOf(key).length || stackOf(key + MK).length) return false;
   healRemove(o); return true;
 }
-function sendBindings(save){ if (save){ if (graphFix()) postOverlays(true); gcPost(); pushUndo(); } bindTouched = now(); clearTimeout(bindT); bindT = null; post('/bindings', { bindings: lastBindings, save }).catch(() => {}); }
+function sendBindings(save){ if (save){ if (graphFix()) postOverlays(true); gcPost(); pushUndo(); } postBindings(save); }
 function sendBindingsLive(){ bindTouched = now(); if (!bindT) bindT = setTimeout(() => { bindT = null; sendBindings(false); }, 40); }
-function postOverlays(save){ mediaTouched = now(); clearTimeout(ovlT); ovlT = null; post('/overlays', { overlays: lastOverlays, save }).catch(() => {}); }
-function postBindings(save){ bindTouched = now(); clearTimeout(bindT); bindT = null; post('/bindings', { bindings: lastBindings, save }).catch(() => {}); }
+// A MESA NUM PEDIDO (revisao de design, fase 5, stress): camadas e pilhas mudadas no MESMO gesto (mesmo trecho de codigo) vao JUNTAS na
+// /mesa, numa microtarefa — em dois pedidos o servidor, o motor e as outras abas viam a mesa pela METADE entre eles (cabo pra no' que
+// ainda nao existia, pilha na chave velha). O conteudo e' o do momento do envio (o mais novo).
+const mesaQ = { o: false, b: false, save: false, on: false };
+function mesaEnvia(k, save){
+  mesaQ[k] = true; mesaQ.save = mesaQ.save || !!save; if (mesaQ.on) return; mesaQ.on = true;
+  queueMicrotask(() => { const body = { save: mesaQ.save }; if (mesaQ.o) body.overlays = lastOverlays; if (mesaQ.b) body.bindings = lastBindings;
+    mesaQ.o = mesaQ.b = mesaQ.save = mesaQ.on = false; post('/mesa', body).catch(() => {}); });
+}
+function postOverlays(save){ mediaTouched = now(); clearTimeout(ovlT); ovlT = null; mesaEnvia('o', save); }
+function postBindings(save){ bindTouched = now(); clearTimeout(bindT); bindT = null; mesaEnvia('b', save); }
 // "A MESA MUDOU" (revisao de design 4b, 2026-12-05): UM jeito de mandar o que mudou e redesenhar — eram ~40 copias de 3 a 8 comandos
 // em 17 variacoes. envia: 'o' = camadas, 'b' = pilhas, na ordem dada ('' = so' redesenha); ctl = o popover tambem; mv = e o painel
 // de movimentos. (Variacao que nao e' exatamente isto ficou escrita por extenso: nao mudar comportamento numa refatoracao.)
@@ -7879,13 +7891,13 @@ function process(stateOnly){
 }
 let lastT = 0;
 function loop(t){
+  requestAnimationFrame(loop);   // (fase 5) o PROXIMO quadro antes de tudo: um erro num quadro (que o console mostra) nao congela o dash pra sempre
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0.016; lastT = t;
   process(false);
   animMeters(dt); pumpPreviews(); if (G6) G6.frame(t);
   if (eqOn('audio')) drawSpec(dt);
   if (eqOn('saida') && t - (loop.fpsT || 0) > 200){ loop.fpsT = t; drawFps(); }
   if (modLive.length && t - (loop.modT || 0) > 40){ loop.modT = t; syncCtl(lastAudio); }   // o marcador do LFO anda liso
-  requestAnimationFrame(loop);
 }
 
 // =====================================================================================
@@ -7948,7 +7960,7 @@ G6 = (() => {
     const md = useMd(u) || {}, P = md.nome && (VOCAB.presets || {})[md.nome];
     const v = rgIsL(u) ? ((((rowOf(u.row) || {}).layers || [])[u.layer] || {}).opacity ?? 1) : (s => s ? knobV(u.key, s, u.n) : 0.5)(stackOf(u.key)[u.j ?? 0]);
     return P ? presetRange(md.nome, v) : u.n === 'opacity' ? [0, r3(v)] : [r3(v - 0.3), r3(v + 0.3)]; }
-  function regCtrl(c){ if (c.id) reg(c.id, { kind: 'cont', get: c.get, set: v => { c.set(clamp01(v)); c.io.live(); }, commit: c.io.commit, label: c.label }); }
+  function regCtrl(c){ if (c.id) reg(c.id, { kind: 'cont', get: c.get, set: v => { c.set(clamp01(v)); if (c.io.touch) c.io.touch(); c.io.live(); }, commit: c.io.commit, label: c.label }); }   // (fase 5) o MIDI também TOCA
 
   // ---------- EVENTO VIRA CABO (fase 3): o modulo RELOGIO E SOM, os cabos de evento (clique pega, clique solta) e os alvos ----------
   const EVM = { W: 148, HEAD: 34, ROW: 24 }; EVM.H = EVM.HEAD + EV_JACKS.length * EVM.ROW + 12;
@@ -8043,7 +8055,9 @@ G6 = (() => {
       if (a){ wire(a[0], a[1], b[0], b[1], sel_ ? SEL : EVCOL, false, !!(selEv && !sel_), null, null, sel_, sel_);   // (a mesma curva que o clique mede: curveDist)
         g.globalAlpha = 1; evPlug(a[0], a[1], sel_ ? SEL : EVCOL); }   // plugue QUADRADO
       g.globalAlpha = 1; evPlug(b[0], b[1], sel_ ? SEL : EVCOL);
-      if (!a && z > 0.3 && l.del.t !== 'ctl'){   // (no alterador o nome do evento JA' e' a plaqueta do gatilho: E2) const t = evName(l.ev); g.font = '700 10px system-ui'; const tw = g.measureText(t).width + 12, x1 = b[0] - 11;   // sem modulo de origem (secao, pad): o NOME numa plaqueta a' esquerda do plugue, fora do modulo
+      if (!a && z > 0.3 && l.del.t !== 'ctl'){   // (no alterador o nome do evento JA' e' a plaqueta do gatilho: E2)
+        // (fase 5) o codigo abaixo tinha ido parar DENTRO do comentario de cima: x1 nao existia, o quadro lancava e o laco do dash MORRIA
+        const t = evName(l.ev); g.font = '700 10px system-ui'; const tw = g.measureText(t).width + 12, x1 = b[0] - 11;   // sem modulo de origem (secao, pad): o NOME numa plaqueta a' esquerda do plugue, fora do modulo
         g.fillStyle = '#0d0f11eb'; rr(g, x1 - tw, b[1] - 8, tw, 16, 4); g.fill(); g.strokeStyle = EVCOL + '99'; g.lineWidth = 1; g.stroke();
         g.fillStyle = EVCOL; g.textAlign = 'right'; g.textBaseline = 'middle'; g.fillText(t, x1 - 6, b[1] + 0.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; } }
     if (evHand){ const [px, py] = evHand.ptr; wire(evHand.a[0], evHand.a[1], px, py, EVCOL, false, false, null, null); g.globalAlpha = 1;

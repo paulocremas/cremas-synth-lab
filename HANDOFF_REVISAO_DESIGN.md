@@ -1,21 +1,18 @@
-ESTADO: PRECISA DO USUÁRIO (05/12: o usuário cancelou o autopiloto — a revisão segue VIA CHAT; não rodar o autopiloto sem ele pedir)
-FASE ATUAL: 5 — stress (`tests/stress.py`, `tudo.sh --stress`) · PRÓXIMO PASSO: `git status` (limpo); PLANO.md §Fase 5. Antes:
-  `.venv/bin/pip install hypothesis` (só teste). A 4d (dash em arquivos) ficou com o usuário (BACKLOG).
-FEITO: fase 4 (05/12, via chat: 4a c4597b6 · 4b d186b03 · 4c 7d3cb18 + 1cbb2a3) · fase 3 (05/12, via chat: 3a 930deea · 3b 65b2d9b · 3c aab75b9 · 3d/3e no commit da fase 3; ARQUITETURA.md) ·
-  bug do Esc na saída (2ece1b9) · fase 0 (ff09a1e) · fase 0B (b06a964) · hover dos cabos (630dbc9) · 2b (05/12, via chat: menus sem corte, "seguir" com
-  origem, lado do popover; `t6_menus_sem_corte`, `t6_popover_seguir`) · fase 1 (b02d934; menu do módulo, 2 cliques = enquadrar,
-  popover de movimento) · fase 2 (commit "revisão de design · fase 2"; entregue no app = só o dash5.html, recarrega sozinho):
-  `renderScenes`/`renderBanks`/`bankMenuItems`/`sceneMenuItems`/`trSummary`/`sceneState`/`ledMode`; HTML `#bank-tabs`, `#sc-add-row`,
-  `#sc-lib`, `#sc-tr`; barra `#cn-btn` em 2 linhas (`.cn-t`). Fotos: `depois/p8-cenas-banco`, `p9-cena-menu`,
-  `p9b-cenas-recolhidos-abertos`, `p10-cenas-midimix`, `07-cenas` (+ as da fase 1).
-DECISÕES PELO PADRÃO: anti-estrobo SUAVIZA + caixa-preta (DECISOES "O que vale hoje" › Proteção) · módulo sem painel (DECISOES
-  "O que vale hoje" › "O MÓDULO SEM PAINEL" + histórico fase 1) · CENAS E BANCOS LEGÍVEIS: fichas de banco, cenas numeradas com LED,
-  CLIQUE = PRÓXIMA, 2 cliques/GO da linha = no ar, direito = menu da cena, grade de 8 + lista viraram UMA lista (DECISOES "O que vale
-  hoje" › "CENAS E BANCOS LEGÍVEIS" + histórico fase 2).
-TESTES: `tests/tudo.sh` verde; gestos 83 ok + 1 FALHA ANTIGA `_pele_unica` (só depois de `t6_evento_cabo`: a cena fixa chega sem
-  átomos — fica pra fase 5). `t6_proxima_visivel` virou `t6_cenas_bancos`. `hypothesis` NÃO está no .venv (fase 5).
-  Sem node no PC: sintaxe do dash5 = `dash_gestos.boot()` + `Runtime.exceptionThrown`.
-ARMADILHAS: app do usuário ABERTO na 8765 (dados em ~/.local/share/prisma/) — não tocar, não matar. Motor inteiro = CÓPIA +
-  `PRISMA_PORT` + `--screen` (modelo `tests/escurece_motor.py`, 8796) — nunca a webcam. Gestos = 8799 + CDP 9333 (fotos também: não
-  rodar fotos e gestos ao mesmo tempo). Código MORTO de propósito pra fase 4a (lista no fim do BACKLOG). `native_synth.py` não mudou
-  nas fases 1 e 2. Heredoc com `$$` no Bash é barrado pela checagem de segurança: usar script .py no scratchpad.
+ESTADO: PRECISA DO USUÁRIO (fase 5 FEITA via chat em 05/12; ele revisa o resumo e decide os pontos abaixo antes da fase 6 — não rodar o autopiloto)
+FASE ATUAL: 6 — fechamento (PLANO.md §Fase 6) · PRÓXIMO PASSO: ler as decisões do usuário sobre: (1) otimizar o canvas pra show grande
+  (BACKLOG › fase 5: medir no app com GPU antes), (2) "trackers super precisos" (BACKLOG › rastreio: plano próprio — antes ou depois da 6),
+  (3) a 4d e as rotas sem tela (BACKLOG › fase 4). `git status` limpo; `tests/tudo.sh --lento --stress` verde.
+FEITO: fase 5 (05/12, via chat: 5a+5b+5c num commit "fase 5a–5c", 5d no commit "fase 5d"; ver DIARIO e DECISOES › histórico fase 5a e 5b/5c)
+  · fase 4 (4a c4597b6 · 4b d186b03 · 4c 7d3cb18 + 1cbb2a3) · fase 3 (930deea · 65b2d9b · aab75b9 + 3d/3e) · Esc na saída (2ece1b9) ·
+  fase 0 (ff09a1e) · 0B (b06a964) · fase 1 (b02d934) · fase 2 + 2b.
+DECISÕES PELO PADRÃO: anti-estrobo SUAVIZA + caixa-preta · módulo sem painel · cenas e bancos legíveis · estado atômico (fase 3) · FASE 5:
+  mesa num pedido (`/mesa`), solta fios/chaves únicas depois da mescla, trava do show com ordem fixa, PRÓXIMA segue o nome / sai ao apagar,
+  `.tmp` limpo ao abrir, estado do servidor sobrevive ao hot-reload, MIDI/roda/teclado = toque, laço do dash não morre (DECISOES "O que
+  vale hoje" › Estado atômico › FASE 5).
+TESTES: `tests/tudo.sh` (rápido, ~1 min, com o stress rápido); `--lento` = + motor e gestos (85 ok, 0 falha — a `_pele_unica` era o dash
+  congelado, consertada; `_roda_no_fio`/`_vazio_abre_menu` ainda podem falhar só em alguns recortes da suíte); `--stress` = +
+  `tests/stress.py --stress` (~15 min: monkey, 5 abas, MIDI, escala, motor 10 min). `hypothesis` está no .venv (uv).
+ARMADILHAS: app do usuário ABERTO na 8765 (dados em ~/.local/share/prisma/) — não tocar. Motor = CÓPIA (escurece 8796, fechar 8797,
+  stress 8795; HOME próprio + PRISMA_NO_BROWSER + navegador de mentira). Gestos/stress de navegador = 8799 + CDP 9333 (um de cada vez).
+  Teste que recarrega o `dash_server` (importlib.reload): o estado declarado com `_fica` sobrevive — inclusive o `_cfg['tuning_path']`;
+  confira que nada grava no `src/tuning.py` do repo (o `stress.py` e o `tudo.sh` acusam). Heredoc com `$$` no Bash é barrado: script .py.

@@ -94,3 +94,23 @@
   contra a versão do commit anterior).
 - `_vazio_abre_menu` falha só no recorte `roda arrast cabo menu cena` — igual com o dash do commit anterior (ordem dos testes).
 
+
+## 2026-12-05 — fase 5 (via chat): stress
+- `hypothesis` instalado com `uv pip install --python .venv/bin/python hypothesis` (pedido do usuário; só pros testes, fora do
+  requirements). `tests/stress.py`: rápido (~15 s, no `tudo.sh`), `--stress` (~15 min), `--soak`. Cada teste mede e compara com um limite.
+- A máquina de estados achou, em ordem: PRÓXIMA com o nome velho (2 passos: marcar A, renomear A→B); renomear cena gravando SCENES e
+  SHOW_SETS separados; a mesa em dois pedidos; a MESCLA criando fio solto (apagar × ligar), juntando o `file` de uma aba com o `dup` da
+  outra e descartando uma de duas fontes criadas juntas (mesmo `dup`). Um caso era defeito do MEU modelo (o `g_atomo` nascia `'@-'`).
+- Threads de verdade: 450 acusações em 4 s (banco criado que sumia, banco ativo apontando pra nada) = ler-mudar-gravar sem trava comum.
+  Trava do show com ORDEM fixa; a da grade sem disco (o motor pega ela no fim do quadro). Teste com o "motor" e a grade junto: sem deadlock.
+- O monkey só pegava cena por acaso: painel de cenas aberto 30 de cada 100 gestos. Memória: os pontos de controle OSCILAM (painel montado
+  ou não), não sobem — medir entre pontos de controle, não contra o começo (a 1a abertura de um painel monta o DOM dele uma vez).
+- 5 abas: as abas de fundo processam a cada 200 ms (`document.hidden`) e não convergiam — cada aba numa janela. O hot-reload no meio do
+  arrasto mostrou o bug do reload (revisão a 0, histórico perdido). Ao consertar, um teste meu gravou no `src/tuning.py` do repo (o `_cfg`
+  também era recriado pelo reload e o `grid_flush` do teste foi pro caminho padrão) — restaurado do git; `_cfg` sobrevive; o `stress.py`
+  confere o tuning do repo no fim. Isso também explicou a `_troca_de_cena_nao_vaza` que tinha falhado (os gestos copiam o tuning do repo).
+- MIDI: o valor final da Proteção não ficava no último CC — o `set` do MIDI não marcava toque. Provado: sem o conserto o teste acusa.
+- `_pele_unica` (a "falha antiga"): o dash CONGELAVA — plaqueta do cabo de evento sem módulo dentro de um comentário desde 4924d75.
+  Provado com o dash do commit anterior (o gesto novo falha nele e passa no novo).
+- Escala: medido com perfil do CDP — 77% do quadro é pintura fora do JS (software no Chromium sem tela; com ou sem `--disable-gpu` ele usa
+  SwiftShader). Não otimizei: decisão do usuário (BACKLOG, fase 5).

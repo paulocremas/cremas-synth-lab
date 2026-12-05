@@ -34,6 +34,22 @@ leva 4 ms; gravar as cenas, 12 ms, num show de 96 KB.
 **Teste:** self-check do `dash_server`: só o valor muda, qualquer formatação, posições com acento, recusa sem gravar,
 posições guardadas = as relidas; e **ARQUITETURA**: `_write_atomic` e a trava do `tuning` não aparecem fora do `_tx`.
 
+**Travas (fase 5).** O `_tx` grava um arquivo inteiro de cada vez, mas ler-mudar-gravar (ler as cenas, mudar uma, gravar) é de quem
+chama. Três travas, sempre NESTA ordem:
+1. `_SHOW_LOCK` (`_no_show`/`_trava_show`): cenas, bancos e a mesa no disco, um de cada vez (criar/renomear/apagar cena, `set_cmd`,
+   auto-save, GO, gravar a troca de cena);
+2. `_GRID_LOCK`: só a mesa VIVA (mescla, grade, troca de cena no motor, o SSE lendo camadas + pilhas). Curta e **sem disco**: o motor
+   pega ela no fim do quadro e não pode esperar um fsync;
+3. `_knob_lock`: o arquivo (dentro do `_tx`).
+Pegar a 1 segurando a 2 = deadlock; com `PRISMA_CHECK=1` vira erro. Gravar a mesa = `_grava_mesa`: a foto da mesa viva é tirada dentro
+da trava do show (quem grava por último grava a mais nova) e as duas listas vão numa gravação. Cenas e bancos juntos = `_write_show`.
+Ao abrir, `_limpa_tmp` apaga o temporário de uma gravação que morreu no meio.
+**Hot-reload.** O native recarrega o `dash_server.py` (`importlib.reload`) quando ele muda no disco: toda entrega com o app aberto. O
+estado do módulo (revisão, histórico da mescla, travas, `_cfg`, a gravação pendente da grade) é declarado com `_fica(nome, novo)` e
+SOBREVIVE (antes a revisão voltava a 0: as abas achavam todo SSE velho e uma desfazia a outra).
+**Teste:** `tests/stress.py` — `disco` (kill -9 no meio: nunca meio arquivo; `.tmp` limpo; estragado volta o `.bom`),
+`servidor_concorrente` (8 threads: nada some, nada trava), `recarga` (o reload no meio de duas abas) e `abas` (5 abas de verdade).
+
 ## 3. Invariantes: o que tem que valer depois de qualquer mudança
 
 `dash_data.invariants(st)` (Python) e `invariants(st)` (dash5, mesma entrada, mesma saída) devolvem `[(código, detalhe)]`:
@@ -59,7 +75,10 @@ motor tratam `invariantes ->` no log como falha.
 **Revisão** (`rev`): número que só sobe, +1 a cada gravação e a cada mudança viva da mesa. Vai no SSE (`rev`) e em toda
 resposta HTTP (`X-Prisma-Rev`).
 
-**A camada de comandos do dash** é `post`/`postForm`. Todo POST passa por ali, exceto o upload de mídia e o `/quit`
+**A camada de comandos do dash** é `post`/`postForm`. A mesa de um gesto vai num pedido só (fase 5): `postOverlays`/`postBindings`
+marcam o que mudou e `mesaEnvia` manda `/mesa` `{overlays?, bindings?, save, base: {ov, b}}` numa microtarefa (antes eram dois pedidos e,
+entre eles, o servidor, o motor e as outras abas viam camadas novas com pilhas velhas). O servidor troca as duas num LOTE
+(`lote_da_mesa`: uma conferência das invariantes no fim). `/overlays` e `/bindings` continuam (scripts e testes). Todo POST passa por ali, exceto o upload de mídia e o `/quit`
 (teste de ARQUITETURA no self-check). Cada pedido leva o id da aba (`X-Prisma-Client`); os da mesa (`/overlays`,
 `/bindings`) levam também a revisão em que a aba se baseou (`X-Prisma-Base`).
 
@@ -75,6 +94,10 @@ que está lá agora.
 - Fileiras e átomos são comparados por `id`; camadas, por `from`; campos, um a um.
 - O mesmo campo mudado pelos dois: ganha o pedido mais novo.
 - O histórico curto (256 revisões por lista) dá a base.
+- A CHAVE do nó (`file` + `dup`) mescla como um campo só (fase 5: o `file` de uma aba com o `dup` da outra deixava a pilha órfã).
+- Depois de mesclar, o servidor conserta o que nenhuma das duas abas tinha: duas abas criaram a mesma fonte com o mesmo `dup` →
+  `chaves_unicas` (a desta aba ganha um `dup` novo com a pilha dela); um cabo pra nó que a outra apagou → `solta_fios` (sai como o
+  `removeRow` faria). Fora da mescla um fio solto é defeito de quem mandou: as invariantes acusam.
 - Mesclado: a aba só avança a base quando adotar a mesa junta do SSE.
 
 **Troca de cena = barreira.** Um gesto calculado na cena anterior não mescla na nova: o servidor responde 409, não aplica nada,
@@ -82,8 +105,9 @@ e a aba avisa e adota a cena nova. Base mais velha que o histórico também dá 
 **Página recém-aberta:** sem base até adotar a primeira foto (sem isso, a base 0 mesclava contra a mesa de quando o app abriu).
 
 **Teste:** self-check (`merge3`: campos de fileiras diferentes, mesmo campo, criar e apagar dos dois lados, fader numa camada
-mais pad noutra da mesma saída, pilhas; `mesa_merge`: histórico, barreira, "só eu mexi"); gestos `t6_duas_abas_mesclam` e
-`t6_troca_de_cena_nao_vaza`.
+mais pad noutra da mesma saída, pilhas, a chave junta, `chaves_unicas`; `mesa_merge`: histórico, barreira, "só eu mexi"); gestos
+`t6_duas_abas_mesclam` e `t6_troca_de_cena_nao_vaza`; `tests/stress.py estado` (Hypothesis: duas abas + a grade fazendo gestos
+aleatórios no grafo, invariantes e `tuning.py` relido depois de cada passo).
 
 ## 5. O contrato dos módulos
 
@@ -121,6 +145,13 @@ O `do_POST` faz o comum. Erro do pedido ou de disco (`_ERRO_PEDIDO`) vira 400 co
 conjunto e 11 casos derrubavam a conexão. Os blocos do `tuning.py` saem de `_linhas` (lista, um item por linha) e `_linhas_dict`.
 A refatoração foi provada contra uma gravação de 319 pedidos (308 respostas iguais; só os 11 que derrubavam mudaram) e com o
 `tuning.py` final igual byte a byte.
+
+## O dash não congela (fase 5)
+
+O laço de quadros (`loop`) agenda o PRÓXIMO quadro antes de tudo: um erro num quadro aparece no console (e os testes acusam: erro de
+JS = falha), mas o painel continua lendo o SSE e desenhando. Mexer num controle por qualquer caminho (arrasto, MIDI, roda, teclado) chama
+`io.touch()`: o SSE não devolve o valor do servidor no meio do gesto.
+**Teste:** `t6_evento_sem_modulo`; `tests/stress.py midi` (o valor final de cada knob = o último CC).
 
 ## O que ficou depois da fase 4
 

@@ -814,6 +814,21 @@ def t6_evento_cabo(c):
 
 
 @v6
+def t6_evento_sem_modulo(c):
+    """(fase 5, stress: a _pele_unica falhava depois do _evento_cabo) cabo de EVENTO sem módulo de origem — evento de SEÇÃO/pad, ou o
+    RELÓGIO E SOM fora da cena — desenha a plaqueta com o nome e o dash SEGUE VIVO. Antes o código da plaqueta tinha ido parar dentro
+    de um comentário: o quadro lançava ReferenceError e o laço do dash morria (nada mais redesenhava nem lia o SSE)"""
+    c.js(f"const n = {NK('Matiz')}; stackOf(n.key)[0].acao = {{ alterna: 'secao:drop' }}; sendBindings(true); cvSig = ''; renderBoxes(); G6.fit(true); return 1")
+    time.sleep(0.8)
+    f0 = c.js("return G6.stats && G6.stats.fps !== undefined ? performance.now() : 0")
+    n0 = c.js("return new Promise(ok => { let n = 0; const s0 = G6.stats; const t0 = performance.now(); const f = () => { if (G6.stats !== s0) n++; "
+              "if (performance.now() - t0 < 600) requestAnimationFrame(f); else ok(n); }; requestAnimationFrame(f); })")
+    assert f0 and n0 > 0, 'o laço do canvas parou de desenhar com um cabo de evento sem módulo de origem'
+    assert c.js("return G6.evLinks().some(l => l.ev === 'secao:drop')"), 'o cabo do evento de seção nem apareceu'
+    c.js(f"const n = {NK('Matiz')}; delete stackOf(n.key)[0].acao; sendBindings(true); cvSig = ''; renderBoxes(); return 1")
+
+
+@v6
 def t6_pele_unica(c):
     """/v6 (fase 4): BLACKOUT sob TAMPA (1o clique levanta, o 2o aperta; ligado, 1 clique desliga); segurar Esc e soltar antes de 2 s NAO
     fecha (o anel some); cabo de IMAGEM = azuis, de SINAL = ambar; o visual tem um tema so' (o botao saiu)"""

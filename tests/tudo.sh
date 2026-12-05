@@ -4,6 +4,8 @@
 #   tests/tudo.sh --lento   = + o motor com GL (native --selfcheck: matriz de emergencia, padrao de teste), a CAIXA-PRETA no motor
 #                             inteiro (tests/escurece_motor.py e fechar_motor.py: copia, portas 8796/8797, sem webcam) e os GESTOS do painel
 #                             (tests/dash_gestos.py, Chromium sem tela, ~6 min). Rodar antes de entregar mudanca no dash5.html.
+#   tests/tudo.sh --stress  = + os testes de STRESS longos (tests/stress.py --stress, <= 15 min: navegador e motor numa copia).
+#                             O stress RAPIDO (so' Python, ~1 min) roda sempre. Da' pra juntar: tudo.sh --lento --stress
 # Nenhum grava no src/tuning.py do repositorio (usam tuning temporario); o script confere isso no fim.
 set -u
 cd "$(dirname "$0")/.."
@@ -19,12 +21,19 @@ roda src/dash_server.py
 roda src/telao_sim.py --selfcheck
 roda packaging/updater.py
 roda packaging/check_imports.py
-if [ "${1:-}" = "--lento" ]; then
+roda tests/stress.py
+lento=0; stress=0
+for a in "$@"; do case "$a" in --lento) lento=1;; --stress) stress=1;; esac; done
+if [ $lento = 1 ]; then
   roda src/native_synth.py --selfcheck
   roda tests/escurece_motor.py
   roda tests/fechar_motor.py
   echo "== tests/dash_gestos.py (gestos; alguns falham as vezes so' na suite: rode o que falhou sozinho)"
   "$PY" tests/dash_gestos.py | grep -E "^FALHA|ok, [0-9]+ falha" || falhou+=("tests/dash_gestos.py")
+fi
+if [ $stress = 1 ]; then
+  echo "== tests/stress.py --stress (<= 15 min)"
+  "$PY" tests/stress.py --stress | grep -E "^FALHA|^stress:" ; [ "${PIPESTATUS[0]}" = 0 ] || falhou+=("tests/stress.py --stress")
 fi
 [ "$antes" = "$(sha1sum src/tuning.py)" ] || falhou+=("um teste MUDOU o src/tuning.py do repositorio")
 if [ ${#falhou[@]} -eq 0 ]; then echo "tudo ok"; else printf 'FALHOU: %s\n' "${falhou[@]}"; exit 1; fi

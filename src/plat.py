@@ -752,6 +752,20 @@ def kill_by_arg(arg):
     return n
 
 
+def pid_vivo(pid):
+    """o processo `pid` existe? (fase 5: o temporario do tuning.py de um processo MORTO pode ser apagado) True/False; None = nao sei
+    dizer (Windows: quem chama decide pela idade do arquivo)"""
+    if IS_WIN:
+        return None
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except (OSError, ValueError, OverflowError):
+        return True   # existe e e' de outro usuario (PermissionError), ou pid estranho: nao mexer
+    return True
+
+
 def quit_self():
     """Pede pro proprio processo sair pelo fluxo normal (handler de SIGTERM do native)."""
     import signal
@@ -787,6 +801,7 @@ def app_browser(names):
 
 
 if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
+    assert pid_vivo(os.getpid()) in (True, None) and pid_vivo(2 ** 22 + 12345) in (False, None), 'pid_vivo'
     rs = Resampler(48000, 44100)
     x = np.sin(np.arange(48000) * 2 * np.pi * 440 / 48000).astype(np.float32)
     y = np.concatenate([rs.process(x[i:i + 512]) for i in range(0, len(x), 512)])

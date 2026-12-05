@@ -91,6 +91,13 @@ relê igual); invariantes da mesa conferidas depois de cada mudança nos testes;
 com revisão; DUAS ABAS (ou a aba e o pad do MIDI) mexendo na mesma lista = o servidor MESCLA (cada uma fica com a sua; o mesmo campo
 = o pedido mais novo); um gesto da cena ANTERIOR não vaza pra nova (409 + aviso "a mesa mudou em outro lugar"); contrato dos módulos
 `dash_data.MODULES` (porta/controle/menu novo entra lá primeiro).
+FASE 5 (stress, 2026-12-05; **decidido pelo padrão — reverter se pedido**): a mesa de um gesto vai num pedido só (`/mesa`: camadas +
+pilhas juntas; em dois pedidos o motor, o SSE e as outras abas viam a mesa pela metade); depois de uma MESCLA o cabo que aponta pra nó
+que a outra aba apagou SOLTA, a chave do nó (`file`+`dup`) mescla junta e duas abas criando a mesma fonte não colidem; cenas e bancos
+gravam numa gravação só e um de cada vez (trava do show); a PRÓXIMA segue o nome ao renomear e sai ao apagar; o temporário de uma
+gravação que morreu no meio (`kill -9`) é apagado ao abrir; o hot-reload do servidor (toda entrega com o app aberto) não zera a revisão
+nem o histórico da mescla; mexer num controle pelo MIDI, roda ou teclado conta como TOQUE (o SSE não devolve o valor velho no meio); o
+laço do dash agenda o próximo quadro antes de tudo (um erro num quadro não congela mais o painel).
 
 **Proteção da saída e "a tela escurece"** (fase 0B, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o ANTI-ESTROBO
 SUAVIZA o que pisca (filtro no tempo; o brilho médio fica; força e "a partir de N flashes/s" na Proteção) em vez de baixar o MASTER
@@ -533,3 +540,34 @@ formas EXATAMENTE iguais — 3 que estavam sob `if` sem chaves foram consertadas
 (provado contra 319 pedidos gravados: 308 iguais, 11 que derrubavam a conexão agora respondem 400) + blocos do `tuning.py` num formato só
 (o arquivo sai byte a byte igual). Medido a cada passo (`tests/medir_dash.py`): 60 fps, ~0,75 ms parado / ~1,1 ms andando, 7 MB — igual.
 Ficou com o usuário (BACKLOG): a 4d (dash em arquivos) e as rotas de sets/teclas de shader e mídia que não têm mais tela.
+
+### 2026-12-05 — revisão de design, fase 5a: stress do ESTADO e do DISCO (via chat; decidido pelo padrão — reverter se pedido)
+`tests/stress.py` (rápido no `tudo.sh`, `--stress`, `--soak`). Hypothesis `RuleBasedStateMachine` contra o `dash_server` (cenas, bancos,
+PRÓXIMA/GO, 2 abas + a grade no grafo), `kill -9` na gravação e threads de verdade no servidor. Cada achado virou conserto + teste:
+(1) PRÓXIMA com o nome velho depois de renomear (o GO dava 400) e apontando pra cena apagada → segue o nome / sai; (2) renomear/apagar/
+criar cena gravava SCENES e SHOW_SETS em duas vezes (o banco apontava pra cena que não existia entre elas; o PC caindo ali tirava a cena
+do banco) → `_write_show`, uma gravação; (3) a mesa em DOIS pedidos (`/overlays` + `/bindings`) → `/mesa`, o dash junta numa microtarefa
+(`mesaEnvia`), o servidor troca as duas num LOTE (`lote_da_mesa`) e o SSE lê as duas sob a mesma trava; (4) MESCLA: a aba A apaga um nó
+enquanto a B liga um cabo nele → fio solto gravado → `dash_data.solta_fios` depois da mescla; o `file` de uma aba com o `dup` da outra
+(pilha órfã) → `file`+`dup` mesclam juntos; as duas abas criam a mesma fonte (mesmo `dup`) e o servidor descartava uma → `chaves_unicas`;
+(5) ler-mudar-gravar das cenas/bancos sem trava comum: duas abas (ou aba + MIDI + auto-save) apagavam o que a outra gravou (banco criado
+que sumia, banco ativo apontando pra nada — 450 acusações em 4 s) → `_SHOW_LOCK` (ordem: show → grade → arquivo; a da grade sem disco,
+o motor não espera fsync) e o auto-save lê "qual cena" + "a mesa" no mesmo instante (podia gravar a mesa da cena nova DENTRO da velha);
+(6) `.tmp` do processo morto ficava na pasta → `_limpa_tmp` no `start()` (`plat.pid_vivo`; Windows: pela idade).
+
+### 2026-12-05 — revisão de design, fase 5b/5c: stress do NAVEGADOR, do MIDI e da ESCALA (via chat; decidido pelo padrão — reverter se pedido)
+Monkey com semente, 5 abas com rede caindo e hot-reload, MIDI a 1000 CC/s, show de 150 nós/200 cenas/50 bancos. Achados e consertos:
+(1) HOT-RELOAD do `dash_server` (o native recarrega o arquivo quando ele muda — TODA entrega com o app aberto): a revisão voltava a 0 e o
+histórico da mescla sumia → as abas achavam todo SSE "velho" e a lista inteira de uma aba desfazia a da outra (fader e módulo arrastado
+voltavam); as travas novas não seguravam quem tinha a velha; a gravação pendente da grade se perdia → `_fica(...)`: o estado do módulo
+sobrevive ao `importlib.reload` (`_cfg` também: sem ele um teste meu gravou no `src/tuning.py` do repo — restaurado do git; o `stress.py`
+agora falha se o tuning do repo mudar); (2) MIDI/roda/teclado mexiam no controle SEM marcar o toque: nos faders da Proteção (`live()`
+vazio) o SSE devolvia o valor do servidor a cada quadro e o fader brigava com o MIDI (o commit gravava o valor errado) → `io.touch()` no
+`set` do MIDI e no `nudge`; (3) o "a cena fixa chega sem átomos" da `_pele_unica` era o dash CONGELADO: em `drawEvCables` o código da
+plaqueta de um cabo de evento SEM módulo de origem (evento de seção/pad, ou o RELÓGIO E SOM fora da cena) tinha ido parar dentro de um
+comentário (desde `4924d75`, revisão geral E2) → `ReferenceError` a cada quadro e o laço do dash morria (nada mais redesenhava nem lia o
+SSE) → o código de volta + o laço agenda o próximo quadro ANTES de tudo + gesto `t6_evento_sem_modulo`. A `_pele_unica` passa.
+ESCALA (não consertado — decisão do usuário): no Chromium sem tela (pintura em software) o canvas faz 55 fps com 40 módulos à vista,
+41 com 60, ~20 com 150; num show de 150 o JS do quadro também cresce (3,5 → 11,6 ms com 60 à vista). O resto (abrir 0,5 s, trocar de cena
+0,2 s, painel de cenas 20 ms, gravar com 200 cenas 80 ms) está folgado. Os limites do `escala` ficaram como TRAVA CONTRA PIORA.
+

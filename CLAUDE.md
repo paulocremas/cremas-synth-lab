@@ -32,7 +32,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
   SSE só adota a mesa com os próprios pedidos respondidos (`inflight`, `revMine`). Contrato `dash_data.MODULES` (no `/vocab`): porta,
   controle ou item de menu novo entra lá PRIMEIRO (`t6_contrato_dos_modulos`).
   Rota POST nova = uma função com `@rota('/x')` (tabela `_POST`: devolve a resposta; erro do pedido = 400 no `do_POST`). Bloco de lista/dict
-  do `tuning.py` = `_linhas`/`_linhas_dict`.
+  do `tuning.py` = `_linhas`/`_linhas_dict`. FASE 5: a mesa de um gesto vai num pedido (`/mesa`, `mesaEnvia`; o servidor troca as duas listas
+  num `lote_da_mesa`); travas SEMPRE na ordem `_SHOW_LOCK` (ler-mudar-gravar cenas/bancos/mesa no disco: `_no_show`) → `_GRID_LOCK` (só a
+  mesa viva, sem disco) → `_knob_lock` (o `_tx`); estado do módulo que sobrevive ao hot-reload = `_fica(...)`.
 - Sync entre abas = REVISÃO (`rev`/`inflight`/mescla, fase 3) + o guard por TEMPO (`TOUCH_MS`, cinto de segurança), não foco. Elemento recriado a cada SSE perde clique/pointer capture — atualizar
   no lugar. Classe no `body` não pode colidir com classe de componente (`body.blackout`).
 - Set ativo **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
@@ -119,7 +121,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
   overlays/bindings/pool/source_fit SÓ quando mudam (+1 s de refresco, `_SSE_DIFF`).
 
 ## Testes
-`tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL, `tests/escurece_motor.py`, `tests/fechar_motor.py` e os gestos).
+`tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL, `tests/escurece_motor.py`, `tests/fechar_motor.py` e os gestos;
+`--stress` = + `tests/stress.py --stress`, ~15 min). STRESS (`tests/stress.py`, falha com NÚMERO; rápido = Hypothesis/disco/threads/reload,
+entra sempre; `--stress` = + monkey, 5 abas, MIDI, escala, motor 10 min na 8795; `--soak` = 1 h; precisa do `hypothesis` no .venv).
 `.venv/bin/python src/dash_server.py`, `src/native_synth.py --selfcheck`, `src/plat.py`, `src/dash_data.py`, `src/ritmo.py`,
 `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda); `src/matriz.py [pasta]` = matriz + PNG.
 GESTOS: `tests/dash_gestos.py [palavra]` (Chromium headless via CDP, porta 8799, cena própria) — todo bug de usabilidade vira teste;

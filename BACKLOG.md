@@ -165,6 +165,10 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
     região (rosto, caixa do corpo) do quadro em ALTA (depende do MJPEG em alta) antes do detector fino.
   - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
     câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
+  - **2026-12-05, pedido do usuário (no meio da fase 5): "outro plano é fazer trackers SUPER PRECISOS"** — virou um PLANO próprio
+    (depois da revisão de design, ou antes da fase 6: perguntar). Começar medindo (ms por detector, atraso quadro→render, tremido
+    parado, perda com luz de show) num vídeo de referência, e atacar na ordem acima: sincronia (carimbo + previsão + One Euro),
+    detalhe (recorte em alta), detecção.
 - **Revisão de design — sobras da fase 1 (2026-12-04)**: "trocar efeito…" no menu do módulo (trocar o átomo no lugar, mantendo os
   fios; o PLANO sugeria abrir a roda ali — não existia no painel, ficou fora pra não inventar comportamento). (Código morto da fase 1: saiu na 4a.)
 
@@ -177,3 +181,12 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
   e mexe no release. Recomendação: só vale se o dash continuar mudando muito.
 - **Rotas sem tela**: `/shader-set*`, `/media-set*` (sets de shader/mídia por show) e `/shader-key`, `/media-key` (teclas) existem no
   servidor mas nenhum dash chama desde que o v1–v4 saiu. Tirar (o PRISMA fica sem sets de mídia por pasta) ou devolver a tela?
+
+## Revisão de design, fase 5 (2026-12-05) — o que ficou com o usuário
+- **Canvas com show GRANDE** (`tests/stress.py escala`): no Chromium sem tela (pintura em software) 55 fps com 40 módulos à vista, 41 com
+  60, ~20 com 150; num show de 150 o JS do quadro também cresce (3,5 → 11,6 ms com 60 à vista: cabos, sprites, controles e a cadeia
+  `ctlInverted → ctlRowsOf → mvUses → forEachMod` por alterador a cada quadro). O modo LEVE automático olha só o ms do JS (> 8 ms), não o
+  fps real — com 30–60 à vista ele nunca liga. Antes de otimizar: medir no APP, na máquina do show (com GPU). Ideias: camada de cabos
+  parados em cache (redesenhar só o que muda), memo do `ctlInverted` por estrutura, leve automático pelo fps real.
+- **Câmera nunca presa** sob stress: não testado (o teste do motor usa `--screen` e vídeo: a webcam do app aberto não pode ser tocada).
+
