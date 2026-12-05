@@ -281,6 +281,16 @@ def _tx(path, vals, add=None):
     return new
 
 
+def _linhas(itens, ascii=True):
+    """o TEXTO do valor de um bloco LISTA do tuning.py, um item por linha (le-se bem num diff; o _reread junta de volta)"""
+    return '[\n' + ''.join('    ' + json.dumps(x, ensure_ascii=ascii) + ',\n' for x in itens) + ']' if itens else '[\n]'
+
+
+def _linhas_dict(d, val=lambda v: json.dumps(v, ensure_ascii=False), ascii=False):
+    """o TEXTO do valor de um bloco DICT do tuning.py, uma chave por linha (val = como escrever o valor)"""
+    return '{\n' + ''.join(f'    {json.dumps(k, ensure_ascii=ascii)}: {val(v)},\n' for k, v in d.items()) + '}' if d else '{\n}'
+
+
 def _tx1(name, value, path=None, add=None, text=None):
     """atalho: UMA atribuicao; texto padrao = JSON numa linha (sem bool/None: tem que ser Python valido)"""
     _tx(path, {name: (json.dumps(value, ensure_ascii=False) if text is None else text, value)},
@@ -329,8 +339,7 @@ def set_band_ranges(overlap, ranges, tuning_path=None, enabled=None):
     overlap = 1 if overlap else 0
     ranges = _clamp_ranges(overlap, ranges)
     body = '\n'.join(f'    [{lo}, {hi}],  # {name}' for (lo, hi), name in zip(ranges, _BAND_NAMES))
-    block = f'FREQ_BAND_HZ = [\n{body}\n]'
-    vals = {'HZ_OVERLAP': (str(overlap), overlap), 'FREQ_BAND_HZ': (block[len('FREQ_BAND_HZ = '):], [list(x) for x in ranges])}
+    vals = {'HZ_OVERLAP': (str(overlap), overlap), 'FREQ_BAND_HZ': (f'[\n{body}\n]', [list(x) for x in ranges])}
     if enabled is not None:
         enabled = 1 if enabled else 0
         vals['BANDS_ENABLED'] = (str(enabled), enabled)
@@ -801,8 +810,7 @@ def _write_keys(block, nested, tuning_path=None):
                 inner[k] = v
                 seen.add(v)
         clean[str(setname)] = inner
-    text = f'{block} = ' + json.dumps(clean, indent=4)
-    _tx(tuning_path, {block: (text.split(' = ', 1)[1], {s: dict(mp) for s, mp in clean.items()})})
+    _tx(tuning_path, {block: (json.dumps(clean, indent=4), {s: dict(mp) for s, mp in clean.items()})})
     return clean
 
 
@@ -939,9 +947,7 @@ def _write_media(allm, tuning_path=None):
               'transition': str(m.get('transition', '') or ''),
               # 1, nao True: o bloco sai via json.dumps e `true` nao e Python valido no tuning.py
               **({'bounce': 1} if _bounce_field(m) else {})} for m in allm]
-    body = '\n'.join('    ' + json.dumps(m) + ',' for m in clean)
-    block = f'MEDIA = [\n{body}\n]' if clean else 'MEDIA = [\n]'
-    _tx(tuning_path, {'MEDIA': (block.split(' = ', 1)[1], [dict(m) for m in clean])})
+    _tx(tuning_path, {'MEDIA': (_linhas(clean), [dict(m) for m in clean])})
     return clean
 
 
@@ -1415,9 +1421,7 @@ def _set_layers(key, var, items, save, tuning_path, comment, live=True):
         if key == 'overlays':
             _mesa_log('overlays', n_, clean)
     if save:
-        body = '\n'.join('    ' + json.dumps(o) + ',' for o in clean)
-        block = f'{var} = [\n{body}\n]' if clean else f'{var} = [\n]'
-        _tx(tuning_path, {var: (block.split(' = ', 1)[1], [dict(o) for o in clean])}, add={var: comment})
+        _tx(tuning_path, {var: (_linhas(clean), [dict(o) for o in clean])}, add={var: comment})
     return clean
 
 
@@ -1508,10 +1512,7 @@ def set_bindings(b, save=False, tuning_path=None, live=True):
         _state['bindings'] = clean
         _mesa_log('bindings', rev_bump('bindings'), clean)
     if save:
-        body = '\n'.join(f'    {json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)},'
-                         for k, v in clean.items())
-        block = f'BINDINGS = {{\n{body}\n}}' if clean else 'BINDINGS = {\n}'
-        _tx(tuning_path, {'BINDINGS': (block.split(' = ', 1)[1], json.loads(json.dumps(clean)))},
+        _tx(tuning_path, {'BINDINGS': (_linhas_dict(clean), json.loads(json.dumps(clean)))},
             add={'BINDINGS': 'fonte/midia -> shaders dela (+ forca dos efeitos), dash aba Visuals > Sets'})
     return clean
 
@@ -1605,9 +1606,7 @@ def set_source_fit(key, fit, tuning_path=None):
         cur[key] = 'fit'
     else:
         cur.pop(key, None)
-    body = '\n'.join(f'    {json.dumps(k)}: "fit",' for k in sorted(cur))
-    block = f'SOURCE_FIT = {{\n{body}\n}}' if cur else 'SOURCE_FIT = {\n}'
-    _tx(tuning_path, {'SOURCE_FIT': (block.split(' = ', 1)[1], cur)},
+    _tx(tuning_path, {'SOURCE_FIT': (_linhas_dict({k: cur[k] for k in sorted(cur)}, val=lambda v: '"fit"', ascii=True), cur)},
         add={'SOURCE_FIT': 'camera/tela: "fit" = encaixa com margens (ausente = estica pra preencher), dash aba Visuals > Sets'})
     fn = _cfg.get('on_set_input')     # a capturada (selecionada) respawna com o -vf novo
     if fn and (_state or {}).get('video_id') == key:
@@ -1728,9 +1727,7 @@ def _active_scene_name():
 def _write_scenes(scenes, active=None, tuning_path=None):
     """Reescreve SCENES (e SCENE se `active`); acrescenta os blocos se o tuning.py e' antigo.
     json.dumps serve de literal Python aqui: set so tem str/numero/lista/dict (sem bool/None)."""
-    body = '\n'.join('    ' + json.dumps(sc, ensure_ascii=False) + ',' for sc in scenes)
-    block = f'SCENES = [\n{body}\n]' if scenes else 'SCENES = [\n]'
-    vals = {'SCENES': (block.split(' = ', 1)[1], [dict(sc) for sc in scenes])}
+    vals = {'SCENES': (_linhas(scenes, ascii=False), [dict(sc) for sc in scenes])}
     if active is not None:
         vals['SCENE'] = (json.dumps(active, ensure_ascii=False), active)
     _tx(tuning_path, vals, add={'SCENES': 'SETS (cenas) da aba Visuals: fonte + camadas + shader + camadas de shader + forca dos'
@@ -1768,9 +1765,7 @@ def _set_order():
 
 def _write_sets(sets, active=None, tuning_path=None):
     sets = [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
-    body = '\n'.join('    ' + json.dumps(s, ensure_ascii=False) + ',' for s in sets)
-    block = f'SHOW_SETS = [\n{body}\n]' if sets else 'SHOW_SETS = [\n]'
-    vals = {'SHOW_SETS': (block.split(' = ', 1)[1], [dict(s, scenes=list(s['scenes'])) for s in sets])}
+    vals = {'SHOW_SETS': (_linhas(sets, ascii=False), [dict(s, scenes=list(s['scenes'])) for s in sets])}
     if active is not None:
         vals['SHOW_SET'] = (json.dumps(active, ensure_ascii=False), active)
     _tx(tuning_path, vals, add={'SHOW_SETS': 'BANCOS DE CENAS do show (SHOW_SETS): playlists de cenas (dash: cena ▾)', 'SHOW_SET': ''})
@@ -2304,9 +2299,7 @@ def set_fx(fx, tuning_path=None):
     clampado 0..1. Mirror de set_channels (POST reescreve o bloco todo). Devolve o dict
     normalizado."""
     clean = {str(k): max(0.0, min(1.0, float(v))) for k, v in dict(fx).items()}
-    body = '\n'.join(f'    {json.dumps(k)}: {round(v, 4)},' for k, v in clean.items())
-    block = f'FX = {{\n{body}\n}}' if clean else 'FX = {\n}'
-    _tx(tuning_path, {'FX': (block.split(' = ', 1)[1], {k: round(v, 4) for k, v in clean.items()})})
+    _tx(tuning_path, {'FX': (_linhas_dict(clean, val=lambda v: str(round(v, 4)), ascii=True), {k: round(v, 4) for k, v in clean.items()})})
     return clean
 
 
@@ -2378,9 +2371,7 @@ def set_screens(items, save=True, tuning_path=None):
     if _tuning is not None:
         _tuning.SCREENS = clean
     if save:
-        body = '\n'.join('    ' + json.dumps(t, ensure_ascii=False) + ',' for t in clean)
-        block = f'SCREENS = [\n{body}\n]' if clean else 'SCREENS = [\n]'
-        _tx(tuning_path, {'SCREENS': (block.split(' = ', 1)[1], [dict(t) for t in clean])},
+        _tx(tuning_path, {'SCREENS': (_linhas(clean, ascii=False), [dict(t) for t in clean])},
             add={'SCREENS': "telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima a esquerda) + pixels (pw, ph)."
                             " O canvas e' o contorno delas"})
     return clean
@@ -2555,8 +2546,7 @@ def set_scene_grade(grade, save=True, tuning_path=None, autosave=True):
     if _tuning is not None:
         _tuning.SCENE_GRADE = out
     if save:
-        block = 'SCENE_GRADE = ' + json.dumps(out, indent=4, sort_keys=True)
-        _tx(tuning_path, {'SCENE_GRADE': (block.split(' = ', 1)[1], out)},
+        _tx(tuning_path, {'SCENE_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
             add={'SCENE_GRADE': 'imagem da CENA ativa (calibrar.frag na mistura, antes da transicao); copia do campo "grade" do set ativo'})
         if autosave:   # troca de cena em segundo plano: so' grava o bloco (o set ja' tem essa grade)
             save_active_scene(tuning_path)
@@ -2579,8 +2569,7 @@ def set_output_grade(grade, save=True, tuning_path=None):
     if _tuning is not None:
         _tuning.OUTPUT_GRADE = out
     if save:
-        block = 'OUTPUT_GRADE = ' + json.dumps(out, indent=4, sort_keys=True)
-        _tx(tuning_path, {'OUTPUT_GRADE': (block.split(' = ', 1)[1], out)},
+        _tx(tuning_path, {'OUTPUT_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
             add={'OUTPUT_GRADE': 'calibracao da saida (telao): shaders/calibrar.frag, knobs na aba Output Image. fx ausente = padrao do .frag'})
     return out
 
@@ -2594,9 +2583,7 @@ def set_channels(channels, tuning_path=None):
     normalizada, no tamanho que veio (ate o teto)."""
     ch = [{'name': str(c.get('name', ''))[:24], 'src': str(c.get('src', '')),
            'output': str(c.get('output', ''))} for c in channels[:_MAX_CHAN]]
-    body = '\n'.join('    ' + json.dumps(c) + ',' for c in ch)
-    block = f'CHANNELS = [\n{body}\n]' if ch else 'CHANNELS = [\n]'
-    _tx(tuning_path, {'CHANNELS': (block.split(' = ', 1)[1], [dict(c) for c in ch])})
+    _tx(tuning_path, {'CHANNELS': (_linhas(ch), [dict(c) for c in ch])})
     return ch
 
 
