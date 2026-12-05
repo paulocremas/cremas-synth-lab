@@ -119,3 +119,19 @@
   dash cairia. Tolerância + teste antes de entregar; entrega com os .py primeiro e o dash5.html 5 s depois (o dash novo fala `/mesa`).
 - `--stress` passava de 15 min (o motor sozinho é 10): estado 150 casos, threads 15 s, monkey 450 gestos, disco 40 mortes.
 
+
+## 2026-12-05 — fase 6 (via chat): fechamento
+- As respostas do usuário às decisões da fase 5 vieram EM BRANCO → PENDENTE no BACKLOG e no book; nada implementado delas.
+- Refiz as fotos (`estetica.py` + `paineis_foto.py`) numa pasta temporária e comparei pixel a pixel com `depois/`: tudo < 1,5% (telas
+  animadas) MENOS a roda — os títulos "FONTES"/"COR" tinham virado texto comum. Causa: a 4a cortou a 1ª linha de `#pal-cats button {` e
+  deixou a 2ª (`…; }`) solta; o navegador engole a regra SEGUINTE (`.pgt`) calado. Nenhum teste mede estilo: só a comparação de fotos viu.
+  Mesmo padrão do `portXY` da 4a. Conserto + chaves do CSS no self-check do `dash_server` (provado: acusa a versão quebrada).
+- `depois/`: só a `06-popover-movimento` trocada (o título da 2b veio depois das fotos); o resto bate.
+- CLAUDE.md (regras das fases 1–5, sem a história), DECISOES ("decididas pelo padrão" numerada, com como reverter), BACKLOG (o que
+  ficou num lugar só; itens velhos do painel/tema cel/duplicatas fora), memória `prisma-revisao-design` + 4 memórias corrigidas, book
+  `index.html` local.
+- Suíte longa, 1ª rodada: `abas` e `midi` FALHARAM — com o código do HEAD também (não era a mudança desta fase). A máquina estava
+  carregada (o PRISMA aberto do usuário ~60% de CPU, load 11–14). `abas`: tentei primeiro a ordem dos pedidos (`seq` por aba) — não
+  resolveu, DESFEITO. Contei os 409: 81 numa rodada, com bases 8 e 10 = a aba nunca avançou a base; com o histórico em 4096, zero 409 e
+  passa → conserto = a foto da base por aba. `midi`: `var:dist` tem piso 0,05 (CC 0 → 6) e o último CC dele calhou 0 → o teste pergunta
+  ao controle.

@@ -6,6 +6,30 @@ Decisão nova: acrescente no fim do histórico **e** ajuste "o que vale hoje". O
 
 ## O que vale hoje (2026-12-05)
 
+**Decididas PELO PADRÃO na revisão de design (fases 0B–5, 2026-12-03…05) — reverter se pedido.** Uma linha cada; o detalhe está
+onde a linha aponta (o histórico, embaixo, tem a pesquisa e o porquê). Book com fotos antes/depois: `design/revisao-design/index.html`.
+1. **Anti-estrobo SUAVIZA no tempo** em vez de baixar o master pra 35%; flash medido em luminância linear (WCAG). → "Proteção da saída",
+   histórico 0B. Reverter: o `Limiter` do commit antes de `b06a964` (o modo velho não ficou como opção).
+2. **Caixa-preta** acusa só escuro que FICA 2 s (pulso do show não conta) e avisa na boia. → mesma seção. Reverter: `DURA_S`/`MEDIA_N`
+   em `src/caixa_preta.py`.
+3. **Módulo sem painel**: 2 cliques = enquadrar, direito = menu do módulo, movimento = popover; o `#insp` grande saiu. → "O MÓDULO SEM
+   PAINEL", histórico fase 1 e 2b. Reverter: o painel foi apagado na 4a (`c4597b6`) — voltar = recuperar de `c4597b6^`.
+4. **Clique na cena = PRÓXIMA** (2 cliques = no ar); bancos = fichas; UMA lista numerada com o LED do REC ARM (o plano tinha grade de 8
+   + lista); saíram engrenagem, "próx", segurar, `<select>` do banco, "R1…R8". → "CENAS E BANCOS LEGÍVEIS", histórico fase 2. O usuário
+   aprovou nas fotos (2b) e avalia no app. Reverter: `padClick` (o clique simples) em `renderScenes`.
+5. **Duas abas (ou aba + MIDI) MESCLAM** em vez de uma recusar a outra; o mesmo campo = o pedido mais novo; gesto da cena anterior =
+   409 + aviso. → "Estado atômico", ARQUITETURA §4, histórico fase 3. Reverter: `mesa_merge` devolver 409 sempre que a base é velha.
+6. **Contrato dos módulos** `dash_data.MODULES` servido no `/vocab` (sem espelho copiado no JS). → ARQUITETURA §5.
+7. **A mesa de um gesto num pedido só** (`/mesa`); `/overlays` e `/bindings` ficam pros scripts. → ARQUITETURA §4, histórico 5a.
+8. **Cabo pro nó que OUTRA aba apagou SOME** depois da mescla (`solta_fios`); duas abas criando a mesma fonte não colidem
+   (`chaves_unicas`). → histórico 5a. PENDENTE com o usuário (BACKLOG › fase 6). Reverter: a mescla recusar (409) em vez de soltar.
+9. **A PRÓXIMA segue o nome** ao renomear a cena e **SAI** ao apagar a cena dela. → histórico 5a. PENDENTE com o usuário. Reverter: em
+   `rename_scene`/`delete_scene` do `dash_server`.
+10. **Consertos sem escolha de gosto** (ficam, salvo pedido): cenas e bancos numa gravação só e um de cada vez (`_SHOW_LOCK`, ordem fixa);
+   `.tmp` de gravação morta apagado ao abrir; estado do servidor sobrevive ao hot-reload (`_fica`); MIDI/roda/teclado = toque
+   (`io.touch`); o laço do dash não morre num erro; a foto da base de cada aba mantém a mescla quando o histórico passa dela (fase 6).
+   → ARQUITETURA §2, §4 e "O dash não congela", histórico 5a, 5b/5c e 6.
+
 **Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ banco/cena ▾ ▶, PRÓXIMA, GO),
 EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela) e BLACKOUT (tampa no botão; tecla `.` direta).
 A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arrumar, cabos, programa, pele). PROGRAMA = monitor no canto.
@@ -579,3 +603,19 @@ a cada 100 ms por 10 min: 5 994 trocas, 0 pedido perdido, fps 30 → 30, memóri
 fechar. Nada a consertar no motor. Achado na entrega: o `start()` novo chamava `plat.pid_vivo`, que o app aberto não tem até reabrir (o
 `plat.py` não recarrega) — o hot-reload derrubaria o servidor do dash; `_limpa_tmp` agora decide pela idade quando não tem (teste `disco`).
 
+### 2026-12-05 — revisão de design, fase 6: fechamento (via chat)
+CLAUDE.md, este arquivo ("decididas pelo padrão" numa lista em cima), BACKLOG (o que ficou, sem duplicata), memória e o book local
+`design/revisao-design/index.html` (antes/depois, o que saiu, o que mudou, como reverter, números da fase 5). Achado ao refazer as fotos:
+a 4a tinha cortado só a 1ª linha da regra CSS `#pal-cats button` — a 2ª ficou solta (`…; }` no nível de cima) e o navegador ENGOLIA a
+regra seguinte, a `.pgt`: os títulos da lista da roda ("FONTES", "COR") viravam texto comum. Os testes não viam (nenhum mede estilo; só a
+comparação das fotos com as de antes). Conserto: a linha órfã saiu; o self-check do `dash_server` confere as chaves do CSS do dash5.
+Foto trocada em `depois/`: só a `06-popover-movimento` (o título "ou andar junto com um da cena" da 2b veio depois das fotos); as outras
+batem com as atuais (< 1,5% dos pixels, telas animadas).
+A suíte longa com a MÁQUINA CARREGADA (o app aberto a ~60% de CPU, load 11–14 em 12 núcleos; na fase 5 ela estava livre) achou 2 coisas:
+(1) DEFEITO: duas abas arrastando sem parar → a base de cada uma fica PARADA (mesclada = `revHold`, e com pedido sempre no ar ela não
+adota o SSE); quando o histórico da mescla (256 revisões por lista) passava da base, TODO pedido virava 409 — o do soltar também, e o
+valor final sumia (81 × 409 numa rodada; com o histórico de 4096, zero e passa). Conserto: a FOTO da base de cada aba fica guardada
+(`_mesa['fotos']`) enquanto ela usar aquela base; sem a foto continua 409. Self-check + `stress.py abas` 3/3 com load 14.
+(2) TESTE: o `midi` cobrava o último CC num controle com PISO (`var:dist` ≥ 0,05 = 6/127; o último CC dele calhou 0 porque a sequência
+depende do relógio) → o esperado passou a ser o que o próprio controle faz com aquele CC. O limite (0 knobs errados) é o mesmo.
+Hipótese NÃO provada (BACKLOG): pedidos da mesma aba chegando fora de ordem (o servidor é um thread por pedido).

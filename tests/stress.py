@@ -1343,6 +1343,10 @@ def t_midi():
         vals = c.js("return %s.map(id => Math.round(CTRL[id].get() * 127))" % json.dumps(ks))
         r['knob_errado'] = [(ks[i], vals[i], last.get(str(16 + i))) for i in range(len(ks))
                             if last.get(str(16 + i)) is not None and abs(vals[i] - last[str(16 + i)]) > 1]
+        # (fase 6) controle com PISO (var:dist: >= 0,05 = 6/127) nao fica no CC 0 — o esperado e' o que o PROPRIO controle faz com o
+        # ultimo CC (aplicado e desfeito); diferente disso = CC perdido. (O ultimo CC de cada knob depende do relogio: maquina lenta muda.)
+        r['knob_errado'] = [(k, v, cc) for k, v, cc in r['knob_errado'] if c.js(
+            "const C = CTRL[%s], g0 = C.get(); C.set(%d / 127); const g = Math.round(C.get() * 127); C.set(g0); return g" % (json.dumps(k), cc)) != v]
         # (2) SEND ALL: rajadas de 24 CCs em ~5 ms, espaçadas 100–600 ms; com uma PRÓXIMA marcada
         post(D, '/cue', {'name': 'm2'})
         espacos = [rnd.choice([0.1, 0.2, 0.6, 0.6]) for _ in range({'rapido': 6, 'stress': 16, 'soak': 100}[NIVEL])]

@@ -69,13 +69,13 @@ Caracterização antes de cada parte. Ordem: (4a) código morto do dash5 (`cel`,
 (4c) `dash_server`: rotas em tabela, setters pelo `transact` · (4d, se valer) dash em arquivos — só com o empacotamento junto
 (`launcher.py`, `updater.sync_data`, `build.sh`, workflows, `check_imports.py`) e o build testado. Medir linhas, fps, ms.
 
-## Fase 5 — stress (`tests/stress.py`, `tudo.sh --stress`)
+## Fase 5 — stress (`tests/stress.py`, `tudo.sh --stress`) — FEITA 2026-12-05 (via chat)
 Hypothesis (`RuleBasedStateMachine` nas funções do `dash_server` + invariantes a cada passo) · monkey CDP com SEMENTE (erro de JS = 0,
 fps real ≥ 55, heap/nós sem crescer, clique pós-arrasto nunca põe cena no ar) · 2–5 abas + SSE derrubado + hot-reload no meio do
 gesto · MIDI flood 1000 CC/s · escala (200 cenas, 50 bancos, 150 nós, 40 alteradores) · `kill -9` na gravação · native 10 min com
 troca a cada 100 ms + "nenhum escurecimento sem culpado" (caixa-preta da 0B) + nenhum ffmpeg órfão.
 
-## Fase 6 — fechamento
+## Fase 6 — fechamento — FEITA 2026-12-05 (via chat; as decisões que ficaram: BACKLOG › "Revisão de design … o que ficou")
 CLAUDE.md, DECISOES.md, BACKLOG.md, memória; `design/revisao-design/index.html` (antes/depois + decisões pelo padrão); `tudo.sh
 --lento` e `--stress` verdes; entrega; HANDOFF `ESTADO: FEITO`.
 

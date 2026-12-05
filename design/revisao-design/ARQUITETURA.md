@@ -93,7 +93,8 @@ essa lista depois da base desta aba, o servidor **mescla** (`dash_data.merge3`):
 que está lá agora.
 - Fileiras e átomos são comparados por `id`; camadas, por `from`; campos, um a um.
 - O mesmo campo mudado pelos dois: ganha o pedido mais novo.
-- O histórico curto (256 revisões por lista) dá a base.
+- O histórico curto (256 revisões por lista) dá a base. Se ele já passou da base (fase 6: aba arrastando sem parar não adota o SSE e,
+  mesclada, a base fica parada), vale a FOTO da base que essa aba guardou (`_mesa['fotos']`, uma por aba e lista); sem ela, 409.
 - A CHAVE do nó (`file` + `dup`) mescla como um campo só (fase 5: o `file` de uma aba com o `dup` da outra deixava a pilha órfã).
 - Depois de mesclar, o servidor conserta o que nenhuma das duas abas tinha: duas abas criaram a mesma fonte com o mesmo `dup` →
   `chaves_unicas` (a desta aba ganha um `dup` novo com a pilha dela); um cabo pra nó que a outra apagou → `solta_fios` (sai como o

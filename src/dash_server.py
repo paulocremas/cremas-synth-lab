@@ -206,6 +206,10 @@ class lote_da_mesa:
 # lista (a base); base mais velha que ele ou que a ultima TROCA DE CENA (barreira: um gesto da cena anterior nao vaza pra nova) = 409.
 _req = threading.local()   # o pedido HTTP deste thread: client = o id da aba (X-Prisma-Client); '' = motor/grade/teste
 _mesa = _fica('_mesa', {'overlays': collections.deque(maxlen=256), 'bindings': collections.deque(maxlen=256), 'barreira': 0})
+# A FOTO DA BASE DE CADA ABA (fase 6, stress `abas` com a maquina carregada): arrastando sem parar a aba sempre tem pedido no ar e nao
+# adota o SSE; mesclada, a base dela fica PARADA (revHold). Quando o historico (256) passava dela, TODO pedido virava 409 — inclusive o
+# do soltar, e o valor final sumia. A foto da base que a aba esta' usando fica guardada aqui: {(aba, lista): (base, json)}
+_mesa.setdefault('fotos', {})
 
 
 def _mesa_log(key, n, value):
@@ -217,14 +221,21 @@ def mesa_merge(key, posted, base, client, current):
     Sem client/base (teste, script, aba velha) = aplica como veio."""
     if base is None or not client:
         return posted, False
-    h = _mesa[key]
-    if not any(n > base and c != client for n, c, _j in h):
-        return posted, False   # so' esta aba mexeu desde a base: o que ela mandou ja' tem tudo
+    h, fotos = _mesa[key], _mesa['fotos']
+    snap = next((j for n, _c, j in reversed(h) if n <= base), None)   # o historico ainda cobre desde a base
+    if snap is not None:
+        if len(fotos) > 200:
+            fotos.clear()
+        fotos[(client, key)] = (base, snap)
+        if not any(n > base and c != client for n, c, _j in h):
+            return posted, False   # so' esta aba mexeu desde a base: o que ela mandou ja' tem tudo
     if base < _mesa['barreira']:
         return None, False
-    snap = next((j for n, _c, j in reversed(h) if n <= base), None)
-    if snap is None:
-        return None, False
+    if snap is None:   # o historico ja' passou da base: a foto que esta aba guardou (a mesma base) ou 409
+        f = fotos.get((client, key))
+        if not f or f[0] != base:
+            return None, False
+        snap = f[1]
     return dash_data.merge3(json.loads(snap), posted, current), True
 
 
@@ -4735,6 +4746,14 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _mesa['barreira'] = 2
     assert mesa_merge('overlays', [r1_], 1, 'B', cur_) == (None, False), 'base de antes da troca de cena: 409'
     _mesa['barreira'] = 0
+    # (fase 6) o historico PASSOU da base de B (arrastando sem parar, B nao adota o SSE): a foto que B guardou da base 1 ainda mescla
+    _mesa['overlays'].popleft()
+    _mesa['overlays'].append((3, 'A', json.dumps([dict(r1_, opacity=0.3), r2_])))
+    cur_ = [dict(r1_, opacity=0.3), r2_]
+    got_, mg_ = mesa_merge('overlays', [r1_, dict(r2_, opacity=0.9)], 1, 'B', cur_)
+    assert mg_ and got_ == [dict(r1_, opacity=0.3), dict(r2_, opacity=0.9)], ('historico passou da base: a foto da aba mescla', got_)
+    assert mesa_merge('overlays', [r1_], 1, 'C', cur_) == (None, False), 'sem a foto (outra aba): 409'
+    _mesa['fotos'].clear()
     _mesa['overlays'].clear()
     # ARQUITETURA (fase 3): o tuning.py so' e' gravado pelo _tx — _write_atomic e a trava do tuning em nenhum outro lugar
     me = open(os.path.abspath(__file__), encoding='utf-8').read()
@@ -4751,4 +4770,13 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         if "method: 'POST'" in ln and not re.match(r'\s*(const post = |const postForm = |return fetch\(url, \{ method)', ln) \
                 and '/media-add' not in ln and "'/quit'" not in ln:
             raise AssertionError(f'ARQUITETURA: POST fora da camada de comandos no dash5.html, linha {i}: {ln.strip()[:120]}')
+    # CSS do dash5 (fase 6): um corte que leva so' a 1a linha de uma regra deixa a 2a solta ('...; }' no nivel de cima) e o navegador
+    # ENGOLE a regra seguinte inteira, calado (a 4a tirou assim o estilo dos titulos da lista da roda, '.pgt')
+    for css in re.findall(r'<style[^>]*>(.*?)</style>', open(_HTML5, encoding='utf-8').read(), re.S):
+        fundo = 0
+        sem = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+        for k, ch in enumerate(sem):
+            fundo += (ch == '{') - (ch == '}')
+            assert fundo >= 0, f'CSS do dash5.html: chave }} sobrando (regra cortada pela metade?) perto de: {sem[max(0, k - 120):k + 1]!r}'
+        assert fundo == 0, 'CSS do dash5.html: chave aberta sem fechar'
     print('dash_server self-check ok')

@@ -1,18 +1,13 @@
-ESTADO: PRECISA DO USUÁRIO (fase 5 FEITA via chat em 05/12; ele revisa o resumo e decide os pontos abaixo antes da fase 6 — não rodar o autopiloto)
-FASE ATUAL: 6 — fechamento (PLANO.md §Fase 6) · PRÓXIMO PASSO: ler as decisões do usuário sobre: (1) otimizar o canvas pra show grande
-  (BACKLOG › fase 5: medir no app com GPU antes), (2) "trackers super precisos" (BACKLOG › rastreio: plano próprio — antes ou depois da 6),
-  (3) a 4d e as rotas sem tela (BACKLOG › fase 4). `git status` limpo; `tests/tudo.sh --lento --stress` verde.
-FEITO: fase 5 (05/12, via chat: af2d410 = 5a–5c, o commit seguinte = 5d; ver DIARIO e DECISOES › histórico fase 5a, 5b/5c e 5d)
-  · fase 4 (4a c4597b6 · 4b d186b03 · 4c 7d3cb18 + 1cbb2a3) · fase 3 (930deea · 65b2d9b · aab75b9 + 3d/3e) · Esc na saída (2ece1b9) ·
-  fase 0 (ff09a1e) · 0B (b06a964) · fase 1 (b02d934) · fase 2 + 2b.
-DECISÕES PELO PADRÃO: anti-estrobo SUAVIZA + caixa-preta · módulo sem painel · cenas e bancos legíveis · estado atômico (fase 3) · FASE 5:
-  mesa num pedido (`/mesa`), solta fios/chaves únicas depois da mescla, trava do show com ordem fixa, PRÓXIMA segue o nome / sai ao apagar,
-  `.tmp` limpo ao abrir, estado do servidor sobrevive ao hot-reload, MIDI/roda/teclado = toque, laço do dash não morre (DECISOES "O que
-  vale hoje" › Estado atômico › FASE 5).
-TESTES: `tests/tudo.sh` (rápido, ~1 min, com o stress rápido); `--lento` = + motor e gestos (85 ok, 0 falha — a `_pele_unica` era o dash
-  congelado, consertada; `_roda_no_fio`/`_vazio_abre_menu` ainda podem falhar só em alguns recortes da suíte); `--stress` = +
-  `tests/stress.py --stress` (909 s medidos = 63 ok; depois enxuguei ~40 s: monkey, 5 abas, MIDI, escala, motor 10 min). `hypothesis` no .venv (uv).
+ESTADO: FEITO (fases 0–6, 05/12; branch `revisao-design` SEM push — o merge no `master`/`dashboard-channels-output` espera o usuário)
+FASE ATUAL: nenhuma · PRÓXIMO PASSO: as decisões PENDENTES do usuário (BACKLOG › "Revisão de design … o que ficou"): (1) canvas com show
+  grande — medir no app com GPU antes de otimizar?; (2) trackers super precisos — plano próprio, antes ou depois do merge?; (3) manter as 2
+  decisões da fase 5 (cabo pro nó apagado por outra aba some; PRÓXIMA sai ao apagar a cena dela)?; (4) 4d, dash em arquivos?; (5) rotas sem tela.
+BOOK: `design/revisao-design/index.html` (local, abre direto; antes/depois, decisões pelo padrão com como reverter, números, bugs). Não publicado.
+FEITO na 6: CLAUDE.md, DECISOES ("decididas pelo padrão" numerada), BACKLOG, memória `prisma-revisao-design`, o book. Achados e consertados:
+  regressão da 4a no CSS (títulos da lista da roda; self-check das chaves do CSS) e, com a máquina carregada, o 409 da base parada na
+  mescla de duas abas (foto da base por aba, `_mesa['fotos']`); o teste `midi` com controle de piso. Entregue no app (dist + pasta de dados).
+TESTES: `tests/tudo.sh --lento --stress` = tudo ok em 05/12 (gestos 85 ok, stress 63 ok / 855 s, 23 min), com o app do usuário aberto.
 ARMADILHAS: app do usuário ABERTO na 8765 (dados em ~/.local/share/prisma/) — não tocar. Motor = CÓPIA (escurece 8796, fechar 8797,
-  stress 8795; HOME próprio + PRISMA_NO_BROWSER + navegador de mentira). Gestos/stress de navegador = 8799 + CDP 9333 (um de cada vez).
-  Teste que recarrega o `dash_server` (importlib.reload): o estado declarado com `_fica` sobrevive — inclusive o `_cfg['tuning_path']`;
-  confira que nada grava no `src/tuning.py` do repo (o `stress.py` e o `tudo.sh` acusam). Heredoc com `$$` no Bash é barrado: script .py.
+  stress 8795; HOME próprio + PRISMA_NO_BROWSER + navegador de mentira). Navegador de teste = 8799 + CDP 9333 (um de cada vez).
+  Nada pode gravar no `src/tuning.py` do repo (o `tudo.sh` e o `stress.py` acusam). Heredoc com `$$` no Bash é barrado: script .py.
+  Cortar código no dash5 = conferir o bloco INTEIRO (2 cortes pela metade passaram calados: `portXY` na 4a, a regra CSS achada na 6).
