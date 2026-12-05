@@ -3012,7 +3012,7 @@ function attachPost(key, j, file){
 }
 function linkPost(id, key, j){
   const s = stackOf(key)[j]; if (!s || (s.post || []).includes(id)) return;
-  s.post = (s.post || []).concat([id]); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
+  s.post = (s.post || []).concat([id]); mesa('b', { ctl: 1 });
   toast('o mesmo modificador agora também em ' + fxName(s.file));
 }
 // CONTROLADOR (2026-11-04; pedido: "a cor e' mexida por um atomo de cor e a alteracao de valores por OUTRO no' que controla ele"):
@@ -3030,7 +3030,7 @@ const ctlStore = () => stackOf(CTL_KEY);
 const EV_KEY = '~ev', EV_JACKS = [['kick', 'kick'], ['caixa', 'caixa'], ['chimbal', 'chimbal'], ['golpe', 'golpe'], ['batida', 'batida'], ['compasso', 'compasso'], ['frase', 'frase']];
 const evStore = () => stackOf(EV_KEY);
 let lastEvc = {};
-function newEvm(xy){ binding(EV_KEY, true).shaders.push({ file: 'ev', opacity: 1, id: 'e' + rid(), xy: snapXY(xy) }); sendBindings(true); cvSig = ''; renderBoxes();
+function newEvm(xy){ binding(EV_KEY, true).shaders.push({ file: 'ev', opacity: 1, id: 'e' + rid(), xy: snapXY(xy) }); mesa('b');
   toast('relógio e som: clique num jack quadrado e depois no LIGA, num seletor, no ▶▶ de uma fonte, num alterador ou num knob'); }
 // MAO (REPAGINADA 2026-11-27, a pergunta das macros: "viram o modulo MAO"): UM modulo (pilha MAO_KEY '~mao', so' lugar) com os 4 FADERS M1-M4
 // (sinal 0..1 = as macros de sempre, /macros e MIDI 'macro:N') e os 4 PADS (evento pad:N, /grid op ev). Cada fader e' o CORPO de um movimento:
@@ -3043,7 +3043,7 @@ function newMao(xy){
   binding(MAO_KEY, true).shaders.push({ file: 'mao', opacity: 1, id: 'h' + rid(), xy: snapXY(xy) });
   const cs = binding(CTL_KEY, true).shaders;
   MAO_IDS.forEach((id, i) => { if (!cs.some(c => c.id === id)) cs.push({ file: 'ctl', opacity: 1, id, mod: { sinal: { b: ['m' + (i + 1)], id, nome: 'M' + (i + 1) } } }); });
-  sendBindings(true); cvSig = ''; renderBoxes();
+  mesa('b');
   toast('MÃO: puxe o jack redondo de um fader até um knob · os pads disparam eventos (jack quadrado)');
 }
 function removeMao(){   // tira o modulo, os 4 corpos e as ligacoes deles (os knobs voltam a girar)
@@ -3111,7 +3111,7 @@ function removeCtl(j){   // tira o controlador: os knobs que ele movia voltam ao
   const c = ctlStore()[j]; if (!c) return;
   let lay = false; forEachMod((m, w) => { if (m.id === c.id && !w.ctl && (!w.row || w.layer != null)){ dropMod(w); if (w.layer != null) lay = true; } });
   ctlStore().splice(j, 1); if (sel.key === CTL_KEY) sel = { key: '', j: -1 };
-  sendBindings(true); if (lay) sendOverlays(true); cvSig = ''; ctlSig = ''; mvSig = ''; renderBoxes(); renderCtl(); renderMvList();
+  sendBindings(true); if (lay) sendOverlays(true); mesa('', { ctl: 1, mv: 1 });
   toast('alterador tirado (Ctrl+Z volta)');
 }
 function unlinkCv(w){   // tira SO' esta ligacao controlador -> knob (os outros ativadores do knob ficam)
@@ -3341,6 +3341,14 @@ function sendBindings(save){ if (save){ if (graphFix()) postOverlays(true); gcPo
 function sendBindingsLive(){ bindTouched = now(); if (!bindT) bindT = setTimeout(() => { bindT = null; sendBindings(false); }, 40); }
 function postOverlays(save){ mediaTouched = now(); clearTimeout(ovlT); ovlT = null; post('/overlays', { overlays: lastOverlays, save }).catch(() => {}); }
 function postBindings(save){ bindTouched = now(); clearTimeout(bindT); bindT = null; post('/bindings', { bindings: lastBindings, save }).catch(() => {}); }
+// "A MESA MUDOU" (revisao de design 4b, 2026-12-05): UM jeito de mandar o que mudou e redesenhar — eram ~40 copias de 3 a 8 comandos
+// em 17 variacoes. envia: 'o' = camadas, 'b' = pilhas, na ordem dada ('' = so' redesenha); ctl = o popover tambem; mv = e o painel
+// de movimentos. (Variacao que nao e' exatamente isto ficou escrita por extenso: nao mudar comportamento numa refatoracao.)
+function mesa(envia, { ctl = 0, mv = 0 } = {}){
+  for (const c of envia) if (c === 'o') sendOverlays(true); else sendBindings(true);
+  cvSig = ''; if (ctl) ctlSig = ''; if (mv) mvSig = '';
+  renderBoxes(); if (ctl) renderCtl(); if (mv) renderMvList();
+}
 function sendOverlays(save){ if (save){ if (graphFix()) postBindings(true); pushUndo(); } postOverlays(save); }
 function sendOverlaysLive(){ mediaTouched = now(); if (!ovlT) ovlT = setTimeout(() => { ovlT = null; sendOverlays(false); }, 40); }
 const KNOB_BIND = { touch(){ bindTouched = now(); }, live: () => sendBindingsLive(), commit: () => sendBindings(true) };
@@ -3366,7 +3374,7 @@ function applyMesa(snap){
   const st = JSON.parse(snap);
   lastBindings = st.b; lastOverlays = st.o;
   undoing = true; sendBindings(true); sendOverlays(true); undoing = false;
-  cvSig = ''; renderBoxes(); renderUndo();
+  mesa(''); renderUndo();
 }
 function renderUndo(){ const b = $('#undo-btn'); b.disabled = !undoStack.length; b.lastChild.textContent = String(undoStack.length); b.title = (undoStack.length ? `desfazer (${undoStack.length} passos nesta cena) · Ctrl+Z` : 'nada pra desfazer nesta cena') + (redoStack.length ? ` · refazer (${redoStack.length}): Ctrl+Shift+Z` : ''); }
 $('#undo-btn').onclick = undo;
@@ -3379,7 +3387,7 @@ function ensurePool(kind, key){ if (kind === 'sources' && isTapKey(key)) return;
 function setSourceFit(id, fit){ fitTouched = now(); if (fit === 'fit') lastSourceFit[id] = 'fit'; else delete lastSourceFit[id]; post('/source-fit', { src: id, fit }).catch(() => {}); }
 function sendMedia(){
   mediaTouched = now();
-  post('/media', { media: lastMedia }).then(list => { lastMedia = list; renderMediaAdmin(true); cvSig = ''; renderBoxes(); loadScenes(); })
+  post('/media', { media: lastMedia }).then(list => { lastMedia = list; renderMediaAdmin(true); mesa(''); loadScenes(); })
     .catch(e => { toast('mídia: ' + e, 'err'); loadMedia(); });
 }
 // RECEITAS (2026-11-04): os presets CLASSICOS refeitos em ATOMOS — o som/giro que morava dentro deles virou CONTROLADOR.
@@ -3405,12 +3413,12 @@ function loadShaders(){
     cvSig = ''; ctlSig = ''; renderBoxes(); shaderAdminSig = ''; renderShaderAdmin();
   }).catch(() => {});
 }
-function loadMedia(){ fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || []; if (d.overlays) lastOverlays = d.overlays; renderMediaAdmin(true); cvSig = ''; renderBoxes(); }).catch(() => {}); }
+function loadMedia(){ fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || []; if (d.overlays) lastOverlays = d.overlays; renderMediaAdmin(true); mesa(''); }).catch(() => {}); }
 function loadInputs(){
   fetch('/inputs').then(r => r.json()).then(d => {
     if (!d.audio && !d.video) return;
     lastAudioSources = d.audio || []; fillSel($('#sel-audio'), lastAudioSources, (d.current || {}).audio);
-    lastVideoInputs = d.video || []; cvSig = ''; renderBoxes(); fillAllChannelSelects();
+    lastVideoInputs = d.video || []; mesa(''); fillAllChannelSelects();
   }).catch(() => {});
 }
 function fillSel(sel, items, current){
@@ -3648,11 +3656,11 @@ function scDragStart(e, pad, name, cancelHold){
   scDrag = d;
 }
 // PROXIMA + GO (logica da v3): as fontes dela ja' abrem no native; a previa e' a mistura dela
-const cueScene = name => post('/cue', { name }).then(r => { lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(e => toast('próxima: ' + e, 'err'));
+const cueScene = name => post('/cue', { name }).then(r => { lastCue = r.cue; cenasMudaram(); }).catch(e => toast('próxima: ' + e, 'err'));
 const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — clique numa cena no “cena ▾”');
   post('/cue', { take: 1 }).then(r => {   // GO AVANCA (servidor take_cue): a seguinte do banco ja' vira a PROXIMA; 2 GO em < 0,5 s = o 2o nao conta
     toast(!r.went ? 'GO duplo ignorado (dois toques seguidos não pulam cena)' : 'GO → ' + r.went + (r.cue ? ' · PRÓXIMA: ' + r.cue : ''));
-    lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(e => toast(String(e), 'err')); };
+    lastCue = r.cue; cenasMudaram(); }).catch(e => toast(String(e), 'err')); };
 $('#go').onclick = cueGo;
 $('#next-x').onclick = () => { if (tryOn()) { stopTry(); closeVariants(); } else cueScene(''); };
 // VAI E VOLTA (REPAGINADA 2026-11-27, pedido: "controle de cena tipo vai e volta"): ◀ / ▶ na barra = a cena de antes / a seguinte NA LISTA
@@ -3667,11 +3675,12 @@ $('#cue-tag').onclick = () => { if (lastCue) cueScene(''); else { $('#cn-btn').c
 reg('cue:go', { kind: 'trig', fire: cueGo, label: 'GO (próxima cena)', el: $('#go-top') });
 reg('scene:prev', { kind: 'trig', fire: () => sceneStep(-1), label: 'cena ◀ (volta na lista)', el: $('#sc-prev') });
 reg('scene:next', { kind: 'trig', fire: () => sceneStep(1), label: 'cena ▶ (vai na lista)', el: $('#sc-next') });
-reg('cue:step', { kind: 'rel', step: n => post('/cue', { step: n }).then(r => { lastCue = r.cue; sceneSig = ''; renderScenes(); renderNext(); }).catch(() => {}),
+reg('cue:step', { kind: 'rel', step: n => post('/cue', { step: n }).then(r => { lastCue = r.cue; cenasMudaram(); }).catch(() => {}),
   label: 'escolher a PRÓXIMA cena (knob gira · botão avança)', el: $('#next-p') });
 addPreview($('#next-pv'), '/frame?which=cue', 8).when = () => !!lastCue;
-function syncCue(c){ if (c === undefined || c === lastCue) return; lastCue = c; sceneSig = ''; renderScenes(); renderNext(); }
+function syncCue(c){ if (c === undefined || c === lastCue) return; lastCue = c; cenasMudaram(); }
 // o mesmo lugar mostra: PROXIMA (normal) | PREVIA fora do ar (arrasto) | VARIACOES (mutacao)
+function cenasMudaram(){ sceneSig = ''; renderScenes(); renderNext(); }   // (4b) as cenas/o banco mudaram: redesenha a lista e a PROXIMA
 function renderNext(){
   const v = varOpen(), t = !v && tryOn();
   $('#next-box').hidden = v || t; $('#try-box').hidden = !t; $('#var-box').hidden = !v;
@@ -3963,7 +3972,7 @@ function tidy(){   // ARRUMAR: nos em colunas (autoPlace) e depois cada controla
   autoPlace(true);
   const cs = ctlStore(); cs.forEach(c => delete c.xy);
   for (const c of cs){ const u = mvUses(c.id)[0], o = u && (u.row ? rowOf(u.row) : rowOf(mkBase(u.key))); c.xy = ctlSpot(o && o.xy ? o : null); }
-  sendOverlays(true); if (cs.length) sendBindings(true); cvSig = ''; renderBoxes(); }
+  sendOverlays(true); if (cs.length) sendBindings(true); mesa(''); }
 // SEM SOBREPOR (2026-11-05): no' que nasce (no fio, do menu, receita dividida em corrente) EMPURRA quem ele cobre — pra direita quem
 // esta' a' direita dele (a corrente segue andando), pra baixo quem esta' a' esquerda; em cascata. Controladores contam como nos.
 function rectOfNode(o){   // a PEGADA do no' no canvas: ele + os filhos (a' esquerda)
@@ -4043,7 +4052,7 @@ const mirrorNode = key => atomNode(key) && !!stackOf(key)[0].espelho;
 function toggleLayer(key, from){   // liga/desliga UMA entrada de um mixer (com grade: na fronteira)
   const o = rowOf(key), L = o && (o.layers || []).find(x => x.from === from); if (!L) return;
   if (onGrid()) return gridAct({ op: 'layer_off', node: key, from, off: L.off ? 0 : 1 }, `${nodeTitle(nodeKeyOfRef(from) || '')} ${L.off ? 'entra' : 'sai'}`);
-  if (L.off) delete L.off; else L.off = 1; sendOverlays(true); cvSig = ''; renderBoxes();
+  if (L.off) delete L.off; else L.off = 1; mesa('o');
 }
 let ctlEls = {};
 function cvEnd(u){   // onde o cabo de controle CHEGA: na borda esquerda do no', na altura do knob (o cabo passa por baixo: nao cobre o knob)
@@ -4208,7 +4217,7 @@ function dupSel(){   // Ctrl+D (o "clonar" do VCV): copia SEM FIOS do que esta' 
   const ks = msel.size ? [...msel] : [selKeyM()].filter(Boolean); if (!ks.length) return toast('nada escolhido', 'err');
   const nk = ks.map(dupNode).filter(Boolean);
   for (const k of nk){ const o = k.startsWith('ctl:') ? ctlStore().find(c => 'ctl:' + c.id === k) : rowOf(k); if (o && o.xy) o.xy = [o.xy[0] + 36, o.xy[1] + 36]; }
-  sendOverlays(true); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
+  mesa('ob', { ctl: 1 });
   msel = new Set(nk.length > 1 ? nk : []); paintMsel();
   if (nk.length === 1){ const k = nk[0]; if (k.startsWith('ctl:')) setSel(CTL_KEY, ctlStore().findIndex(c => 'ctl:' + c.id === k), true); else setSel(k, atomNode(k) ? 0 : -1, true); }
   toast(nk.length === 1 ? 'cópia (sem fios)' : `${nk.length} cópias (sem fios)`);
@@ -4221,7 +4230,7 @@ function removeMsel(){   // Delete com varios selecionados: tira todos (as corre
   for (const o of ks.filter(k => !k.startsWith('ctl:')).map(rowOf).filter(Boolean)) if (lastOverlays.includes(o)) healRemove(o);
   for (const id of ctls){ const c = ctlStore().find(x => x.id === id); if (!c) continue;
     forEachMod((m, w) => { if (m.id === id && !w.ctl && (!w.row || w.layer != null)) dropMod(w); }); ctlStore().splice(ctlStore().indexOf(c), 1); }
-  sel = { key: '', j: -1 }; sendOverlays(true); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
+  sel = { key: '', j: -1 }; mesa('ob', { ctl: 1 });
   toast(`${ks.length} tirados (Ctrl+Z volta)`);
 }
 let cvView = [0, 0];
@@ -4232,7 +4241,7 @@ new ResizeObserver(() => { cvView = [CV.clientWidth, CV.clientHeight]; drawBoxWi
 window.addEventListener('pointerdown', e => {
   if (!selWire || e.button !== 0 || !(e.target instanceof Element) || e.target.closest('path.hit')) return;
   selWire = null; drawBoxWires();
-  window.addEventListener('pointerup', () => setTimeout(() => { if (!boxDrag && !drag){ cvSig = ''; renderBoxes(); } }, 0), { capture: true, once: true });
+  window.addEventListener('pointerup', () => setTimeout(() => { if (!boxDrag && !drag){ mesa(''); } }, 0), { capture: true, once: true });
 }, true);
 
 // ---------- ARRASTO: seguir o ponteiro ate' soltar ----------
@@ -4327,7 +4336,7 @@ function cableTarget(ev){   // o que esta' embaixo do ponteiro: {kind: port|box|
 }
 function cableStop(){ const c = cable; if (!c) return null; if (c.tmp) c.tmp.remove(); if (c.hot) c.hot.classList.remove('drophot'); cable = null; wireDrag = null; wireDragMv = null; edgeStop();
   document.body.classList.remove('wiring'); return c; }
-function cableCancel(){ const c = cableStop(); if (c && c.restore) c.restore(); cvSig = ''; renderBoxes(); }
+function cableCancel(){ const c = cableStop(); if (c && c.restore) c.restore(); mesa(''); }
 function cableEnd(ev, t0){   // t0 = o alvo ja' achado (/v6: pela cena, sem DOM)
   const c = cable; if (!c) return; const t = t0 || cableTarget(ev);
   if (c.rev){
@@ -4339,10 +4348,10 @@ function cableEnd(ev, t0){   // t0 = o alvo ja' achado (/v6: pela cena, sem DOM)
   if (t.kind === 'port'){ cableStop(); return plug(c.ref, { key: t.key, port: t.port, idx: t.idx }); }
   if (t.kind === 'empty'){
     cableStop();
-    if (c.picked){ sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); return toast('fio tirado (Ctrl+Z volta)'); }
+    if (c.picked){ mesa('ob'); return toast('fio tirado (Ctrl+Z volta)'); }
     return nodeMenu(ev, c.ref, c.who);
   }
-  if (t.kind === 'away' && c.picked){ cableStop(); sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); return toast('fio tirado (Ctrl+Z volta)'); }
+  if (t.kind === 'away' && c.picked){ cableStop(); mesa('ob'); return toast('fio tirado (Ctrl+Z volta)'); }
   cableCancel();
 }
 function plug(ref, tgt){   // liga '@<id>' na entrada tgt = {key, port: a|b|m|L, idx} (a entrada aceita UM fio: o que estava sai)
@@ -4608,7 +4617,7 @@ function outForScreen(s, xy, ref){
   if (s.o){ selWire = null; setSel(chKey(s.o), -1); toast(`${mixName(s.o)} já é a saída de ${s.nome}`); return s.o; }
   const o = newMix('out', ref, xy || freeXY());
   o.rect = s.rect.map(v => Math.round(v * 10000) / 10000); o.nome = 'saída ' + s.nome;
-  sendOverlays(true); cvSig = ''; renderBoxes(); revealSel();
+  mesa('o'); revealSel();
   toast(`${o.nome}: ligue o que vai pra essa tela na entrada dela`);
   return o;
 }
@@ -4629,7 +4638,7 @@ function setOnStage(key, on){   // MISTURA = SAIDA (PLANO_CONVERSA §8.1): o mes
   if (on){ o.kind = 'out'; o.n = Math.max(0, ...outRows().map(x => x.n || 0)) + 1; if (!o.nome || /^mistura \d*$/.test(o.nome)) o.nome = 'saída ' + o.n;
     const r = freeScreenRect(); if (r) o.rect = r.map(v => Math.round(v * 10000) / 10000); }
   else { o.kind = 'mix'; delete o.n; o.n = nextNo(); delete o.rect; if (/^saída \d*$/.test(o.nome || '')) delete o.nome; }
-  sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
+  mesa('o', { ctl: 1 });
   toast(on ? `${mixName(o)}: agora no palco${o.rect ? ' (numa tela livre)' : ''}` : `${mixName(o)}: só mistura (fora do palco)`);
 }
 // GRADE (regra 6): ligar/desligar caixa ou atomo espera a fronteira escolhida (tp-quant: batida/compasso/frase) — o motor solta
@@ -4659,7 +4668,7 @@ function toggleRow(key){   // tecla 1-9 / Enter / olho: liga/desliga o no' NAS S
 function toggleAtom(key, j){
   const x = stackOf(key)[j]; if (!x) return;
   if (!isMk(key) && key !== POST_KEY && onGrid()) return gridAct({ op: 'fx_off', key, j, file: x.file, off: x.off ? 0 : 1 }, `${fxName(x.file)} ${x.off ? 'liga' : 'desliga'}`);
-  if (x.off) delete x.off; else x.off = 1; sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
+  if (x.off) delete x.off; else x.off = 1; mesa('b', { ctl: 1 });
 }
 function syncPend(g){   // pedidos esperando a grade: tracejado piscando
   if (G6){ G6.pend = g || []; return; }   // modo jogo: o quadro desenha
@@ -4754,7 +4763,7 @@ function modLevel(m, a){   // nivel 0..1 do sinal que move o knob AGORA: o do MO
 }
 function editMod(key, j, fn){ const x = stackOf(key)[j]; if (!x) return; x.mod = Object.assign({}, x.mod || {}); fn(x.mod);
   let rows = false; for (const m of Object.values(x.mod)) if (m && m.id) rows = shareMv(m) || rows;
-  if (!Object.keys(x.mod).length) delete x.mod; sendBindings(true); if (rows) sendOverlays(true); cvSig = ''; ctlSig = ''; mvSig = ''; renderBoxes(); renderCtl(); renderMvList(); }
+  if (!Object.keys(x.mod).length) delete x.mod; sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); }
 // MESMO id = O MESMO MOVIMENTO (regra 7): todo knob com esse id recebe a receita nova; a FAIXA (lo/hi) de cada um fica
 function forEachMod(cb){
   for (const o of lastOverlays){ const k = chKey(o);
@@ -4801,7 +4810,7 @@ function linkLayerMv(key, i, id){   // a OPACIDADE de uma entrada (camada) do mi
   const v = L.opacity ?? 1, [lo, hi] = invRange(id, ...(x.m.nome && (VOCAB.presets || {})[x.m.nome] ? presetRange(x.m.nome, v) : [0, r3(v)]));   // opacidade: de 0 ate' o valor (invertido: ao contrario)
   const m = JSON.parse(JSON.stringify(x.m)); delete m.mais; m.lo = lo; m.hi = hi;
   L.mod = Object.assign({}, L.mod, { opacity: cur ? Object.assign({}, cur, { mais: (cur.mais || []).concat([m]) }) : m });
-  sendOverlays(true); cvSig = ''; ctlSig = ''; mvSig = ''; renderBoxes(); renderCtl(); renderMvList();
+  mesa('o', { ctl: 1, mv: 1 });
   toast(`entrada ${i + 1} de ${mixName(o)}: a opacidade segue “${x.m.nome || 'movimento'}”`);
 }
 function unlinkLayerMv(key, i, mid){
@@ -4809,7 +4818,7 @@ function unlinkLayerMv(key, i, mid){
   if (mid && cur.id !== mid){ const r = (cur.mais || []).filter(e => e.id !== mid); L.mod.opacity = Object.assign({}, cur); if (r.length) L.mod.opacity.mais = r; else delete L.mod.opacity.mais; }
   else { const rest = cur.mais || []; if (rest.length){ L.mod.opacity = Object.assign({}, rest[0]); if (rest.length > 1) L.mod.opacity.mais = rest.slice(1); } else delete L.mod.opacity; }
   if (L.mod && !Object.keys(L.mod).length) delete L.mod;
-  selWire = null; sendOverlays(true); cvSig = ''; ctlSig = ''; mvSig = ''; renderBoxes(); renderCtl(); renderMvList();
+  selWire = null; mesa('o', { ctl: 1, mv: 1 });
 }
 // INVERTER O ALTERADOR (2026-11-26, pedido: "um botao no envelope pra inverter o sinal: o que sobe no kick passa a descer, com um simbolo"):
 // a faixa de/ate' de TODAS as ligacoes vira de cima pra baixo (de > ate': o motor ja' le invertido — e' o "abaixa no kick"). Nada novo no
@@ -4825,7 +4834,7 @@ function ctlInvert(id, only){   // only = o indice de UMA ligacao (a teclinha �
   for (const u of R){ const [lo, hi] = mvUseLoHi(u), a = r3(Math.min(lo, hi)), b = r3(Math.max(lo, hi)), nv = inv ? { lo: b, hi: a } : { lo: a, hi: b };
     if (u.layer != null){ const L = ((rowOf(u.row) || {}).layers || [])[u.layer]; if (L && L.mod && L.mod.opacity) L.mod.opacity = Object.assign({}, L.mod.opacity, nv); continue; }
     const x = stackOf(u.key)[u.j ?? 0]; if (x && x.mod && x.mod[u.n]) x.mod[u.n] = Object.assign({}, x.mod[u.n], nv); }
-  sendBindings(true); sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); if (G6) G6.dirty();
+  mesa('bo', { ctl: 1 }); if (G6) G6.dirty();
   const who = only == null ? '' : `“${R[0].layer != null ? 'entr. ' + (R[0].layer + 1) : knobLabel(R[0].n)}”: `;
   toast(who + (inv ? 'invertido: o que subia agora desce' : 'normal: sobe junto com o sinal'));
 }
@@ -4896,7 +4905,7 @@ function renderPop(box){   // o POPOVER (fase 1): um titulo curto + o editor do 
 function layerMovSection(nk, i){   // uma CAMADA (entrada de staging/saida) no tempo da musica: movimento na opacidade + entra/sai num EVENTO
   const cur = () => ((rowOf(nk) || {}).layers || [])[i], L = cur() || {}, m = (L.mod || {}).opacity, ac = L.acao || {};
   const setL = fn => { const x = cur(); if (!x) return; fn(x); if (x.mod && !Object.keys(x.mod).length) delete x.mod; if (x.acao && !Object.keys(x.acao).length) delete x.acao;
-    sendOverlays(true); cvSig = ''; ctlSig = ''; mvSig = ''; renderBoxes(); renderCtl(); renderMvList(); };
+    mesa('o', { ctl: 1, mv: 1 }); };
   const sect = h('div', { class: 'lmov' });
   sect.append(h('div', { class: 'chips' }, ['abaixa', 'pulsa', 'respira'].map(p => h('button', { class: 'chip' + (m && m.nome === p ? ' pick' : ''),
     title: (PRESET_TXT[p] || [p, ''])[1] + ' (a opacidade desta entrada) — de novo tira', onclick: () => setL(x => {
@@ -5077,7 +5086,7 @@ function srcGo(key, f, now){
   const o = rowOf(key); if (!o || isTapKey(o.file)) return null;
   if (o.file === f) return key;
   if (now || !onGrid()){ const t = trayOf(o); o.tray = (t.includes(f) ? t : [...t, f]).slice(-8);
-    const nk = renameRowKey(o, f); ensurePool('sources', f); sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); return nk; }
+    const nk = renameRowKey(o, f); ensurePool('sources', f); mesa('ob'); return nk; }
   post('/grid', { op: 'src_set', key, id: o.id, file: f }).then(() => toast(`${srcLabel(f)} entra ${GRID_TXT[tpCfg.quant] || ''} · Shift = na hora`)).catch(e => toast('fonte: ' + e, 'err'));
   return key;
 }
@@ -5099,7 +5108,7 @@ function srcPick(key, e){
 function trayDrop(key, f){
   const o = rowOf(key); if (!o) return; const t = trayOf(o);
   if (f === o.file) return toast('o cartucho que está tocando fica — troque antes de tirar');
-  o.tray = t.filter(x => x !== f); sendOverlays(true); cvSig = ''; renderBoxes(); toast(`${srcLabel(f)} saiu da bandeja (Ctrl+Z volta)`);
+  o.tray = t.filter(x => x !== f); mesa('o'); toast(`${srcLabel(f)} saiu da bandeja (Ctrl+Z volta)`);
 }
 const srcKindOf = f => /^webcam:/.test(f) ? 'camera' : /^screen:/.test(f) ? 'tela' : ((lastMedia.find(m => m.file === f) || {}).kind === 'video' ? 'video' : 'imagem');
 const srcLabel = f => ((lastVideoInputs.find(x => x.id === f) || lastMedia.find(m => m.file === f) || {}).name) || String(f).split('/').pop();
@@ -5285,11 +5294,11 @@ function dragEnd(){
   drag = null; stopTry(); renderNext();
   return d;
 }
-function dragCancel(){ dragEnd(); cvSig = ''; renderBoxes(); }
+function dragCancel(){ dragEnd(); mesa(''); }
 function dragDrop(ev){
   const d = dragEnd(); if (!d) return;
   const z = d.hot, sp = d.spec;
-  if (!z){ cvSig = ''; renderBoxes(); return; }   // longe de tudo: volta
+  if (!z){ mesa(''); return; }   // longe de tudo: volta
   if (sp.kind === 'src' && z.type === 'newbox'){ const p = canvasPt(ev); return newBox(sp.file, [p[0] - 40, p[1] - 16]); }
   if (sp.kind === 'src' && z.type === 'setsrc') return setBoxSource(z.key, sp.file);
   if (sp.kind === 'mask' && z.type === 'mask') return maskNode(z.key, sp.file);
@@ -5321,7 +5330,7 @@ function dragDrop(ev){
   if (sp.kind === 'mod' && z.type === 'ins') return insertItems(z.key, z.at, prepItems([{ file: sp.file }]));
   if ((sp.kind === 'mod' || sp.kind === 'recipe') && z.type === 'wire') return insertOnWire(z, sp.kind === 'mod' ? prepItems([{ file: sp.file }]) : recipeItems(sp.r), ev);
   if (sp.kind === 'recipe' && z.type === 'ins'){ insertItems(z.key, z.at, recipeItems(sp.r)); return toast(`receita ${sp.r.nome || sp.r.name} na caixa ${boxNo(z.key)}`); }
-  cvSig = ''; renderBoxes();
+  mesa('');
 }
 // =====================================================================================
 // VARIACOES (mutacao, fora do ar): 4 versoes da fileira selecionada; "distancia" = quanto se afastam
@@ -5419,7 +5428,7 @@ function crossVariants(i, k){
 function adoptVariant(i){
   if (!variants) return;
   const b = binding(variants.key, true); b.shaders = variants.list[i].shaders;
-  sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
+  mesa('b', { ctl: 1 });
   toast('variação no ar — 4 novas em volta dela (Ctrl+Z volta)'); newVariants();
 }
 function closeVariants(){ if (!variants) return; variants = null; post('/try', { key: '', variants: [] }).catch(() => {}); renderNext(); }
@@ -6498,7 +6507,7 @@ function renderObjList(on){   // SAIDAS de cima (frente) pra baixo: clique escol
     const row = h('div', { class: 'orow' + (key === mkBase(sel.key) ? ' sel' : ''), title: mixName(o) },
       h('span', { class: 'pos', text: 'S' + (o.n || i + 1), style: `color:${nodeColor(o.id)}` }), h('span', { class: 'on', text: mixName(o) }),
       h('select', { class: 'inp sm', title: 'encaixar: o palco inteiro ou uma tela', onclick: e => e.stopPropagation(), onchange: e => { const x = rowOf(key), v = e.target.value; if (!x || v === '') return;
-          if (v === 'p') delete x.rect; else setRect(x, st.rects[+v]); sendOverlays(true); renderCanvas(); cvSig = ''; renderBoxes(); } },
+          if (v === 'p') delete x.rect; else setRect(x, st.rects[+v]); sendOverlays(true); renderCanvas(); mesa(''); } },
         h('option', { value: '', text: 'encaixar…' }), h('option', { value: 'p', text: 'palco inteiro' }), ...(st ? st.rects : []).map((q, k) => h('option', { value: String(k), text: (lastScreens[k] || {}).name || 'tela ' + (k + 1) }))),
       h('button', { text: '↑', title: 'pra frente', onclick: e => { e.stopPropagation(); moveOut(key, 1); } }),
       h('button', { text: '↓', title: 'pra trás', onclick: e => { e.stopPropagation(); moveOut(key, -1); } }));
@@ -6535,7 +6544,7 @@ function cvStart(e, key){
   rectDrag(e, cvEls[key], { r0: cvRect(x), ux: bw, uy: bh,
     tx: [0, 0.5, 1, ...rs.flatMap(r => [r[0], r[0] + r[2] / 2, r[0] + r[2]])], ty: [0, 0.5, 1, ...rs.flatMap(r => [r[1], r[1] + r[3] / 2, r[1] + r[3]])],
     move: (r, gs) => { const y = rowOf(key); if (!y) return; setRect(y, r); drawGuides(box, gs, t => t * bw, t => t * bh); renderCanvas(); sendOverlaysLive(); },
-    end: () => { drawGuides(box, [], null, null); sendOverlays(true); cvSig = ''; renderBoxes(); } });
+    end: () => { drawGuides(box, [], null, null); mesa('o'); } });
 }
 
 function drawFps(){
@@ -7640,8 +7649,8 @@ const EV_OPTS = () => (VOCAB.events || []).filter(e => !e.endsWith('.on')).map(e
 function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo (0) ou -1
   const o = rowOf(key); if (!o) return [];
   const it = [], s = j >= 0 ? stackOf(key)[j] : null, file = s && s.file, m = file ? metaOf(file) : null;
-  const setS = fn => { const x = stackOf(key)[j]; if (!x || x.file !== file) return; fn(x); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
-  const setO = fn => { const x = rowOf(key); if (!x) return; fn(x); sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
+  const setS = fn => { const x = stackOf(key)[j]; if (!x || x.file !== file) return; fn(x); mesa('b', { ctl: 1 }); };
+  const setO = fn => { const x = rowOf(key); if (!x) return; fn(x); mesa('o', { ctl: 1 }); };
   if (isNodeKey(key) && !s){   // MISTURA / SAIDA
     const isOut = o.kind === 'out';
     it.push(['renomear', mixName(o), null, { input: { value: mixName(o), save: v => setO(x => { if (v) x.nome = v; else delete x.nome; }) } }]);
@@ -7752,7 +7761,7 @@ function ctrlMenuItems(kt, mid){   // DIREITO num CONTROLE: movimento (popover) 
   else if (kt) it.push(['movimento', (stackOf(kt.key)[kt.j] || {}).mod && stackOf(kt.key)[kt.j].mod[kt.n] ? modSrcText(stackOf(kt.key)[kt.j].mod[kt.n]) : 'pulsa, respira, segue o grave…', () => openPop({ kind: 'mov', key: kt.key, j: kt.j, n: kt.n })]);
   if (kt && kt.layer){ const L = ((rowOf(kt.key) || {}).layers || [])[kt.i];
     if (L) it.push(['mistura desta entrada', (LAYER_BLENDS.find(([v]) => v === (L.blend || 'normal')) || [0, 'normal'])[1], null, { sub: () => LAYER_BLENDS.map(([v, t]) => [t, '', () => {
-      const x = ((rowOf(kt.key) || {}).layers || [])[kt.i]; if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; sendOverlays(true); cvSig = ''; renderBoxes(); }, { on: (L.blend || 'normal') === v }]) }]); }
+      const x = ((rowOf(kt.key) || {}).layers || [])[kt.i]; if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; mesa('o'); }, { on: (L.blend || 'normal') === v }]) }]); }
   if (mid) it.push(['aprender MIDI', 'o próximo knob/pad físico que mexer passa a mandar aqui', () => midiArm(mid)]);
   return it;
 }
@@ -7993,7 +8002,7 @@ G6 = (() => {
     else if (t.t === 'ctl'){ const j = ctlStore().findIndex(c => c.id === t.id); if (j < 0) return;
       editMod(CTL_KEY, j, mm => { const s0 = mm.sinal || {}; mm.sinal = Object.assign({}, s0, { modo: 'disparo', b: [], ev: Object.assign({}, s0.ev, { src: ev }), env: s0.env || { a: 0, d: 0.5 } }); delete mm.sinal.lfo; delete mm.sinal.seg; delete mm.sinal.nome; });
       toast(`o alterador dispara a cada ${nm}`); }
-    cvSig = ''; renderBoxes(); dirty = true;
+    mesa(''); dirty = true;
   }
   function unlinkEv(d){
     if (!d) return;
@@ -8002,7 +8011,7 @@ G6 = (() => {
     else if (d.t === 'adv'){ const o = rowOf(d.key); if (o && o.acao){ delete o.acao.proximo; if (!Object.keys(o.acao).length) delete o.acao; sendOverlays(true); } }
     else if (d.t === 'eye'){ const o = rowOf(d.key), L = o && (o.layers || [])[d.i]; if (L){ delete L.acao; sendOverlays(true); } }
     else if (d.t === 'ctl') return toast('o alterador em disparo sempre ouve um evento — ligue outro jack nele pra trocar, ou mude o modo no painel dele');
-    toast('cabo de evento tirado (Ctrl+Z volta)'); cvSig = ''; renderBoxes(); dirty = true;
+    toast('cabo de evento tirado (Ctrl+Z volta)'); mesa(''); dirty = true;
   }
   function evFinish(e){ const h_ = evHand; evHand = null; edgeV = null; dirty = true; const t = evTarget(world(e)); if (t){ swallowClick(); linkEv(t, h_.ev); } }
   function paintEvm(x){   // o gabinete do RELOGIO E SOM (sprite): metal escuro, plaquetas, os jacks QUADRADOS
