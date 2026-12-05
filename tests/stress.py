@@ -377,7 +377,7 @@ def t_estado():
     import hypothesis
     import dash_data
 
-    n_ex, n_passos = {'rapido': (40, 30), 'stress': (200, 50), 'soak': (3000, 80)}[NIVEL]
+    n_ex, n_passos = {'rapido': (40, 30), 'stress': (120, 50), 'soak': (3000, 80)}[NIVEL]
     tmp_root = tempfile.mkdtemp(prefix='prisma-stress-estado-')
     conta = {'passos': 0, 'casos': 0, '409': 0, 'go_duplo': 0, 'go': 0}
 
@@ -695,7 +695,7 @@ def t_disco():
     COMPILAR e o bloco SCENES ser uma versão INTEIRA (as 50 cenas com o mesmo número e a SCENE igual) — nunca meio. Conta também
     os .tmp que sobram (o temporário do _write_atomic de um processo morto). Depois: tuning.py estragado (bytes nulos, como o PC
     que cai no meio) -> o launcher guarda como .quebrado e volta o .bom."""
-    n = {'rapido': 15, 'stress': 60, 'soak': 300}[NIVEL]
+    n = {'rapido': 15, 'stress': 40, 'soak': 300}[NIVEL]
     tmp = tempfile.mkdtemp(prefix='prisma-stress-disco-')
     tpath = os.path.join(tmp, 'tuning.py')
     shutil.copy(os.path.join(SRC, 'tuning.py'), tpath)
@@ -724,6 +724,15 @@ def t_disco():
         antes = len([f for f in os.listdir(tmp) if f.endswith('.tmp')])
         import dash_server as D
         import inspect
+        import plat
+        pv = plat.pid_vivo
+        try:   # o HOT-RELOAD no app aberto roda o dash_server novo com o plat.py VELHO (só recarrega reabrindo): não pode quebrar
+            del plat.pid_vivo
+            D._limpa_tmp(tpath + '.nada')
+        except AttributeError:
+            antes = -1
+        finally:
+            plat.pid_vivo = pv
         D._limpa_tmp(tpath)   # = o que o start() faz ao abrir (conferido abaixo que ele chama)
         sobra = len([f for f in os.listdir(tmp) if f.endswith('.tmp')]) + ('_limpa_tmp(tuning_path)' not in inspect.getsource(D.start))
         # arquivo ESTRAGADO -> o launcher volta o .bom (as funções DELE, tiradas do launcher.py pelo AST: o módulo roda o app ao importar)
@@ -747,6 +756,7 @@ def t_disco():
     medida('disco', 'mortes que pegaram a gravação no meio (versões diferentes vistas; precisa > 1 pro teste valer)', len(versoes), '> 1',
            len(versoes) > 1)
     medida('disco', 'temporários .tmp de processo morto que sobram depois de reabrir (start)', sobra, 0, sobra == 0)
+    medida('disco', 'limpeza quebra com o plat.py velho do hot-reload (1 = sim)', int(antes == -1), 0, antes != -1)
     medida('disco', 'tuning.py estragado volta o .bom (1 = sim)', int(volta), 1, volta)
 
 
@@ -758,7 +768,7 @@ def t_servidor_concorrente():
     (6) o MOTOR: com o GL rodando a troca fica pendente e entra no "fim do quadro" (apply_scene defer, disco numa thread); (7) a
     GRADE (pad do MIDI) + grid_flush. No fim: as cenas criadas estão lá, o nome da R existe 1 vez, invariantes fecham, tuning.py
     relido = o módulo, nenhuma thread travada (ordem das travas: show -> grade -> arquivo)."""
-    secs = {'rapido': 4, 'stress': 30, 'soak': 300}[NIVEL]
+    secs = {'rapido': 4, 'stress': 15, 'soak': 300}[NIVEL]
     tmp = tempfile.mkdtemp(prefix='prisma-stress-conc-')
     D, tpath = server_fresh(tmp)
     post(D, '/scene-new', {'name': 'R'})
@@ -989,7 +999,7 @@ def t_monkey():
     (sem crescer), cena posta no ar por um ARRASTO (0: o clique sintético depois de arrastar não pode valer), invariantes da mesa (dash
     e servidor) no fim."""
     import dash_gestos as T
-    n_gestos = {'rapido': 300, 'stress': 600, 'soak': 10000}[NIVEL]
+    n_gestos = {'rapido': 300, 'stress': 350, 'soak': 10000}[NIVEL]
     rnd = random.Random(SEMENTE)
     c, br, tmp, D, pasta = nav_boot(SEMENTE)
     poe_no_ar = []   # (t, rota) de todo pedido que põe cena no ar

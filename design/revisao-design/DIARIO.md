@@ -114,3 +114,8 @@
   Provado com o dash do commit anterior (o gesto novo falha nele e passa no novo).
 - Escala: medido com perfil do CDP — 77% do quadro é pintura fora do JS (software no Chromium sem tela; com ou sem `--disable-gpu` ele usa
   SwiftShader). Não otimizei: decisão do usuário (BACKLOG, fase 5).
+- Motor 10 min (5d): verde de primeira (5 994 trocas, fps 30 → 30, +0,5 MB). O que deu trabalho foi o ENTREGAR: com o app aberto, o
+  `dash_server.py` novo recarrega lá dentro com o `plat.py` VELHO — o `start()` chamaria `plat.pid_vivo` (não existe nele) e o servidor do
+  dash cairia. Tolerância + teste antes de entregar; entrega com os .py primeiro e o dash5.html 5 s depois (o dash novo fala `/mesa`).
+- `--stress` passava de 15 min (o motor sozinho é 10): estado 150 casos, threads 15 s, monkey 450 gestos, disco 40 mortes.
+

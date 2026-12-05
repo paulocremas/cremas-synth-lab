@@ -118,7 +118,7 @@ def _limpa_tmp(path, idade=60):
         pid = f[len(path) + 1:].split('.')[0]
         if not pid.isdigit() or int(pid) == os.getpid():
             continue
-        vivo = plat.pid_vivo(int(pid))
+        vivo = plat.pid_vivo(int(pid)) if hasattr(plat, 'pid_vivo') else None   # (o plat.py so' recarrega reabrindo: no hot-reload pode ser o velho)
         try:
             if vivo is False or (vivo is None and time.time() - os.path.getmtime(f) > idade):
                 os.remove(f)

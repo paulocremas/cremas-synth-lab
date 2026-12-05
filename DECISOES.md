@@ -571,3 +571,11 @@ ESCALA (não consertado — decisão do usuário): no Chromium sem tela (pintura
 41 com 60, ~20 com 150; num show de 150 o JS do quadro também cresce (3,5 → 11,6 ms com 60 à vista). O resto (abrir 0,5 s, trocar de cena
 0,2 s, painel de cenas 20 ms, gravar com 200 cenas 80 ms) está folgado. Os limites do `escala` ficaram como TRAVA CONTRA PIORA.
 
+### 2026-12-05 — revisão de design, fase 5d: o MOTOR sob stress (via chat)
+`tests/stress.py motor`: o native de verdade numa cópia (porta 8795, janela oculta, `--screen`, HOME próprio + PRISMA_NO_BROWSER +
+navegador de mentira: nada encosta no dash aberto nem na webcam), 4 cenas (imagem, VÍDEO com ffmpeg, dip_black / padrão / corte) trocando
+a cada 100 ms por 10 min: 5 994 trocas, 0 pedido perdido, fps 30 → 30, memória 305,8 → 306,3 MB depois do aquecimento, 1 ffmpeg no pico,
+2 retratos da caixa-preta (ambos COM culpado: transição, cena), 0 erro/invariante no log, 0 ffmpeg órfão e 0 processo vivo depois de
+fechar. Nada a consertar no motor. Achado na entrega: o `start()` novo chamava `plat.pid_vivo`, que o app aberto não tem até reabrir (o
+`plat.py` não recarrega) — o hot-reload derrubaria o servidor do dash; `_limpa_tmp` agora decide pela idade quando não tem (teste `disco`).
+
