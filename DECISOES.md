@@ -4,7 +4,7 @@ Antes ficavam num comentário de 330 linhas no topo do `dash5.html`, em ordem de
 **o que vale hoje** aqui em cima (curto, sem histórico) e o **histórico inteiro** embaixo, sem cortes (de onde veio cada escolha, com as fontes).
 Decisão nova: acrescente no fim do histórico **e** ajuste "o que vale hoje". O topo do `dash5.html` só aponta pra cá.
 
-## O que vale hoje (2026-12-04)
+## O que vale hoje (2026-12-05)
 
 **Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ banco/cena ▾ ▶, PRÓXIMA, GO),
 EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela) e BLACKOUT (tampa no botão; tecla `.` direta).
@@ -27,6 +27,11 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   entrada: "movimento e eventos" (abaixa/pulsa/respira + entra em/sai em) e "mistura desta entrada". Alterador: direito › sinal.
   No fio = ir à origem / destino / tirar. O que já está NO módulo (fader, olho, liga, knobs, teclas) não se repete em lugar nenhum.
   Cena antiga (lê a fonte crua, "só na batida", região v4) = um item de conserto que só aparece quando a cena tem.
+  REVISÃO 2b (2026-12-05, pedido do usuário na revisão das fotos): NADA cortado com "…" nos menus — rótulo e explicação quebram em até
+  2 linhas (título: 3); o título do átomo = a categoria + a 1ª FRASE da descrição (`firstSentence`/`atomHead`; o "knob = …" já está nos
+  knobs). No popover, "seguir" = "ou andar junto com um da cena": cada ficha diz DE ONDE vem (módulo alterador + a cor do cabo dele |
+  "já move: giro de Matiz"), borda tracejada ≠ preset (`mvWhere`, `.chip.mvlink`). O popover abre do lado que cobre MENOS módulos
+  (`G6.boxRects`), e o lado fica enquanto couber.
 - **CENAS E BANCOS LEGÍVEIS** (revisão de design, fase 2, 2026-12-04; **decidido pelo padrão — reverter se pedido**): barra de cima
   = ◀ [BANCO em cima, pequeno, azul · CENA NO AR embaixo, inteira] ▶ · PRÓXIMA nome · GO. O "cena ▾" de cima pra baixo: BANCOS = FICHAS
   (a acesa = o ativo; clique abre sem cortar; direito = abrir/renomear/apagar; "+ banco") · as CENAS numeradas pela POSIÇÃO (1, 2… = o
@@ -483,3 +488,10 @@ repetia a lista num painel de 300 px; o número da posição já diz o REC ARM �
 era o gesto mais perigoso do show (um clique errado cortava a imagem). Testes: `t6_proxima_visivel` virou `t6_cenas_bancos` (fichas,
 LED por posição, clique = PRÓXIMA com GO na linha, menu da cena, todas as cenas, transição recolhida, barra com banco e cena inteiros a
 1366 px); `t6_rec_arm_e_banco` (o tremido de 5 px agora marca a PRÓXIMA; 2 cliques = no ar). Fotos: `design/revisao-design/depois/p8–p10`.
+
+### 2026-12-05 — revisão de design, 2b: os ajustes da revisão das fases 1 e 2 (pedido do usuário)
+O usuário revisou as fotos `depois/` e aprovou as fases 1 e 2 (clique na cena = PRÓXIMA fica; ele avalia no app). Ajustes, feitos
+via chat (o autopiloto foi cancelado): (1) menus sem texto cortado (`t6_menus_sem_corte` abre o menu de TODO tipo, submenus, knob,
+entrada, cena, banco e o título de CADA átomo, e mede o texto); (2) o "seguir" do popover parecia repetir os presets (os mesmos
+nomes) — eram os movimentos que JÁ EXISTEM na cena: ficou com título próprio, origem e desenho diferente; o popover escolhe o lado
+que cobre menos módulos (`t6_popover_seguir`). "O que vale hoje" › O MÓDULO SEM PAINEL › REVISÃO 2b.

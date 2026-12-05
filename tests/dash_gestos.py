@@ -1151,6 +1151,89 @@ def t6_menu_nada_sem_caminho(c):
     assert not c.js(f"return ctlStore().some(q => q.id === {json.dumps(cid)})"), 'apagar pelo menu nao tirou o alterador'
 
 
+MENUS_SEM_CORTE = r"""
+const bad = [], cut = el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1; let n = 0;
+const look = (m, where) => { for (const el of m.querySelectorAll('.ctx-h b, .ctx-h small, .nm-it b, .nm-it small')){ n++;
+  if (cut(el)) bad.push(where + ' | ' + el.textContent); } m.remove(); };
+const subs = (items, where, d = 0) => { if (d > 1) return; for (const it of items) if (it && it !== '-' && it[3] && it[3].sub){ const s = it[3].sub();
+  look(ctxMenu({ clientX: 300, clientY: 60 }, s, { t: it[0], d: it[1] }), where + ' › ' + it[0]); subs(s, where + ' › ' + it[0], d + 1); } };
+const st = window.setTimeout; window.setTimeout = () => 0;   // ctxMenu arma o "fechar fora/Esc" num setTimeout: aqui nao (o menu sai na hora)
+try {
+  for (const nd of G6.scene.nodes){ const j = nd.an ? 0 : -1, m = menuOf(nd.key, j); if (!m) continue;
+    look(m, 'módulo ' + visName(nd.key)); subs(nodeMenuItems(nd.key, j), 'módulo ' + visName(nd.key)); }
+  ctlStore().forEach((q, j) => { const m = menuOf(CTL_KEY, j); if (m) look(m, 'alterador ' + j); });
+  for (const k of [EV_KEY, MAO_KEY]){ const m = menuOf(k, -1); if (m) look(m, k); }
+  const an = G6.scene.nodes.find(q => q.an), kn = an && (an.ctrls.find(q => q.kind === 'knob' || q.kind === 'rot') || {}).kn;
+  const out = G6.scene.nodes.find(q => (rowOf(q.key) || {}).kind === 'out' && (rowOf(q.key).layers || []).length);
+  const ctl = [kn && [{ key: an.key, j: 0, n: kn.n }, 'x', 'knob'], out && [{ layer: 1, key: out.key, i: 0 }, 'x', 'entrada']].filter(Boolean);
+  for (const [kt, mid, w] of ctl){ const it = ctrlMenuItems(kt, mid); look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: w, d: '' }), w); subs(it, w); }
+  for (const sc of allScenes.slice(0, 3)) for (const [d, x] of [['NO AR', { activeScene: sc.name }], ['PRÓXIMA', {}], ['3ª do banco', {}]]){
+    const a0 = activeScene; if (x.activeScene) activeScene = x.activeScene; else if (activeScene === sc.name) activeScene = '';
+    const it = sceneMenuItems(sc); activeScene = a0;
+    look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: sc.name, d }), 'cena ' + sc.name + ' (' + d + ')'); subs(it, 'cena ' + sc.name); }
+  for (const s of lastSets.filter(s => !s.all)) look(ctxMenu({ clientX: 300, clientY: 60 }, bankMenuItems(s.name), { t: 'banco · ' + s.name, d: '2 cenas' }), 'banco ' + s.name);
+  for (const f of Object.keys(lastMeta)) look(ctxMenu({ clientX: 300, clientY: 60 }, [], { t: fxName(f), d: atomHead(f) }), 'título do átomo ' + fxName(f));
+} finally { window.setTimeout = st; document.querySelectorAll('.nmenu').forEach(x => x.remove()); }
+return { n, bad };"""
+
+
+@v6
+def t6_menus_sem_corte(c):
+    """(revisão de design 2b, 2026-12-05, pedido: legibilidade 1º — os menus cortavam a explicação com "…"): TODO menu do botão
+    direito — cada tipo de módulo, cada submenu ▸, o direito num knob e numa entrada, cena (no ar / próxima / outra), banco e o título
+    de CADA átomo — mostra rótulo e explicação INTEIROS na largura do menu (o que não cabe em 2 linhas é encurtado no texto)."""
+    if not c.js("return ctlStore().length"):
+        c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
+        time.sleep(0.6)
+    r = c.js(MENUS_SEM_CORTE)
+    assert r['n'] > 150, f'mediu pouco texto ({r["n"]}): os menus nao abriram?'
+    assert not r['bad'], f'{len(r["bad"])} texto(s) cortado(s) nos menus:\n  ' + '\n  '.join(r['bad'][:40])
+
+
+@v6
+def t6_popover_seguir(c):
+    """(revisão de design 2b, 2026-12-05, pedido: o "seguir" do popover parecia REPETIR os presets — mesmos nomes): a parte de baixo
+    diz "andar junto com um que já está na cena" e cada ficha diz DE ONDE vem (o alterador, com a cor do cabo dele | o knob que já
+    move), com outro desenho (borda tracejada); um toque liga o MESMO movimento. O popover abre do lado que cobre MENOS módulos."""
+    if not c.js("return ctlStore().some(q => mvUses(((q.mod || {}).sinal || {}).id).length)"):   # um alterador LIGADO num knob
+        c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
+        time.sleep(0.6)
+        c.js(f"""const q = ctlStore()[ctlStore().length - 1], k = {NK('Matiz')}.key; linkMv(k, 0, knobsOf(stackOf(k)[0].file)[0], q.mod.sinal.id); return 1""")
+        time.sleep(0.6)
+    t = c.js("""for (const n of G6.scene.nodes){ if (!n.an) continue; const s = stackOf(n.key)[0];
+        const k = knobsOf(s.file).find(k => !(s.mod || {})[k]); if (k) return [n.key, k]; } return null""")
+    assert t, 'sem knob livre na cena'
+    c.js(f"const n = G6.scene.by[{json.dumps(t[0])}]; G6.frameBox(n.x - 300, n.y - 200, n.x + n.w + 300, n.y + n.h + 200); return 1")
+    time.sleep(0.9)
+    c.js(f"openPop({{ kind: 'mov', key: {json.dumps(t[0])}, j: 0, n: {json.dumps(t[1])} }}); return 1")
+    time.sleep(0.5)
+    r = c.js("""const ip = document.getElementById('insp'), m = ip.querySelector('.mvlinks'); if (ip.hidden || !m) return { open: !ip.hidden, links: !!m };
+      const ch = [...m.querySelectorAll('.chip.mvlink')].map(b => ({ b: b.querySelector('b').textContent, s: b.querySelector('small').textContent,
+        dash: getComputedStyle(b).borderStyle, dot: getComputedStyle(b.querySelector('.dot')).backgroundColor, tip: b.title }));
+      const presets = [...ip.querySelectorAll('.pset .chip')].map(b => getComputedStyle(b).borderStyle);
+      return { open: true, links: true, title: m.querySelector('.lbl').textContent, ch, presets, ctl: mvList().filter(x => x.ctl && x.uses.length).length }""")
+    assert r['open'] and r['links'], f'o popover sem a parte "seguir": {r}'
+    assert 'junto' in r['title'] and 'cena' in r['title'], f'o título do "seguir" não diz o que é: {r["title"]}'
+    assert r['ch'] and all(x['s'] for x in r['ch']), f'ficha do "seguir" sem dizer de onde vem: {r["ch"]}'
+    assert all(x['dash'] == 'dashed' for x in r['ch']) and all(p != 'dashed' for p in r['presets']), f'"seguir" com o MESMO desenho dos presets: {r}'
+    alt = [x for x in r['ch'] if 'alterador' in x['s']]
+    assert len(alt) >= r['ctl'] >= 1, f'o alterador ligado não aparece como alterador: {r["ch"]}'
+    assert all(x['dot'] not in ('', 'rgba(0, 0, 0, 0)') for x in alt), f'ficha do alterador sem a cor do cabo: {alt}'
+    # o LADO: o escolhido cobre no maximo o que o outro cobriria
+    s = c.js("""const ip = document.getElementById('insp').getBoundingClientRect(), r = G6.selRect(), W = document.getElementById('cvw').getBoundingClientRect();
+      const cov = (L, T) => G6.boxRects().reduce((a, b) => a + Math.max(0, Math.min(L + ip.width, b.right) - Math.max(L, b.left)) * Math.max(0, Math.min(T + ip.height, b.bottom) - Math.max(T, b.top)), 0);
+      const xr = r.right + 16, xl = r.left - ip.width - 16, other = Math.abs(ip.left - xr) < 2 ? xl : xr;
+      return [Math.round(cov(ip.left, ip.top)), other >= W.left + 8 && other + ip.width <= W.right - 8 ? Math.round(cov(other, ip.top)) : null]""")
+    assert s[1] is None or s[0] <= s[1], f'o popover abriu do lado que cobre MAIS módulos: {s[0]} px² (o outro lado: {s[1]})'
+    n0 = c.js(f"return mvUses({json.dumps(c.js('return mvList().find(x => x.ctl && x.uses.length).id'))}).length")
+    i = next(k for k, x in enumerate(r['ch']) if 'alterador' in x['s'])
+    c.js(f"document.querySelectorAll('#insp .chip.mvlink')[{i}].click(); return 1")
+    time.sleep(0.4)
+    n1 = c.js("return mvList().find(x => x.ctl && x.uses.length).uses.length")
+    assert n1 == n0 + 1, f'um toque no "seguir" não ligou o knob no alterador: {n0} -> {n1}'
+    c.key('Escape')
+
+
 # ---------------------------------------------------------------- /v6 migracao 4: sem filhos (teclas no card) + a roda
 def press_item(c, i=0):   # um item da lista da roda, com o mouse de verdade (o item escuta pointerdown)
     x, y = c.js(f"const r = document.querySelectorAll('.wh-list .nm-it')[{i}].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")

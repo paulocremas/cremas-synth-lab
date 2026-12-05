@@ -59,3 +59,16 @@
 - Barra: `#cn-btn` 212 px em 2 linhas (`.cn-t`: `#set-name` pequeno azul + `#cn-name`); "banco longo de sexta" cabe (letter-spacing .05em).
 - `#left` aberto: 300 px, `#scenes-p` encolhe (`flex: 0 1 auto`) → a lista rola e os recolhidos ficam à vista.
 - Divergência do PLANO: grade de 8 + lista → UMA lista numerada (registrado no DECISOES, histórico fase 2).
+
+## 2026-12-05 — revisão do usuário + 2b (via chat)
+- O usuário viu as fotos das fases 1 e 2 e aprovou com 2 ajustes; o autopiloto foi solto pra 2b e CANCELADO 1 min depois ("vamos fazer
+  via chat"). Ele tinha mudado só o CSS do menu (`.ctxm .nm-it b/small` quebrando em 2 linhas) — ficou.
+- Medindo de verdade (`t6_menus_sem_corte`, 432 textos): com o CSS novo os ITENS já cabiam; os 77 cortes eram TODOS o título do átomo
+  (a descrição inteira do cabeçalho, com o "knob = …"). Título = a 1ª frase (`firstSentence`), até 3 linhas.
+- Eu tinha dito ao usuário que o "seguir" do popover repetia os presets: ERRADO — eram os movimentos que já existem na cena (os
+  alteradores ESTOURA NO DROP e PULSA), com o mesmo nome do preset de que nasceram. Conserto = identidade (origem + cor do cabo +
+  borda tracejada), não tirar.
+- Lado do popover = o que cobre menos módulos, só ao abrir (seguindo a câmera o lado fica). Na cena das fotos o Contornar está colado
+  na esquerda: não cabe à esquerda, abre à direita (correto).
+- Testes: tudo.sh verde; gestos 79 ok + `_pele_unica` (antiga). Entregue (só dash5.html). Fotos `depois/` refeitas.
+

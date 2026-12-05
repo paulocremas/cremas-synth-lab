@@ -119,6 +119,7 @@ transição/grade num lugar só, longe da navegação. Mantenha TODOS os comport
 **PARADA PRA REVISÃO (pedido do usuário):** fechou a fase 2 (commit + entrega + fotos `depois/`) → HANDOFF com
 `ESTADO: PRECISA DO USUÁRIO (revisar o visual das fases 1 e 2 nas fotos design/revisao-design/depois antes da refatoração)` e
 termine. Ele volta o ESTADO pra EM ANDAMENTO quando aprovar.
+**REVISÃO FEITA (2026-12-05): aprovado com os AJUSTES 2b do HANDOFF. Não parar de novo aqui: 2b → fase 3 → … → 6.**
 
 ### Fase 3 — framework dos módulos ATÔMICO (engenharia antes da refatoração)
 Escreva `design/revisao-design/ARQUITETURA.md` e implemente:
