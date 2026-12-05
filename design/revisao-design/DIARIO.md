@@ -50,3 +50,12 @@
   chaves); refazer a cena fixa não segura. Causa provável: o servidor recusa/atrasa o bindings da cena fixa depois do evento_cabo.
   3 tentativas, sem achar — fica pra fase 5 (concorrência/SSE).
 - Sem node no PC: sintaxe do dash5 = `dash_gestos.boot()` + ler `Runtime.exceptionThrown`.
+
+## Sessão (autopiloto 2) — 2026-12-04 — fase 2: cenas e bancos legíveis
+- `renderScenes` reescrito: fichas de banco (`renderBanks`/`bankMenuItems`), cenas numeradas pela posição com LED (`sceneState`/
+  `ledMode`, usa `LEDCFG` do REC ARM), faixa da página a cada 8, `sceneMenuItems` (direito), `#sc-lib` (todas as cenas) e `#sc-tr`
+  (transição; `trSummary` chamado também do `syncTempoCfg`). Saíram `scenePanel`, `setBox`, `sceneOpen`, `setOpen`, `.nx`, o segurar.
+- Clique = PRÓXIMA; o duplo clique é por TEMPO (`padClick`, 450 ms) porque o 1º clique recria a lista (o `dblclick` do DOM se perde).
+- Barra: `#cn-btn` 212 px em 2 linhas (`.cn-t`: `#set-name` pequeno azul + `#cn-name`); "banco longo de sexta" cabe (letter-spacing .05em).
+- `#left` aberto: 300 px, `#scenes-p` encolhe (`flex: 0 1 auto`) → a lista rola e os recolhidos ficam à vista.
+- Divergência do PLANO: grade de 8 + lista → UMA lista numerada (registrado no DECISOES, histórico fase 2).
