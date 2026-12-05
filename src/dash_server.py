@@ -2887,6 +2887,388 @@ def _media_active_name():
     return v.get('name', '') if v.get('mode') == 'media' else ''
 
 
+# ===== ROTAS POST (revisao de design 4c, 2026-12-05): uma TABELA rota -> funcao, no lugar de 50 `if path == ...` com o mesmo
+# try/responde/except copiado em cada um. A funcao recebe (raw, path, base) e DEVOLVE a resposta: dict/list = JSON 200; bytes = 200
+# com esse corpo; tupla (codigo, tipo, corpo[, cabecalhos]) = a resposta inteira. Erro de pedido (corpo que nao e' JSON, campo
+# faltando, tipo errado, lista no lugar de objeto) ou de disco = 400 com a mensagem — o mesmo pra todas (antes cada rota tinha o seu
+# conjunto: corpo `[]` ou um OSError derrubavam a conexao em 11 delas). Rota nova = uma funcao com @rota.
+_POST = {}
+_OK = b'{"ok":true}'
+_ERRO_PEDIDO = (KeyError, ValueError, TypeError, AttributeError, IndexError, OSError)
+
+
+def rota(*paths):
+    def reg(f):
+        for p in paths:
+            _POST[p] = f
+        return f
+    return reg
+
+
+def _j(raw, vazio=False):
+    """o corpo JSON do pedido (vazio=True: corpo vazio = {})"""
+    return json.loads(raw.decode() or ('{}' if vazio else ''))
+
+
+@rota('/bands')
+def _r_bands(raw, path, base):
+    b = _j(raw)
+    return set_band_ranges(b.get('overlap'), b['ranges'], enabled=b.get('enabled'))
+
+
+@rota('/cue')   # {name} marca | {step: +-1} encoder | {take: 1} GO | {name: ''} limpa
+def _r_cue(raw, path, base):
+    b = _j(raw, vazio=True)
+    out = take_cue() if b.get('take') else set_cue(b.get('name'), int(b.get('step') or 0))
+    return {'cue': _state.get('scene_cue') or '', 'went': out if b.get('take') else ''}
+
+
+@rota('/try')   # {key, variants: [{shaders}]} — previa fora do ar; variants [] para
+def _r_try(raw, path, base):
+    b = _j(raw)
+    return {'n': set_try(b.get('key'), b.get('variants'))}
+
+
+@rota('/vcam')   # {on, w, fps}
+def _r_vcam(raw, path, base):
+    return set_vcam(_j(raw))
+
+
+@rota('/limits')   # {on, flash, forca, limiar, bright}
+def _r_limits(raw, path, base):
+    return set_limits(_j(raw))
+
+
+@rota('/macros')   # {v: [4 x 0..1], save}
+def _r_macros(raw, path, base):
+    b = _j(raw)
+    return set_macros(b['v'], save=bool(b.get('save')))
+
+
+@rota('/grid')   # acao discreta na GRADE (liga/desliga atomo ou caixa, disparar evento): grid_request
+def _r_grid(raw, path, base):
+    return grid_request(_j(raw))
+
+
+@rota('/warp')   # knob: ARRASTO INFINITO — {x, y} px fisicos da tela -> o cursor volta pra la' (plat)
+def _r_warp(raw, path, base):
+    b = _j(raw)
+    if b.get('get'):   # {get: 1} = onde o cursor esta' agora (px fisicos; Windows) -> {ok, x, y} | {ok: false}
+        pos = plat.pointer_pos()
+        return {'ok': True, 'x': pos[0], 'y': pos[1]} if pos else {'ok': False}
+    return {'ok': plat.warp_pointer(int(b['x']), int(b['y']))}
+
+
+@rota('/tempo-cmd')   # bloco da musica: {cmd: x2|d2|one|nudge|frase1|secao, arg?} -> native audio_thread
+def _r_tempo_cmd(raw, path, base):
+    b = _j(raw)
+    if b.get('cmd') not in ('x2', 'd2', 'one', 'nudge', 'frase1', 'secao'):
+        raise ValueError('cmd desconhecido')
+    arg = max(-0.25, min(0.25, float(b.get('arg') or 0))) if b['cmd'] == 'nudge' else b.get('arg')
+    if b['cmd'] == 'secao' and arg not in dash_data.SECOES:
+        raise ValueError('secao desconhecida')
+    _state.setdefault('tempo_cmd', []).append((b['cmd'], arg, time.monotonic()))
+    return b'{}'
+
+
+@rota('/state-cmd')   # {id, op: semear|limpar} -> o atomo com estado <id> semeia / zera JA' (native run_state)
+def _r_state_cmd(raw, path, base):
+    return state_cmd(_j(raw))
+
+
+@rota('/mv-freeze')   # SOCORRO: {on: 0|1} congela todos os movimentos onde estao (native _mod_value)
+def _r_mv_freeze(raw, path, base):
+    _state['mv_freeze'] = int(bool(_j(raw, vazio=True).get('on')))
+    return {'on': _state['mv_freeze']}
+
+
+@rota('/tap')   # toque do TAP (botao/MIDI): o relogio do servidor marca (native audio_thread consome)
+def _r_tap(raw, path, base):
+    _state.setdefault('tap_q', []).append(time.monotonic())
+    return b'{}'
+
+
+@rota('/tempo')   # {auto: 1} volta pro BPM detectado | {quant, beats, colors} config
+def _r_tempo(raw, path, base):
+    b = _j(raw, vazio=True)
+    if b.get('auto'):
+        _state['tempo_auto'] = True
+    return set_tempo_cfg({k: b[k] for k in ('quant', 'beats', 'colors', 'bars') if k in b})
+
+
+@rota('/lights')   # {cfg} -> tuning.LIGHTS (aba Luzes)
+def _r_lights(raw, path, base):
+    return set_lights(_j(raw))
+
+
+@rota('/lights/discover')   # quem responde na rede (ArtPoll + WLED), ~2 s
+def _r_lights_discover(raw, path, base):
+    return luzes.discover()
+
+
+@rota('/lights/scan')   # {src, unis, n, settle, host} comeca | {stop: 1} para (native light_scan_thread); corpo ruim = {}
+def _r_lights_scan(raw, path, base):
+    try:
+        b = _j(raw, vazio=True)
+    except ValueError:
+        b = {}
+    if not isinstance(b, dict):
+        b = {}
+    if b.get('stop'):
+        _state['light_scan_stop'] = True
+    else:
+        _state['light_scan_req'] = b
+    return b'{}'
+
+
+@rota('/bands-off')   # {off: ['kick', 'Sub-bass', ...]}
+def _r_bands_off(raw, path, base):
+    return {'off': set_bands_off(_j(raw)['off'])}
+
+
+@rota('/casa', '/map-test')   # casa de show (P4) | padrao de teste por bloco / identificar (P2)
+def _r_casa(raw, path, base):
+    b = _j(raw, vazio=True)
+    return casa(b.get('op', 'listar'), b.get('nome', '')) if path == '/casa' else map_test(b)
+
+
+@rota('/audio-perfil')   # {op: listar | salvar | abrir | apagar, nome} — perfis de entrada (A5)
+def _r_audio_perfil(raw, path, base):
+    b = _j(raw, vazio=True)
+    return audio_perfil(b.get('op', 'listar'), b.get('nome', ''))
+
+
+@rota('/silencio')   # {op: 'medir' | 'limpar'} — CALIBRAR SILENCIO
+def _r_silencio(raw, path, base):
+    return calibrar_silencio(_j(raw).get('op'))
+
+
+@rota('/band-gate')   # {gate: {'Sub-bass': {th: 0.3, m: 'ativa'|'teto'}, 'amp': ...}}
+def _r_band_gate(raw, path, base):
+    return {'gate': set_band_gate(_j(raw)['gate'])}
+
+
+@rota('/tweaks')
+def _r_tweaks(raw, path, base):
+    return set_band_tweaks(_j(raw))
+
+
+@rota('/channels')
+def _r_channels(raw, path, base):
+    return set_channels(_j(raw)['channels'])
+
+
+@rota('/new-shader')
+def _r_new_shader(raw, path, base):
+    rel = new_shader(_j(raw)['name'])
+    _pool_add('shaders', rel)
+    return {'shader': rel}
+
+
+@rota('/rename-shader')
+def _r_rename_shader(raw, path, base):
+    b = _j(raw)
+    return {'shader': rename_shader(b['name'], b['newname'])}
+
+
+@rota('/delete-shader')
+def _r_delete_shader(raw, path, base):
+    delete_shader(_j(raw)['name'])
+    return _OK
+
+
+@rota('/shader-key')
+def _r_shader_key(raw, path, base):
+    b = _j(raw)
+    return bind_shader_key(b['name'], b.get('key', ''))
+
+
+@rota('/transition-default', '/new-transition', '/rename-transition', '/delete-transition')
+def _r_transition(raw, path, base):
+    b = _j(raw)
+    if path == '/transition-default':
+        set_transition_default(b['name'])
+    elif path == '/new-transition':
+        new_transition(b['name'])
+    elif path == '/rename-transition':
+        rename_transition(b['name'], b['newname'])
+    else:
+        delete_transition(b['name'])
+    return _transitions_payload()
+
+
+@rota('/shader-set', '/shader-set-new', '/shader-set-del', '/media-set', '/media-set-new', '/media-set-del')
+def _r_sets_de_arquivos(raw, path, base):
+    name = _j(raw)['name']
+    fn = {'/shader-set': set_active_shader_set, '/shader-set-new': create_shader_set,
+          '/shader-set-del': delete_shader_set, '/media-set': set_active_media_set,
+          '/media-set-new': create_media_set, '/media-set-del': delete_media_set}[path]
+    out = fn(name)
+    # trocar/apagar o set de midia ativo pode mudar o que toca -> reaplica
+    if path.startswith('/media-set') and _cfg.get('on_set_input') and (_state.get('video') or {}).get('mode') == 'media':
+        _cfg['on_set_input']('video', 'media')
+    return {'name': out}
+
+
+@rota('/media')   # reescreve os itens do set ativo em MEDIA (fit toggle, rename)
+def _r_media(raw, path, base):
+    b = _j(raw)
+    out = set_media(b['media'], b.get('set'))
+    # se o item TOCANDO agora mudou (fit sobretudo), reaplica pro ffmpeg respawnar — set_media so mexe no tuning.py, nao no
+    # state['video'] que o video_thread observa
+    fn = _cfg.get('on_set_input')
+    if fn and (_state.get('video') or {}).get('mode') == 'media':
+        fn('video', 'media')
+    return out
+
+
+@rota('/media-del')
+def _r_media_del(raw, path, base):
+    b = _j(raw)
+    delete_media(b['name'], b.get('set'))
+    return _OK
+
+
+@rota('/media-key')
+def _r_media_key(raw, path, base):
+    b = _j(raw)
+    return bind_media_key(b['name'], b.get('key', ''))
+
+
+def _mesa_post(key, raw, base):
+    """/overlays e /bindings: a lista INTEIRA da mesa, com a MESCLA (fase 3) — 409 = base velha ou de antes da troca de cena"""
+    b = _j(raw)
+    norm, cur, setter = (_norm_overlays, lambda: _current_layers('overlays', 'OVERLAYS'), set_overlays) if key == 'overlays' \
+        else (_norm_bindings, _current_bindings, set_bindings)
+    with _GRID_LOCK:   # a mescla e a troca no mesmo passo (a grade tambem muda a mesa)
+        mine, merged = mesa_merge(key, norm(b[key]), base, _req.client, cur())
+        if mine is None:
+            return 409, 'application/json', json.dumps({'conflito': key, 'rev': rev_now()}).encode()
+        out = setter(mine, save=bool(b.get('save')))
+    if b.get('save'):
+        save_active_scene()
+    return 200, 'application/json', json.dumps(out).encode(), {'X-Prisma-Merged': '1'} if merged else None
+
+
+@rota('/overlays')   # {overlays: [{file, opacity}], save: bool} — ao vivo; save grava
+def _r_overlays(raw, path, base):
+    return _mesa_post('overlays', raw, base)
+
+
+@rota('/bindings')   # {bindings: {fonte: {shaders, fx}}, save: bool} — igual /overlays
+def _r_bindings(raw, path, base):
+    return _mesa_post('bindings', raw, base)
+
+
+@rota('/set-cmd')   # SETS do show (playlists de cenas)
+def _r_set_cmd(raw, path, base):
+    set_cmd(_j(raw))
+    return dict(_scenes_payload(), cue=(_state or {}).get('scene_cue') or '')
+
+
+@rota('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition')
+def _r_scene(raw, path, base):
+    b = _j(raw)
+    if path == '/scene':
+        request_scene(b['name'])
+    elif path == '/scene-new':
+        create_scene(b['name'])
+    elif path == '/scene-rename':
+        rename_scene(b['name'], b['newname'])
+    elif path == '/scene-del':
+        delete_scene(b['name'])
+    elif path == '/scene-key':
+        set_scene_key(b['name'], b.get('key', ''))
+    else:
+        set_scene_transition(b['name'], b.get('transition', ''))
+    return _scenes_payload()
+
+
+@rota('/pool')   # {pool: {sources?: [...], shaders?: [...]}} — disponiveis no set ativo
+def _r_pool(raw, path, base):
+    return {'pool': set_pool(_j(raw)['pool'])}
+
+
+@rota('/source-fit')   # {src: 'webcam:..' | 'screen:..', fit: 'fill' | 'fit'}
+def _r_source_fit(raw, path, base):
+    b = _j(raw)
+    return {'fit': set_source_fit(b['src'], b.get('fit'))}
+
+
+@rota('/select')   # {src: chave da fonte} — so a selecao (lista de efeitos + captura)
+def _r_select(raw, path, base):
+    out = select_source(_j(raw)['src'])
+    save_active_scene()
+    return {'selected': out}
+
+
+@rota('/scene-grade')   # {grade: {on, fx: {knob: 0..1}}, save}
+def _r_scene_grade(raw, path, base):
+    b = _j(raw)
+    return {'grade': set_scene_grade(b['grade'], save=bool(b.get('save', True)))}
+
+
+@rota('/output-grade')   # {grade: {on, test, fx: {knob: 0..1}}, save}
+def _r_output_grade(raw, path, base):
+    b = _j(raw)
+    return {'grade': set_output_grade(b['grade'], save=bool(b.get('save', True)))}
+
+
+@rota('/screens')   # {screens: [{name, x, y, w, h, pw, ph}], save: bool}
+def _r_screens(raw, path, base):
+    b = _j(raw)
+    return {'screens': set_screens(b['screens'], save=bool(b.get('save', True)))}
+
+
+@rota('/pixelmap')   # {on, w, h}
+def _r_pixelmap(raw, path, base):
+    return {'pixel_map': set_pixel_map(_j(raw))}
+
+
+@rota('/detect-output')   # -> {monitor, monitors} | 404 {error}
+def _r_detect_output(raw, path, base):
+    try:
+        return detect_led_output()
+    except (LookupError, OSError, subprocess.SubprocessError) as e:
+        return 404, 'application/json', json.dumps({'error': str(e)}).encode()
+
+
+@rota('/output-fps')   # {fps: 24|30|50|60}
+def _r_output_fps(raw, path, base):
+    return {'fps': set_output_fps(_j(raw)['fps'])}
+
+
+@rota('/out-analysis')
+def _r_out_analysis(raw, path, base):
+    return {'enabled': set_out_analysis(_j(raw).get('enabled'))}
+
+
+@rota('/quit')   # Esc segurado 2 s = Alt+F4 em tudo: SIGTERM no proprio processo -> o handle_sigterm do native zera running (sai pelo
+def _r_quit(raw, path, base):   # fluxo normal) e o atexit fecha o navegador do dash
+    grid_flush()   # o que a grade mudou e ainda nao foi pro disco (F2)
+    threading.Timer(0.1, plat.quit_self).start()
+    return _OK
+
+
+@rota('/output')
+def _r_output(raw, path, base):
+    _cfg.get('on_set_output')(_j(raw))
+    return _OK
+
+
+@rota('/knob')   # formulario: name=...&value=...
+def _r_knob(raw, path, base):
+    q = urllib.parse.parse_qs(raw.decode())
+    return {'value': set_knob(q['name'][0], q['value'][0])}
+
+
+@rota('/input')   # formulario: kind=...&id=...
+def _r_input(raw, path, base):
+    q = urllib.parse.parse_qs(raw.decode())
+    _cfg.get('on_set_input')(q['kind'][0], q['id'][0])
+    return _OK
+
+
 class _Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass  # sem spam de request no stdout do synth
@@ -3042,433 +3424,16 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(400, 'text/plain', str(e).encode())
             return
         raw = self.rfile.read(length)
-        if path == '/bands':
-            try:
-                b = json.loads(raw.decode())
-                out = set_band_ranges(b.get('overlap'), b['ranges'], enabled=b.get('enabled'))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/cue':   # {name} marca | {step: +-1} encoder | {take: 1} GO | {name: ''} limpa
-            try:
-                b = json.loads(raw.decode() or '{}')
-                out = take_cue() if b.get('take') else set_cue(b.get('name'), int(b.get('step') or 0))
-                self._send(200, 'application/json', json.dumps({'cue': _state.get('scene_cue') or '', 'went': out if b.get('take') else ''}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/try':   # {key, variants: [{shaders}]} — previa fora do ar (dash v4); variants [] para
-            try:
-                b = json.loads(raw.decode())
-                self._send(200, 'application/json', json.dumps({'n': set_try(b.get('key'), b.get('variants'))}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/vcam':   # {on, w, fps}
-            try:
-                self._send(200, 'application/json', json.dumps(set_vcam(json.loads(raw.decode()))).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/limits':   # {on, flash, forca, limiar, bright}
-            try:
-                self._send(200, 'application/json', json.dumps(set_limits(json.loads(raw.decode()))).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/macros':   # {v: [4 x 0..1], save}
-            try:
-                b = json.loads(raw.decode())
-                out = set_macros(b['v'], save=bool(b.get('save')))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/grid':   # acao discreta na GRADE (liga/desliga atomo ou caixa, disparar evento): grid_request
-            try:
-                out = grid_request(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/warp':   # knob: ARRASTO INFINITO — {x, y} px fisicos da tela -> o cursor volta pra la' (plat)
-            try:
-                b = json.loads(raw.decode())
-                if b.get('get'):   # {get: 1} = onde o cursor esta' agora (px fisicos; Windows) -> {ok, x, y} | {ok: false}
-                    pos = plat.pointer_pos()
-                    self._send(200, 'application/json', json.dumps({'ok': True, 'x': pos[0], 'y': pos[1]} if pos else {'ok': False}).encode())
-                    return
-                ok = plat.warp_pointer(int(b['x']), int(b['y']))
-            except (ValueError, KeyError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-                return
-            self._send(200, 'application/json', json.dumps({'ok': ok}).encode())
-            return
-        if path == '/tempo-cmd':   # bloco da musica: {cmd: x2|d2|one|nudge|frase1|secao, arg?} -> native audio_thread
-            try:
-                b = json.loads(raw.decode())
-                if b.get('cmd') not in ('x2', 'd2', 'one', 'nudge', 'frase1', 'secao'):
-                    raise ValueError('cmd desconhecido')
-                arg = max(-0.25, min(0.25, float(b.get('arg') or 0))) if b['cmd'] == 'nudge' else b.get('arg')
-                if b['cmd'] == 'secao' and arg not in dash_data.SECOES:
-                    raise ValueError('secao desconhecida')
-                _state.setdefault('tempo_cmd', []).append((b['cmd'], arg, time.monotonic()))
-                self._send(200, 'application/json', b'{}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/state-cmd':   # {id, op: semear|limpar} -> o atomo com estado <id> semeia / zera JA' (native run_state)
-            try:
-                self._send(200, 'application/json', json.dumps(state_cmd(json.loads(raw.decode()))).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/mv-freeze':   # SOCORRO: {on: 0|1} congela todos os movimentos onde estao (native _mod_value)
-            try:
-                _state['mv_freeze'] = int(bool(json.loads(raw.decode() or '{}').get('on')))
-                self._send(200, 'application/json', json.dumps({'on': _state['mv_freeze']}).encode())
-            except (ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/tap':   # toque do TAP (botao/MIDI): o relogio do servidor marca (native audio_thread consome)
-            _state.setdefault('tap_q', []).append(time.monotonic())
-            self._send(200, 'application/json', b'{}')
-            return
-        if path == '/tempo':   # {auto: 1} volta pro BPM detectado | {quant, beats, colors} config
-            try:
-                b = json.loads(raw.decode() or '{}')
-                if b.get('auto'):
-                    _state['tempo_auto'] = True
-                out = set_tempo_cfg({k: b[k] for k in ('quant', 'beats', 'colors', 'bars') if k in b})
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/lights':   # {cfg} -> tuning.LIGHTS (aba Luzes)
-            try:
-                out = set_lights(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/lights/discover':   # quem responde na rede (ArtPoll + WLED), ~2 s
-            self._send(200, 'application/json', json.dumps(luzes.discover()).encode())
-            return
-        if path == '/lights/scan':   # {src, unis, n, settle, host} comeca | {stop: 1} para (native light_scan_thread)
-            try:
-                b = json.loads(raw.decode() or '{}')
-            except ValueError:
-                b = {}
-            if b.get('stop'):
-                _state['light_scan_stop'] = True
-            else:
-                _state['light_scan_req'] = b
-            self._send(200, 'application/json', b'{}')
-            return
-        if path == '/bands-off':   # {off: ['kick', 'Sub-bass', ...]}
-            try:
-                out = set_bands_off(json.loads(raw.decode())['off'])
-                self._send(200, 'application/json', json.dumps({'off': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/casa', '/map-test'):   # casa de show (P4) | padrao de teste por bloco / identificar (P2)
-            try:
-                b = json.loads(raw.decode() or '{}')
-                out = casa(b.get('op', 'listar'), b.get('nome', '')) if path == '/casa' else map_test(b)
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError, OSError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/audio-perfil':   # {op: listar | salvar | abrir | apagar, nome} — perfis de entrada (A5)
-            try:
-                b = json.loads(raw.decode() or '{}')
-                self._send(200, 'application/json', json.dumps(audio_perfil(b.get('op', 'listar'), b.get('nome', ''))).encode())
-            except (KeyError, ValueError, TypeError, OSError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/silencio':   # {op: 'medir' | 'limpar'} — CALIBRAR SILENCIO
-            try:
-                self._send(200, 'application/json', json.dumps(calibrar_silencio(json.loads(raw.decode()).get('op'))).encode())
-            except (ValueError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/band-gate':   # {gate: {'Sub-bass': {th: 0.3, m: 'ativa'|'teto'}, 'amp': ...}}
-            try:
-                out = set_band_gate(json.loads(raw.decode())['gate'])
-                self._send(200, 'application/json', json.dumps({'gate': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/tweaks':
-            try:
-                b = json.loads(raw.decode())
-                out = set_band_tweaks(b)
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/channels':
-            try:
-                b = json.loads(raw.decode())
-                out = set_channels(b['channels'])
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/new-shader':
-            try:
-                b = json.loads(raw.decode())
-                rel = new_shader(b['name'])
-                _pool_add('shaders', rel)
-                self._send(200, 'application/json', json.dumps({'shader': rel}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/rename-shader':
-            try:
-                b = json.loads(raw.decode())
-                rel = rename_shader(b['name'], b['newname'])
-                self._send(200, 'application/json', json.dumps({'shader': rel}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/delete-shader':
-            try:
-                b = json.loads(raw.decode())
-                delete_shader(b['name'])
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/shader-key':
-            try:
-                b = json.loads(raw.decode())
-                out = bind_shader_key(b['name'], b.get('key', ''))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/transition-default', '/new-transition', '/rename-transition', '/delete-transition'):
-            try:
-                b = json.loads(raw.decode())
-                if path == '/transition-default':
-                    set_transition_default(b['name'])
-                elif path == '/new-transition':
-                    new_transition(b['name'])
-                elif path == '/rename-transition':
-                    rename_transition(b['name'], b['newname'])
-                else:
-                    delete_transition(b['name'])
-                self._send(200, 'application/json', json.dumps(_transitions_payload()).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/shader-set', '/shader-set-new', '/shader-set-del',
-                    '/media-set', '/media-set-new', '/media-set-del'):
-            try:
-                name = json.loads(raw.decode())['name']
-                fn = {'/shader-set': set_active_shader_set, '/shader-set-new': create_shader_set,
-                      '/shader-set-del': delete_shader_set, '/media-set': set_active_media_set,
-                      '/media-set-new': create_media_set, '/media-set-del': delete_media_set}[path]
-                out = fn(name)
-                # trocar/apagar o set de midia ativo pode mudar o que toca -> reaplica
-                if path.startswith('/media-set') and _cfg.get('on_set_input') \
-                        and (_state.get('video') or {}).get('mode') == 'media':
-                    _cfg['on_set_input']('video', 'media')
-                self._send(200, 'application/json', json.dumps({'name': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/media':  # reescreve os itens do set ativo em MEDIA (fit toggle, rename)
-            try:
-                b = json.loads(raw.decode())
-                out = set_media(b['media'], b.get('set'))
-                # se o item TOCANDO agora mudou (fit sobretudo), reaplica pro ffmpeg respawnar —
-                # set_media so mexe no tuning.py, nao no state['video'] que o video_thread observa
-                fn = _cfg.get('on_set_input')
-                if fn and (_state.get('video') or {}).get('mode') == 'media':
-                    fn('video', 'media')
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/media-del':
-            try:
-                b = json.loads(raw.decode())
-                delete_media(b['name'], b.get('set'))
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/media-key':
-            try:
-                b = json.loads(raw.decode())
-                out = bind_media_key(b['name'], b.get('key', ''))
-                self._send(200, 'application/json', json.dumps(out).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/overlays':  # {overlays: [{file, opacity}], save: bool} — ao vivo; save grava
-            try:
-                b = json.loads(raw.decode())
-                with _GRID_LOCK:   # a mescla e a troca no mesmo passo (a grade tambem muda a mesa)
-                    mine, merged = mesa_merge('overlays', _norm_overlays(b['overlays']), base, _req.client, _current_layers('overlays', 'OVERLAYS'))
-                    if mine is None:
-                        return self._send(409, 'application/json', json.dumps({'conflito': 'overlays', 'rev': rev_now()}).encode())
-                    out = set_overlays(mine, save=bool(b.get('save')))
-                if b.get('save'):
-                    save_active_scene()
-                self._send(200, 'application/json', json.dumps(out).encode(), {'X-Prisma-Merged': '1'} if merged else None)
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/set-cmd':   # SETS do show (playlists de cenas)
-            try:
-                set_cmd(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps(dict(_scenes_payload(), cue=(_state or {}).get('scene_cue') or '')).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path in ('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition'):
-            try:
-                b = json.loads(raw.decode())
-                if path == '/scene':
-                    request_scene(b['name'])
-                elif path == '/scene-new':
-                    create_scene(b['name'])
-                elif path == '/scene-rename':
-                    rename_scene(b['name'], b['newname'])
-                elif path == '/scene-del':
-                    delete_scene(b['name'])
-                elif path == '/scene-key':
-                    set_scene_key(b['name'], b.get('key', ''))
-                else:
-                    set_scene_transition(b['name'], b.get('transition', ''))
-                self._send(200, 'application/json', json.dumps(_scenes_payload()).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/bindings':  # {bindings: {fonte: {shaders, fx}}, save: bool} — igual /overlays
-            try:
-                b = json.loads(raw.decode())
-                with _GRID_LOCK:
-                    mine, merged = mesa_merge('bindings', _norm_bindings(b['bindings']), base, _req.client, _current_bindings())
-                    if mine is None:
-                        return self._send(409, 'application/json', json.dumps({'conflito': 'bindings', 'rev': rev_now()}).encode())
-                    out = set_bindings(mine, save=bool(b.get('save')))
-                if b.get('save'):
-                    save_active_scene()
-                self._send(200, 'application/json', json.dumps(out).encode(), {'X-Prisma-Merged': '1'} if merged else None)
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/pool':  # {pool: {sources?: [...], shaders?: [...]}} — disponiveis no set ativo
-            try:
-                out = set_pool(json.loads(raw.decode())['pool'])
-                self._send(200, 'application/json', json.dumps({'pool': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/source-fit':  # {src: 'webcam:..' | 'screen:..', fit: 'fill' | 'fit'}
-            try:
-                b = json.loads(raw.decode())
-                out = set_source_fit(b['src'], b.get('fit'))
-                self._send(200, 'application/json', json.dumps({'fit': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/select':  # {src: chave da fonte} — so a selecao (lista de efeitos + captura)
-            try:
-                out = select_source(json.loads(raw.decode())['src'])
-                save_active_scene()
-                self._send(200, 'application/json', json.dumps({'selected': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/scene-grade':  # {grade: {on, fx: {knob: 0..1}}, save}
-            try:
-                b = json.loads(raw.decode())
-                out = set_scene_grade(b['grade'], save=bool(b.get('save', True)))
-                self._send(200, 'application/json', json.dumps({'grade': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError, OSError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/output-grade':  # {grade: {on, test, fx: {knob: 0..1}}, save}
-            try:
-                b = json.loads(raw.decode())
-                out = set_output_grade(b['grade'], save=bool(b.get('save', True)))
-                self._send(200, 'application/json', json.dumps({'grade': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/screens':  # {screens: [{name, x, y, w, h, pw, ph}], save: bool}
-            try:
-                b = json.loads(raw.decode())
-                out = set_screens(b['screens'], save=bool(b.get('save', True)))
-                self._send(200, 'application/json', json.dumps({'screens': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/pixelmap':  # {on, w, h}
-            try:
-                out = set_pixel_map(json.loads(raw.decode()))
-                self._send(200, 'application/json', json.dumps({'pixel_map': out}).encode())
-            except (KeyError, ValueError, TypeError, AttributeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/detect-output':  # -> {monitor, monitors} | 404 {error}
-            try:
-                self._send(200, 'application/json', json.dumps(detect_led_output()).encode())
-            except (LookupError, OSError, subprocess.SubprocessError) as e:
-                self._send(404, 'application/json', json.dumps({'error': str(e)}).encode())
-            return
-        if path == '/output-fps':  # {fps: 24|30|50|60}
-            try:
-                out = set_output_fps(json.loads(raw.decode())['fps'])
-                self._send(200, 'application/json', json.dumps({'fps': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/out-analysis':
-            try:
-                b = json.loads(raw.decode())
-                out = set_out_analysis(b.get('enabled'))
-                self._send(200, 'application/json', json.dumps({'enabled': out}).encode())
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        if path == '/quit':   # Esc segurado 2 s no dash = Alt+F4 em tudo: SIGTERM no proprio processo -> o
-            # handle_sigterm do native zera running (sai pelo fluxo normal) e o atexit fecha o Brave
-            grid_flush()   # o que a grade mudou e ainda nao foi pro disco (F2)
-            self._send(200, 'application/json', b'{"ok":true}')
-            threading.Timer(0.1, plat.quit_self).start()
-            return
-        if path == '/output':
-            fn = _cfg.get('on_set_output')
-            try:
-                fn(json.loads(raw.decode()))
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-            return
-        q = urllib.parse.parse_qs(raw.decode())
-        if path == '/knob':
-            try:
-                v = set_knob(q['name'][0], q['value'][0])
-                self._send(200, 'application/json', json.dumps({'value': v}).encode())
-            except (KeyError, ValueError, IndexError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-        elif path == '/input':
-            fn = _cfg.get('on_set_input')
-            try:
-                fn(q['kind'][0], q['id'][0])
-                self._send(200, 'application/json', b'{"ok":true}')
-            except (KeyError, ValueError, IndexError, TypeError) as e:
-                self._send(400, 'text/plain', str(e).encode())
-        else:
-            self._send(404, 'text/plain', b'nope')
+        f = _POST.get(path)   # (4c) a TABELA de rotas: a funcao devolve a resposta; erro do pedido = 400 com a mensagem
+        if f is None:
+            return self._send(404, 'text/plain', b'nope')
+        try:
+            out = f(raw, path, base)
+        except _ERRO_PEDIDO as e:
+            return self._send(400, 'text/plain', str(e).encode())
+        if isinstance(out, tuple):
+            return self._send(*out)
+        self._send(200, 'application/json', out if isinstance(out, bytes) else json.dumps(out).encode())
 
 
 def stop():
