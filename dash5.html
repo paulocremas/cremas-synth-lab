@@ -155,13 +155,7 @@
   .asg b { font: 700 13px var(--body, system-ui); } .asg .seg { display: flex; flex-direction: column; width: 100%; } .asg .seg button { min-height: 32px; flex: 1 1 auto; }
 
   /* ---------- PECAS (paleta, Montar) ---------- */
-  #lib-p { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  #pal-q { margin: 0 10px 6px; }
-  #pal-cats { display: flex; gap: 2px; padding: 0 10px 6px; }
-  #pal-cats button { flex: 1 1 auto; min-width: 0; font-size: 11px; white-space: nowrap; height: 28px; border-radius: 6px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx3); cursor: pointer;
                      display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
-  #pal-cats button.on { background: var(--sel-d); border-color: var(--sel); color: var(--tx); }
-  #pal { overflow-y: auto; padding: 0 10px 10px; min-height: 0; flex: 1; }
   .pgt { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); font-weight: 700; }
   .pit { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 7px; border: 1px solid transparent; cursor: grab;
          color: var(--tx2); user-select: none; touch-action: none; }
@@ -170,7 +164,6 @@
   .abdg { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; border-radius: 9px; color: var(--midi); flex: none; }
   .abdg .ico { width: 14px; height: 14px; } .abdg.warn { color: var(--warn); border: 1px solid var(--warn); font: 800 10px var(--sans); }
   .pit small { color: var(--tx3); font-size: 11px; }
-  #pal.drop-del { outline: 2px dashed var(--bad); outline-offset: -4px; background: var(--bad-d); }
 
   /* ---------- CANVAS (caixas + fios) e no SAIDA ---------- */
   #cvw { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--line); }
@@ -180,7 +173,7 @@
   #cv.drop-new { outline: 2px dashed var(--sel); outline-offset: -6px; }
   #cv-in { position: relative; min-width: 100%; min-height: 100%; background: radial-gradient(circle, #1a1f26 1px, transparent 1.3px) 0 0 / 24px 24px; }   /* a grade anda com o zoom */
   #cv-in { zoom: var(--cvz, 1); }
-  
+
   #cv-wires { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
   #cv-wires path { fill: none; }
   /* CABOS: por BAIXO dos nos (o svg nao tem z-index; .bx = 3), cor = a do no' de onde sai, --wo = opacidade global */
@@ -212,28 +205,19 @@
      mockups A/B/C, escolhido A). Fica so' o que resolve: ENTRADA (anel vazado) x SAIDA (cheia, com setinha) a' primeira vista, o nome
      do jack POR DENTRO do no' (longe do cabo), LED "no ar" no lugar do selo, knob principal maior, linha fina da cor da cat: no topo,
      a SAIDA achada pela cor verde do cabecalho, cabos finos. Fonte do sistema, caixa normal. */
-  
+
   /* CARDS IDENTIFICAVEIS (2026-11-17, substitui o v6 §8.3 "o tipo = so' o icone"): COR DA FAMILIA no card todo (cabecalho + borda,
      como a placa de cada fabricante no rack), PICTOGRAMA do atomo, IMAGEM VIVA (.lv) e FORMA POR TIPO (fonte, efeito, mascara) */
-  
-  
-  
+
      /* FONTE: cantos redondos + barra grossa a' esquerda (de onde a imagem nasce) */
      /* MASCARA: borda tracejada roxa + cabecalho listrado (recorte) */
-  
-  
+
      /* 24 = o vao dos jacks de entrada */
   body.dragging { cursor: grabbing !important; }    /* (rodada 3: 'body.dragging *' refazia o estilo da pagina INTEIRA ao pegar, ~60 ms) */
-  
-  
-  
-  
-  
-  
+
         /* SAIDA: de longe, pela cor */
   /* CONTROLADOR (2026-11-04): no' de SINAL, sem imagem — borda tracejada na cor dele; a saida e' um losango e o cabo, fino e tracejado */
-   
-  
+
   .port.cout { right: -7px; top: 11px; width: 14px; height: 14px; border-radius: 2px; transform: rotate(45deg); background: var(--nc); border-color: var(--nc); }
   body[data-mode="montar"] .port.cout:hover { transform: rotate(45deg) scale(1.25); background: var(--sel); }
   #cv-wires .w.cv { stroke-width: 2; stroke-dasharray: 6 4; }
@@ -262,11 +246,7 @@
   body.wiring .port.in, body.wiring .port.pbx, body.wiring .port.pm, body.wiring .port.lin { border-color: var(--sel); }
   /* JACK DE EURORACK (VCV): porca de metal com o furo escuro no meio; SAIDA = numa plaqueta escura com aro; ligado = o PLUGUE na cor do
      cabo por cima; mascara = aro roxo. Nada de seta/borda: a forma e' a do jack de verdade */
-   
-  
-  
-  
-  
+
   body.wiring #cv { cursor: crosshair; }
     #cable-rs { display: inline-flex; gap: 4px; } #cable-rs[hidden] { display: none; }
   /* ESPELHO = chip: LED + o icone + a marca de cor do original + o numero */
@@ -274,14 +254,9 @@
   .mchip::after { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--mc, var(--tx3)); }   /* MARCA DE COR do original */
   .mchip.sm { padding: 1px 4px; } .mchip.sm:not([style*="--mc"])::after { display: none; }
   /* STAGING / SAIDA: uma linha por camada (jack + numero, fader com o nome, modo, liga/desliga) */
-  
-  
+
       /* o valor: ao mexer */
-  
-  
-    
-  
-  
+
   .nmenu { position: fixed; z-index: 95; width: 300px; max-height: 380px; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--s2);
            border: 1px solid var(--sel); border-radius: var(--r); box-shadow: 0 18px 50px rgba(0,0,0,.65); }
   .nmenu .nm-h { display: flex; align-items: baseline; gap: 6px; } .nmenu .nm-h b { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -336,12 +311,11 @@
   @keyframes whin { from { opacity: 0; transform: scale(.6); } }
   .wheel.ghosty, .wh-list.ghosty { opacity: .15; pointer-events: none; }
   /* a biblioteca fixa saiu da esquerda: 2 cliques no canvas = a roda */
-  #lib-p { display: none !important; }
   .at .port.aout { top: 50%; margin-top: -6px; right: -7px; width: 11px; height: 11px; display: none; }   /* saida do ATOMO (ramo) */
   body[data-mode="montar"] .at:hover .port.aout, #cv-in.zl-near .port.aout, .at .port.aout.used, body.wiring .at .port.aout.from { display: block; cursor: crosshair; }
   body[data-mode="montar"] .at .port.aout:hover { border-color: var(--sel); background: var(--sel-d); }
   .at .port.aout.used { border-color: var(--tx2); }
-  
+
   .at { position: relative; border-top: 1px solid var(--line); cursor: default; touch-action: none; }
   .at .al { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 8px; color: var(--tx2); }
   .at .nm { flex: 1; min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -349,7 +323,7 @@
   .at.sel { background: var(--sel-d); } .at.sel .nm { color: var(--tx); }
   .at.off { opacity: .45; }
   .at .b { font: 800 9px var(--sans); color: var(--midi); border: 1px solid var(--midi); border-radius: 50%; width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-  
+
   @keyframes bpulse { 50% { opacity: .35; } }
   .at .dt { padding: 0 0 4px 22px; }
   .at .dt .al { min-height: 24px; }
@@ -358,9 +332,7 @@
   .fader.mini .f-fill { background: linear-gradient(90deg, #3c4450, #aab1b9); opacity: .7; }
   .fader.mini.drag .f-fill { background: linear-gradient(90deg, #3a2410, var(--sel)); }
   /* EM CIMA (PLANO_CONVERSA §5.1): o atomo preso ao de baixo, recuado com a setinha (clipping do Photoshop) — age so' no que ele faz */
-  
-  
-  
+
   .pchip { display: inline-flex; align-items: center; gap: 4px; min-height: 20px; font-size: 11px; padding: 0 7px; border-radius: 10px; border: 1px dashed var(--line2);
            background: var(--s1); color: var(--tx2); cursor: grab; touch-action: none; max-width: 100%; }
   .pchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -379,7 +351,7 @@
   .orow .fader { flex: 1; height: 34px; min-width: 0; }
   .orow select { width: 74px; flex: none; }
   .orow.sel .fader { border-color: var(--sel); }
-  
+
   .bno { font: 700 12px var(--mono); color: var(--tx3); border: 1px solid var(--line2); border-radius: 5px; padding: 1px 6px; }
   details.more > summary { cursor: pointer; list-style: none; }
   details.more > summary::before { content: '▸ '; } details.more[open] > summary::before { content: '▾ '; }
@@ -426,7 +398,7 @@
   #try-grid .mon.pick { border: 2px solid var(--sel); }
   #ctl-p { flex: none; }
   /* ESCOLHIDO = inconfundivel: contorno grosso por fora + brilho (vence a cor da familia na borda) */
-  
+
   .rband { position: absolute; z-index: 9; border: 1px dashed var(--midi); background: color-mix(in srgb, var(--midi) 12%, transparent); pointer-events: none; }
   /* MONTAR (2026-11-16): sem coluna da direita — tudo no canvas. PROGRAMA = janelinha flutuante (ou o FUNDO do canvas);
      CONTROLES = painel ao lado do nó escolhido (#insp); Movimentos M1-M4 e PRÓXIMA/GO só no TOCAR */
@@ -489,7 +461,7 @@
   .ihead b { font-size: 15px; }
   .ihead .hint { white-space: nowrap; }
   .idesc { color: var(--tx3); font-size: 12px; margin: 4px 0 2px; }
-  
+
   #macros { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   #macros .fader { height: 40px; }
   .modbox { margin-top: 8px; padding: 8px; border: 1px solid var(--midi-d); border-radius: var(--r2); background: rgba(94,176,255,.05); }
@@ -527,8 +499,6 @@
   #cv-in.zl-far .knob.nk .k-val, #cv-in.zl-far .port[data-l]::after { visibility: hidden; }   /* longe: so' nomes, knobs e LEDs */
   /* PALCO (travado): ninguem religa nada — some o nome do jack e o jack fica menor */
   .at .al .nm { flex: 1 0 auto; max-width: 55%; }   /* o nome do atomo nunca some atras dos selos */
-  
-  
 
   /* ---------- KNOB / FADER (logica da v3) ---------- */
   .knob { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 60px; cursor: ns-resize; user-select: none; touch-action: none;
@@ -552,10 +522,9 @@
   .sw.mini .swd { width: 18px; height: 10px; } .sw.mini .swd::after { width: 6px; height: 6px; } .sw.mini.on .swd::after { left: 10px; }
   .chips .sw.mini, .irow .sw.mini { margin-left: 0; }
   .bh .ai { display: inline-flex; width: 28px; justify-content: center; color: var(--tx2); }
-    
-   
+
   .at .b { color: var(--midi); }
-  
+
   .mk .mc { cursor: grab; }
   .choice { display: flex; flex-direction: column; gap: 6px; } .choice .chl { font: 600 11px var(--sans); color: var(--tx3); }
   .at select.mini { margin-left: auto; max-width: 52%; height: 20px; font-size: 10px; padding: 0 4px; }
@@ -566,14 +535,14 @@
   .knob.dirty .k-val { color: var(--tx); }
   .knob .slot { position: absolute; top: 0; left: 2px; font: 9px var(--mono); color: var(--tx3); }
   /* NO' = ATOMO: knobs redondos no card (4 por linha; o principal maior e claro; azul = tem movimento) */
-  
+
   .knob.nk { min-width: 0; padding: 2px 0; }
   .knob.nk .k-lb, .knob.nk .k-val { font-size: 10px; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .knob.nk.main .k-lb { color: var(--tx); font-weight: 600; }
-   
+
   /* no' de atomo: 4 knobs por linha (principal 44 px numa coluna de 58, os outros 32 em 53; nenhum alvo menor que 53 x 67);
      linha do principal = 76 px, as outras = 68 (= nodeKnobH) */
-  
+
   .knob.nk { min-width: 53px; min-height: 67px; padding: 2px 0 0; justify-content: flex-end; }
   .knob.nk .k-lb { font-size: 11px; max-width: 53px; } .knob.nk .k-val { font-size: 10.5px; }
   .knob.nk.main .k-lb { color: var(--tx); font-weight: 600; max-width: 58px; }
@@ -817,7 +786,7 @@
   #eq .orow .on { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #eq .orow .pos { font: 700 11px var(--mono); color: var(--tx3); }
   #eq .orow button { min-width: 24px; height: 24px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--line2); background: var(--bg); color: var(--tx2); cursor: pointer; font-size: 12px; }
-  
+
   #eq .cvarea { position: relative; flex: 1; border-radius: var(--r2); overflow: hidden; background: repeating-conic-gradient(#0b0d10 0 25%, #0f1216 0 50%) 0 0 / 18px 18px; }
   #eq .cvs { position: absolute; background: #000; outline: 1px solid var(--line2); touch-action: none; }
   #eq .cvs.drop { outline: 2px solid var(--live); }
@@ -841,8 +810,7 @@
   #eq .cvs .cvlbl span { position: absolute; right: 3px; bottom: 2px; font: 600 9px var(--sans); color: rgba(94,176,255,.9); }
   #eq .tray { display: flex; gap: 8px; overflow-x: auto; min-height: 78px; padding: 6px; border: 1px dashed var(--line2); border-radius: var(--r2); align-items: center; }
   #eq .tray.over { border-color: var(--bad); background: var(--bad-d); }
-  
-  
+
   /* luzes */
   #eq .lz-dev { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 8px; border-radius: var(--r2); background: var(--s1); margin-bottom: 6px; font-size: 13px; }
   #eq .lz-dev .tag, #eq .lz-row .pos { font: 700 10px var(--mono); padding: 2px 7px; border-radius: 9px; background: var(--midi-d); color: var(--midi); }
@@ -901,49 +869,38 @@
   /* ================= MINI TV (2026-11-17; mockup design/mini-tv.html, briefing historico/PROMPT_ESTETICA.md) =================
      No' de ATOMO = mini TV de plastico: largura fixa (TV_W), tela em cima na proporcao da imagem do no' (a do palco), IN/MASC
      empilhados na borda esquerda, OUT na direita, fader de opacidade no meio, knobs rente ao pe' com o CV de cada um saindo por
-     BAIXO. Gabinete = a FAMILIA (cat:). Tema foto-real | cel (body.cel) e modo leve (body.leve: sem textura, decoracao, animacao).
+     BAIXO. Gabinete = a FAMILIA (cat:). Tema foto-real e modo leve (body.leve: sem textura, decoracao, animacao).
      DESEMPENHO: nada de filtro SVG ao vivo nem blend por no' — texturas = PNG gerado UMA vez (texturas() -> --t-*), sombras fixas. */
   :root { --ink: #141416; --tvf: "Barlow Condensed", "Roboto Condensed", "Ubuntu Condensed", "Arial Narrow", sans-serif; }
      /* sombra de CONTATO: gradiente, sem desfoque (barato) */
-  
-  
-  
+
       /* trocar: aparece no mouse/escolhido (o nome precisa do lugar) */
-  
+
   /* LIGA = esfera de vidro vermelha com xadrez; ligado = acesa (familia cor: a roda de cores girando) */
-  
-  
-  
-  
+
   @keyframes tvspin { to { transform: rotate(1turn); } }
   /* TELA: moldura funda e chanfrada + o vidro (a imagem viva .lv dentro, na proporcao --ar) */
-  
+
      /* SEM reflexo e sem linhas (2026-11-17: atrapalhavam a imagem) */
   /* LINHA DE CONEXOES: fader de opacidade entre os jacks */
      /* LINHA 1: liga + fader */
-  
-  
+
      /* rotulo EM CIMA do jack (o de baixo fica na linha dos CVs, rente ao pe') */
-  
+
      /* os knobs entre a coluna dos jacks (TV_RL) e a do OUT (TV_RR) */
-  
-  
+
      /* SIMPLES: "opacidade" nao precisa estar escrito (o title diz) */
      /* o valor: so' ao mexer */
   /* JACK VISTO DE CIMA (2026-11-17, pedido: "o jack visto de cima e os cabos iguais do VCV"): porca + furo NO PAINEL, um pouco pra
      dentro da borda; ligado ou nao o jack e' o MESMO — o plugue e' do CABO (desenhado na camada dos cabos, por cima). Alvo de 26 px */
-  
-  
-  
-  
-  
+
   /* KNOBS rente ao pe' (uma fileira); o jack de CV de cada um sai por BAIXO do gabinete */
-  
+
      /* 50 = TV_FOOT: a fileira dos jacks de CV, longe da borda */
      /* legivel no plastico */
-  
+
      /* LEGIBILIDADE: 11 px sem condensar, minuscula, nunca cortado */
-  
+
   .knob .kw { position: relative; display: block; flex: none; }
      /* todos ocupam 46: o rotulo e o valor ficam na mesma linha */
   .knob .kw svg { position: absolute; inset: 0; }
@@ -954,114 +911,62 @@
   .knob .kb i::after { content: ''; position: absolute; left: calc(50% - 1.3px); top: 2px; width: 2.6px; height: 38%; border-radius: 2px; background: #f6f8fa; box-shadow: 0 0 1px #000; }
   .knob.alc .kb::before { background: radial-gradient(circle at 38% 30%, #fff, var(--pc, var(--midi)) 32%, color-mix(in srgb, var(--pc, var(--midi)) 55%, #000) 92%); box-shadow: 0 0 10px 2px var(--pc, var(--midi)); }
   .knob.drag .kb::before { background: radial-gradient(circle at 38% 30%, #fff, var(--sel) 35%, #8a4a14 92%); }
-  
+
      /* centro = 25 abaixo da fileira (tvJacks: fy) */   /* o CV do knob: jack no PE' do painel, embaixo dele (TV_FOOT) */
   /* FAMILIAS: o material conta quem fez a peca */
-  
+
      /* anda por TRANSFORM (compositor), nao repinta */
   @keyframes tvslide { to { transform: translateX(-50%); } }
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   @keyframes tvbreathe { 50% { opacity: .05; } }
-  
-  
+
      /* o VU fica na LINHA 1, depois do fader: nunca cobre palavra */
-  
+
   @keyframes tvneedle { from { transform: rotate(-42deg); } 60% { transform: rotate(18deg); } to { transform: rotate(34deg); } }
-  
-  
-   
 
   /* ETIQUETAS (rodada 3; rodada 4 = REALISTAS, "estao praticamente 2d"): todo texto do gabinete numa PLAQUETA de verdade — placa um
      pouco acima do painel (chanfro claro em cima, escuro embaixo, sombra curta no painel) na cor clara dele (--lbl = --pl1), e a LETRA
      GRAVADA (mais escura, com o brilho embaixo, como serigrafia funda). A textura nunca passa por tras de uma letra. */
-  
+
   .knob.nk .k-val, .port[data-l]::after, .knob.nk .k-val, .port[data-l]::after {
     box-shadow: inset 0 1px 0 #ffffff2e, inset 0 -1px 0 #0000008c, 0 0 0 .6px #000, 0 1px 1.5px #000c; }
   .knob.nk .k-val, .port[data-l]::after) {
     background: var(--lbl); box-shadow: 0 0 0 1.5px var(--ink); text-shadow: none !important; }
   /* o VALOR do knob (rodada 4: "sem porcentagem no knob"): so' girando, numa plaqueta solta embaixo dele (fora do layout) */
-  
-  
-  
-  
+
   /* MIXER arejado (rodada 3: "o mixer parece amontoado"): o jack DENTRO do gabinete, o nome da entrada numa etiqueta (vazia = "livre";
      sem numero: pedido 2026-11-17), linhas lisas sem tracejado */
-  
-  
-   
+
   /* MODULO FILHO (escolha/chave): gabinete da familia do pai (herda --pl*), nome em cima, controle, aba OUT escura a' direita */
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   body.leve .fil { box-shadow: 0 0 0 1px #3b3e41 !important; }
   /* o IN do filho (o 1o da corrente = a entrada A do pai; os outros = ponta da ligacao fixa) e as pontas da ligacao fixa */
   .fil .fin { position: absolute; width: 26px; height: 26px; border-radius: 50%; z-index: 3; }
-    
+
      /* rotulo EM CIMA: o cabo chega por baixo */
   #cv-wires .lkb { stroke: #0009; stroke-width: 12; stroke-linejoin: round; stroke-linecap: square; filter: drop-shadow(0 2px 2px #0008); }
   #cv-wires .lkc { stroke-width: 7; stroke-linejoin: round; stroke-linecap: square; }
   #cv-wires .lkg { stroke: #0000008c; stroke-width: 1.4; stroke-dasharray: 5 4; }
   #cv-wires .lkb.dim, #cv-wires .lkc.dim, #cv-wires .lkg.dim { opacity: .3; }
-   
+
   body.leve #cv-wires .lkb { filter: none; }
   #cv-wires .w.lock { stroke-width: 7; }
   /* ZOOM DE LONGE (2026-11-17, rodada VCV): BLOCO = cada no' vira um bloco liso na cor da familia, com o NOME grande (do mesmo tamanho
      na tela: calc com --cvzi = 1/zoom) e a tela parada (o ultimo quadro); PONTO = so' a cor (e o nome, se couber). Nenhuma peca, textura,
      sombra nem texto pequeno: bem de longe TODOS os nos estao na vista e o desenho de cada um tem que ser leve. Cabos finos, sem plugue. */
-     
-    
-  
-  
-  
-  
-  
-  
+
      /* nunca cortado: nao cabe = some (a cor ainda diz a familia) */
   #cv-in.zl-blk #cv-wires .w, #cv-in.zl-blk #cv-wires-top path { stroke-width: calc(2px * var(--cvzi)) !important; filter: none !important; }
   #cv-in.zl-ponto #cv-wires .w { stroke-width: calc(1.2px * var(--cvzi)) !important; }
   #cv-in.zl-blk #cv-wires .ws, #cv-in.zl-blk #cv-wires .pg { display: none; }
   /* FONTE, MISTURA e SAIDA: prata neutro (a mistura um pouco mais escura; a saida com o tally verde) */
-  
-   
-   
+
       /* MIXER: linhas altas (= MIX_ROW_H) */
-  
-  
-  
+
      /* o modo de mistura fica no PAINEL (inspetor); o card so' com o fader */
-   
-  
-   
-  
+
   /* CONTROLADOR (a caixinha do envelope): titulo, osciloscopio com o sinal vivo, e a faixa de/ate de cada knob que ele move */
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   /* FUNDO do canvas: a mesa escura (foto) com vinheta */
   body[data-mode="montar"] #cvw { background: radial-gradient(ellipse 60% 55% at 42% 30%, #23272d, transparent 70%), #0e1013; }   /* no #cvw (nao no #cv): o PROGRAMA "fundo" fica entre os dois */
   /* CABOS: curva unica com peso; sombra = um traco deslocado (sem filtro: barato), brilho = um traco fino */
@@ -1074,28 +979,6 @@
   #cv-wires .w.late + .wh, #cv-wires .ws.late { display: none; }
   /* CONTROLADOR: o jack de CV no MEIO do topo (pedido 2026-11-17: "a saida dos envelopes sai do meio"), numa faixa acima do titulo */
      /* CANTO SUPERIOR DIREITO (pedido 2026-11-17) */
-
-  /* ---------- CEL SHADING: cada peca com o desenho chapado dela (contorno constante, 3 tons, luz de recorte fria, sombra roxa) ---------- */
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-
-  /* ---------- MODO LEVE: sem textura, decoracao, sombra grande e animacao ---------- */
-  
-  
 
   /* ---------- MENU VISUAL (tema + leve + cabos) ---------- */
 
@@ -1147,7 +1030,6 @@
   #esc-ring { position: fixed; left: 50%; top: 50%; width: 132px; height: 132px; margin: -66px 0 0 -66px; z-index: 99998; border-radius: 50%; pointer-events: none;
     background: radial-gradient(circle, #111 58%, transparent 59%), conic-gradient(#ff5b61 calc(var(--u, 0) * 360deg), #ffffff22 0); display: flex; align-items: center; justify-content: center; }
   #esc-ring b { position: absolute; top: 140px; white-space: nowrap; font: 700 13px var(--panel-font); color: #fff; text-shadow: 0 1px 3px #000; }
-
 
   /* ================= CENAS E BANCOS (revisao de design, fase 2, 2026-12-04; a decisao no DECISOES.md) =================
      BANCOS = fichas; CENAS = teclas numeradas pela POSICAO com o LED do REC ARM; TODAS AS CENAS e TRANSICAO recolhidas embaixo. */
@@ -1220,8 +1102,7 @@
   /* A MOLDURA RECUA (Linear, "a calmer interface"): barra e cabecalho mais baixos de contraste, sem brilho competindo com os modulos */
   #top { background: linear-gradient(180deg, #2a2d32, #212328); border-bottom: 1px solid #0a0b0d; box-shadow: inset 0 1px 0 #ffffff0f, 0 1px 0 #ffffff05; }
   #cv-p > .ph { background: linear-gradient(180deg, #24272c, #1d2024); border-bottom: 1px solid #0b0c0e; }
-  
-  
+
   #top .btn, #blk, .pad { transition: background-color .12s, color .12s, box-shadow .12s, transform .06s; }
   /* A TAMPA mais discreta: acrilico fumê + so' uma faixa de aviso no pe'; o "levantar a tampa" aparece com o mouse em cima */
   [data-guard]::after { background: repeating-linear-gradient(135deg, #f0b44ad0 0 4px, #0000 4px 8px) left bottom / 100% 3px no-repeat,
@@ -1593,12 +1474,6 @@
         <div class="pb" id="sg-knobs"></div>
       </div>
     </div>
-    <div class="panel ed" id="lib-p">
-      <div class="ph"><span class="lbl">Biblioteca</span><span class="grow"></span><span class="hint">arraste pro canvas</span></div>
-      <input class="inp" id="pal-q" placeholder="procurar (nome, tipo, o que faz)…" autocomplete="off">
-      <div id="pal-cats"></div>
-      <div id="pal"></div>
-    </div>
   </aside>
   <div class="split" data-side="L" title="arraste pra mudar a largura · 2 cliques = padrão"></div>
 
@@ -1908,7 +1783,7 @@ const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-// TEMA (2026-11-17): foto-real | cel shading + modo LEVE. Fica no localStorage (o perfil do Chromium do app e' fixo: sobrevive a
+// TEMA (2026-11-17): foto-real + modo LEVE (o cel shading saiu de vez na fase 4 da revisao de design). Fica no localStorage (o perfil do Chromium do app e' fixo: sobrevive a
 // reabrir), junto do zoom, dos cabos e do MIDI: e' preferencia DESTA tela, nao do show (o tuning e' o estado do show e viaja com as
 // cenas). Trocar refaz o desenho das pecas (renderBoxes do zero), nao so' o CSS.
 let tema = Object.assign({ t: 'foto', leve: 0 }, LS.get('v5tema', {}) || {}); tema.t = 'foto'; tema.auto = 1;   // (fase 4) UM tema; o cel saiu da tela e o leve e' automatico
@@ -2061,7 +1936,7 @@ function renderSkinList(){ const box = document.getElementById('skin-list'); if 
   for (const S of Object.values(SKINS)) box.append(h('button', { class: S.id === SK.id ? 'on' : '', 'data-skin': S.id, title: 'pele: ' + S.nome, onclick: () => setSkin(S.id) },
     h('i', { style: `background:linear-gradient(135deg, ${S.sw[0]} 50%, ${S.sw[1]} 50%)` }), S.nome)); }
 applySkin();
-function applyTema(){ document.body.classList.toggle('cel', tema.t === 'cel'); document.body.classList.toggle('leve', !!tema.leve); }
+function applyTema(){ document.body.classList.toggle('leve', !!tema.leve); }
 applyTema();
 // TEXTURAS: cada feTurbulence/feDiffuseLighting do mockup vira PNG UMA vez (SVG -> canvas -> data-URL) e entra por variavel CSS;
 // nenhum filtro SVG ao vivo por no'. O alfa ja' vem embutido (sem mix-blend-mode por no').
@@ -2124,7 +1999,7 @@ function setMode(){
   if (drag) dragCancel();
   stopTry(); closeVariants();
   cvSig = ''; sceneSig = ''; ctlSig = '';
-  renderScenes(); renderBoxes(); renderCtl(); renderPalette(); renderNext(); syncCableCfg();
+  renderScenes(); renderBoxes(); renderCtl(); renderNext(); syncCableCfg();
 }
 // ---- PROGRAMA = o MONITOR do canto (REPAGINADA 2026-11-27, B): preso no canto de BAIXO a' direita, em cima da pilula da vista; arrastar
 // solta ele (lembrado); "fundo" = atras do canvas; ▾ = RECOLHE numa aba "NO AR" no mesmo canto (clique traz de volta). Lembrado (v6pvw). ----
@@ -2257,48 +2132,6 @@ $('#cvz-in').onclick = () => { zForget(); setCvZoom((zAnim ? zAnim.zt : cvZoom()
 $('#cvz-out').onclick = () => { zForget(); setCvZoom((zAnim ? zAnim.zt : cvZoom()) / 1.25, null, true); };
 $('#cvz-n').onclick = () => { zForget(); setCvZoom(null, null, true); };
 $('#cvz-fit').onclick = () => fitAll();
-// NAVEGAR NO CANVAS: RODA = zoom no ponto do cursor (sem barras de rolagem); BOTAO DO MEIO (em qualquer lugar) = mover a vista;
-// ESQUERDO NO VAZIO (MONTAR) = retangulo de SELECAO (varios nos; Shift soma). Clique parado no vazio limpa a selecao.
-$('#cv').addEventListener('wheel', e => {
-  e.preventDefault();
-  const d = (e.deltaY || e.deltaX) * (e.deltaMode ? 33 : 1);
-  zForget(); setCvZoom((zAnim ? zAnim.zt : cvZoom()) * Math.exp(-Math.max(-120, Math.min(120, d)) * 0.0018), e, true);
-}, { passive: false });
-$('#cv').addEventListener('pointerdown', e => {   // (CV/CVI/WIRES sao declarados mais abaixo: so' usados dentro do handler)
-  const empty = e.target === CV || e.target === CVI || e.target === WIRES || e.target === HITS || e.target.id === 'cv-empty';
-  if (!(e.button === 1 || e.button === 2 || (e.button === 0 && empty))) return;   // MEIO ou DIREITO = mover a vista (em qualquer lugar)
-  e.preventDefault();
-  if (e.button === 0) return rubberBand(e);
-  let lx = e.clientX, ly = e.clientY, moved = 0;
-  follow(e, { move: ev => {
-      const dx = ev.clientX - lx, dy = ev.clientY - ly; lx = ev.clientX; ly = ev.clientY; moved += Math.abs(dx) + Math.abs(dy);
-      if (moved > 3) CV.classList.add('panning');
-      // SEM LIMITE A ESQUERDA/EM CIMA: passou do 0 = o mundo anda pro outro lado (cvShift), a vista fica no 0
-      const wl = CV.scrollLeft - dx, wt = CV.scrollTop - dy, z = cvZoom();
-      if (wl < 0 || wt < 0) cvShift(wl < 0 ? -wl / z : 0, wt < 0 ? -wt / z : 0);
-      CV.scrollLeft = Math.max(0, wl); CV.scrollTop = Math.max(0, wt);
-    },
-    up: () => { CV.classList.remove('panning'); if (moved > 3) swallowClick();
-      if (cvGrew){ cvGrew = false; sendOverlays(true); sendBindings(true); } },
-    cancel: () => CV.classList.remove('panning') });
-});
-$('#cv').addEventListener('contextmenu', e => e.preventDefault());   // o direito e' mover a vista
-// 2 CLIQUES num no' = o painel dele. Contado AQUI (tempo + qual no'), nao pelo dblclick: o 1o clique escolhe e redesenha o
-// no', o 2o cai num elemento novo e o navegador nao junta os dois (teste de gesto dois_cliques_abre)
-const lastTap = { k: '', t: 0, x: 0, y: 0 };
-$('#cv').addEventListener('pointerdown', e => {
-  if (e.button !== 0 || e.shiftKey) return;
-  const t = e.target, tm0 = performance.now();
-  if (t.closest && t.closest('#cv-hits .hit')){   // 2 CLIQUES NO CABO = a roda de atomos, inserindo NO FIO
-    if (lastTap.k === 'fio' && tm0 - lastTap.t < 450 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 10){
-      lastTap.k = ''; const ev = { clientX: e.clientX, clientY: e.clientY }; setTimeout(() => { wheelAt = performance.now(); openWheel(ev); }, 0); return; }
-    Object.assign(lastTap, { k: 'fio', t: tm0, x: e.clientX, y: e.clientY }); return;
-  }
-  const n = nodeAt(t);
-  if (!n || t.closest('.knob, .fader, button, .port, .kj, select, input, .led, .sw, .chseg')){ lastTap.k = ''; return; }
-  const k = n.join('|'), tm = performance.now();
-  Object.assign(lastTap, { k, t: tm, x: e.clientX, y: e.clientY });
-}, true);
 $('#tidy-btn').onclick = () => { navPop(false); tidy(); };
 // MENU ⋯ da PILULA da vista (REPAGINADA 2026-11-27, proposta B): ARRUMAR, CABOS (tensao/opacidade) e o PROGRAMA (monitor | fundo | recolher).
 // Abre POR CIMA da pilula (ela mora no canto de baixo); clicar fora ou Esc fecha; nada na pilula anda.
@@ -3182,11 +3015,6 @@ function linkPost(id, key, j){
   s.post = (s.post || []).concat([id]); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
   toast('o mesmo modificador agora também em ' + fxName(s.file));
 }
-function unlinkPost(id, key, j){
-  const s = stackOf(key)[j]; if (!s) return;
-  s.post = (s.post || []).filter(x => x !== id); if (!s.post.length) delete s.post;
-  sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl();
-}
 // CONTROLADOR (2026-11-04; pedido: "a cor e' mexida por um atomo de cor e a alteracao de valores por OUTRO no' que controla ele"):
 // o MOVIMENTO ganhou corpo no canvas — um no' de SINAL 0..1 (LFO, segue o grave, envelope num evento, macro...) com UMA saida e um
 // cabo tracejado ate' cada knob que ele move (o CV do modular: o atomo so' faz a imagem, quem anda e' o controlador). Mora na pilha
@@ -3372,8 +3200,6 @@ function srcInfo(key){
   return { name: camName(v ? v.name : base.replace(/^.*\//, '')) + dup, file: base, kind: { webcam: 'câmera', screen: 'tela' }[k] || k,
            icon: k === 'screen' ? 'tela' : 'camera', live: true };
 }
-const insName = r => r === 'fb' ? 'ela mesma, 1 quadro atrás' : r === 'src' ? 'a fonte crua' : isTapKey(r) && nodeKeyOfRef(r) ? nodeTitle(nodeKeyOfRef(r)) :
-  isTapKey(r) ? (rowById(r.slice(1)) ? 'nó ' + boxNo(chKey(rowById(r.slice(1)))) : 'saída de ' + ((findModule(r.slice(1)) || {}).s ? fxName(findModule(r.slice(1)).s.file) : '?')) : 'nó ' + boxNo(r);
 
 // envio (ao vivo 25 Hz; grava ao soltar) + DESFAZER por cena (logica da v3)
 // NÓ = ÁTOMO (2026-10-28): forma CANONICA do grafo — no' de FONTE (camera/video/imagem) sem atomo; no' de EFEITO = 1 atomo, lendo
@@ -3561,7 +3387,7 @@ function sendMedia(){
 // biblioteca (continuam rodando nas cenas antigas); fica so' o que e' ferramenta (TOOLS).
 let lastRecipes = [];
 const TOOLS = ['presets/default/Teste.frag'];
-function loadRecipes(){ fetch('/receitas').then(r => r.json()).then(d => { lastRecipes = d.list || []; palSig = ''; renderPalette(); }).catch(() => {}); }
+function loadRecipes(){ fetch('/receitas').then(r => r.json()).then(d => { lastRecipes = d.list || []; }).catch(() => {}); }
 function recipeItems(r, commit = true){   // itens prontos pra inserir: id novo por atomo e por MOVIMENTO (o mesmo r1 em dois knobs = o mesmo
   const ids = {};                         // controlador); 'paralelo' vira MODIFICADOR PARALELO (pilha POST_KEY) — commit=false (previa) nao cria
   const one = x => { const m = Object.assign(newModule(x.file), { fx: JSON.parse(JSON.stringify(x.fx || {})) });
@@ -3572,25 +3398,19 @@ function recipeItems(r, commit = true){   // itens prontos pra inserir: id novo 
     if (commit && (x.paralelo || []).length){ m.post = x.paralelo.map(px => { const pm = one(px); delete pm.in; delete pm.ins; binding(POST_KEY, true).shaders.push(pm); ensurePool('shaders', pm.file); return pm.id; }); }
     return m; });
 }
-function clickRecipe(r){   // entra depois do atomo escolhido (ou no fim da caixa escolhida / da da frente), como clickInsert
-  const k = mkBase(sel.key), key = k && rowOf(k) ? k : (rowsTopDown()[0] ? chKey(rowsTopDown()[0]) : '');
-  if (!key) return toast('ponha uma fonte no canvas primeiro (arraste da biblioteca)', 'err');
-  insertItems(key, sel.key === key && sel.j >= 0 ? sel.j + 1 : stackOf(key).length, recipeItems(r));
-  toast(`receita ${r.nome || r.name}: ${r.items.length} átomo${r.items.length > 1 ? 's' : ''}` + (r.items.some(x => x.mod) ? ' + alteradores' : ''));
-}
 function loadShaders(){
   loadRecipes();
   fetch('/shaders').then(r => r.json()).then(d => {
     lastShaderList = d.list || []; lastManifests = d.manifests || {}; lastFxDefaults = d.fxDefaults || {}; lastMeta = d.meta || {};
-    cvSig = ''; ctlSig = ''; palSig = ''; renderBoxes(); renderPalette(); shaderAdminSig = ''; renderShaderAdmin();
+    cvSig = ''; ctlSig = ''; renderBoxes(); shaderAdminSig = ''; renderShaderAdmin();
   }).catch(() => {});
 }
-function loadMedia(){ fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || []; if (d.overlays) lastOverlays = d.overlays; renderMediaAdmin(true); cvSig = ''; palSig = ''; renderBoxes(); renderPalette(); }).catch(() => {}); }
+function loadMedia(){ fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || []; if (d.overlays) lastOverlays = d.overlays; renderMediaAdmin(true); cvSig = ''; renderBoxes(); }).catch(() => {}); }
 function loadInputs(){
   fetch('/inputs').then(r => r.json()).then(d => {
     if (!d.audio && !d.video) return;
     lastAudioSources = d.audio || []; fillSel($('#sel-audio'), lastAudioSources, (d.current || {}).audio);
-    lastVideoInputs = d.video || []; cvSig = ''; palSig = ''; renderBoxes(); renderPalette(); fillAllChannelSelects();
+    lastVideoInputs = d.video || []; cvSig = ''; renderBoxes(); fillAllChannelSelects();
   }).catch(() => {});
 }
 function fillSel(sel, items, current){
@@ -3987,7 +3807,7 @@ function tvH(key){ const o = rowOf(key), s = stackOf(key)[0]; if (o && o.fold) r
 // | step(.5,u_fx_X)), com o MESMO id de controle (o MIDI aprendido segue). O filho e' so' desenho: o lugar dele = s.filhos[knob] =
 // [dx, dy] RELATIVO ao pai (o elemento mora DENTRO do no' pai: arrastar o pai, a selecao ou o "sem limite" levam ele junto; arrastar
 // o filho muda so' o dx/dy). Sem lugar guardado = nasce a' esquerda, com o OUT na altura do jack da opcao.
-const FIL_GAP = 40, FIL_FONT = '600 12px system-ui, sans-serif';
+const FIL_FONT = '600 12px system-ui, sans-serif';
 const txtW = (() => { const c = document.createElement('canvas').getContext('2d'), m = new Map();
   return (t, f = FIL_FONT) => { const k = f + '|' + t; if (!m.has(k)){ c.font = f; m.set(k, Math.ceil(c.measureText(t).width)); } return m.get(k); }; })();
 function filSpec(file, n){   // o desenho do filho: controle, opcoes, largura (o nome mais longo nunca e' cortado), altura e onde fica o OUT
@@ -4185,11 +4005,6 @@ function setSel(key, j, quiet){   // ESCOLHER nao abre nada (o popover de movime
   ctlSig = ''; renderBoxes(); renderCtl();
   if (!quiet) revealSel();
 }
-function nodeAt(t){   // o no' embaixo de t -> [key, j] (controlador = a pilha CTL_KEY)
-  const b = t && t.closest && t.closest('.bx'); if (!b) return null;
-  if (b.dataset.ctl){ const i = ctlStore().findIndex(c => c.id === b.dataset.ctl); return i < 0 ? null : [CTL_KEY, i]; }
-  const k = b.dataset.key; return k ? [k, atomNode(k) ? 0 : -1] : null;
-}
 function revealSel(){   // a caixa escolhida entra na vista (rola o canvas ate ela)
   if (G6) return G6.reveal();
 }
@@ -4319,10 +4134,6 @@ function flattenPosts(){   // SEM "EM CIMA" (2026-11-16): cada ↳ vira um NÓ n
 // de onde o fio sai. Os fios passam POR BAIXO dos nos (no VCV e' por cima: aqui o knob nunca fica coberto) e as bolinhas ficam na
 // BORDA, entao a curva sai pra fora do proprio no'. Girando um knob os fios somem; passar o mouse num no' acende os dele.
 // TENSAO (quanto o cabo cai: 0 = reta) e OPACIDADE = globais, lembradas por modo (como o zoom) ----------
-const portXY = (el, side) => { let r = el.getBoundingClientRect(); const R = CVI.getBoundingClientRect(), z = cvZoom();   // jack VISTO DE CIMA: o cabo pluga no CENTRO
-  if (!r.width){ const b = el.closest('.bx'); if (b){ const B = b.getBoundingClientRect();   // BLOCO (zoom de longe): o jack sumiu -> a borda do bloco
-    return [((side === 'out' ? B.right : B.left) - R.left) / z, (B.top + B.height / 2 - R.top) / z]; } }
-  return [(r.left + r.width / 2 - R.left) / z, (r.top + r.height / 2 - R.top) / z]; };
 const cvZoom = () => G6 ? G6.zt() : cvzNow;   // modo jogo: o zoom (alvo) da camera — a barra e as teclas +/- partem dele   // = applyLayout (todo zoom passa por setLayout/setMode)
 const CABLE_DFLT = { t: 0.45, o: 0.85 };
 const cableCfg = () => Object.assign({}, CABLE_DFLT, (LS.get('v5cable', {}) || {})[mode] || {});
@@ -4330,7 +4141,6 @@ function setCableCfg(k, v){ const all = LS.get('v5cable', {}) || {}; all[mode] =
 // CABO (mini TV, 2026-11-17): UMA curva que sai NA DIRECAO do jack (d0 / d1: [dx, dy]) e cai com o peso; t = tensao (0 = reta)
 // COR DO CABO (pedido 2026-11-17: "sempre cores aleatorias", como o VCV): sorteada da paleta pela assinatura do cabo -> cada cabo
 // tem a sua, cabos do mesmo no' saem diferentes, e ela nao muda a cada redesenho. A tampa do knob acende na cor do cabo que chega nele.
-const CABLE_COLORS = ['#f2c230', '#e8453c', '#2f9ee8', '#2fbf6a', '#a463e8', '#f07f2a', '#ee5fa0', '#21c4b8', '#8fd13a', '#5b6cf0'];   // (antes da fase 4: sorteada)
 // PELE UNICA (plano fase 4, 2026-11-26): a cor do cabo diz O QUE PASSA nele — IMAGEM = azuis, SINAL (alterador -> knob) = ambar/laranja,
 // EVENTO = verde (EVCOL no G6). Dentro do tipo o tom e' sorteado pela assinatura (cabos vizinhos continuam diferentes).
 const CABLE_IMG = ['#3b82f6', '#5b9cf2', '#2f6fd8', '#4fb0e8', '#6d7ff0', '#3fa0d0', '#5a8be0', '#2c8ad8'];
@@ -4380,23 +4190,6 @@ var msel = new Set();   // chaves de no' + 'ctl:<id>' (controlador)
 function paintMsel(){
   for (const [k, el] of Object.entries(boxEls)) el.classList.toggle('msel', msel.has(k));
   for (const [id, el] of Object.entries(ctlEls)) el.classList.toggle('msel', msel.has('ctl:' + id));
-}
-function rubberBand(e){   // RETANGULO: o que ele toca fica selecionado (Shift = soma ao que ja' estava)
-  const a = canvasPt(e), base = e.shiftKey ? new Set(msel) : new Set(), rb = h('div', { class: 'rband' });
-  let moved = false, last = e;
-  const mv = ev => { last = ev; const b = canvasPt(ev);
-    if (!moved && Math.hypot(b[0] - a[0], b[1] - a[1]) * cvZoom() < 4) return;
-    if (!moved){ moved = true; CVI.append(rb); }
-    const x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]), x1 = Math.max(a[0], b[0]), y1 = Math.max(a[1], b[1]);
-    Object.assign(rb.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
-    const hit = (xy, el) => xy && el && xy[0] < x1 && xy[0] + el.offsetWidth > x0 && xy[1] < y1 && xy[1] + el.offsetHeight > y0;
-    msel = new Set(base);
-    for (const [k, el] of Object.entries(boxEls)) if (hit((rowOf(k) || {}).xy, el)) msel.add(k);
-    for (const c of ctlStore()) if (hit(c.xy, ctlEls[c.id])) msel.add('ctl:' + c.id);
-    paintMsel(); edgeTrack(ev, () => mv(last)); };
-  follow(e, { move: mv, up: () => { rb.remove(); edgeStop(); if (moved){ swallowClick(); if (msel.size) toast(`${msel.size} selecionados — arraste um pra mover todos · Delete apaga`); }
-      else if (!e.shiftKey){ msel.clear(); paintMsel(); if (sel.key || selWire){ selWire = null; setSel('', -1, true); } } },   // clique no VAZIO = nada escolhido
-    cancel: () => { rb.remove(); edgeStop(); } });
 }
 CVI.addEventListener('click', e => {   // Shift+clique no cabecalho de um no' = soma/tira da selecao; clique comum fora dela = limpa
   const bx = e.target.closest('.bx'); if (!bx) return;
@@ -4582,7 +4375,6 @@ function unplug(tgt, quiet){   // tira o fio da entrada (A: fica SEM ENTRADA; ca
   if (!quiet){ sendOverlays(true); sendBindings(true); selWire = null; cvSig = ''; renderBoxes(); renderCtl(); }
 }
 function cutWire(w){ selWire = null; hoverWire = null; if (w.t === 'cv' && w.i != null) return unlinkLayerMv(w.key, w.i, w.mid); if (w.t === 'cv') return unlinkCv(w); unplug({ key: w.key, port: w.t, idx: w.t === 'L' ? w.i : w.j }); toast('fio tirado (Ctrl+Z volta)'); }
-function cutIn(key){ unplug({ key, port: 'a', idx: 0 }); }
 // MENU NO VAZIO (o "module browser" do VCV ao soltar um cabo no vazio): o no' nasce ONDE se clicou, ja' lendo o fio
 const outItems = (xy, ref) => screenOuts().map(s => ({ t: s.o ? `${s.nome} (no canvas)` : 'saída · ' + s.nome, d: s.o ? 'já tem saída — clique vai até ela' : 'o que o público vê nesta tela',
   ic: 'tela', cur: !!s.o, go: p => outForScreen(s, p || xy, ref) }));
@@ -4926,7 +4718,7 @@ const modeOf = m => m.modo || ((m.b || []).includes('lfo') ? 'loop' : 'segue');
 const modIcon = m => m.modo === 'disparo' ? 'pico' : m.modo === 'segue' ? 'segue' : (m.b || []).includes('lfo') ? ((m.lfo || {}).f || 'sin')
   : (m.b || []).some(x => /^m\d$/.test(x)) ? 'macro' : 'som';
 const r3 = v => Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
-fetch('/vocab').then(r => r.json()).then(v => { VOCAB = v; ctlSig = ''; palSig = ''; mvSig = ''; renderCtl(); renderPalette(); }).catch(() => {});
+fetch('/vocab').then(r => r.json()).then(v => { VOCAB = v; ctlSig = ''; mvSig = ''; renderCtl(); }).catch(() => {});
 function nodeSrcs(key, j){   // ATOMO v2 §8: QUALQUER no' vira sinal (no:<id> = brilho medio da saida dele) — menos o proprio
   const out = [], me = (stackOf(key)[j] || {}).id;
   for (const o of rowsTopDown()){ const k = chKey(o);
@@ -5091,14 +4883,6 @@ lastManifests[s && s.file] ? 1 : 0, Object.keys(lastMeta).length,
   $('#ctl-lbl').textContent = 'Controles'; $('#ctl-hint').textContent = '';
   if (!pop) return;   // (fase 1) fora do POPOVER de movimento, o #insp nunca abre: o resto e' o menu do modulo
   return renderPop(box);
-  const base = mkBase(sel.key);
-  if (sel.key === CTL_KEY) return s ? renderCtlNode(box, sel.j, s) : box.append(h('div', { class: 'empty', text: 'o alterador sumiu' }));
-  if (!sel.key || (sel.key !== POST_KEY && !rowOf(base)) || (sel.key === POST_KEY && !s)){ box.append(h('div', { class: 'empty', text: 'clique numa caixa ou num átomo do canvas pra ver os controles' })); return; }
-  if (sel.key === POST_KEY) return renderPostCtl(box, sel.j, s);
-  if (isNodeKey(base) && (sel.j < 0 || !s)) return renderMixCtl(box, base);
-  if (sel.j < 0 || !s) return renderSrcCtl(box, base);
-  if (isMk(sel.key)) return renderMaskCtl(box, sel.key, sel.j, s);
-  renderModCtl(box, sel.key, sel.j, s);
 }
 function renderPop(box){   // o POPOVER (fase 1): um titulo curto + o editor do movimento de UM controle
   const head = (t, d) => h('div', { class: 'ihead pophead' }, h('b', { text: t }), d ? h('span', { class: 'hint', text: d }) : null);
@@ -5108,42 +4892,6 @@ function renderPop(box){   // o POPOVER (fase 1): um titulo curto + o editor do 
     box.append(head('entrada ' + (pop.i + 1) + ' · ' + mixName(o), src ? nodeTitle(src) : ''), layerMovSection(pop.key, pop.i)); return; }
   const s = stackOf(pop.key)[pop.j]; if (!s){ pop = null; return; } const md = (s.mod || {})[pop.n];
   box.append(md ? modEditor(pop.key, pop.j, pop.n, md) : presetBox(pop.key, pop.j, pop.n));
-}
-function renderCtlNode(box, j, c){   // CONTROLADOR: a receita (presets + abrir...) e os knobs que ele move (cada um com a SUA faixa)
-  const m = (c.mod || {}).sinal || {}, uses = mvUses(c.id);
-  box.append(h('div', { class: 'ihead' }, icon(modIcon(m)), h('b', { text: ctlName(m) }), h('span', { class: 'hint', text: 'alterador · move ' + uses.length + ' knob' + (uses.length === 1 ? '' : 's') }), h('span', { class: 'grow' }),
-    h('button', { class: 'ib del', title: 'tirar o alterador (Delete): os knobs voltam ao valor deles', onclick: () => removeCtl(j) }, icon('lixo'))));
-  box.append(h('div', { class: 'idesc', text: 'Um SINAL de 0 a 1 que anda sozinho (LFO, som, evento, imagem…). Não mexe na imagem: puxe o losango dele até um knob e o knob anda entre as duas pontas da faixa dele.' }));
-  box.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'move' }), h('div', { class: 'chips' }, uses.length ? uses.map(u => {
-    const lb = u.row ? 'nó ' + boxNo(u.row) : `${boxNo(mkBase(u.key)) || ''} · ${fxName(u.s.file)} · ${knobLabel(u.n)}`;
-    return h('button', { class: 'chip on', title: 'clique: vai até o knob' + (u.row ? '' : ' · × solta'), onclick: () => { if (u.row) return setSel(u.row, -1); modOpen = `${u.key}|${u.j}|${u.n}`; setSel(u.key, u.j); } }, lb,
-      u.row ? null : h('span', { class: 'x', text: '×', title: 'soltar este knob', onclick: e => { e.stopPropagation(); unlinkCv({ key: u.key, j: u.j, n: u.n }); } })); })
-    : [h('span', { class: 'hint', text: 'nada ainda — puxe o losango até um knob' })])));
-  box.append(modEditor(CTL_KEY, j, 'sinal', m, true));
-}
-function renderPostCtl(box, j, s){   // MODIFICADOR PARALELO: knobs dele + em que pecas ele age (fios)
-  const file = s.file, users = postUsers(s.id), set = fn => { fn(s); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
-  box.append(h('div', { class: 'ihead' }, icon(catIcon(catOf(file))), h('b', { text: fxName(file) }), h('span', { class: 'hint', text: 'em cima · só no que ' + (users.length === 1 ? fxName(users[0].s.file) : 'eles') + ' faz, não no fundo' }), h('span', { class: 'grow' }),
-    h('button', { class: 'ib' + (s.off ? '' : ' on'), title: s.off ? 'desligado (clique liga)' : 'ligado (clique desliga)', onclick: () => set(x => { if (x.off) delete x.off; else x.off = 1; }) }, icon('power')),
-    h('button', { class: 'ib del', title: 'tirar este modificador de todos os átomos', onclick: () => { removeModules(POST_KEY, [j]); setSel(users[0] ? users[0].key : '', users[0] ? users[0].j : -1); } }, icon('lixo'))));
-  if (metaOf(file).desc) box.append(h('div', { class: 'idesc', text: metaOf(file).desc }));
-  box.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'em cima de' }), h('div', { class: 'chips' }, users.map(u =>
-    h('button', { class: 'chip on', title: 'tirar deste átomo', onclick: () => unlinkPost(s.id, u.key, u.j) }, fxName(u.s.file) + ' ×')))));
-  box.append(h('div', { class: 'hint', text: 'arraste a linha ↳ dele até outro átomo: aquele também usa o mesmo (mesmos knobs). Pra agir na imagem inteira, solte no FIO.' }));
-  const main = mainKnob(s);
-  if (main !== 'opacity') box.append(h('div', { class: 'irow' }, knobCell(POST_KEY, j, s, main, 0, 56)));
-  knobSection(box, POST_KEY, j, s);
-}
-function renderMaskCtl(box, mkey, j, s){   // um ATOMO DE MASCARA da caixa
-  const key = mkBase(mkey), file = s.file, set = fn => { fn(s); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
-  box.append(h('div', { class: 'ihead' }, icon('mascara'), h('b', { text: fxName(file) }), h('span', { class: 'hint', text: 'máscara do nó ' + boxNo(key) }), h('span', { class: 'grow' }),
-    h('button', { class: 'ib' + (s.off ? '' : ' on'), title: s.off ? 'desligada (clique liga)' : 'ligada (clique desliga)', onclick: () => set(x => { if (x.off) delete x.off; else x.off = 1; }) }, icon('power')),
-    h('button', { class: 'ib del', title: 'tirar esta máscara', onclick: () => removeMask(mkey, j) }, icon('lixo'))));
-  if (metaOf(file).desc) box.append(h('div', { class: 'idesc', text: metaOf(file).desc }));
-  box.append(h('div', { class: 'irow' }, h('button', { class: 'btn sm', onclick: () => setSel(key, -1) }, 'nó ' + boxNo(key) + ': e/ou, recortar')));
-  const main = mainKnob(s);
-  if (main !== 'opacity') box.append(h('div', { class: 'irow' }, knobCell(mkey, j, s, main, 0, 56)));
-  knobSection(box, mkey, j, s, true);
 }
 function layerMovSection(nk, i){   // uma CAMADA (entrada de staging/saida) no tempo da musica: movimento na opacidade + entra/sai num EVENTO
   const cur = () => ((rowOf(nk) || {}).layers || [])[i], L = cur() || {}, m = (L.mod || {}).opacity, ac = L.acao || {};
@@ -5161,180 +4909,7 @@ function layerMovSection(nk, i){   // uma CAMADA (entrada de staging/saida) no t
   sect.append(irow('entra em', evSel('liga')), irow('sai em', evSel('desliga')));
   return sect;
 }
-function layerCtl(nk, i){   // a linha de UMA entrada no inspetor: de onde vem, opacidade, modo, liga/desliga, tempo da musica
-  const o = rowOf(nk), L = o.layers[i], src = nodeKeyOfRef(L.from), cur = () => ((rowOf(nk) || {}).layers || [])[i];
-  const fd = fader({ id: `src:lay:${nk}:${L.from}`, label: 'opacidade', dflt: 1, io: IO_OVL, get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = Math.round(v * 1000) / 1000; } });
-  const bsel = selEl(LAYER_BLENDS, L.blend || 'normal', v => { const x = cur(); if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; sendOverlays(true); }, 'como mistura com as de trás');
-  return h('div', { class: 'lctl' + (L.off ? ' off' : '') },
-    h('div', { class: 'irow' }, h('span', { class: 'bno', text: String(i + 1) }), h('button', { class: 'btn sm', title: 'ir até o nó', onclick: () => src && setSel(src, -1) }, src ? nodeTitle(src) : '?'),
-      h('span', { class: 'grow' }), bsel, h('button', { class: 'ib' + (L.off ? '' : ' on'), title: L.off ? 'desligada (clique liga)' : 'ligada (clique desliga)', onclick: () => toggleLayer(nk, L.from) }, icon(L.off ? 'olho-off' : 'olho'))),
-    h('div', { class: 'irow' }, h('span', { style: 'flex:1;display:flex' }, fd)), layerMovSection(nk, i));
-}
-function renderMixCtl(box, key){   // STAGING / SAIDA: nome, as entradas (camadas), atomos depois da mistura; saida: o lugar no palco
-  const o = rowOf(key), isOut = o.kind === 'out', set = fn => { const x = rowOf(key); if (!x) return; fn(x); sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
-  const nm = h('input', { class: 'inp sm', value: mixName(o), title: 'nome' });
-  nm.onchange = () => set(x => { const v = nm.value.trim(); if (v) x.nome = v; else delete x.nome; });
-  box.append(h('div', { class: 'ihead' }, h('span', { class: 'bno', text: isOut ? 'S' + (o.n || 1) : String(boxNo(key)) }), icon(isOut ? 'tela' : 'mistura'), nm, h('span', { class: 'grow' }),
-    h('button', { class: 'ib del', title: (isOut ? 'tirar esta saída' : 'tirar esta mistura (quem lia ela passa a ler a 1ª entrada)') + ' · Ctrl+Z volta', onclick: () => {
-      if (isOut && outRows().length === 1) toast('era a única saída: nada vai pro ar até ligar uma (Ctrl+Z volta)', 'err'); removeRow(key); } }, icon('lixo'))));
-  box.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'no palco' }), swEl({ on: isOut, text: isOut ? 'é uma saída' : 'não (mistura)',
-    title: 'NO PALCO: a mistura ganha um lugar no palco e vira o que o público vê (uma SAÍDA). Desligar = volta a ser só mistura (dá pra ligar em outra).',
-    onclick: () => setOnStage(key, !isOut) })));
-  box.append(h('div', { class: 'idesc', text: isOut ? 'SAÍDA: uma imagem final. Cada entrada é uma camada (em cima = na frente); o lugar dela no palco fica em Saída → Saídas no palco.'
-    : 'MISTURA: junta as entradas (cada uma, uma camada) numa imagem só — os átomos dela agem na imagem junta. Ligue "no palco" e ela vira uma SAÍDA.' }));
-  const sect = h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Entradas · em cima = na frente' }));
-  const lays = o.layers || [];
-  if (!lays.length) sect.append(h('div', { class: 'hint', text: 'nenhuma: puxe a bolinha de saída de um nó até a entrada "+" deste.' }));
-  lays.map((L, i) => i).reverse().forEach(i => sect.append(layerCtl(key, i)));
-  box.append(sect);
-  box.append(h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Átomos depois da mistura' }), h('div', { class: 'hint', text: stackOf(key).length
-    ? stackOf(key).map(s => (s.espelho ? 'espelho · ' : '') + fxName(s.file)).join(' → ') + ' — clique no átomo no nó pra ver os knobs'
-    : 'arraste um átomo da biblioteca até este nó: ele age na imagem já misturada (espelho: Alt+Shift+arrastar um átomo).' })));
-  if (isOut){
-    const st = canvasOf(), r = o.rect, same = q => r && q.every((v, k) => Math.abs(v - r[k]) < 0.002);
-    const ms = h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'No palco' }), h('div', { class: 'chips' },
-      h('button', { class: 'chip' + (!r ? ' pick' : ''), text: 'palco inteiro', onclick: () => set(x => delete x.rect) }),
-      ...(st ? st.rects.map((q, i) => h('button', { class: 'chip' + (same(q) ? ' pick' : ''), text: (lastScreens[i] || {}).name || 'tela ' + (i + 1), title: 'encaixar a saída nesta tela',
-        onclick: () => set(x => { x.rect = q.map(v => Math.round(v * 10000) / 10000); }) })) : [])),
-      h('button', { class: 'btn sm', onclick: () => { openDrawer('eq', 'telas'); setStgView('fontes'); } }, icon('palco', 'sm'), 'posição e tamanho no palco'));
-    box.append(ms);
-  }
-}
-function renderSrcCtl(box, key){   // a CAIXA: de onde le, fonte, mascara (e/ou, recortar), tirar
-  const o = rowOf(key), info = srcInfo(key), cur = () => rowOf(key), m = matteOf(key) || {};
-  box.append(h('div', { class: 'ihead' }, h('span', { class: 'bno', text: String(boxNo(key)) }), icon(info.icon), h('b', { text: info.name }), h('span', { class: 'hint', text: info.kind }), h('span', { class: 'grow' }),
-    (() => { const ls = layersOf(key).filter(l => l.node.kind === 'out'), offAll = ls.length && ls.every(l => l.L.off);
-      return ls.length ? h('button', { class: 'ib' + (offAll ? '' : ' on'), title: offAll ? 'desligado nas saídas (clique liga)' : 'nas saídas (clique desliga)', onclick: () => toggleRow(key) }, icon(offAll ? 'olho-off' : 'olho')) : null; })(),
-    h('button', { class: 'ib del', title: 'tirar esta caixa (quem lia ela passa a ler a entrada dela) · Delete · Ctrl+Z volta', onclick: () => removeRow(key) }, icon('lixo'))));
-  if (info.tap && info.mother) box.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'vem de' }),
-    h('button', { class: 'btn sm', title: 'ir até ele', onclick: () => setSel(info.mother.key, info.mother.j ?? -1) }, icon('ramo', 'sm'), motherName(info.mother) + ' · nó ' + boxNo(info.mother.key) + (info.mother.j != null ? ' (no meio)' : '')),
-    h('button', { class: 'btn sm', title: 'tira o fio da entrada A: o nó fica sem entrada', onclick: () => cutIn(key) }, 'desligar')));
-  const goes = layersOf(key);   // pra onde vai: cada CAMADA que le este no' (staging/saida)
-  box.append(h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Vai para' }), goes.length ? null : h('div', { class: 'hint', text: liveKeys().has(key) ? 'não vai direto pra uma mistura/saída — está no ar pela corrente (os nós depois dele).'
-    : 'nenhuma mistura/saída — não está no ar. Puxe a bolinha da direita até a entrada de uma saída.' })));
-  for (const l of goes) box.lastChild.append(h('div', { class: 'irow' }, h('button', { class: 'btn sm', onclick: () => setSel(chKey(l.node), -1) }, icon(l.node.kind === 'out' ? 'tela' : 'mistura', 'sm'), mixName(l.node) + ' · entrada ' + (l.i + 1))), layerCtl(chKey(l.node), l.i));
-  if (!info.tap){
-    const med = () => lastMedia.find(x => x.file === info.file);
-    const filled = info.media ? (med() || {}).fit !== 'fit' : lastSourceFit[info.file] !== 'fit';
-    const ch = h('div', { class: 'chips' },
-      swEl({ on: filled, text: 'preencher', title: 'estica pra cobrir a saída (desligado: encaixa inteira, com margens)', onclick: () => {
-        if (info.media){ const md = med(); if (md){ md.fit = filled ? 'fit' : 'fill'; sendMedia(); } } else setSourceFit(info.file, filled ? 'fit' : 'fill'); ctlSig = ''; setTimeout(renderCtl, 50); } }),
-      swEl({ on: o.auto, text: 'auto-nível', title: 'mantém a imagem desta fonte na mesma faixa de brilho (câmera trocada, luz mudou) — antes dos átomos', onclick: () => {
-        const x = cur(); if (!x) return; if (x.auto) delete x.auto; else x.auto = 1; sendOverlays(true); ctlSig = ''; renderCtl(); } }));
-    if (info.video){
-      const md = med() || {};
-      ch.append(swEl({ on: md.bounce, text: lastBounceBusy.includes(info.file) ? 'rebate…' : 'rebate', title: 'vai e volta em loop', onclick: () => { const x = med(); if (x){ x.bounce = !x.bounce; sendMedia(); } } }),
-        swEl({ on: o.audio, text: 'som do vídeo', title: 'o som deste vídeo move os átomos no lugar da entrada de áudio (e toca)', onclick: () => {
-          const on = !o.audio; lastOverlays.forEach(x => delete x.audio); const x = cur(); if (x && on) x.audio = 1; sendOverlays(true); ctlSig = ''; renderCtl(); } }));
-    }
-    box.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'fonte' }), ch));
-  }
-  // MASCARA DA CAIXA: os atomos de mascara (faixa no pe' da caixa) — como juntam e o que passa fora
-  const mt = stackOf(key + MK), setM = fn => { const x = matteOf(key, true); fn(x); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
-  const sect = h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Só onde (máscara)' }));
-  if (!mt.length) sect.append(h('div', { class: 'hint', text: 'arraste uma máscara da biblioteca (Assunto, Brilho, Cor) até a caixa: o resultado dela só aparece onde a máscara acha; fora passa a entrada.' }));
-  else {
-    sect.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'fora dela' }), h('div', { class: 'chips' },
-      h('button', { class: 'chip' + (m.cut ? '' : ' pick'), text: 'passa a entrada', title: 'o efeito só age dentro da máscara (a imagem continua inteira)', onclick: () => setM(x => delete x.cut) }),
-      h('button', { class: 'chip' + (m.cut ? ' pick' : ''), text: 'recortar', title: 'fora da máscara fica transparente: aparecem as caixas de trás na SAÍDA', onclick: () => setM(x => { x.cut = 1; }) }))));
-    if (mt.length > 1) sect.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'juntar' }), h('div', { class: 'chips' },
-      h('button', { class: 'chip' + (m.op === 'ou' ? '' : ' pick'), text: 'e (onde todas acham)', onclick: () => setM(x => delete x.op) }),
-      h('button', { class: 'chip' + (m.op === 'ou' ? ' pick' : ''), text: 'ou (onde qualquer uma acha)', onclick: () => setM(x => { x.op = 'ou'; }) }))));
-    sect.append(h('div', { class: 'chips' }, mt.map((s, j) => h('button', { class: 'chip', onclick: () => setSel(key + MK, j) }, icon('mascara', 'sm'), fxName(s.file)))));
-  }
-  box.append(sect);
-}
-function renderModCtl(box, key, j, s){   // um ATOMO: o principal grande + ate' 2 detalhes; o resto (modo, entrada crua, batida) em "mais"
-  const file = s.file, m = metaOf(file), toggles = togglesOf(file);
-  const cur = () => { const x = stackOf(key)[j]; return x && x.file === file ? x : null; };
-  const set = fn => { const x = cur(); if (!x) return; fn(x); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); renderCtl(); };
-  const onCard = atomNode(key) && !isMk(key);   // NÓ DE ÁTOMO: knobs e liga/desliga estao no card — aqui nao se repetem
-  box.append(h('div', { class: 'ihead' }, h('span', { class: 'bno', text: String(boxNo(key)) }), icon(catIcon(catOf(file))), h('b', { text: fxName(file), title: m.desc || '' }), h('span', { class: 'grow' }),
-    onCard ? null : h('button', { class: 'ib' + (s.off ? '' : ' on'), title: (s.off ? 'desligado (clique liga)' : 'ligado (clique desliga)') + ' · Enter · com grade: espera a batida/compasso (Shift = na hora)', onclick: () => toggleAtom(key, j) }, icon('power')),
-    isMk(key) ? null : h('button', { class: 'ib', title: 'ESPELHO: um nó novo com o MESMO átomo (knobs e movimentos daqui, sem knob próprio) — religue o fio dele onde quiser · Alt+Shift+arrastar o átomo = espelho onde soltar (Alt sozinho = cópia solta)',
-      onclick: () => { const o = rowOf(key), oid = s.espelho || ensureId(s); if (!o || !o.xy) return; sendBindings(true);
-        newNode(isNodeKey(key) ? '@' + o.id : o.file, [o.xy[0], o.xy[1] + boxH(key) + 24], { file: s.file, opacity: 1, in: 'chain', id: rid(), espelho: oid }); } }, icon('grupo')),
-    h('button', { class: 'ib', title: 'VARIAÇÕES: 4 mutações da caixa, fora do ar', onclick: openVariants }, icon('variar')),
-    h('button', { class: 'ib del', title: 'tirar este átomo (Delete) — a corrente se fecha', onclick: () => removeModules(key, [j]) }, icon('lixo'))));
-  if (atomDecl(m)) box.append(h('div', { class: 'hint', style: 'white-space:pre-line;margin-bottom:6px', text: atomDecl(m).trim() }));   // ♪ / vê / fora do padrao
-  if (!onCard) box.append(h('div', { class: 'irow' }, knobCell(key, j, s, mainKnob(s), 0, 56)));
-  if (m.ins.length || (s.ins || []).length){   // ENTRADA B: um FIO na bolinha B do no' — ou, sem fio, a fonte crua / ele mesmo 1 quadro atras
-    const b0 = (s.ins || [])[0] || 'src', wire = isTapKey(b0);
-    box.append(h('div', { class: 'irow' }, h('span', { class: 't', text: m.bnome ? 'B · ' + m.bnome : 'entrada B', title: 'a entrada B deste átomo' + (m.bnome ? ': ' + m.bnome : '') }), h('div', { class: 'chips' },
-      wire ? h('button', { class: 'chip pick', title: 'o fio na bolinha B — puxe a ponta pra mover/tirar', onclick: () => { const k = nodeKeyOfRef(b0); if (k) setSel(k, -1); } }, icon('ramo', 'sm'), insName(b0)) : null,
-      h('button', { class: 'chip' + (b0 === 'src' ? ' pick' : ''), text: 'a fonte crua', onclick: () => set(x => { x.ins = ['src']; }) }),
-      h('button', { class: 'chip' + (b0 === 'fb' ? ' pick' : ''), text: '↺ 1 quadro atrás', title: 'feedback: este nó, 1 quadro atrás', onclick: () => set(x => { x.ins = ['fb']; }) }))));
-    if (!wire) box.append(h('div', { class: 'hint', text: 'pra ler outro nó: puxe a bolinha de saída dele até a bolinha B deste.' }));
-  }
-  if (m.estado){   // ATOMO COM ESTADO (ATOMO v2 §6): memoria propria; semear/limpar = eventos (contadores) ou botao
-    const evs = (VOCAB.events || []).filter(e => !e.endsWith('.on')).map(e => [e, evTxt(e)]), est = s.estado || {};
-    const now_ = op => { const x = cur(); if (!x) return; const had = x.id; ensureId(x); if (!had) sendBindings(true);
-      post('/state-cmd', { id: x.id, op }).catch(() => {}); toast(fxName(file) + ': ' + (op === 'limpar' ? 'limpo' : 'semeado')); };
-    const evSel = op => selEl([['', '—'], ...evs], est[op] || '', v => set(x => { x.estado = Object.assign({}, x.estado); if (v) x.estado[op] = v; else delete x.estado[op];
-      if (!Object.keys(x.estado).length) delete x.estado; ensureId(x); }), op === 'limpar' ? 'o EVENTO que apaga a memória (ex.: drop)' : 'o EVENTO que planta sementes (ex.: frase)');
-    const sect = h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Memória' }));
-    sect.append(irow('agora', h('button', { class: 'btn sm', onclick: () => now_('semear') }, 'semear'), h('button', { class: 'btn sm', onclick: () => now_('limpar') }, 'limpar')),
-      irow('semeia em', evSel('semear')), irow('limpa em', evSel('limpar')));
-    sect.append(h('div', { class: 'hint', text: 'átomos soltos NO MEIO deste agem a cada volta (↻): Rodar = espiral, Desfocar = fumaça' }));
-    box.append(sect);
-  }
-  if (onCard) knobRows(box, key, j, s); else knobSection(box, key, j, s);
-  const more = onCard ? h('div', { class: 'sect' }) : h('details', { class: 'sect more' }, h('summary', { class: 'lbl', text: 'mais' }));   // nó: tudo à vista
-  more.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'mistura' }), h('div', { class: 'chips' }, LAYER_BLENDS.map(([v, t]) => h('button', { class: 'chip' + ((s.blend || 'normal') === v ? ' pick' : ''), text: t,
-    title: 'como este átomo mistura com o que vem antes', onclick: () => set(x => { if (v === 'normal') delete x.blend; else x.blend = v; }) })))));
-  if (s.in === 'src') more.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'lê' }), h('button', { class: 'chip on', text: 'a fonte crua → ler o fio A',   // cena antiga: o fio A ja' diz de onde le
-    title: 'cena antiga: este átomo lê a fonte crua, não o que chega no fio A. Pra ler a fonte, ligue a fonte no A.', onclick: () => set(x => { x.in = 'chain'; }) })));
-  const tg = h('div', { class: 'chips' });
-  if (!toggles.includes('on_kick') && s.kick) tg.append(h('button', { class: 'chip on', text: 'só na batida', title: 'cena antiga: a opacidade vai junto com o kick — hoje isso é o movimento “pulsa” na opacidade (clique desliga)',
-    onclick: () => set(x => { if (x.kick) delete x.kick; else x.kick = 1; }) }));
-  for (const n of toggles){ const on = fxVal(key, s, n) >= 0.5;
-    tg.append(swEl({ on, text: n.slice(3), title: 'liga/desliga', onclick: () => set(x => setFxVal(key, x, n, fxVal(key, x, n) >= 0.5 ? 0 : 1)) })); }
-  if (tg.children.length) more.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'dispara' }), tg));
-  if (s.region) more.append(h('div', { class: 'irow' }, h('span', { class: 't', text: 'região (v4)' }),
-    h('button', { class: 'chip on', title: 'cena antiga: este átomo age só ' + (s.region === 'subject' ? 'no assunto' : 'no fundo') + '. Na v5 isso é a máscara da caixa.', onclick: () => {
-      const r = s.region; set(x => delete x.region); addMask(key, 'presets/atomos/Assunto.frag');
-      if (r === 'bg'){ const it = stackOf(key + MK).slice(-1)[0]; if (it){ it.fx = Object.assign({}, it.fx, { inverter: 1 }); sendBindings(true); } } } },
-      (s.region === 'subject' ? 'só no assunto' : 'só no fundo') + ' → máscara da caixa')));
-  box.append(more);
-  if (atomNode(key)){   // NÓ = ÁTOMO: o que e' do no' (no ar, de onde le, mascara, tempo da musica) embaixo do atomo
-    const nd = h('div', { class: 'sect nodesect' }, h('div', { class: 'lbl', text: 'o nó' }));
-    box.append(nd); renderSrcCtl(nd, key);
-  }
-}
-function knobCell(key, j, s, n, slot, size){   // knob + modular (som/LFO/macro)
-  const pub = (s.pub || []).includes(n), md = (s.mod || {})[n];
-  return h('div', { class: 'kcell' + (slot ? '' : ' main') + (pub ? ' pub' : ''), 'data-k': key, 'data-j': j, ...(n !== 'opacity' ? { 'data-knob': n } : {}) }, pieceCtl(key, j, n, slot, size),
-    h('div', { class: 'kb' },
-      h('button', { class: 'mod' + (md ? ' on' : ''), title: md ? 'movimento: ' + modSrcText(md) + ' — clique edita' : 'MOVIMENTO: pulsa, respira, segue o grave… (ou arraste um movimento até aqui)',
-        onclick: () => { modOpen = modOpen === `${key}|${j}|${n}` ? '' : `${key}|${j}|${n}`; ctlSig = ''; renderCtl(); } }, icon(md ? modIcon(md) : 'sin', 'sm'))));
-}
 const mainKnob = s => metaOf(s.file).atom && knobsOf(s.file).length ? knobsOf(s.file)[0] : 'opacity';
-function knobSection(box, key, j, s){
-  const main = mainKnob(s), names = knobsOf(s.file).filter(n => n !== main).concat(main !== 'opacity' ? ['opacity'] : []);
-  if (!names.length) box.append(h('div', { class: 'empty', text: 'sem outros knobs' }));
-  else {
-    const grid = h('div', { class: 'kgrid' });
-    names.forEach((n, i) => grid.append(knobCell(key, j, s, n, i + 1, 48)));
-    box.append(h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Knobs' }), grid));
-  }
-  const [mk, mj, mn] = modOpen.split('|');
-  if (mk === key && +mj === j && mn && (mn === 'opacity' || knobsOf(s.file).includes(mn)))
-    box.append((s.mod || {})[mn] ? modEditor(key, j, mn, s.mod[mn]) : presetBox(key, j, mn));
-}
-function knobRows(box, key, j, s){   // NÓ DE ÁTOMO: cada knob em UMA linha — nome · movimento (∿); o knob em si fica no card
-  const names = knobsOf(s.file).concat(['opacity']), rows = h('div', { class: 'krows' });
-  for (const n of names){
-    const pub = (s.pub || []).includes(n), md = (s.mod || {})[n], open = modOpen === `${key}|${j}|${n}`;
-    rows.append(h('div', { class: 'krow', 'data-k': key, 'data-j': j, ...(n !== 'opacity' ? { 'data-knob': n } : {}) },
-      h('span', { class: 't', text: knobLabel(n) }),
-      h('button', { class: 'chip' + (md ? ' on' : '') + (open ? ' pick' : ''), title: md ? 'movimento: ' + modSrcText(md) + ' — clique edita' : 'MOVIMENTO: pulsa, respira, segue o grave… (ou arraste um movimento até aqui)',
-        onclick: () => { modOpen = open ? '' : `${key}|${j}|${n}`; ctlSig = ''; renderCtl(); } }, icon(md ? modIcon(md) : 'sin', 'sm'), md ? (md.nome ? (PRESET_TXT[md.nome] || [md.nome])[0] : 'movimento') : 'parado')));
-  }
-  box.append(h('div', { class: 'sect' }, h('span', { class: 'lbl', text: 'Movimento' }), rows));
-  const [mk, mj, mn] = modOpen.split('|');
-  if (mk === key && +mj === j && mn && (mn === 'opacity' || knobsOf(s.file).includes(mn)))
-    box.append((s.mod || {})[mn] ? modEditor(key, j, mn, s.mod[mn]) : presetBox(key, j, mn));
-}
 function presetRow(key, j, n, cur, keep){
   const s = stackOf(key)[j], sug = (metaOf(s.file).mod || {})[n], names = Object.keys(VOCAB.presets || {});
   if (sug) names.sort((a, b) => (b === sug) - (a === sug));
@@ -5611,8 +5186,6 @@ function moveModules(fk, js, tk, at){
 // =====================================================================================
 // BIBLIOTECA (v6, PLANO_CONVERSA §8.4): 4 abas com PALAVRAS (eram 15 icones de categoria: dificil de ler) = as 4 coisas que se
 // arrastam pro canvas. A busca procura em TODAS. Dentro de Atomos: grupos por tipo, "Onde" (mascaras) e "Outros" (cat: nova).
-const PAL_TABS = [['fonte', 'Fontes'], ['atomo', 'Átomos'], ['ctl', 'Movimentos'], ['receita', 'Receitas']];
-let palSig = '', palCat = PAL_TABS.some(([t]) => t === LS.get('v5palTab', '')) ? LS.get('v5palTab', '') : 'atomo';
 function ctlItems(){   // a lista dos ALTERADORES (roda, paleta), por FAMILIA (g = FAMS): de onde vem o sinal
   const pre = p => { const P = (VOCAB.presets || {})[p] || {}; return { name: (PRESET_TXT[p] || [p])[0], icon: presetIcon(p), spec: { kind: 'preset', name: p }, desc: (PRESET_TXT[p] || ['', ''])[1],
     g: ((P.mod || {}).b || []).includes('lfo') ? 'relogio' : 'som' }; };
@@ -5630,74 +5203,7 @@ function ctlItems(){   // a lista dos ALTERADORES (roda, paleta), por FAMILIA (g
     env('corpo', 'rosto.on', 'olho', 'salta quando um rosto aparece'),
   ];
 }
-const atomBadges = m => [m.ouve ? h('span', { class: 'abdg', title: 'ouve a música direto: ' + m.ouve.join(', ') }, icon('som', 'sm')) : null,
-  m.ve ? h('span', { class: 'abdg', title: 'vê: ' + m.ve.filter(x => !x.endsWith('_on')).join(', ') }, icon('olho', 'sm')) : null,
-  m.avisos ? h('span', { class: 'abdg warn', title: 'fora do padrão (roda igual): ' + m.avisos.join(' · '), text: '!' }) : null].filter(Boolean);
-function renderPalette(){
-  const q = $('#pal-q').value.trim().toLowerCase();
-  const sig = JSON.stringify([q, palCat, lastShaderList, Object.keys(lastMeta).length, lastRecipes.length, lastVideoInputs.map(v => v.id), lastMedia.map(m => m.file)]);
-  if (sig === palSig) return; palSig = sig;
-  const cats = $('#pal-cats'); cats.innerHTML = '';
-  for (const [t, l] of PAL_TABS) cats.append(h('button', { class: palCat === t ? 'on' : '', text: l, onclick: () => { palCat = t; LS.set('v5palTab', t); palSig = ''; renderPalette(); } }));
-  const tab = t => palCat === t || !!q;   // com busca: todas as abas
-  const box = $('#pal'); box.innerHTML = '';
-  const hit = (...xs) => !q || xs.some(x => String(x || '').toLowerCase().includes(q));
-  const group = (title, ic, items) => { if (!items.length) return; box.append(h('div', { class: 'pgt' }, icon(ic, 'sm'), title)); items.forEach(it => box.append(it)); };
-  const item = (ic, name, sub, title, spec, click) => {
-    const el = h('div', { class: 'pit', title }, icon(ic), h('span', { class: 'nm', text: name }), sub ? h('small', { text: sub }) : null);
-    el.onpointerdown = e => startDrag(e, Object.assign({ label: name, icon: ic, click }, spec));
-    return el;
-  };
-  if (tab('fonte')){
-    const srcs = [...lastVideoInputs.filter(x => x.kind !== 'media').map(x => [x.id, x.kind === 'screen' ? 'tela' : 'camera', x.name, x.kind === 'screen' ? 'tela' : 'câmera']),
-      ...lastMedia.map(m => [m.file, m.kind === 'video' ? 'video' : 'imagem', m.name, m.kind === 'video' ? 'vídeo' : 'imagem'])].filter(([, , n, k]) => hit(n, k));
-    group('Fontes', 'camera', srcs.map(([f, ic, n, k]) => item(ic, n, k, 'fonte: arraste pro canvas (caixa nova) ou em cima de uma caixa (troca a fonte dela) · clique = caixa nova',
-      { kind: 'src', file: f }, () => newBox(f, [24, (Math.max(0, ...lastOverlays.map(o => (o.xy || [0, 0])[1] + boxH(chKey(o))))) + 28]))));
-  }
-  const atoms = lastShaderList.filter(f => f.startsWith('presets/'));
-  const masks = () => tab('atomo') && group('Onde (máscaras)', 'mascara', atoms.filter(f => isMaskFile(f) && hit(fxName(f), metaOf(f).desc)).map(f =>
-    item('mascara', fxName(f), '', (metaOf(f).desc || '') + ' — solte num nó: vira um NÓ de máscara ligado na “másc” dele (o nó só age onde ela acha)', { kind: 'mask', file: f }, () => {
-      const k = mkBase(sel.key); if (k && rowOf(k)) maskNode(k, f); else toast('escolha uma caixa (ou arraste até ela)', 'err'); })));
-  if (tab('ctl')) for (const [fg, fl] of FAMS) group(fl, 'sin', ctlItems().filter(c => c.g === fg && hit(c.name, c.desc)).map(c =>
-    item(c.icon, c.name, '', c.desc + ' — arraste até um knob (liga direto) ou pro vazio do canvas (alterador solto, ligue depois pelo jack)', { kind: 'ctl', spec: c.spec }, () => {
-      const [mk, mj, mn] = modOpen.split('|'), s = selModule();
-      if (s && knobsOf(s.file).length) applyModulator(sel.key, sel.j, mn && mk === sel.key && +mj === sel.j ? mn : mainKnob(s) === 'opacity' ? knobsOf(s.file)[0] : mainKnob(s), c.spec);
-      else toast('escolha um átomo (ou arraste até ele)', 'err'); })));
-  const modItem = f => { const m = metaOf(f), el = item(catIcon(catOf(f)), fxName(f), '', (m.desc || fxName(f)) + ' — no FIO: age em tudo · no CARD de um átomo: só no que ele faz · clique: depois do escolhido' + atomDecl(m),
-    { kind: 'mod', file: f }, () => clickInsert(f)); el.append(...atomBadges(m)); return el; };
-  const mods = atoms.filter(f => !isMaskFile(f) && metaOf(f).atom);   // ATOMOS: tudo que nao QUEBRA (PLANO_CONVERSA §9.3)
-  const tools = atoms.filter(f => TOOLS.includes(f) && hit(fxName(f), metaOf(f).desc));   // classicos: so' o que e' ferramenta (o resto virou RECEITA)
-  if (tab('receita')) group('Receitas', 'grupo', lastRecipes.filter(r => hit(r.nome, r.desc, r.items.map(x => fxName(x.file)).join(' '))).map(r =>
-    item('grupo', r.nome || r.name, r.items.map(x => fxName(x.file)).join(' → '), r.desc + ' — arraste pra dentro de uma caixa (vira uma corrente de átomos' + (r.items.some(x => x.mod) ? ' + alteradores' : '') + '), ou clique',
-      { kind: 'recipe', r }, () => clickRecipe(r))));
-  if (!tab('atomo')){ /* so' o grupo da aba */ }
-  else if (q){
-    const rank = f => { const n = fxName(f).toLowerCase(); return n.startsWith(q) ? 0 : n.includes(q) ? 1 : 2; };
-    group('Átomos', 'outros', mods.filter(f => hit(fxName(f), metaOf(f).desc, (CATS.find(([c]) => c === catOf(f)) || [])[1])).sort((a, b) => rank(a) - rank(b)).map(modItem));
-  } else {
-    for (const [c, l] of CATS) if (c !== 'mascara') group(l, catIcon(c), mods.filter(f => catOf(f) === c).map(modItem));
-    group('Outros', 'outros', mods.filter(f => !CATS.some(([c]) => c === catOf(f))).map(modItem));   // cat: do desenvolvedor (fora da lista)
-  }
-  masks();
-  if (palCat === 'atomo' && !q && tools.length){   // FERRAMENTAS: nao e' efeito (padrao de teste do telao)
-    const d = h('details', { class: 'pclassic' }, h('summary', { class: 'pgt' }, icon('outros', 'sm'), 'Ferramentas (' + tools.length + ')'));
-    tools.forEach(f => d.append(modItem(f)));
-    if (LS.get('v5classic') === '1') d.open = true;
-    d.ontoggle = () => LS.set('v5classic', d.open ? '1' : '0');
-    box.append(d);
-  }
-  if (!box.children.length) box.append(h('div', { class: 'empty', text: q ? 'nada com “' + q + '”' : 'vazio' }));
-}
-$('#pal-q').oninput = () => renderPalette();
 // DECLARAR, NAO PROIBIR (PLANO_CONVERSA §9.3): o que o atomo LE de fora do preludio e o que foge do padrao, a' vista
-const atomDecl = m => (m.ouve ? '\n♪ ouve a música direto: ' + m.ouve.join(', ') : '') + (m.ve ? '\nvê: ' + m.ve.filter(x => !x.endsWith('_on')).join(', ') : '')
-  + (m.avisos ? '\nfora do padrão (roda igual): ' + m.avisos.join(' · ') : '');
-function clickInsert(file){   // entra depois do atomo escolhido (ou no fim da caixa escolhida / da da frente)
-  const k = mkBase(sel.key), key = k && rowOf(k) ? k : (rowsTopDown()[0] ? chKey(rowsTopDown()[0]) : '');
-  if (!key) return toast('ponha uma fonte no canvas primeiro (arraste da biblioteca)', 'err');
-  const at = sel.key === key && sel.j >= 0 ? sel.j + 1 : stackOf(key).length;
-  insertItems(key, at, prepItems([{ file }]));
-}
 
 // =====================================================================================
 // ARRASTAR COM ZONAS: a zona mais perto acende; atomo entre atomos = inserir, EM CIMA de um = so' nele (paralelo);
@@ -5726,7 +5232,6 @@ function dragBegin(spec, ev){
   if (spec.el) spec.el.style.opacity = '.35';
   placeZones();
   if (spec.kind === 'ctl') $$('#ctl .kcell[data-knob], #ctl .krow[data-knob]').forEach(c => c.classList.add('droppable'));
-  if (spec.kind === 'move') $('#pal').title = 'solte aqui pra tirar';
 }
 function placeZones(){   // mede as zonas de soltura AGORA (comeco do arrasto, e de novo quando o canvas rola)
   if (G6){ drag.zones = G6.zones(drag.spec); drag.hot = null; return; }   // /v6: as zonas vem da cena e o jogo desenha
@@ -5746,10 +5251,6 @@ function dragMove(ev){
   const C = CV.getBoundingClientRect(), inCv = ev.clientX >= C.left && ev.clientX <= C.right && ev.clientY >= C.top && ev.clientY <= C.bottom;
   if (!best && d.spec.kind === 'src' && inCv && !boxAt(ev)) best = { type: 'newbox' };
   if (!best && d.spec.kind === 'ctl' && d.spec.spec.kind !== 'mv' && inCv && !boxAt(ev)) best = { type: 'newctl' };   // modulador no vazio = CONTROLADOR solto
-  const pal = $('#lib-p').getBoundingClientRect(), overPal = d.spec.kind === 'move' && ev.clientX >= pal.left && ev.clientX <= pal.right && ev.clientY >= pal.top && ev.clientY <= pal.bottom;
-  $('#pal').classList.toggle('drop-del', overPal);
-  if (overPal) best = null;
-  d.del = overPal;
   CV.classList.toggle('drop-new', !!best && (best.type === 'newbox' || best.type === 'newctl'));
   if (best === d.hot || (best && d.hot && best.type === d.hot.type && (best.type === 'newbox' || best.type === 'newctl'))) return;
   if (d.hot){ if (d.hot.el) d.hot.el.classList.remove('hot'); if (d.hot.cell) d.hot.cell.classList.remove('drophot'); }
@@ -5780,7 +5281,7 @@ function dragEnd(){
   if (d.spec.el) d.spec.el.style.opacity = '';
   for (const z of d.zones) if (z.el) z.el.remove();
   $$('.kcell.droppable, .kcell.drophot').forEach(c => c.classList.remove('droppable', 'drophot'));
-  $('#pal').classList.remove('drop-del'); CV.classList.remove('drop-new');
+  CV.classList.remove('drop-new');
   drag = null; stopTry(); renderNext();
   return d;
 }
@@ -5788,7 +5289,6 @@ function dragCancel(){ dragEnd(); cvSig = ''; renderBoxes(); }
 function dragDrop(ev){
   const d = dragEnd(); if (!d) return;
   const z = d.hot, sp = d.spec;
-  if (d.del && sp.kind === 'move' && !d.copy){ removeModules(sp.key, sp.js); toast('átomo tirado (Ctrl+Z volta)'); return; }
   if (!z){ cvSig = ''; renderBoxes(); return; }   // longe de tudo: volta
   if (sp.kind === 'src' && z.type === 'newbox'){ const p = canvasPt(ev); return newBox(sp.file, [p[0] - 40, p[1] - 16]); }
   if (sp.kind === 'src' && z.type === 'setsrc') return setBoxSource(z.key, sp.file);
@@ -5940,15 +5440,6 @@ const HOLD = { fps: 1500, silence: 8000 };
 const holdSince = {};
 function held(id, cond){ if (!cond){ delete holdSince[id]; return false; } holdSince[id] ??= now(); return now() - holdSince[id] >= (HOLD[id] || 0); }
 const SEV = { ok: 0, off: 0, warn: 1, crit: 2 };
-const HWHAT = {
-  link: 'Conexão deste painel com o motor do prisma (o programa que desenha a saída).',
-  telao: 'O que chega no telão no fim de tudo: MASTER, BLACKOUT e o padrão de teste da calibração.',
-  fps: 'Quadros por segundo da janela de saída contra o alvo.',
-  audio: 'Som chegando no motor — é o que move kick, faixas e LFO no tempo.',
-  video: 'Fontes de imagem no programa (câmera, tela, vídeos) mandando quadros novos.',
-  shader: 'Compilação dos módulos (.frag). Módulo com erro é pulado: a saída segue sem ele.',
-  escuro: 'Caixa-preta da saída: quando a imagem escurece de repente (mais da metade em 1,5 s) e FICA escura (2 s) sem a câmera/vídeo ter escurecido, diz QUEM escureceu. Pulso do próprio show (kick, estrobo) não conta.'
-};
 let escN = 0, escAt = -1e9, escR = null;   // (fase 0B) o ultimo retrato da caixa-preta e QUANDO chegou aqui (relogio desta aba)
 const ESC_SHOW = 30000;
 function noteEscureceu(r){ if (!r || !r.n || r.n === escN) return; const first = !escN && escR === null; escN = r.n; escR = r;
@@ -6361,7 +5852,6 @@ $('#out-fitmedia').onclick = () => {
   outFull = false; sendOutput();
 };
 for (const id of ['#out-w', '#out-h']){ $(id).addEventListener('input', () => { outTouched = now(); }); $(id).addEventListener('change', sendOutput); }
-
 
 // ---- ARRASTAR RETANGULO (telas na aba Saida, fontes no Palco) — mesma mecanica nos dois:
 // meio = move, canto (i[data-c]) = redimensiona com o canto oposto parado, Shift = proporcao do
@@ -6914,7 +6404,6 @@ addPreview($('#pm-src'), '/frame?which=out', 10, () => {
 new ResizeObserver(() => renderPmap()).observe($('#pmap'));
 setStgView(stgMode);
 
-
 // ---- CANVAS NO PALCO (vista "Canvas" do painel da mesa): cada fonte NO AR e' um objeto no canvas
 // das telas, com a previa DEPOIS da pilha de efeitos (/frame?which=fx, native fx_pv), esticada no
 // retangulo como na saida. Arrastar move, cantos redimensionam, ima nas bordas/centro do canvas e
@@ -7200,7 +6689,6 @@ function renderImage(im, S){
 const IMG = { src: imgCol($('#img-src'), 'comp'), out: imgCol($('#img-out'), 'out') };
 let outimgTouched = 0;
 $('#outimg-cb').addEventListener('change', () => { outimgTouched = now(); post('/out-analysis', { enabled: $('#outimg-cb').checked }).catch(() => {}); });
-
 
 $('#reload-inputs').onclick = loadInputs;
 $('#sel-audio').addEventListener('pointerdown', () => { selTouched.audio = now(); });
@@ -7698,7 +7186,6 @@ function sendChannels(){
   post('/channels', { channels: chanRows.map(r => ({ name: r.name.value, src: r.srcSel.value, output: r.outSel.value })) }).catch(() => {});
 }
 
-
 let mediaAdminSig = '', shaderAdminSig = '', editing = '';   // editing = 'm:<nome>' | 's:<arq>' | 't:<arq>'
 function inlineRename(cur, onSave){
   const inp = h('input', { class: 'inp sm', value: cur, style: 'flex:1;min-width:0' });
@@ -7794,7 +7281,6 @@ function newTransition(){
 }
 $('#new-trans').onclick = newTransition; $('#new-trans-name').onkeydown = e => { if (e.key === 'Enter') newTransition(); };
 $('#trans-reload').onclick = loadTransitions;
-
 
 let lzCfg = { on: 0, host: "255.255.255.255", fps: 40, fixtures: [] }, lzTouched = -1e9, lzSel = -1, lzRun = 0, lzResult = null, lzSig = '';
 const lzBand = { subbass: 'sub', lowmid: 'lowmid', midrange: 'mid', highmid: 'highmid', presence: 'presence', treble_hi: 'treble', brilho: 'brilliance', air: 'air', kick: 'kick' };
@@ -7896,7 +7382,6 @@ function syncLz(L){
     if (sw) sw.style.background = col; if (pin) pin.style.setProperty('--c', col);
   });
 }
-
 
 // =====================================================================================
 // ---- ENTRADA SIMPLES (revisao geral A1-A3, A6; TouchDesigner/VDMX: 3 bandas no simples, editaveis no avancado; MaestroDMX: medidor
@@ -8781,25 +8266,22 @@ G6 = (() => {
   }
   function body(x, n, w, hh, fam){
     if (SK.mod) return skinBody(x, n, w, hh, fam);
-    const p = PAL[fam] || PAL.outros, r = RAD[fam] ?? 18, leve = tema.leve, cel = tema.t === 'cel', off = !!(n && n.an && n.an.off);
+    const p = PAL[fam] || PAL.outros, r = RAD[fam] ?? 18, leve = tema.leve, off = !!(n && n.an && n.an.off);
     const shape = () => rr(x, 0, 0, w, hh, r);
-    if (!leve && !cel && fam === 'luz' && !off){ x.save(); x.shadowColor = '#f2c94c88'; x.shadowBlur = 34; x.fillStyle = '#f2c94c55'; rr(x, 4, 4, w - 8, hh - 8, r); x.fill(); x.restore(); }   // brilho POR TRAS
-    if (!leve && fam === 'tempo' && !off) for (const [dx, dy, a] of [[-18, 14, cel ? 0.15 : 0.07], [-9, 7, cel ? 0.3 : 0.16]]){   // ECO: o gabinete repetido, em degrade
+    if (!leve && fam === 'luz' && !off){ x.save(); x.shadowColor = '#f2c94c88'; x.shadowBlur = 34; x.fillStyle = '#f2c94c55'; rr(x, 4, 4, w - 8, hh - 8, r); x.fill(); x.restore(); }   // brilho POR TRAS
+    if (!leve && fam === 'tempo' && !off) for (const [dx, dy, a] of [[-18, 14, 0.07], [-9, 7, 0.16]]){   // ECO: o gabinete repetido, em degrade
       const g2 = x.createLinearGradient(dx, dy, dx + w, dy + hh); g2.addColorStop(0, '#b9a3d1'); g2.addColorStop(1, '#e6a3c9');
       x.globalAlpha = a; x.fillStyle = g2; rr(x, dx, dy, w, hh, r); x.fill(); x.globalAlpha = 1; }
-    if (!leve && !cel) softShadow(x, w, hh, r);   // (acabamento) sombra MACIA em camadas, caindo pra baixo
-    if (leve && !cel){ x.fillStyle = '#0007'; rr(x, 2, 4, w - 4, hh, r); x.fill(); }   // leve: so' o contato
-    if (cel){ x.fillStyle = '#160f2e8c'; rr(x, 11, 13, w, hh, r); x.fill(); }   // cel: sombra roxa chapada
+    if (!leve) softShadow(x, w, hh, r);   // (acabamento) sombra MACIA em camadas, caindo pra baixo
+    if (leve){ x.fillStyle = '#0007'; rr(x, 2, 4, w - 4, hh, r); x.fill(); }   // leve: so' o contato
     if (fam === 'forma' && !leve){ x.fillStyle = '#1c1f1d'; rr(x, -5, -5, w + 10, hh + 10, r + 5); x.fill(); x.strokeStyle = '#ffffff1c'; x.lineWidth = 0.6; x.stroke(); }   // ARO de borracha
     let fill;
-    if (cel){ fill = x.createRadialGradient(w * 0.18, 0, 0, w * 0.18, 0, Math.max(w, hh) * 1.3);   // cel: faixas CHAPADAS (sem degrade)
-      fill.addColorStop(0, p[0]); fill.addColorStop(0.58, p[0]); fill.addColorStop(0.583, p[1]); fill.addColorStop(0.74, p[1]); fill.addColorStop(0.743, p[2]); fill.addColorStop(1, p[2]); }
-    else if (leve){ fill = x.createLinearGradient(0, 0, w * 0.1, hh); fill.addColorStop(0, p[0]); fill.addColorStop(1, p[2]); }
+    if (leve){ fill = x.createLinearGradient(0, 0, w * 0.1, hh); fill.addColorStop(0, p[0]); fill.addColorStop(1, p[2]); }
     else { fill = x.createLinearGradient(0, 0, w * 0.15, hh); fill.addColorStop(0, p[0]); fill.addColorStop(0.3, p[1]); fill.addColorStop(0.7, p[2]); fill.addColorStop(1, p[3]); }
     x.fillStyle = fill; shape(); x.fill();
     if (!leve){ x.save(); shape(); x.clip();   // a DECORACAO da familia, presa no gabinete
       const fade = (y0, y1) => { const m = x.createLinearGradient(0, y0, 0, y1); m.addColorStop(0, '#000'); m.addColorStop(1, '#0000'); return m; };   // some perto do titulo
-      if (!cel && TEX.grao){ x.fillStyle = pat(x, TEX.grao); x.fillRect(0, 0, w, hh); }
+      if (TEX.grao){ x.fillStyle = pat(x, TEX.grao); x.fillRect(0, 0, w, hh); }
       if (fam === 'luz'){   // OURO ESCOVADO: riscos verticais + um brilho na diagonal
         for (let i = 0; i < w; i += 4){ x.fillStyle = '#ffffff11'; x.fillRect(i, 0, 1, hh); x.fillStyle = '#00000011'; x.fillRect(i + 3, 0, 1, hh); }
         const sh = x.createLinearGradient(0, 0, w, hh * 0.27); sh.addColorStop(0.3, '#fff0'); sh.addColorStop(0.45, '#fff5'); sh.addColorStop(0.6, '#fff0'); x.fillStyle = sh; x.fillRect(0, 0, w, hh); }
@@ -8823,12 +8305,8 @@ G6 = (() => {
         y.fillStyle = y.createPattern(TILE.plate, 'repeat'); y.fillRect(0, 0, w, hh); y.globalCompositeOperation = 'destination-out'; y.fillStyle = fade(34, 54); y.fillRect(0, 0, w, 54); x.drawImage(t2, 0, 0); }
       if (fam === 'gerador' && TEX.martelo){ x.fillStyle = pat(x, TEX.martelo); x.fillRect(0, 0, w, hh); }   // VERDE-AGUA MARTELADO
       if (fam === 'mascara'){ x.fillStyle = pat(x, TILE.chk); x.fillRect(0, 0, w, hh); }   // PRETO FOSCO com xadrez escuro
-      if (cel){ x.strokeStyle = '#ffffffc8'; x.lineWidth = 3; x.beginPath(); x.moveTo(2, hh - r); x.lineTo(2, 2 + r); x.quadraticCurveTo(2, 2, 2 + r, 2); x.lineTo(w - r, 2); x.stroke();   // luz de recorte
-        x.fillStyle = '#fff'; x.globalAlpha = 0.9; rr(x, 14, 5, w * 0.34, 3, 2); x.fill(); x.globalAlpha = 1; }
       x.restore(); }
-    if (cel){ x.lineWidth = 1; x.strokeStyle = '#3b3e41'; shape(); x.stroke(); }
-    else bevelEdge(x, w, hh, r, DARK[fam]);   // (acabamento) a borda pega a luz de cima
-    if (cel){ x.lineWidth = 3; x.strokeStyle = '#1d1b22'; shape(); x.stroke(); }
+    bevelEdge(x, w, hh, r, DARK[fam]);   // (acabamento) a borda pega a luz de cima
   }
   function bezel(x, n, S_){   // a MOLDURA da tela: a da familia (luz = aros dourados; mascara = roxa)
     if (SK.mod){ x.fillStyle = SK.scr; rr(x, S_.x, S_.y, S_.w, S_.h, Math.min(9, (SK.mod.r ?? 9) + 2)); x.fill(); return; }

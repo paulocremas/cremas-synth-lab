@@ -1347,8 +1347,10 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     for f in sorted(glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'shaders', 'presets', 'atomos', '*.frag'))):
         ck = atom_check(open(f, encoding='utf-8').read())   # os da casa: nem quebra nem aviso (o padrao vale pra eles)
         assert not ck['quebra'] and not ck['avisos'], (os.path.basename(f), ck)
-    for st_, want in _INV_CASES:   # INVARIANTES (fase 3): cada caso acusa exatamente o que deve
+    for st_, want in _INV_CASES:   # INVARIANTES (fase 3): cada caso acusa exatamente o que deve, e so' com os codigos da lista
         assert invariants(st_) == want, (invariants(st_), want)
+        assert {c for c, _d in want} <= set(INV_CODES), want
+    assert {c for _s, w in _INV_CASES for c, _d in w} == set(INV_CODES), 'todo codigo de invariante tem um caso de teste'
     assert invariants(dict(_INV_BOM, scenes=None)) == [], 'sem a lista de cenas: nao da pra acusar banco sem cena'
     # MESCLA DE 3 (fase 3): o que esta aba mudou por cima do que o outro mudou, sem desfazer o outro
     r1, r2, r3 = {'id': 'r1', 'opacity': 1.0}, {'id': 'r2', 'opacity': 1.0}, {'id': 'r3', 'file': 'c.png'}

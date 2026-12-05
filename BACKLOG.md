@@ -114,8 +114,8 @@ Ainda não:
 ## Poda 2026-11-26 (TOCAR saiu) — próximos cortes
 - **Coluna da direita** (`#right`): as macros viraram o módulo MÃO (repaginada 2026-11-27); o `#right` ainda existe escondido (os
   faders `#macros` registram o MIDI `macro:N`, o `#pgm-p`/`#next-p` são levados pra janela do PROGRAMA) — desmontar com calma.
-- **Código morto que ficou**: os ramos JS do tema `cel` (o CSS saiu), o código depois dos `if (G6) return` (canvas HTML antigo) e a
-  geometria /v5 (`tvH`/`tvGeo`: ainda servem a módulo dobrado e espelho), `s.pub` nas cenas, `renderPalette` (roda escondida).
+- **Código morto**: SAIU na revisão de design 4a (2026-12-05: painéis antigos do `#insp`, o `#cv` HTML, o tema `cel`, a biblioteca
+  escondida — 520 linhas). Fica: a geometria /v5 (`tvH`/`tvGeo`: serve a módulo dobrado e espelho) e `s.pub` nas cenas (dado).
 - **Socorro**: os avisos já moram na boia (2026-11-27); se o "congelar movimentos" e a "imagem crua" ganharem tecla, a gaveta pode virar só o diagnóstico.
 - **Seção como jack** no RELÓGIO E SOM (os pads já são jacks na MÃO; o envelope por seção mostra o nome no gatilho, sem cabo).
 
@@ -166,6 +166,4 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
   - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
     câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
 - **Revisão de design — sobras da fase 1 (2026-12-04)**: "trocar efeito…" no menu do módulo (trocar o átomo no lugar, mantendo os
-  fios; o PLANO sugeria abrir a roda ali — não existia no painel, ficou fora pra não inventar comportamento). Código morto pra fase 4a:
-  `renderModCtl`/`renderSrcCtl`/`renderMixCtl`/`renderCtlNode`/`renderPostCtl`/`renderMaskCtl`/`knobRows`/`knobSection`/`knobCell`
-  (o `renderCtl` só desenha o popover `renderPop`), `nodeAt`/`lastTap` do `#cv` HTML.
+  fios; o PLANO sugeria abrir a roda ali — não existia no painel, ficou fora pra não inventar comportamento). (Código morto da fase 1: saiu na 4a.)
