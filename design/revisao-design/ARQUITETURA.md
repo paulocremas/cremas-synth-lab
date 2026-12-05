@@ -109,9 +109,22 @@ coisa do canvas fora do contrato. Provado que acusa: tirar `knob` do átomo e `n
 - a fotografia antiga fica idêntica depois de grade, leitor, setters e mescla;
 - com o GL rodando, `request_scene` só deixa pendente e a ação quantizada só entra na fila.
 
-## O que ficou para a fase 4 (refatoração)
+## Rotas do servidor (fase 4c)
 
-- Os setters ainda montam o texto de cada bloco com o seu formato. Dá para juntar no `_tx1` com um formato por tipo.
+Toda rota POST é uma função registrada com `@rota('/caminho')` na tabela `_POST`. Ela recebe `(raw, path, base)` e **devolve** a
+resposta:
+- dict ou list: JSON com 200;
+- bytes: 200 com esse corpo;
+- tupla `(código, tipo, corpo[, cabeçalhos])`: a resposta inteira.
+
+O `do_POST` faz o comum. Erro do pedido ou de disco (`_ERRO_PEDIDO`) vira 400 com a mensagem; antes, cada rota tinha o seu
+conjunto e 11 casos derrubavam a conexão. Os blocos do `tuning.py` saem de `_linhas` (lista, um item por linha) e `_linhas_dict`.
+A refatoração foi provada contra uma gravação de 319 pedidos (308 respostas iguais; só os 11 que derrubavam mudaram) e com o
+`tuning.py` final igual byte a byte.
+
+## O que ficou depois da fase 4
+
 - `TOUCH_MS` continua como cinto de segurança. Com `inflight` e `rev` ele pode encolher, mas tirar exige medir os gestos.
 - O dash ainda manda listas inteiras. Comandos menores (por exemplo, `layer_set`) deixariam a mescla quase sempre desnecessária.
-- O código usar o contrato `MODULES` (§5).
+- O código usar o contrato `MODULES` (§5): o menu e a roda derivados dele.
+- Separar o dash em arquivos (4d): decisão do usuário (BACKLOG).

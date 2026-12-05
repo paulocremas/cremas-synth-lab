@@ -524,3 +524,12 @@ os dois); 3d contrato `MODULES` servido no /vocab (divergência: sem espelho cop
 CANVAS contra ela); 3e fronteira do quadro (a fotografia que o quadro desenha nunca muda por dentro). Achados no caminho: a página
 recém-aberta mandava base 0 (mesclava contra a mesa de quando o app abriu → cena guardada com fio solto — pego pela invariante das
 cenas); a aba adotava foto do meio da fila de pedidos (`inflight`); o 1º aviso de conflito sumia nos 4 s depois de abrir a página.
+
+### 2026-12-05 — revisão de design, fase 4: refatoração (via chat; comportamento igual)
+4a código morto do dash pela ANÁLISE DE ALCANCE (função que só é citada dentro de função morta, repetida até estabilizar) + o que nunca
+roda (o rabo do `renderCtl` depois do `return`, o `#cv` HTML com `pointer-events: none`, o tema `cel` fixado em `foto`, a biblioteca com
+`display: none !important`): 10 063 → 9 541 linhas. 4b "a mesa mudou"/"as cenas mudaram" num lugar só (`mesa()`, `cenasMudaram()`; só as
+formas EXATAMENTE iguais — 3 que estavam sob `if` sem chaves foram consertadas à mão). 4c rotas POST numa tabela (`@rota`) com um erro só
+(provado contra 319 pedidos gravados: 308 iguais, 11 que derrubavam a conexão agora respondem 400) + blocos do `tuning.py` num formato só
+(o arquivo sai byte a byte igual). Medido a cada passo (`tests/medir_dash.py`): 60 fps, ~0,75 ms parado / ~1,1 ms andando, 7 MB — igual.
+Ficou com o usuário (BACKLOG): a 4d (dash em arquivos) e as rotas de sets/teclas de shader e mídia que não têm mais tela.

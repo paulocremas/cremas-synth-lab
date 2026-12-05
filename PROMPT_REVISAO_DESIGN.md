@@ -135,7 +135,7 @@ Escreva `design/revisao-design/ARQUITETURA.md` e implemente:
 - **SSE com revisão:** a aba descarta estado mais velho que o que já tem (2 abas mexendo ao mesmo tempo não se desfazem).
 - Native: troca só na fronteira do quadro (já é assim) — documente e teste.
 
-### Fase 4 — refatoração total (comportamento igual, código menor e mais claro)
+### Fase 4 — refatoração total (comportamento igual, código menor e mais claro) — FEITA em 2026-12-05 (via chat; 4d com o usuário)
 - Antes de mexer em cada parte: testes de CARACTERIZAÇÃO do comportamento atual (o que não tem teste ganha um).
 - `dash5.html` (~9,5 mil linhas) e `dash_server.py` (~4,5 mil): tire código morto, junte caminhos duplicados, nomes coerentes
   (o glossário `GLOSS` e o vocabulário do CLAUDE.md), funções grandes em partes. Separar o dash em arquivos só se o empacotamento

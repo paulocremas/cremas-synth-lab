@@ -31,6 +31,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   `post`/`postForm` (id da aba, `X-Prisma-Base`, `rev`); outro mexeu na mesma lista = MESCLA (`merge3`); troca de cena = barreira (409);
   SSE só adota a mesa com os próprios pedidos respondidos (`inflight`, `revMine`). Contrato `dash_data.MODULES` (no `/vocab`): porta,
   controle ou item de menu novo entra lá PRIMEIRO (`t6_contrato_dos_modulos`).
+  Rota POST nova = uma função com `@rota('/x')` (tabela `_POST`: devolve a resposta; erro do pedido = 400 no `do_POST`). Bloco de lista/dict
+  do `tuning.py` = `_linhas`/`_linhas_dict`.
 - Sync entre abas = REVISÃO (`rev`/`inflight`/mescla, fase 3) + o guard por TEMPO (`TOUCH_MS`, cinto de segurança), não foco. Elemento recriado a cada SSE perde clique/pointer capture — atualizar
   no lugar. Classe no `body` não pode colidir com classe de componente (`body.blackout`).
 - Set ativo **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
@@ -122,6 +124,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
 `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda); `src/matriz.py [pasta]` = matriz + PNG.
 GESTOS: `tests/dash_gestos.py [palavra]` (Chromium headless via CDP, porta 8799, cena própria) — todo bug de usabilidade vira teste;
 rodar antes de entregar mudança no dash5; recusa rodar se a 9333 tem navegador órfão; alguns falham às vezes só na suíte (rodar sozinho).
+MEDIR o dash (antes/depois de refatorar: linhas, abrir, fps, ms, heap): `tests/medir_dash.py [rótulo]`.
 Fotos: `tests/estetica.py <pasta> [palavra]` = TODAS as superfícies (revisão de pele); tela inteira: `tests/tela_foto.py <png> [painel] [perto]`. Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`. Testes que gravam usam `tuning_path`
 temporário. Rodar o native do repo migra o `src/tuning.py` do repo; porta 8765 pode ser o prisma aberto; arrastar no dash do app aberto
 GRAVA no `tuning.py` vivo — backup antes.

@@ -63,7 +63,7 @@ testes verdes, commit, entrega e o HANDOFF. Decisões marcadas **(padrão)** vã
 - **SSE com `rev`** (`id:` do SSE = rev): a aba ignora estado com rev ≤ o que já tem.
 - Native: troca só na fronteira do quadro — documentar e testar.
 
-## Fase 4 — refatoração (sub-fases 4a…)
+## Fase 4 — refatoração (sub-fases 4a…) — FEITA 2026-12-05 (4a–4c; a 4d, dash em arquivos, ficou pro usuário: BACKLOG)
 Caracterização antes de cada parte. Ordem: (4a) código morto do dash5 (`cel`, `if (G6) return` antigo, `tvH/tvGeo` sem uso,
 `renderPalette`, o resto do `#insp` e do `#right`) · (4b) caminhos duplicados (sendOverlays/sendBindings + renderX → comando) ·
 (4c) `dash_server`: rotas em tabela, setters pelo `transact` · (4d, se valer) dash em arquivos — só com o empacotamento junto

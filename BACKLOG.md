@@ -167,3 +167,13 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
     câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
 - **Revisão de design — sobras da fase 1 (2026-12-04)**: "trocar efeito…" no menu do módulo (trocar o átomo no lugar, mantendo os
   fios; o PLANO sugeria abrir a roda ali — não existia no painel, ficou fora pra não inventar comportamento). (Código morto da fase 1: saiu na 4a.)
+
+## Revisão de design, fase 4 (2026-12-05) — decisões que ficaram com o usuário
+- **4d — separar o `dash5.html` em arquivos?** (9,5 mil linhas: HTML + CSS + JS num arquivo só). Proposta: `dash5.html` (só o HTML),
+  `dash5.css`, e o JS em ~8 arquivos na ordem de hoje (base e camada de comandos · mesa e cenas · canvas G6 · menus e popover · MIDI ·
+  equipamento · saúde/caixa-preta · o resto). Precisa: o servidor servir os arquivos novos (e o hot-reload olhar o mtime de TODOS, não
+  só do `dash5.html`), o `launcher.py`/`updater.sync_data` copiarem, o `packaging/build.sh`, os workflows e o `check_imports.py`
+  conhecerem, e um build testado (`DIST=<pasta> packaging/build.sh`). Ganha: navegar, diffs menores, achar as coisas. Custa: uma sessão
+  e mexe no release. Recomendação: só vale se o dash continuar mudando muito.
+- **Rotas sem tela**: `/shader-set*`, `/media-set*` (sets de shader/mídia por show) e `/shader-key`, `/media-key` (teclas) existem no
+  servidor mas nenhum dash chama desde que o v1–v4 saiu. Tirar (o PRISMA fica sem sets de mídia por pasta) ou devolver a tela?

@@ -1,7 +1,7 @@
 ESTADO: PRECISA DO USUÁRIO (05/12: o usuário cancelou o autopiloto — a revisão segue VIA CHAT; não rodar o autopiloto sem ele pedir)
-FASE ATUAL: 4 — refatoração (sub-fases 4a…) · PRÓXIMO PASSO: `git status` (limpo) e PLANO.md §Fase 4 + o fim do ARQUITETURA.md
-  ("o que ficou para a fase 4"). Caracterização ANTES de cada parte; medir linhas, fps e ms.
-FEITO: fase 3 (05/12, via chat: 3a 930deea · 3b 65b2d9b · 3c aab75b9 · 3d/3e no commit da fase 3; ARQUITETURA.md) ·
+FASE ATUAL: 5 — stress (`tests/stress.py`, `tudo.sh --stress`) · PRÓXIMO PASSO: `git status` (limpo); PLANO.md §Fase 5. Antes:
+  `.venv/bin/pip install hypothesis` (só teste). A 4d (dash em arquivos) ficou com o usuário (BACKLOG).
+FEITO: fase 4 (05/12, via chat: 4a c4597b6 · 4b d186b03 · 4c 7d3cb18 + 1cbb2a3) · fase 3 (05/12, via chat: 3a 930deea · 3b 65b2d9b · 3c aab75b9 · 3d/3e no commit da fase 3; ARQUITETURA.md) ·
   bug do Esc na saída (2ece1b9) · fase 0 (ff09a1e) · fase 0B (b06a964) · hover dos cabos (630dbc9) · 2b (05/12, via chat: menus sem corte, "seguir" com
   origem, lado do popover; `t6_menus_sem_corte`, `t6_popover_seguir`) · fase 1 (b02d934; menu do módulo, 2 cliques = enquadrar,
   popover de movimento) · fase 2 (commit "revisão de design · fase 2"; entregue no app = só o dash5.html, recarrega sozinho):

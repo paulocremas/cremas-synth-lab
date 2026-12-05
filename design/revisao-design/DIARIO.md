@@ -82,3 +82,15 @@
   (4) `t6_dentro_do_relevo` intermitente = a aba adotava a foto do meio da fila → `inflight`.
 - Testes: tudo.sh --lento verde; gestos 83 ok + `_pele_unica` (antiga); nenhuma invariante acusada na suíte inteira.
 
+## 2026-12-05 — fase 4 (via chat)
+- Medir antes de tudo: `tests/medir_dash.py` (linhas, abrir, fps, ms parado/andando, heap). Nenhuma sub-fase mudou os números.
+- 4a: a busca por nome não acha o código morto grande (ele é citado — por código que nunca roda). Análise de ALCANCE em ponto fixo +
+  ler o que fica atrás de `return`/`display: none`. Um corte meu deixou o corpo do `portXY` solto (só a 1a linha saiu) e o dash nem
+  compilava — pego na hora pelos gestos (`mode is not defined`).
+- 4b: troca automática SÓ das formas exatas; 3 caíram sob `if (x)` sem chaves e deixariam o redesenho condicional — consertadas.
+- 4c: antes de mexer, CARACTERIZAÇÃO: os POST reais da suíte de gestos (16 rotas) + os do formato documentado + corpos de erro,
+  reproduzidos num servidor limpo (pastas copiadas: rotas de shader/mídia mexem em arquivo) — determinístico (0 diferença em 2 rodadas).
+  Depois: 308/319 iguais, os 11 `[]` que derrubavam a conexão viraram 400. Blocos do tuning: byte a byte igual (14 setters comparados
+  contra a versão do commit anterior).
+- `_vazio_abre_menu` falha só no recorte `roda arrast cabo menu cena` — igual com o dash do commit anterior (ordem dos testes).
+
