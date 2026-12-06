@@ -1262,6 +1262,8 @@
   .mx-c.mute i { background: #5b3b24; } .mx-c.rec i { background: #5a2330; }
   .mx-c.mute.lit i { background: #ffa863; box-shadow: 0 0 9px #ff9a4d, inset 0 1px 0 #fff6; }
   .mx-c.rec.lit i { background: #ff5470; box-shadow: 0 0 9px #ff3d5e, inset 0 1px 0 #fff6; }
+  .mx-c.mxled i { transition: background-color .45s ease, box-shadow .45s ease; }   /* (12-06: "piscada mais suave") o LED do desenho esmaece */
+  .mx-c.wht.mxled.lit i { background: linear-gradient(180deg, #fffdf2, #ffe9a8); box-shadow: 0 0 12px #ffd76a, 0 0 0 2px #ffcf5a, inset 0 1px 0 #fff; }   /* SEND ALL aceso (GO) */
   .mx-c.fd i { width: 26px; height: 54px; border-radius: 3px; background: linear-gradient(90deg, transparent 11px, #050506 11px, #050506 15px, transparent 15px), #141517; border: 1px solid #000; }
   .mx-c.fd i::after { content: ''; position: absolute; left: 1px; right: 1px; top: 21px; height: 11px; border-radius: 2px; background: linear-gradient(180deg, #45484d, #222427);
     box-shadow: inset 0 5px 0 -4px #ffffffd0, 0 2px 3px #000a; }
@@ -2505,7 +2507,7 @@ function bankCena(){ if (LS.get('v6midiBankCena', false) || !isMix()) return;   
     if ((!M[k] || MIDI.map[k] === was) && !midiKeyOf(id)) MIDI.map[k] = id;
   saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA cena · SEND ALL = leva pro ar', 'midi'); }
 function cueStep(d){ if (!lastScenes.length) return toast('nenhuma cena ainda — crie no “cena ▾”', 'midi');
-  post('/cue', { step: d }).then(r => { lastCue = r.cue; cenasMudaram(); toast(r.cue ? `PRÓXIMA: ${r.cue} — SEND ALL / GO leva pro ar` : 'só há a cena NO AR', 'midi'); }).catch(() => {}); }
+  post('/cue', { step: d }).then(r => { lastCue = r.cue; cenasMudaram(); midiLeds(true); toast(r.cue ? `PRÓXIMA: ${r.cue} — SEND ALL / GO leva pro ar` : `de volta à cena NO AR (${activeScene}): sem PRÓXIMA`, 'midi'); }).catch(() => {}); }
 reg('cue:prev', { kind: 'trig', fire: () => cueStep(-1), label: '◀ PRÓXIMA (a cena de antes na lista)' });
 reg('cue:next', { kind: 'trig', fire: () => cueStep(1), label: 'PRÓXIMA ▶ (a cena seguinte na lista)' });
 reg('page:prev', { kind: 'trig', fire: () => recPageStep(-1), label: '‹ página dos REC ARM (8 cenas antes)' });
@@ -2543,28 +2545,42 @@ function midiBar(){
 // ligado — o LED de cada botao so' acende quando o PROGRAMA manda (nota de volta pro mesmo numero). Aceso = botao mapeado aqui;
 // chave/escolha acompanha o estado (ligada = aceso), cena = a que esta' no ar; um toque pisca. So' manda o que MUDOU.
 const LED = { sent: {}, flash: {} };
+// (2026-12-06, pedidos: "o botao do midi ficar ligado quando tem algo mapeado nele, se nao tiver fica desligado" · "quando uma proxima
+// cena e' selecionada o send all fica piscando" · "todos os botoes selecionaveis brilhem num ritmo diferente quando abrir o mapeamento"):
+// mapeado = ACESO (a chave desligada tambem: LED_PADRAO.off), sem mapa = APAGADO (no MIDI Mix os 16 com LED sao sempre mandados);
+// o GO (cue:go = SEND ALL) pisca no jeito da PROXIMA enquanto ha' PROXIMA; com o MIDI learn aberto, os que da' pra escolher piscam no
+// jeito 'learn' (pisca DUPLO). SEND ALL e BANK nao tem LED no aparelho: o pisca do SEND ALL aparece no desenho e no GO da barra.
+const MIX_LEDS = [...Array(8).keys()].flatMap(i => ['note/1/' + (3 * i + 1), 'note/1/' + (3 * i + 3)]);   // MUTE e REC ARM: os 16 com LED
+// FIXOS no MIDI Mix (12-06, pedido: "bank left, right e send all nao devem piscar porque sao imutaveis"): o learn recusa; no learn nao piscam
+const MIX_FIXOS = ['note/1/25', 'note/1/26', 'sendall/0/0'];
 function midiLeds(force){
   if (!MIDI.access) return;
   const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name));
-  const want = {};
-  const MM = midiMap();
+  const want = {}, t = performance.now();
+  const MM = midiMap(), mix = isMix();
+  if (LED.test) return;   // TESTAR LUZES (Controle): a varredura manda sozinha
+  if (mix) for (const k of MIX_LEDS) want[k] = false;   // sem mapa = apagado (inclusive o que ficou aceso de antes)
+  const gn = +LEDCFG.goNota; if (gn >= 0 && LEDCFG.goNota !== '' && LEDCFG.goNota != null) want['note/1/' + gn] = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // a LUZ DO GO (nota escolhida: ex. a do SEND ALL, se o aparelho tiver)
   for (const [k, id] of Object.entries(MM)){
-    if (!k.startsWith('note/')) continue;
+    if (!k.startsWith('note/') && k !== 'sendall/0/0') continue;
     const c = CTRL[id]; let on = true;
-    const t = performance.now(), scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
-    if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
+    const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
+    if (id === 'cue:go') on = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // GO / SEND ALL: pisca enquanto ha' PROXIMA
+    else if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
     else on = ledPat(LEDCFG.map, t);
     if (LEDCFG.toque && LED.flash[k] && t < LED.flash[k]) on = !on;
     want[k] = on;
   }
-  if (MIDI.learn && MIDI.armed) for (const k in want) want[k] = MM[k] === MIDI.armed ? true : want[k];
+  if (MIDI.learn){ const pick = ledPat(LEDCFG.learn, t), res = new Set([...(recOn() ? REC_ARM : []), ...(mix ? MIX_FIXOS : [])]);   // MAPEAMENTO ABERTO:
+    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = MM[k] ? true : res.has(k) ? false : pick; }   // mapeado = aceso fixo · livre = pisca (suave) · fixo = nada
   mixDrawLeds(want);   // o desenho do MIDI Mix (Equipamento › Controle) acende igual ao aparelho
   if (!outs.length) return;
   if (force) LED.sent = {};
   for (const k in LED.sent) if (!(k in want)) want[k] = false;   // mapa tirado = apaga
   for (const [k, on] of Object.entries(want)){
+    if (!k.startsWith('note/')) continue;   // (SEND ALL: so' o desenho)
     if (LED.sent[k] === on) continue; LED.sent[k] = on;
     const [, ch, n] = k.split('/'), st = 0x90 | ((+ch - 1) & 15);   // apagar = nota com forca 0 (o MIDI Mix e quase todos entendem)
     for (const o of outs) try { o.send([st, +n, on ? 127 : 0]); } catch {}
@@ -2623,6 +2639,7 @@ function midiMsg(e){
     if (!fits){ MIDI.miss = ak === 'trig' ? 'isso foi um knob/fader — aqui vai um BOTÃO' : 'isso foi um botão — aqui vai um KNOB ou FADER'; midiBar(); return; }
     if (btnCC && !d2) return;   // CC de botao: aprende no aperto (127), nao na volta
     if (REC_ARM.includes(key) && recOn()){ MIDI.miss = `REC ARM é automático (= a ${REC_ARM.indexOf(key) + 1}ª cena da página) — use outro botão`; midiBar(); return; }
+    if (MIX_FIXOS.includes(key) && isMix()){ MIDI.miss = 'BANK ◀ ▶ e SEND ALL são fixos (escolher a PRÓXIMA e levar pro ar) — use outro botão'; midiBar(); return; }
     MIDI.miss = '';
     if (!isNote){ clearTimeout(MIDI.pendT); MIDI.pendT = setTimeout(() => midiAssign(key), 100); return; }   // CC: espera ver se nao e' a rajada do SEND ALL
     return midiAssign(key);
@@ -2741,13 +2758,31 @@ function hwTag(key){   // HTML: o selo + o nome da peca (sem MIDI Mix: "CC 19 ·
 // LEDs DE TODO BOTAO (2026-12-05, pedido: "podemos controlar o que significa a piscada dos botoes / velocidade da piscada?"): o mesmo
 // jeito (pisca lento | pisca rapido | aceso | apagado) pra CADA estado — cena no ar / proxima / na lista, chave ligada / desligada,
 // botao de acao — e as DUAS velocidades em ms (+ piscar ao apertar). LS v6recLed (a chave velha: o que ja' estava escolhido fica).
-const LED_MODOS = [['lento', 'pisca lento'], ['rapido', 'pisca rápido'], ['aceso', 'aceso'], ['apagado', 'apagado']];
+const LED_MODOS = [['lento', 'pisca lento'], ['rapido', 'pisca rápido'], ['suave', 'pisca suave'], ['duplo', 'pisca duplo'], ['aceso', 'aceso'], ['apagado', 'apagado']];
 const LED_ESTADOS = [['air', 'cena NO AR', 'a cena que está no ar (REC ARM ou botão de cena)'], ['cue', 'cena PRÓXIMA', 'a cena marcada como PRÓXIMA (o GO leva)'],
   ['has', 'cena na lista', 'botão de uma cena que existe, fora do ar'], ['on', 'chave LIGADA', 'liga/desliga, olho, tecla de escolha: ligado'],
-  ['off', 'chave DESLIGADA', 'liga/desliga, olho, tecla de escolha: desligado'], ['map', 'botão de ação', 'GO, TAP, ◀ ▶, pad da MÃO, blackout… (sem estado)']];
-const LED_PADRAO = { air: 'lento', cue: 'rapido', has: 'aceso', on: 'aceso', off: 'apagado', map: 'aceso', lento: 1000, rapido: 320, toque: 1 };
+  ['off', 'chave DESLIGADA', 'liga/desliga, olho, tecla de escolha: desligado'], ['map', 'botão de ação', 'GO, TAP, ◀ ▶, pad da MÃO, blackout… (sem estado)'],
+  ['learn', 'mapeando (MIDI learn)', 'com o mapeamento aberto: os botões que dá pra escolher'], ['go', 'GO com PRÓXIMA', 'o botão do GO (SEND ALL) enquanto há uma PRÓXIMA esperando']];
+// (12-06, pedido: botao de cena "so' aceso"): cena no ar / PROXIMA = aceso; quem pisca com PROXIMA e' o GO ('go')
+const LED_PADRAO = { air: 'aceso', cue: 'aceso', has: 'aceso', on: 'aceso', off: 'aceso', map: 'aceso', learn: 'suave', go: 'rapido', goNota: '', lento: 1000, rapido: 320, toque: 1 };
 const LEDCFG = Object.assign({}, LED_PADRAO, LS.get('v6recLed', {}));
-const ledPat = (m, t) => m === 'rapido' ? t % LEDCFG.rapido < LEDCFG.rapido / 2 : m === 'lento' ? t % LEDCFG.lento < LEDCFG.lento / 2 : m === 'aceso';
+if (!LS.get('v6ledMapAceso', false)){ LS.set('v6ledMapAceso', true); LEDCFG.off = 'aceso'; LEDCFG.learn = 'duplo'; LS.set('v6recLed', LEDCFG); }   // (12-06) mapeado = aceso, uma vez
+if (!LS.get('v6ledCenaAceso', false)){ LS.set('v6ledCenaAceso', true); Object.assign(LEDCFG, { air: 'aceso', cue: 'aceso', go: 'rapido' }); LS.set('v6recLed', LEDCFG); }   // (12-06) cena = aceso, uma vez
+if (!LS.get('v6ledLearnSuave', false)){ LS.set('v6ledLearnSuave', true); LEDCFG.learn = 'suave'; LS.set('v6recLed', LEDCFG); }   // (12-06: "a piscada deve ser mais suave")
+// TESTAR LUZES (12-06: "o send all e' o botao da extrema direita superior" — ele nao manda nota; se tiver luz, qual nota acende?): acende
+// as notas 0..47 do canal 1, uma por vez, dizendo qual; a que acender o SEND ALL vai no campo "luz do GO".
+function ledTest(){ if (LED.test){ LED.test = 0; return; }
+  const outs = MIDI.access ? [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)) : [];
+  if (!outs.length) return toast('nenhum controlador MIDI com saída ligado', 'midi');
+  const send = (n, v) => { for (const o of outs) try { o.send([0x90, n, v]); } catch {} };
+  LED.test = 1; for (let n = 0; n < 128; n++) send(n, 0);
+  let n = 0; const step = () => { if (n > 0) send(n - 1, 0);
+    if (!LED.test || n > 47){ LED.test = 0; midiLeds(true); toast('teste de luzes: fim', 'midi'); renderMidi(); return; }
+    send(n, 127); const hw = hwOf('note/1/' + n); toast(`luz: nota ${n}${hw ? ' — ' + hw.name : ''} (de novo = para)`, 'midi'); n++; setTimeout(step, 700); };
+  step(); renderMidi(); }
+const ledPat = (m, t) => m === 'rapido' ? t % LEDCFG.rapido < LEDCFG.rapido / 2 : m === 'lento' ? t % LEDCFG.lento < LEDCFG.lento / 2
+  : m === 'duplo' ? (p => p < 0.1 || (p >= 0.2 && p < 0.3))(t % LEDCFG.lento / LEDCFG.lento)   // duplo = 2 piscadas curtas por ciclo lento
+  : m === 'suave' ? t % (2 * LEDCFG.lento) < LEDCFG.lento * 1.2 : m === 'aceso';   // suave = ciclo de 2x o lento, mais aceso que apagado (o desenho esmaece)
 function ledCss(){ const r = document.documentElement.style; r.setProperty('--led-lento', LEDCFG.lento + 'ms'); r.setProperty('--led-rapido', LEDCFG.rapido + 'ms'); }
 ledCss();
 function ledSet(k, v){ LEDCFG[k] = v; LS.set('v6recLed', LEDCFG); ledCss(); sceneSig = ''; renderScenes(); midiLeds(true); renderMidi(); }
@@ -2767,7 +2802,7 @@ function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colun
   const cells = [], ROW = ['de cima', 'do meio', 'de baixo'];
   for (let r = 0; r < 3; r++){
     for (let i = 0; i < 8; i++) cells.push(cell(`cc/1/${MIX_CC(i) + r}`, 'kn', `knob ${i + 1} ${ROW[r]}`));
-    cells.push([() => cell('sendall/0/0', 'bt wht', 'SEND ALL', 'SEND ALL'), () => cell('note/1/25', 'bt org', 'BANK LEFT', 'BANK LEFT'), () => cell('note/1/26', 'bt org', 'BANK RIGHT', 'BANK RIGHT')][r]()); }
+    cells.push([() => cell('sendall/0/0', 'bt wht mxled', 'SEND ALL', 'SEND ALL'), () => cell('note/1/25', 'bt org', 'BANK LEFT', 'BANK LEFT'), () => cell('note/1/26', 'bt org', 'BANK RIGHT', 'BANK RIGHT')][r]()); }
   for (let i = 0; i < 8; i++) cells.push(cell(`note/1/${3 * i + 1}`, 'bt mxled mute', `MUTE ${i + 1}`, 'MUTE'));
   cells.push(cell(MIX_SOLO, 'bt wht', 'SOLO', 'SOLO'));
   for (let i = 0; i < 8; i++) cells.push(cell(`note/1/${3 * i + 3}`, 'bt mxled rec', `REC ARM ${i + 1}`, 'REC ARM'));
@@ -2839,6 +2874,10 @@ function renderMidi(){
         inp.oninput = () => { out.textContent = inp.value + ' ms'; LEDCFG[k] = +inp.value; ledCss(); };   // ao vivo (os LEDs ja' piscam no novo passo)
         inp.onchange = () => ledSet(k, +inp.value);
         return h('div', { class: 'krow', title: 'um ciclo inteiro (aceso + apagado), em milissegundos' }, h('span', { class: 'lt', text: t }), inp, out); }),
+      h('div', { class: 'krow', title: 'se o SEND ALL (ou outro botão sem nota própria) tiver luz: a nota que acende ele no "testar luzes"' },
+        h('span', { class: 'lt', text: 'luz do GO: nota' }),
+        (inp => { inp.onchange = () => ledSet('goNota', inp.value === '' ? '' : Math.max(0, Math.min(127, Math.round(+inp.value)))); return inp; })(h('input', { type: 'number', class: 'inp sm', min: 0, max: 127, placeholder: '—', value: LEDCFG.goNota ?? '' })),
+        h('button', { class: 'btn sm', text: LED.test ? 'parar o teste' : 'testar luzes', onclick: ledTest }), h('span', { class: 'hint', text: 'acende as notas 0–47 uma por vez e diz qual' })),
       h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar (o LED inverte um instante a cada toque)'),
         h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 1); } })));
     p.append(det); }
@@ -3931,8 +3970,28 @@ function hzLayout(key){
 const CTL6 = { W: 236, ROW: 20, SCR_Y: 56, SCR_H: 50 };
 const ctlRowsOf = id => mvUses(id).filter(u => u.extra == null && ((u.key && u.key !== POST_KEY) || u.layer != null));
 const isBtnCtl = c => (((c || {}).mod || {}).sinal || {}).modo === 'botao';
+// FREQUENCIA (2026-12-06, pedido: "no envelope de tempo quero fazer algo mais tipo lfo, podendo controlar a frequencia por knob"): os
+// alteradores de RELOGIO ganham um knob — no LFO muda lfo.r (batidas por ciclo); no envelope de batida/compasso poe env.r e ele passa a
+// repetir SOZINHO nesse ritmo, preso ao relogio, com a forma escalando junto (dash_data.env_ciclo). Paradas = divisoes do compasso
+// (8 compassos ... 1/8 de batida); a esquerda = lento, a direita = rapido. MIDI: frq:<id>.
+const FRQ_H = 50, FRQ = [32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125], ENV_BASE = { batida: 1, compasso: 4 };   // = dash_data.ENV_BASE
+const frqField = m => !m ? null : (m.modo === 'loop' || !m.modo) && (m.b || []).includes('lfo') ? 'lfo' : m.modo === 'disparo' && ENV_BASE[(m.ev || {}).src] ? 'env' : null;
+const frqCtl = c => frqField(((c || {}).mod || {}).sinal);
+const frqR = m => frqField(m) === 'lfo' ? +((m.lfo || {}).r || 4) : +((m.env || {}).r || ENV_BASE[(m.ev || {}).src] || 1);
+const frqK = r => { let bi = 0; FRQ.forEach((v, i) => { if (Math.abs(Math.log(v / r)) < Math.abs(Math.log(FRQ[bi] / r))) bi = i; }); return bi / (FRQ.length - 1); };
+const frqOf = k => FRQ[Math.round(clamp01(k) * (FRQ.length - 1))];
+const frqFmt = r => r >= 4 ? (r / 4) + (r === 4 ? ' compasso' : ' compassos') : ({ 2: '2 batidas', 1: '1 batida', 0.5: '½ batida', 0.25: '¼ batida', 0.125: '⅛ batida' })[r] || r + ' bat.';
+const frqHz = r => lastBpm ? (lastBpm / 60 / r).toFixed(lastBpm / 60 / r < 1 ? 2 : 1).replace('.', ',') + ' Hz' : '';
+const envCiclo = (en, src, bp) => { const r = +(en || {}).r, B = ENV_BASE[src]; if (!(r > 0) || !B) return null; const s = r / B;   // = dash_data.env_ciclo
+  return envJs((+en.a || 0) * s, (+en.d || 0.5) * s, bp - Math.floor(bp / r) * r); };
+function frqSet(id, r, save){   // muda a frequencia do alterador e de TODA ligacao dele (mesmo id = o mesmo movimento)
+  const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal, f = frqField(m); if (!f) return;
+  if (r != null){ if (f === 'lfo') m.lfo = Object.assign({}, m.lfo, { r }); else m.env = Object.assign({ a: 0, d: 0.5 }, m.env, { r }); }
+  const rows = shareMv(m);
+  if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
+  if (G6) G6.dirty(); }
 function ctlLay(c){
-  const I = HZ.BEV0 + HZ.PAD, n = ctlRowsOf(c.id).length, W = CTL6.W, bt = isBtnCtl(c), r0 = CTL6.SCR_Y + CTL6.SCR_H + 8 + (bt ? BTN_H : 0);
+  const I = HZ.BEV0 + HZ.PAD, n = ctlRowsOf(c.id).length, W = CTL6.W, bt = isBtnCtl(c), fq = !bt && !!frqCtl(c), r0 = CTL6.SCR_Y + CTL6.SCR_H + 8 + (bt ? BTN_H : 0) + (fq ? FRQ_H : 0);
   const H = g4u(r0 + Math.max(1, n) * CTL6.ROW + I + 4);
   // ENVELOPE E2 (REPAGINADA 2026-11-27, "a gramatica dos modulos de imagem"): a ENTRADA (gatilho, evento) na borda ESQUERDA com o nome em
   // plaqueta; as DUAS SAIDAS juntas na placa ESCURA "OUT" da direita (sinal = redondo, ½ = o comparador, quadrado); INVERTER no canto de cima
@@ -3941,7 +4000,8 @@ function ctlLay(c){
     name: [I, I], sub: [I, I + HZ.NAME_H + 4], inv: [W - I - 16, I + 11], scr: { x: I + 44, y: sy, w: ox - I - 50, h: sh },
     rows: Array.from({ length: n }, (_, i) => ({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 88, x1: W - I - 8, lx: I + 2, ix: I + 72 })),   // ix = o INVERTER desta linha
     btn: bt ? (y0 => ({ b: [I + 2, y0, 96, 40], m: [[I + 106, y0, W - 2 * I - 108, 18], [I + 106, y0 + 22, W - 2 * I - 108, 18]],
-      k: [0, 1, 2].map(i => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / 3, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null };
+      k: [0, 1, 2].map(i => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / 3, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
+    frq: fq ? (y0 => ({ k: [I + 26, y0 + 22], t: [I + 54, y0 + 15] }))(CTL6.SCR_Y + CTL6.SCR_H + 6) : null };
 }
 // ENVELOPE DE BOTAO (2026-12-05, pedido: "quero ter o botao envelope de botao, que ativa no ratio que eu definir conforme aperto o botao";
 // "ratio" = QUANTO MEXE + knobs de VELOCIDADE; "os dois (escolho no modulo)"): um ALTERADOR (familia Mão) com um BOTAO grande, a tecla
@@ -4860,7 +4920,7 @@ const lfoNow = (p, bp) => { p = p || {}; const c = bp / Math.max(1 / 16, p.r || 
 function modLevel(m, a){   // nivel 0..1 do sinal que move o knob AGORA: o do MOTOR (SSE mv, por id); sem id, estimado aqui
   if (m.id && mvLive[m.id] != null) return mvLive[m.id];
   if (m.modo === 'botao' && m.id){ const H = btnHeld(m.id); return btnStepJs(Object.assign({}, BTN_PADRAO, m.btn), H.st, performance.now() / 1000, H.on, H.n); }
-  if (m.modo === 'disparo') return 0;
+  if (m.modo === 'disparo'){ const x = envCiclo(m.env, (m.ev || {}).src, beatPos()); return x == null ? 0 : x; }
   const lv = {}; for (const r of (a || {}).bands || []) lv[r.name] = r.final || 0;
   return Math.min(1, Math.max(0, ...(m.b || []).map(b => b === 'lfo' ? lfoNow(m.lfo, beatPos()) : b === 'kick' ? ((a || {}).kick || {}).final || 0
     : /^m\d$/.test(b) ? macroV[+b[1] - 1] || 0 : b in imgLv ? imgLv[b] : GRP_OF[b] ? Math.max(...GRP_OF[b].map(x => lv[MOD_NAME[x]] || 0)) : lv[MOD_NAME[b]] || 0)));
@@ -5216,9 +5276,9 @@ function trayDrop(key, f){
 }
 const srcKindOf = f => /^webcam:/.test(f) ? 'camera' : /^screen:/.test(f) ? 'tela' : ((lastMedia.find(m => m.file === f) || {}).kind === 'video' ? 'video' : 'imagem');
 // VELOCIDADE (2026-12-06, pedido: "knob de slow e speed nas fontes de gifs e videos (menos camera ao vivo)"): o knob da fonte de VIDEO/GIF
-// animado (camera/tela/imagem nao tem). o.vel em OVERLAYS (0,1x..4x; 1x = ausente); o motor marca o ritmo do leitor (_pool_reader).
-// Curva: metade de baixo 0,1x..1x, de cima 1x..4x (log); o meio PRENDE em 1x; 2 cliques = 1x. O video com 🔊 toca em 1x (o som nao estica).
-const VEL_MIN = 0.1, VEL_MAX = 4;
+// animado (camera/tela/imagem nao tem). o.vel em OVERLAYS (0,1x..3x; 1x = ausente); o motor marca o ritmo do leitor (_pool_reader).
+// Curva: metade de baixo 0,1x..1x, de cima 1x..3x (log); o meio PRENDE em 1x; 2 cliques = 1x. O video com 🔊 toca em 1x (o som nao estica).
+const VEL_MIN = 0.1, VEL_MAX = 3;   // (12-06: "faça o maximo 3x")
 const velK = v => v < 1 ? (Math.log10(Math.max(VEL_MIN, v)) + 1) / 2 : (Math.log(Math.min(VEL_MAX, v)) / Math.log(VEL_MAX) + 1) / 2;
 const velOf = k => Math.abs(k - 0.5) < 0.02 ? 1 : k < 0.5 ? Math.pow(10, 2 * k - 1) : Math.pow(VEL_MAX, 2 * k - 1);
 const velFmt = v => String(+(+v).toFixed(2)).replace('.', ',') + '×';
@@ -8286,6 +8346,9 @@ G6 = (() => {
     const trigOf = c => { const sm = (c.mod || {}).sinal || {}, src = sm.modo === 'disparo' && (sm.ev || {}).src; return src && !hasSrc(src) ? evName(src).replace(/^seção · /, '') : 'gatilho'; };
     const ctls = ctlStore().filter(c => !isMaoId(c.id)).map(c => { const L = ctlLay(c); return { id: c.id, c, L, x: (c.xy || [24, 24])[0], y: (c.xy || [24, 24])[1], w: L.W, h: L.H, col: nodeColor(c.id),
       name: ctlName((c.mod || {}).sinal || {}), sub: modShort((c.mod || {}).sinal || {}), out: L.out, rg: ctlRowsOf(c.id), trig: trigOf(c) }; });
+    for (const c of ctls) if (c.L.frq){ const id = c.id;   // FREQUENCIA no MIDI learn (knob: as paradas)
+      reg('frq:' + id, { kind: 'cont', get: () => frqK(frqR(((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || {})), set: v => frqSet(id, frqOf(v), false),
+        commit: () => frqSet(id, null, true), label: c.name + ' · frequência' }); }
     for (const c of ctls) if (c.L.btn){ const id = c.id, nm = c.name;   // ENVELOPE DE BOTAO: o botao (solta = nota off) e os 3 knobs no MIDI learn
       reg('btn:' + id, { kind: 'trig', fire: () => btnPress(id, true), up: () => btnPress(id, false), get: () => btnHeld(id).on, label: nm + ' · botão' });
       BK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
@@ -8892,7 +8955,22 @@ G6 = (() => {
         g.fillStyle = rel ? '#16181b' : '#c9ced3'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, sx0 + sw0 - tw + 2, sy0 + 10.5); g.textBaseline = 'alphabetic'; }
       drawRows(c, z);
       if (c.L.btn) drawBtnPanel(c, z);
+      if (c.L.frq) drawFrq(c, z);
       if (sel.key === CTL_KEY && (ctlStore()[sel.j] || {}).id === c.id) selRing(c.x - 4, c.y - 4, c.w + 8, c.h + 8, 16, z);
+    }
+    function drawFrq(c, z){   // FREQUENCIA: o knob (paradas = divisoes do compasso) + o ritmo escrito e em Hz
+      const m = (c.c.mod || {}).sinal || {}, r = frqR(m), k = frqK(r), [kx, ky] = c.L.frq.k, KX = c.x + kx, KY = c.y + ky, R = 13;
+      const turning = act && act.kind === 'fknob' && act.id === c.id, a0 = Math.PI * 0.75, a1 = a0 + Math.PI * 1.5 * k;
+      g.lineCap = 'round'; g.strokeStyle = '#00000066'; g.lineWidth = 3.5; g.beginPath(); g.arc(KX, KY, R + 4, a0, a0 + Math.PI * 1.5); g.stroke();
+      g.strokeStyle = c.col; g.beginPath(); g.arc(KX, KY, R + 4, a0, a1 + 1e-3); g.stroke(); g.lineCap = 'butt';
+      g.fillStyle = '#ffffff44'; for (let i = 0; i < FRQ.length; i++){ const a = a0 + Math.PI * 1.5 * i / (FRQ.length - 1); g.beginPath(); g.arc(KX + Math.cos(a) * (R + 9), KY + Math.sin(a) * (R + 9), 1.1, 0, 7); g.fill(); }   // as paradas
+      const kg = g.createRadialGradient(KX - 4, KY - 5, 2, KX, KY, R); kg.addColorStop(0, turning ? '#ffffff' : '#eef0f2'); kg.addColorStop(1, '#7d848c');
+      g.fillStyle = kg; g.beginPath(); g.arc(KX, KY, R, 0, 7); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
+      g.strokeStyle = '#1b1d20'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(KX + Math.cos(a1) * 4, KY + Math.sin(a1) * 4); g.lineTo(KX + Math.cos(a1) * (R - 2), KY + Math.sin(a1) * (R - 2)); g.stroke(); g.lineCap = 'butt';
+      const [tx, ty] = c.L.frq.t, hz = frqHz(r), env_ = frqField(m) === 'env';
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = skDark('fonte') ? '#d8dce0' : '#2f3235';
+      g.font = '600 10px system-ui, sans-serif'; g.fillText(env_ && !(m.env || {}).r ? 'frequência · no evento' : 'frequência · 1 ciclo a cada', c.x + tx, c.y + ty);
+      g.font = '700 12px system-ui, sans-serif'; g.fillText(frqFmt(r) + (hz ? '  ·  ' + hz : ''), c.x + tx, c.y + ty + 16); g.textBaseline = 'alphabetic';
     }
     function drawBtnPanel(c, z){   // ENVELOPE DE BOTAO: o botao (afunda e acende com o sinal), as teclas segurar/disparar e os 3 knobs
       const B = c.L.btn, bt = btnOf(c.id) || BTN_PADRAO, H = btnHeld(c.id), tn = performance.now(), lv = btnStepJs(bt, H.st, tn / 1000, H.on, H.n);
@@ -9106,6 +9184,7 @@ G6 = (() => {
         if (inRect(wx, wy, c.x + B.b[0], c.y + B.b[1], B.b[2], B.b[3])) return { kind: 'bbtn', c };
         for (let k = 0; k < 2; k++){ const m_ = B.m[k]; if (inRect(wx, wy, c.x + m_[0], c.y + m_[1], m_[2], m_[3])) return { kind: 'bmode', c, g: k ? 0 : 1 }; }
         for (let k = 0; k < 3; k++){ const q = B.k[k]; if (near(wx, wy, c.x + q[0], c.y + q[1], Math.max(17, 12 / cam.z))) return { kind: 'bknob', c, k }; } }
+      if (c.L.frq && near(wx, wy, c.x + c.L.frq.k[0], c.y + c.L.frq.k[1], Math.max(18, 12 / cam.z))) return { kind: 'fknob', c };   // a FREQUENCIA
       if (c.L.inv && inRect(wx, wy, c.x + c.L.inv[0] - 16, c.y + c.L.inv[1] - 11, 32, 22)) return { kind: 'cinv', c };   // o INVERTER
       for (let k = 0; k < c.rg.length; k++){ const R_ = c.L.rows[k]; if (R_ && R_.ix && inRect(wx, wy, c.x + R_.ix - 11, c.y + R_.y - 9, 22, 18)) return { kind: 'rinv', c, i: k }; }   // o inverter DE UMA linha
       if (inRect(wx, wy, c.x, c.y, c.w, c.h)) return { kind: 'ctl', c, row: rowHit(c, wx, wy) }; }   // row = uma linha da FAIXA (o resto do corpo arrasta)
@@ -9451,6 +9530,12 @@ G6 = (() => {
       if (p.kind === 'cout'){ cvHand = { c: p.c, a: [p.c.x + p.c.out[0], p.c.y + p.c.out[1]], ptr: world(e), picked: new Map(), hot: null, col: handCol(cableColor(JSON.stringify(['cv', 'novo', p.c.id])), 'cv') };
         wireDrag = 'cv'; act = { kind: 'cv', sx, sy, moved: false }; return; }
     }
+    if (p && p.kind === 'fknob'){   // FREQUENCIA: arrastar na vertical (pra cima = mais rapido), uma parada a cada 22 px; 2 cliques = o ritmo natural
+      const id = p.c.id; if (MIDI.learn){ MIDI.armed = 'frq:' + id; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return void (act = { kind: 'none' }); }
+      const t = performance.now(); if (lastTap.c && lastTap.c.id === 'frq:' + id && t - lastTap.t < 350){ lastTap = { c: null, t: 0 };
+        const m = (p.c.c.mod || {}).sinal || {}; if (frqField(m) === 'env'){ if (m.env) delete m.env.r; frqSet(id, null, true); } else frqSet(id, 4, true); return void (act = { kind: 'none' }); }
+      lastTap = { c: { id: 'frq:' + id }, t };
+      act = { kind: 'fknob', id, y0: e.clientY, k0: frqK(frqR((p.c.c.mod || {}).sinal || {})), r: null }; activeDrag = 'frq:' + id; dirty = true; return; }
     if (p && (p.kind === 'bbtn' || p.kind === 'bmode' || p.kind === 'bknob')){   // ENVELOPE DE BOTAO
       const id_ = p.kind === 'bbtn' ? 'btn:' + p.c.id : p.kind === 'bknob' ? `bk:${p.c.id}:${BK[p.k]}` : null;
       if (MIDI.learn && id_){ MIDI.armed = id_; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return void (act = { kind: 'none' }); }
@@ -9486,6 +9571,7 @@ G6 = (() => {
     if (act.kind === 'maof'){ macroV[act.i] = r3(maoFv(act.m, act.i, world(e)[1])); IO_MACRO.live(); dirty = true; return; }
     if (act.kind === 'maop' || act.kind === 'bbtn') return;
     if (act.kind === 'bknob'){ const v = r3(clamp01(act.v0 + (act.y0 - e.clientY) / 160)); btnSet(act.id, b => { b[BK[act.k]] = v; }, false); dirty = true; return; }   // pra cima = mais
+    if (act.kind === 'fknob'){ const r = frqOf(act.k0 + (act.y0 - e.clientY) / (22 * (FRQ.length - 1))); if (r !== act.r){ act.r = r; frqSet(act.id, r, false); } dirty = true; return; }
     if (act.kind === 'opt'){ const a = act, c = a.c; if (Math.abs(e.clientX - a.sx) + Math.abs(e.clientY - a.sy) > 4) a.moved = true; if (!a.moved) return;   // ENTALHES: o fader pula pro mais perto; o rotativo passa um a cada 22 px
       if (c.kind === 'notch'){ const wx = world(e)[0] - a.n.x; let bi = 0, bd = 1e9; c.stops.forEach((v, i) => { const d = Math.abs(v - wx); if (d < bd){ bd = d; bi = i; } }); if (bi !== c.live()) c.pick(bi); return; }
       a.acc += a.ly - e.clientY; a.ly = e.clientY; while (Math.abs(a.acc) >= 22){ const d = Math.sign(a.acc); a.acc -= d * 22; const i = c.live() + d; if (i >= 0 && i < c.N) c.pick(i); } return; }
@@ -9517,6 +9603,7 @@ G6 = (() => {
     if (a.kind === 'maop'){ dirty = true; return; }
     if (a.kind === 'bbtn'){ dirty = true; return; }   // (soltar = btnPress: o pointerup da janela, em qualquer lugar)
     if (a.kind === 'bknob'){ activeDrag = ''; btnSet(a.id, () => {}, true); dirty = true; return; }
+    if (a.kind === 'fknob'){ activeDrag = ''; if (a.r != null) frqSet(a.id, null, true); dirty = true; return; }
     if (a.kind === 'evc'){ if (!evHand) return; if (!a.moved){ evHand.sticky = true; dirty = true;
         toast('cabo de evento na mão: clique no LIGA, num seletor, no ▶▶ de uma fonte, num alterador ou num knob · Esc cancela'); return; }
       return evFinish(e); }

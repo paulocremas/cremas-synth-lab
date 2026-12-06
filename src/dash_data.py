@@ -475,6 +475,23 @@ def lfo(p, bpos):
     return 0.5 - 0.5 * math.cos(2.0 * math.pi * x)
 
 
+ENV_BASE = {'batida': 1.0, 'compasso': 4.0}   # o periodo natural (batidas) do envelope de RELOGIO: o knob FREQUENCIA muda env.r
+
+
+def env_ciclo(en, src, bpos):
+    """ENVELOPE COMO LFO (2026-12-06, pedido: "no envelope de tempo quero algo mais tipo lfo, controlando a frequencia por knob"): com
+    env.r (batidas por ciclo) o envelope de batida/compasso dispara SOZINHO a cada r batidas, preso ao relogio (como o LFO), e a FORMA
+    (a, d) escala junto (r / o periodo natural): mais rapido = o mesmo soco, mais curto. None = sem env.r (segue o evento)."""
+    try:
+        r = float((en or {}).get('r'))
+    except (TypeError, ValueError):
+        return None
+    if r <= 0 or src not in ENV_BASE:
+        return None
+    s = r / ENV_BASE[src]
+    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, bpos - math.floor(bpos / r) * r)
+
+
 def _h(k):
     """acaso deterministico 0..1 de um inteiro (o mesmo k = o mesmo valor em todo knob que segue o movimento)."""
     return (math.sin(k * 12.9898 + 78.233) * 43758.5453) % 1.0
@@ -1011,7 +1028,7 @@ MODULES = {
                 'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
     'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
               'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
-    'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': [], 'recebe': [],
+    'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia'], 'recebe': [],
                   'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
     'evento': {'fam': ['evento'], 'entra': {}, 'sai': {e: 'ev' for e in ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')},
                'controles': [], 'recebe': [], 'menu': ['enquadrar']},
@@ -1316,6 +1333,9 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert btn_step(bt, st, 0.1, True, 1) == 0.5 and btn_step(bt, st, 2.0, True, 1) == 0.5, 'segurando: sobe e fica (x quanto)'
     assert 0 < btn_step(bt, st, 2.5, False, 1) < 0.5 and btn_step(bt, st, 3.2, False, 1) == 0.0, 'soltou: cai em r'
     assert btn_step(bt, st, 4.0, False, 2) > 0, 'toque mais curto que um quadro (on nunca visto) ainda sobe'
+    assert env_ciclo({'a': 0, 'd': 0.5}, 'batida', 3.0) is None and env_ciclo({'r': 1, 'd': 0.5}, 'kick', 3.0) is None, 'sem r / fora do relogio'
+    assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.0) == 1.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.5) == 1.0, 'r=1/2: 2 socos por batida'
+    assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.25) == 0.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 2}, 'batida', 2.2) > 0.6, 'a forma escala com r'
     st, bt = {}, {'g': 0, 'a': 0.0, 'r': 0.5, 'q': 1.0}
     btn_step(bt, st, 0.0, False, 0)
     assert btn_step(bt, st, 0.0, True, 1) == 0.0 and btn_step(bt, st, 0.01, True, 1) == 1.0 and btn_step(bt, st, 0.5, True, 1) < 0.5 and btn_step(bt, st, 1.2, True, 1) == 0.0, \

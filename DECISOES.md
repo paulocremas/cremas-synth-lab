@@ -88,7 +88,7 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   `SCENES` (`/scene-move`). `tuning.py` velho com `SHOW_SETS`: as cenas ficam na ordem dos bancos e `SHOW_SETS` vira `[]` (`_migrate_banks`).
   MIDI em 2 camadas (localStorage): global (inclui os botões EXTRAS de cena, pelo nome) · POR CENA (knobs dos módulos); cena > global.
   Os mapas que eram POR BANCO viraram globais uma vez (`midiSemBancos`, sem tirar um global); `set:prev|next` virou `page:prev|next`.
-  **MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA (`cue:prev|next`, pula a no ar; 2026-12-06, migra uma vez `bankCena`); SEND ALL leva.** A página
+  **MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA (`cue:prev|next`; cair na NO AR = sem PRÓXIMA; 2026-12-06, migra uma vez `bankCena`); SEND ALL leva.** A página
   dos REC ARM ficou em `page:prev|next` (learn) e no ‹ › da lista. SOLO ficou LIVRE (era o SHIFT da página).
   SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
   **REC ARM LIVRE (2026-12-05, pedido: "quero usar como um pulse"): o que segue agora é OPÇÃO, desligada por padrão
@@ -97,8 +97,7 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   essas notas; mapa velho nelas sai uma vez). Apertar = PRÓXIMA (de novo = desmarca; a que está no ar só avisa); GO / SEND ALL leva.
   LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
   de 8 que seguem a cena no ar; o ‹ › na faixa da página troca a página. Na lista, o NÚMERO azul = o REC ARM da cena (fase 2).
-  GO AVANÇA (`take_cue`): depois do GO a seguinte da lista vira PRÓXIMA (dá a volta no fim; uma cena só = sem PRÓXIMA); o visor diz
-  "GO → X · PRÓXIMA: Y". GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
+  **GO NÃO AVANÇA mais (2026-12-06, pedido: "que não tenha próxima cena até usar o bank"): depois do GO fica SEM PRÓXIMA (`take_cue`).** GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
   DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
   (REC ARM = o nome da cena), os LEDs iguais aos do aparelho e o controle mexido piscando. CCs = o padrão de fábrica.
   Fiel ao aparelho (2026-12-03, foto): 9 colunas — knobs ×3 com SEND ALL / BANK LEFT / BANK RIGHT à direita, MUTE + SOLO, REC ARM,
@@ -683,8 +682,8 @@ aplicados incorretamente como slow e embaçamento… coisas que não estão na c
 ### 2026-12-06 — velocidade nas fontes de vídeo/GIF; BANK escolhe a cena (pedidos do usuário, via chat)
 Pedidos: "quero knob de slow e speed nas fontes de gifs e videos (menos camera ao vivo)" · "o que eu quero é simples, apenas bank left
 e right muda a cena e send all envia cena selecionada" (o print: o aviso "as cenas cabem nos 8 REC ARM (só uma página)").
-- VELOCIDADE = o knob `vel` no módulo de fonte (só vídeo/GIF animado; câmera/tela/foto não têm). `OVERLAYS[].vel` 0,1×–4× (1× =
-  ausente). Curva: metade de baixo 0,1–1×, de cima 1–4× (log), o meio prende em 1×. O ffmpeg do leitor roda SEM `-re` e o
+- VELOCIDADE = o knob `vel` no módulo de fonte (só vídeo/GIF animado; câmera/tela/foto não têm). `OVERLAYS[].vel` 0,1×–3× (1× =
+  ausente; o teto era 4×, baixou pra 3× a pedido). Curva: metade de baixo 0,1–1×, de cima 1–3× (log), o meio prende em 1×. O ffmpeg do leitor roda SEM `-re` e o
   `_pool_reader` marca o ritmo (medido: 0,25× = 7,5 q/s, 3× = 90 q/s). É por ARQUIVO (o leitor é um só): `file#2` toca na do 1º
   canal. Sem jack de alterador (não pega cabo; MIDI `vel:<id>`). O vídeo com 🔊 trava em 1× (o som não estica). Teste
   `t6_velocidade_da_fonte`.
@@ -693,3 +692,31 @@ e right muda a cena e send all envia cena selecionada" (o print: o aviso "as cen
 - BANK ◀ ▶ do MIDI Mix = `cue:prev`/`cue:next`: a PRÓXIMA anda na lista, PULANDO a que está no ar (`set_cue` com step); nada vai pro
   ar. SEND ALL = GO (já era). O mapa velho (BANK = página dos REC ARM) migra UMA vez (`bankCena`, LS `v6midiBankCena`). A página dos REC
   ARM continua em `page:prev/next` (learn) e no ‹ › da lista. Teste `t6_bank_escolhe_cena`.
+
+### 2026-12-06 — FREQUÊNCIA nos alteradores de relógio; velocidade máxima 3× (pedidos do usuário, via chat)
+Pedidos: "no envelope de tempo quero fazer algo mais tipo lfo, podendo controlar a frequência por knob" · "faça o máximo 3x" (o knob
+de velocidade da fonte; "não funciona" era o app aberto antes da entrega — o motor só troca reabrindo).
+- Knob FREQUÊNCIA embaixo da tela dos alteradores de RELÓGIO (envelope de batida/compasso e LFOs). Paradas = divisões do compasso
+  (`FRQ`: 8 compassos … ⅛ de batida; decidido pelo padrão: sincronizado, sem Hz livre — reverter se pedido); mostra também em Hz pelo BPM.
+  LFO: `lfo.r`. Envelope: `env.r` → `dash_data.env_ciclo` (repete sozinho a cada r batidas, preso ao `bpos`, a forma escala r/natural;
+  sem `env.r` segue o evento como antes; 2 cliques = tira). Vale em toda ligação (mesmo id). MIDI `frq:<id>`. Teste `t6_frequencia_do_tempo`.
+- Velocidade da fonte: teto 4× → 3× (`VEL_MAX` no dash e no servidor).
+
+### 2026-12-06 — PRÓXIMA só pelo BANK; SEND ALL pisca; LEDs = mapeado aceso; learn pisca duplo (pedidos do usuário, via chat)
+Pedidos: "o botão do midi ficar ligado quando tem algo mapeado, se não tiver fica desligado" · "que não tenha próxima cena até usar o
+bank, quando uma próxima é selecionada o send all fica piscando" · "ao voltar para a cena atual pelo bank deve sumir o que está de
+próxima e o send all para de piscar" · "todos os botões selecionáveis brilhem num ritmo diferente quando abrir o mapeamento".
+- GO (`take_cue`) não marca mais a seguinte: fica SEM PRÓXIMA (revoga o "GO AVANÇA" de 2026-12-02). BANK (`set_cue` step) que cai na
+  cena NO AR = limpa a PRÓXIMA (antes pulava ela).
+- LED de botão mapeado a `cue:go` (o SEND ALL) pisca no jeito da PRÓXIMA enquanto há PRÓXIMA. O SEND ALL e o BANK do MIDI Mix não têm
+  LED (só MUTE e REC ARM): o pisca aparece no desenho (`MXD`, célula `sendall/0/0` virou `.mxled`) e no GO da barra.
+- `LED_PADRAO.off` = aceso (mapeado = aceso; migra o config salvo uma vez, LS `v6ledMapAceso`); no MIDI Mix os 16 LEDs (`MIX_LEDS`) são
+  sempre mandados (sem mapa = apagado, inclusive o que ficou aceso de antes).
+- Estado novo `learn` (padrão: modo novo `duplo` = 2 piscadas curtas por ciclo lento): com o MIDI learn aberto, os escolhíveis piscam
+  (os REC ARM reservados às cenas não); o do alvo armado fica aceso. Testes `t6_bank_escolhe_cena`, `t6_leds_mapeado_e_learn`.
+- (mesmo dia, depois) "o MUTE da esquerda está piscando, o SEND ALL não" (o MUTE 1 era o botão da cena default): botão de CENA = ACESO
+  (`air`/`cue` = aceso; migra uma vez `v6ledCenaAceso`); quem pisca com PRÓXIMA é o estado novo `go` (o botão do `cue:go`). Não sabemos
+  se o SEND ALL do aparelho tem luz (ele não manda nota): **testar luzes** (Controle) varre as notas 0–47; a que acender vai em "luz do
+  GO" (`LEDCFG.goNota`). "No aprender MIDI BANK e SEND ALL não devem piscar, são imutáveis; os com algo associado ficam acesos sem
+  piscar; a piscada mais suave": `MIX_FIXOS` (o learn recusa no MIDI Mix), learn = mapeado aceso · livre pisca · fixo nada; modo novo
+  `suave` (ciclo 2× o lento) = padrão do learn (migra `v6ledLearnSuave`); o desenho esmaece (transição .45 s).

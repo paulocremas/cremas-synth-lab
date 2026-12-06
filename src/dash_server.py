@@ -1352,6 +1352,8 @@ def _norm_mod1(v, extra=True):
         d['ev'] = ev
         q = v.get('env') if isinstance(v.get('env'), dict) else {}
         d['env'] = {'a': num(q, 'a', 0.0, 16.0, 0.0), 'd': num(q, 'd', 1 / 16, 64.0, 0.5)}
+        if q.get('r') is not None:   # FREQUENCIA (envelope de relogio vira LFO; dash_data.env_ciclo): batidas por ciclo
+            d['env']['r'] = num(q, 'r', 1 / 16, 64.0, 1.0)
     elif d.get('modo') == 'disparo':
         del d['modo']                                   # disparo sem evento valido = movimento comum
     if d.get('modo') == 'botao':   # ENVELOPE DE BOTAO (dash_data.btn_step): g = segurar(1)/disparar(0), a/r = knobs de tempo, q = quanto mexe
@@ -1381,7 +1383,7 @@ def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
     return k in ('liga', 'desliga', 'alterna', 'proximo') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
 
 
-VEL_MIN, VEL_MAX = 0.1, 4.0   # velocidade de video/GIF (o knob VELOCIDADE da fonte)
+VEL_MIN, VEL_MAX = 0.1, 3.0   # velocidade de video/GIF (o knob VELOCIDADE da fonte)
 
 
 def _norm_overlays(items, dedupe=True):
@@ -1441,7 +1443,7 @@ def _norm_overlays(items, dedupe=True):
                 o['tray'] = list(dict.fromkeys(tr))
         if it.get('audio') and not aud:   # 🔊 video = fonte de audio no lugar do PulseAudio (so' 1)
             o['audio'], aud = 1, True
-        try:                # VELOCIDADE do video/GIF (2026-12-06): 0.1x..4x; ausente = 1x (o native marca o ritmo; 🔊 toca em 1x)
+        try:                # VELOCIDADE do video/GIF (2026-12-06): 0.1x..3x; ausente = 1x (o native marca o ritmo; 🔊 toca em 1x)
             vel = round(max(VEL_MIN, min(VEL_MAX, float(it['vel']))), 3)
             if abs(vel - 1.0) > 0.005:
                 o['vel'] = vel
@@ -2058,9 +2060,7 @@ def set_cue(name=None, step=0):
         cur = _state.get('scene_cue') or _active_scene_name()
         i = names.index(cur) if cur in names else -1
         name = names[(i + (1 if step > 0 else -1)) % len(names)]
-        if name == _active_scene_name() and len(names) > 1:   # a que esta' NO AR nao vira PROXIMA: pula (BANK do MIDI, 2026-12-06)
-            name = names[(names.index(name) + (1 if step > 0 else -1)) % len(names)]
-        elif name == _active_scene_name():
+        if name == _active_scene_name():   # (BANK do MIDI, 2026-12-06: "ao voltar pra cena atual some o que esta' de proxima") = sem PROXIMA
             name = ''
     if not name:
         _state.pop('scene_cue', None)
@@ -2078,8 +2078,8 @@ GO_GUARD_S = 0.5   # GO DUPLO (2026-12-02, como o "double GO protection" do QLab
 
 @_no_show
 def take_cue():
-    """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e a proxima passa a ser a SEGUINTE do
-    lista (setlist; da' a volta no fim). Devolve a que entrou ('' = GO duplo ignorado)."""
+    """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e fica SEM proxima (o BANK / um clique escolhe
+    a outra). Devolve a que entrou ('' = GO duplo ignorado)."""
     name = _state.get('scene_cue')
     if not name:
         raise ValueError('nenhuma cena marcada como proxima')
@@ -2088,9 +2088,7 @@ def take_cue():
         return ''
     _state['go_t'] = t
     request_scene(name)
-    names = _scene_order()
-    nxt = names[(names.index(name) + 1) % len(names)] if name in names else ''
-    set_cue(nxt if nxt != name else '')   # uma cena so': nao fica a do ar como PROXIMA
+    set_cue('')   # (2026-12-06, pedido: "que nao tenha proxima cena ate' usar o bank") o GO nao marca a seguinte: sem PROXIMA
     return name
 
 
@@ -4575,16 +4573,17 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         pass
     assert _active_scene_name() == 'default'
     assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem da lista (parte da no ar, da a volta)'
-    assert set_cue(step=1) == 'B' and set_cue(step=-1) == 'prn', 'a NO AR (default) nao vira PROXIMA: o passo pula ela'
+    assert set_cue(step=1) == '' and not _state.get('scene_cue') and set_cue(step=-1) == 'prn', 'voltar pra NO AR (default) = sem PROXIMA'
     assert _norm_overlays([{'file': 'a.mp4', 'vel': 9}, {'file': 'b.mp4', 'vel': 1.001}, {'file': 'c.mp4', 'vel': 'x'}])[0]['vel'] == VEL_MAX \
         and all('vel' not in o for o in _norm_overlays([{'file': 'b.mp4', 'vel': 1.001}, {'file': 'c.mp4', 'vel': 'x'}])), 'velocidade: teto e 1x some'
     set_cue('B'); _state.pop('go_t', None)
-    assert take_cue() == 'B' and _state.get('scene_cue') == 'prn', 'GO: a seguinte da lista vira a PROXIMA'
+    assert take_cue() == 'B' and not _state.get('scene_cue'), 'GO: fica SEM proxima (12-06: so o BANK / um clique marca)'
+    set_cue('prn')
     assert take_cue() == '' and _state.get('scene_cue') == 'prn', 'GO duplo (< GO_GUARD_S) nao pula cena'
     _state['go_t'] = -1e9
-    assert take_cue() == 'prn' and _state.get('scene_cue') == 'default', 'GO de novo anda mais uma'
+    assert take_cue() == 'prn' and not _state.get('scene_cue'), 'GO de novo: a marcada vai'
     _state['go_t'] = -1e9
-    assert take_cue() == 'default' and _state.get('scene_cue') == 'B', 'no fim da lista da a volta'
+    set_cue('default'); assert take_cue() == 'default'
     _state.pop('go_t', None); set_cue('')
     rename_scene('prn', 'Show 1', p2)
     assert _find_scene('Show 1')['key'] == 'x'

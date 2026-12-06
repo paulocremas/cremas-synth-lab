@@ -53,7 +53,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
   `grid_apply`. Vocabulário em `dash_data` (`MOV_PRESETS`, `EVENTS`, `/vocab`). Alterador = item de `~ctl` com `mod.sinal`; `syncCtls`
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).
-  Envelope de botão = `modo:'botao'` → `POST /btn` → `dash_data.btn_step` (o dash espelha em `btnStepJs`: mudar os dois).
+  Envelope de botão = `modo:'botao'` → `POST /btn` → `dash_data.btn_step` (espelho `btnStepJs`); idem `env_ciclo`/`envCiclo` (FREQUÊNCIA): mudar os dois.
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
   `tests/escurece_motor.py`, `fechar_motor.py`; editar o `tuning.py` pelo AST.
@@ -74,7 +74,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT = sempre cabo novo
-  (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI: LEDs = `LEDCFG`; REC ARM = cenas só com `recOn()`. Peles = `SKINS`, todas
+  (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI: LEDs = `LEDCFG`/`midiLeds`; REC ARM = cenas só com `recOn()`; BANK/SEND ALL fixos (`MIX_FIXOS`); GO não marca PRÓXIMA. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast`. Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
   (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Rolar a vista NÃO refaz fios; escolher nó/fio
   não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização

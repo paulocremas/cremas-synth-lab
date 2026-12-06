@@ -927,7 +927,9 @@ def _mod_value(v, m, levels, trk=None):
                     st['t'] = bp
             st['c'] = c
         en = m.get('env') or {}
-        x = dash_data.env(en.get('a', 0), en.get('d', 0.5), bp - st['t'])
+        x = dash_data.env_ciclo(en, src, bp)              # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
+        if x is None:
+            x = dash_data.env(en.get('a', 0), en.get('d', 0.5), bp - st['t'])
     else:
         x = min(1.0, max((_src_level(b, m, levels, trk) for b in m.get('b') or ()), default=0.0))
         if modo == 'segue' and isinstance(m.get('seg'), dict):

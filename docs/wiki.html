@@ -270,7 +270,7 @@
   <ul>
     <li>O módulo de fonte mostra a imagem crua. A bandeja embaixo guarda as outras; <b>▶▶</b> = a próxima.</li>
     <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
-    <li><b>Velocidade</b> (só vídeo e GIF animado): o knob ao lado da tela. Pra cima = mais rápido (até 4×), pra baixo = câmera lenta
+    <li><b>Velocidade</b> (só vídeo e GIF animado): o knob ao lado da tela. Pra cima = mais rápido (até 3×), pra baixo = câmera lenta
       (até 0,1×); o meio prende em 1×; 2 cliques = 1×. Aceita MIDI. O vídeo que é a fonte do som (🔊) toca sempre em 1×.</li>
     <li>Arquivos novos: <b>Equipamento › Arquivos</b> (enviar, renomear, apagar; o que não roda aparece com o motivo).</li>
   </ul>
@@ -493,6 +493,11 @@
       Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶▶ de uma fonte. Ex.: o "pulsa" no kick, com o ½ no
       ▶▶ de um vídeo = o vídeo troca de clipe junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
+    <li><b>Frequência</b> (o knob embaixo da tela, nos alteradores de <b>relógio</b>: envelope de batida/compasso e os LFOs — respira,
+      anda, passos, acaso). Gira em paradas do compasso: de "1 ciclo a cada 8 compassos" (esquerda, lento) até "⅛ de batida"
+      (direita, rápido); ao lado, o mesmo em Hz pelo BPM de agora. No <b>envelope</b>, mexer nele faz o soco <b>repetir sozinho</b> nesse
+      ritmo, preso ao relógio, como um LFO — e a forma encolhe/estica junto (o mesmo soco, mais curto ou mais longo). 2 cliques = volta a
+      seguir o evento (o jack do gatilho). Aceita MIDI.</li>
   </ul>
   <h2>Envelope de botão</h2>
   <p>Na roda, família <b>Mão</b> › <b>envelope de botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho.</p>
@@ -513,6 +518,8 @@
     <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue|botao, lfo, ev, env, btn, lo, hi, id, …}</code>.</li>
     <li>Botão: <code>btn = {g: segurar 1 | disparar 0, a, r, q}</code>; o aperto vai pelo <code>POST /btn</code> →
       <code>state['btn']</code>/<code>btn_n</code>; a conta é <code>dash_data.btn_step</code> (o dash tem o espelho <code>btnStepJs</code>).</li>
+    <li>Frequência: LFO = <code>lfo.r</code>; envelope de relógio = <code>env.r</code> (batidas por ciclo) → <code>dash_data.env_ciclo</code>
+      (espelho <code>envCiclo</code>); paradas em <code>FRQ</code>; MIDI <code>frq:&lt;id&gt;</code>.</li>
     <li><b>Mesmo <code>id</code> = o mesmo movimento</b>: o alterador é só o lugar no canvas (pilha <code>~ctl</code>, receita em
       <code>mod.sinal</code>); cada knob guarda a receita + a própria faixa.</li>
     <li>Motor: <code>_mod_value</code>/<code>_mod_total</code>, estado por id em <code>_MV</code>; o sinal vai pro dash em <code>MV_OUT</code>
@@ -598,11 +605,17 @@
   <ul>
     <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
     <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
-    <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista, pula a que está no ar, nada vai pro ar) e <b>SEND ALL</b> = leva
-      pro ar. Os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).
+    <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
+      PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
+      PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). Os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).
       Opcional (Equipamento › Controle): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
-    <li><b>LEDs do controlador</b> (Equipamento › Controle): cada estado escolhe o jeito do LED — cena no ar, PRÓXIMA, na lista, chave
-      ligada, desligada, botão de ação — entre aceso, apagado, pisca lento e pisca rápido; as duas velocidades em ms; piscar ao apertar.</li>
+    <li><b>LEDs do controlador</b> (Equipamento › Controle): botão <b>mapeado = aceso</b>, sem nada = apagado. Cada estado escolhe o
+      jeito do LED — cena no ar, PRÓXIMA, na lista, chave ligada, desligada, botão de ação, <b>mapeando</b>, <b>GO com PRÓXIMA</b> — entre
+      aceso, apagado, pisca lento, pisca rápido, pisca suave e pisca duplo; as velocidades em ms; piscar ao apertar. Botão de cena = aceso.
+      Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶ / SEND ALL são
+      <b>fixos</b> (o learn recusa).</li>
+    <li><b>Testar luzes</b> (Controle › LEDs): acende as notas 0–47 uma por vez e diz qual. Se um botão sem nota própria (ex.: o SEND
+      ALL) acender em alguma, ponha essa nota em "luz do GO" e ela pisca enquanto há PRÓXIMA.</li>
     <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>
   </ul>
   <details><summary>O navegador não vê meu controlador.</summary><p>O painel abre com a permissão de MIDI já dada. Se abriu num navegador
