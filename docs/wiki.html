@@ -498,13 +498,16 @@
       (direita, rápido); ao lado, o mesmo em Hz pelo BPM de agora. No <b>envelope</b>, mexer nele faz o soco <b>repetir sozinho</b> nesse
       ritmo, preso ao relógio, como um LFO — e a forma encolhe/estica junto (o mesmo soco, mais curto ou mais longo). 2 cliques = volta a
       seguir o evento (o jack do gatilho). Aceita MIDI.</li>
+    <li><b>Segura</b> (todo envelope de evento: kick, batida, caixa…): quanto tempo o soco <b>fica no topo</b> antes de cair — de nada
+      até 1 compasso. Bom pra um flash que dura (ex.: ¼ de batida aceso em cada kick). 2 cliques = nada.</li>
   </ul>
   <h2>Envelope de botão</h2>
   <p>Na roda, família <b>Mão</b> › <b>envelope de botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho.</p>
   <ul>
-    <li>Tecla <b>segurar</b>: enquanto segura, o knob sobe e fica lá; soltou, cai. Tecla <b>disparar</b>: cada aperto sobe e cai
-      sozinho, não importa quanto tempo você segura.</li>
-    <li>Knobs: <b>quanto</b> (até onde o movimento vai), <b>sobe</b> e <b>cai</b> (10 ms a 4 s). Arraste pra cima = mais.</li>
+    <li>É um <b>ADSR</b>. Tecla <b>segurar</b>: apertou, <b>sobe</b> até o topo, <b>assenta</b> até o <b>nível</b> e fica ali enquanto
+      você segura; soltou, <b>cai</b>. Tecla <b>disparar</b>: cada aperto sobe, assenta e cai sozinho, não importa quanto tempo segura.</li>
+    <li>Knobs: <b>quanto</b> (até onde o movimento vai), <b>sobe</b>, <b>assenta</b>, <b>nível</b> (onde fica: 100% = sem assentar) e
+      <b>cai</b> (os tempos de 10 ms a 4 s). Arraste pra cima = mais. Ex.: nível 40% = um soco que assenta mais baixo enquanto segura.</li>
     <li>MIDI: clique direito no botão (ou learn) e aperte um botão do controlador; soltar o físico solta aqui. Os knobs também aprendem.</li>
   </ul>
   <h2>Dúvidas</h2>
@@ -520,6 +523,8 @@
       <code>state['btn']</code>/<code>btn_n</code>; a conta é <code>dash_data.btn_step</code> (o dash tem o espelho <code>btnStepJs</code>).</li>
     <li>Frequência: LFO = <code>lfo.r</code>; envelope de relógio = <code>env.r</code> (batidas por ciclo) → <code>dash_data.env_ciclo</code>
       (espelho <code>envCiclo</code>); paradas em <code>FRQ</code>; MIDI <code>frq:&lt;id&gt;</code>.</li>
+    <li>Segura: <code>env.h</code> (batidas; <code>dash_data.env</code> h; MIDI <code>hold:&lt;id&gt;</code>). Botão ADSR: <code>btn.d</code>/<code>btn.s</code>.
+      Pausa do REC ARM: <code>mod.pausa</code> na LIGAÇÃO (como lo/hi: <code>_MOV_FAIXA</code>/<code>INV_FAIXA</code>); o motor usa o valor do knob.</li>
     <li><b>Mesmo <code>id</code> = o mesmo movimento</b>: o alterador é só o lugar no canvas (pilha <code>~ctl</code>, receita em
       <code>mod.sinal</code>); cada knob guarda a receita + a própria faixa.</li>
     <li>Motor: <code>_mod_value</code>/<code>_mod_total</code>, estado por id em <code>_MV</code>; o sinal vai pro dash em <code>MV_OUT</code>
@@ -605,6 +610,9 @@
   <ul>
     <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
     <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
+    <li><b>REC ARM = quem manda no fader</b> (MIDI Mix, com o "REC ARM = cenas" desligado): se o alvo do fader da mesma coluna tem um
+      alterador ligado, o REC ARM alterna quem manda. <b>Aceso</b> = o alterador manda (o fader é ignorado); <b>apagado</b> = o alterador
+      pausa e o fader manda. Vale só naquela ligação. Um REC ARM com MIDI learn em cima segue o que você mapeou.</li>
     <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
       PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
       PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). Os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).

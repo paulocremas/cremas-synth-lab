@@ -720,3 +720,16 @@ próxima e o send all para de piscar" · "todos os botões selecionáveis brilhe
   GO" (`LEDCFG.goNota`). "No aprender MIDI BANK e SEND ALL não devem piscar, são imutáveis; os com algo associado ficam acesos sem
   piscar; a piscada mais suave": `MIX_FIXOS` (o learn recusa no MIDI Mix), learn = mapeado aceso · livre pisca · fixo nada; modo novo
   `suave` (ciclo 2× o lento) = padrão do learn (migra `v6ledLearnSuave`); o desenho esmaece (transição .45 s).
+
+### 2026-12-06 — envelope de botão ADSR; SEGURA nos envelopes; REC ARM = quem manda no fader (pedidos do usuário, via chat)
+Pedidos: (sobre "um módulo ADSR vale a pena?" — recomendei NÃO um módulo novo: S e R só têm sentido com gatilho que dura) "faça o 1
+e o segura nos envelopes" · "faça o rec arm ser uma espécie de mute no fader correspondente… com um modificador ligado no mesmo elemento
+do fader, ao clicar no rec arm o fader para de mandar e o envelope manda; a luz vermelha ligada".
+- BOTÃO = ADSR: `btn.d` (ASSENTA) e `btn.s` (NÍVEL); `s = 1` = o de antes (sem D). SEGURAR: sobe → assenta → fica → cai (o R inteiro
+  a partir do nível de agora); DISPARAR: sobe → assenta → cai sozinho. 5 knobs (quanto, sobe, assenta, nível, cai). `btn_step` = `btnStepJs`.
+- SEGURA = `env.h` (batidas no topo, AHD; `dash_data.env` h; escala junto com a FREQUÊNCIA). Knob na faixa do envelope (`EK`:
+  frequência nos de relógio + segura em todo envelope de evento), paradas nada … 1 compasso; MIDI `hold:<id>`.
+- REC ARM (MIDI Mix, fora do modo cenas, sem learn em cima) = `recmod:n`: alterna `mod.pausa` no alterador ligado no ALVO do fader n.
+  Aceso = o alterador manda e o CC do fader é ignorado; apagado = pausado (o motor devolve o valor do knob = o fader manda; o knob da tela
+  também gira). A pausa é da LIGAÇÃO (não viaja pelo mesmo id: entrou em `_MOV_FAIXA`/`INV_FAIXA`/`shareMv`). Testes
+  `t6_envelope_de_botao_adsr`, `t6_rec_arm_quem_manda`; `t6_frequencia_do_tempo` cobre o SEGURA.

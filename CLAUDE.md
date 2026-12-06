@@ -39,8 +39,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   sobrevive ao hot-reload = `_fica(...)`. O app aberto recarrega o `dash_server` com o `plat.py` VELHO: função nova do `plat` chamada dali
   = `hasattr` (senão o servidor cai na entrega).
 - Dash: mexer num controle por QUALQUER caminho (arrasto, MIDI, roda, teclado) = `io.touch()`; o laço agenda o próximo quadro ANTES de
-  tudo. Elemento recriado a cada SSE perde clique/pointer capture — atualizar no lugar. Classe CSS nova = `grep` antes (colide calada:
-  `body.blackout`, `.sw`). Cortar código = conferir o bloco INTEIRO (só a 1ª linha de uma regra CSS/função saindo engole a seguinte; o
+  tudo. Elemento recriado a cada SSE perde clique/pointer capture — atualizar no lugar. Classe CSS / `const` global nova = `grep` antes (colide:
+  `body.blackout`, `.sw`; `const` repetida derruba o script inteiro). Cortar código = conferir o bloco INTEIRO (só a 1ª linha de uma regra CSS/função saindo engole a seguinte; o
   self-check confere as chaves do CSS); trocar "de A até B" = listar antes o que há entre A e B (já sumiram 8 testes assim).
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
@@ -49,7 +49,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
   CALIBRAR SILÊNCIO (`POST /silencio` → `tuning.SILENCIO`) só vale na `fonte` medida.
-- **Movimento** (`shaders/ATOMO.md` §10): `mod[knob]` → `_mod_value`/`_mod_total`; MESMO `id` = o mesmo movimento (estado em `_MV`,
+- **Movimento** (`shaders/ATOMO.md` §10): `mod[knob]` → `_mod_value`/`_mod_total`; MESMO `id` = o mesmo movimento, menos o que é da LIGAÇÃO
+  (`lo`/`hi`/`mais`/`pausa`: `_MOV_FAIXA` = `INV_FAIXA`; estado em `_MV`,
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
   `grid_apply`. Vocabulário em `dash_data` (`MOV_PRESETS`, `EVENTS`, `/vocab`). Alterador = item de `~ctl` com `mod.sinal`; `syncCtls`
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).

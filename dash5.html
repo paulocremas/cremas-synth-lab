@@ -2518,7 +2518,31 @@ function recMigrate(){   // REC ARM virou automatico: tira (uma vez) o que o lea
   for (const L of [MIDI.map, ...Object.values(MIDI.scenes)]) for (const k of REC_ARM) if (k in L){ delete L[k]; n++; }
   saveMidi(); toast('MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista (automático)' + (n ? ` — ${n} mapa(s) antigo(s) nesses botões saíram` : ''), 'midi'); }
 for (let i = 0; i < 8; i++) reg('rec:' + (i + 1), { kind: 'trig', fire: () => recPress(i), label: `REC ARM ${i + 1} · a ${i + 1}ª cena da página` });
-const midiMap = () => Object.assign({}, MIDI.map, MIDI.scenes[activeScene] || {}, recAuto());
+// REC ARM = QUEM MANDA NO FADER (2026-12-06, pedido: "o rec arm ser uma especie de mute no fader correspondente… quando tenho um
+// modificador ligado no mesmo elemento do fader, ao clicar no rec arm o fader para de mandar e o envelope manda; a luz vermelha ligada"):
+// com o MIDI Mix e os REC ARM fora do modo cenas, REC ARM n (sem learn em cima) = 'recmod:n' — alterna o alterador LIGADO no alvo do
+// fader n: aceso = o alterador manda (o fader e' ignorado) · apagado = mod.pausa (o motor usa o valor do knob = o fader manda). A pausa
+// e' DESTA ligacao (como lo/hi: INV_FAIXA / dash_data._MOV_FAIXA). O learn por cima de um REC ARM vence (o pulso que voce mapear).
+const recModAuto = () => { const o = {}; if (isMix() && !recOn()) REC_ARM.forEach((k, i) => { o[k] = 'recmod:' + (i + 1); }); return o; };
+const midiMap = () => Object.assign(recModAuto(), MIDI.map, MIDI.scenes[activeScene] || {}, recAuto());
+function modOfCtrl(id){   // o movimento ligado no alvo de um controle (bar: knob/opacidade do atomo | lay:/row: a entrada do mixer/saida) | null
+  id = String(id || '');
+  if (id.startsWith('bar:')){ const p = id.split(':'), n = p.pop(), sid = p.pop(), key = p.slice(1).join(':');
+    const x = stackOf(key).find(s => String(s.id || 0) === sid); const m = x && (x.mod || {})[n]; return m ? { m, row: false } : null; }
+  for (const o of lastOverlays) if (o.kind) for (const L of o.layers || []){ const src = nodeKeyOfRef(L.from);
+    if ((o.id === 'o1' && src ? 'row:' + src : `lay:${chKey(o)}:${L.from}`) === id) return (L.mod || {}).opacity ? { m: L.mod.opacity, row: true } : null; }
+  return null; }
+const recModOf = i => { const id = midiMap()[`cc/1/${MIX_CC(i) + 3}`]; return id ? modOfCtrl(id) : null; };   // o alterador no alvo do fader i (0..7)
+function recModPress(i){
+  const f = midiMap()[`cc/1/${MIX_CC(i) + 3}`];
+  if (!f) return toast(`REC ARM ${i + 1}: o fader ${i + 1} não está mapeado em nada`, 'midi');
+  const r = modOfCtrl(f); if (!r) return toast(`REC ARM ${i + 1}: o alvo do fader ${i + 1} (${midiLabel(f)}) não tem alterador ligado`, 'midi');
+  if (r.m.pausa) delete r.m.pausa; else r.m.pausa = 1;
+  if (r.row) sendOverlays(true); else sendBindings(true);
+  mesa('', { mv: 1 }); midiLeds(true); if (G6) G6.dirty();
+  toast(r.m.pausa ? `fader ${i + 1} manda (alterador pausado)` : `alterador manda em ${midiLabel(f)} (fader ${i + 1} parado)`, 'midi'); }
+for (let i = 0; i < 8; i++) reg('recmod:' + (i + 1), { kind: 'trig', fire: () => recModPress(i), get: () => { const r = recModOf(i); return r && !r.m.pausa ? 1 : 0; },
+  label: `REC ARM ${i + 1} · quem manda no fader ${i + 1} (alterador ⇄ fader)` });
 const midiKeyOf = id => (Object.entries(midiMap()).find(([, v]) => v === id) || [])[0];
 const midiLabel = id => (CTRL[id] || {}).label || id;
 function saveMidi(){ LS.set('v2midiMap', MIDI.map); LS.set('v6midiScene', MIDI.scenes); paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }
@@ -2566,6 +2590,7 @@ function midiLeds(force){
     const c = CTRL[id]; let on = true;
     const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
     if (id === 'cue:go') on = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // GO / SEND ALL: pisca enquanto ha' PROXIMA
+    else if (id.startsWith('recmod:')) on = !!(c && c.get());   // REC ARM = quem manda: aceso = o alterador · apagado = o fader (ou nada ligado)
     else if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
@@ -2574,7 +2599,8 @@ function midiLeds(force){
     want[k] = on;
   }
   if (MIDI.learn){ const pick = ledPat(LEDCFG.learn, t), res = new Set([...(recOn() ? REC_ARM : []), ...(mix ? MIX_FIXOS : [])]);   // MAPEAMENTO ABERTO:
-    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = MM[k] ? true : res.has(k) ? false : pick; }   // mapeado = aceso fixo · livre = pisca (suave) · fixo = nada
+    const L_ = Object.assign({}, MIDI.map, MIDI.scenes[activeScene] || {}, recAuto());   // (o recmod automatico conta como LIVRE: o learn pode por por cima)
+    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = L_[k] ? true : res.has(k) ? false : pick; }   // mapeado = aceso fixo · livre = pisca (suave) · fixo = nada
   mixDrawLeds(want);   // o desenho do MIDI Mix (Equipamento › Controle) acende igual ao aparelho
   if (!outs.length) return;
   if (force) LED.sent = {};
@@ -2672,6 +2698,8 @@ function midiRun(key, v, on, d2){
     return;
   }
   if (!key.startsWith('cc')) return;
+  if (isMix() && !recOn()){ const i = [...Array(8).keys()].find(j => key === `cc/1/${MIX_CC(j) + 3}`);   // REC ARM aceso: o alterador manda, o fader para
+    if (i != null && midiMap()[REC_ARM[i]] === 'recmod:' + (i + 1)){ const r = modOfCtrl(id); if (r && !r.m.pausa) return; } }
   const cur = c.get(), p = MIDI.pick[id] || (MIDI.pick[id] = { m: null, a: null });
   const ours = p.a !== null && Math.abs(cur - p.a) < 0.002;
   const ok = !MIDI.takeover || ours || Math.abs(v - cur) < 0.04 || (p.m !== null && (p.m - cur) * (v - cur) <= 0);
@@ -2790,6 +2818,7 @@ const ledTxt = () => `LED: tem cena = ${(LED_MODOS.find(x => x[0] === LEDCFG.has
 function mixShort(id){
   if (!id) return '';
   if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); return sc ? sc.name : '—'; }
+  if (id.startsWith('recmod:')){ const r = recModOf(+id.slice(7) - 1); return r ? (r.m.pausa ? 'fader manda' : 'alterador manda') : 'fader ⇄ alt.'; }
   if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') return id.slice(6);
   return ({ 'page:prev': '‹ página', 'page:next': 'página ›', 'cue:prev': '◀ próxima', 'cue:next': 'próxima ▶', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
 }
@@ -3135,7 +3164,7 @@ function removeMao(){   // tira o modulo, os 4 corpos e as ligacoes deles (os kn
   const cs = ctlStore(); for (let i = cs.length - 1; i >= 0; i--) if (isMaoId(cs[i].id)) cs.splice(i, 1);
   maoStore().splice(0); sendBindings(true); sendOverlays(true); cvSig = ''; ctlSig = ''; renderBoxes();
 }
-const ctlRecipe = m => { const r = JSON.parse(JSON.stringify(m || {})); delete r.lo; delete r.hi; return r; };
+const ctlRecipe = m => { const r = JSON.parse(JSON.stringify(m || {})); delete r.lo; delete r.hi; delete r.pausa; return r; };
 const ctlName = m => m.nome ? (PRESET_TXT[m.nome] || [m.nome])[0] : m.modo === 'botao' ? 'botão' : modeOf(m) === 'disparo' ? 'envelope' : (m.b || []).includes('lfo') ? 'LFO' : 'segue ' + srcName((m.b || [])[0] || '');
 function syncCtls(ids){   // todo movimento tem o seu controlador; ids = true da' id a quem nao tem (so' ao gravar: o SSE troca o objeto)
   const have = new Set(ctlStore().map(c => c.id)); let made = ids ? autoPlace(false) : false;   // gravando: no' sem lugar ganha (o controlador nasce perto dele)
@@ -3365,7 +3394,7 @@ function outOneInput(){
 // (t6_js_python_concordam). O que TEM que valer depois de qualquer mudanca; [] = ok. Os gestos conferem depois de cada teste.
 // st = {overlays, bindings, scenes: [nome | {name}]}. Pilha de fonte que saiu NAO e' erro
 // ("fora do pool some mas fica lembrado"): os ids dela nao contam. Doc: design/revisao-design/ARQUITETURA.md §3.
-const INV_FAIXA = ['lo', 'hi', 'mais'];
+const INV_FAIXA = ['lo', 'hi', 'mais', 'pausa'];   // = dash_data._MOV_FAIXA
 const stableStr = v => Array.isArray(v) ? '[' + v.map(stableStr).join(',') + ']' : v && typeof v === 'object'
   ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stableStr(v[k])).join(',') + '}' : JSON.stringify(v);
 function invariants(st){
@@ -3974,7 +4003,26 @@ const isBtnCtl = c => (((c || {}).mod || {}).sinal || {}).modo === 'botao';
 // alteradores de RELOGIO ganham um knob — no LFO muda lfo.r (batidas por ciclo); no envelope de batida/compasso poe env.r e ele passa a
 // repetir SOZINHO nesse ritmo, preso ao relogio, com a forma escalando junto (dash_data.env_ciclo). Paradas = divisoes do compasso
 // (8 compassos ... 1/8 de batida); a esquerda = lento, a direita = rapido. MIDI: frq:<id>.
-const FRQ_H = 50, FRQ = [32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125], ENV_BASE = { batida: 1, compasso: 4 };   // = dash_data.ENV_BASE
+const FRQ_H = 60, FRQ = [32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125], ENV_BASE = { batida: 1, compasso: 4 };   // = dash_data.ENV_BASE
+// SEGURA (2026-12-06, pedido: "o segura nos envelopes"): todo envelope de EVENTO ganha o knob SEGURA = env.h, batidas no TOPO antes de
+// cair (AHD; dash_data.env h). Paradas: nada .. 1 compasso. Fica na mesma faixa da FREQUENCIA (EK: os knobs do envelope), MIDI hold:<id>.
+const SEGURA_L = [0, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4];
+const frqShort = r => r >= 4 ? (r / 4) + ' comp' : ({ 2: '2 bat', 1: '1 bat', 0.5: '½ bat', 0.25: '¼ bat', 0.125: '⅛ bat' })[r] || r + ' bat';
+const holdFmt = h => !h ? 'nada' : h >= 4 ? (h / 4) + ' comp' : ({ 0.0625: '1/16 bat', 0.125: '⅛ bat', 0.25: '¼ bat', 0.5: '½ bat', 1: '1 bat', 2: '2 bat' })[h] || h + ' bat';
+const stopK = (L, v) => { let bi = 0; L.forEach((x, i) => { if (Math.abs(Math.log((x + 1e-3) / (v + 1e-3))) < Math.abs(Math.log((L[bi] + 1e-3) / (v + 1e-3)))) bi = i; }); return bi / (L.length - 1); };
+const stopOf = (L, k) => L[Math.round(clamp01(k) * (L.length - 1))];
+const EK = {
+  frq: { L: FRQ, nome: 'frequência', mid: 'frq', get: m => frqR(m), fmt: (v, m) => frqField(m) === 'env' && !(m.env || {}).r ? 'no evento' : frqShort(v) + (frqHz(v) ? ' · ' + frqHz(v) : '') },
+  h: { L: SEGURA_L, nome: 'segura', mid: 'hold', get: m => +((m.env || {}).h || 0), fmt: v => holdFmt(v) } };
+const ekList = c => { const m = ((c || {}).mod || {}).sinal || {}, L = []; if (m.modo === 'botao') return L;
+  if (frqField(m)) L.push('frq'); if (m.modo === 'disparo' && m.ev) L.push('h'); return L; };
+function ekSet(id, t, v, save){   // um knob do envelope (frq | h) no alterador e em TODA ligacao dele
+  if (t === 'frq') return frqSet(id, v, save);
+  const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal; if (!m) return;
+  if (v != null){ m.env = Object.assign({ a: 0, d: 0.5 }, m.env); if (v > 0) m.env.h = v; else delete m.env.h; }
+  const rows = shareMv(m);
+  if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
+  if (G6) G6.dirty(); }
 const frqField = m => !m ? null : (m.modo === 'loop' || !m.modo) && (m.b || []).includes('lfo') ? 'lfo' : m.modo === 'disparo' && ENV_BASE[(m.ev || {}).src] ? 'env' : null;
 const frqCtl = c => frqField(((c || {}).mod || {}).sinal);
 const frqR = m => frqField(m) === 'lfo' ? +((m.lfo || {}).r || 4) : +((m.env || {}).r || ENV_BASE[(m.ev || {}).src] || 1);
@@ -3983,7 +4031,7 @@ const frqOf = k => FRQ[Math.round(clamp01(k) * (FRQ.length - 1))];
 const frqFmt = r => r >= 4 ? (r / 4) + (r === 4 ? ' compasso' : ' compassos') : ({ 2: '2 batidas', 1: '1 batida', 0.5: '½ batida', 0.25: '¼ batida', 0.125: '⅛ batida' })[r] || r + ' bat.';
 const frqHz = r => lastBpm ? (lastBpm / 60 / r).toFixed(lastBpm / 60 / r < 1 ? 2 : 1).replace('.', ',') + ' Hz' : '';
 const envCiclo = (en, src, bp) => { const r = +(en || {}).r, B = ENV_BASE[src]; if (!(r > 0) || !B) return null; const s = r / B;   // = dash_data.env_ciclo
-  return envJs((+en.a || 0) * s, (+en.d || 0.5) * s, bp - Math.floor(bp / r) * r); };
+  return envJs((+en.a || 0) * s, (+en.d || 0.5) * s, bp - Math.floor(bp / r) * r, (+en.h || 0) * s); };
 function frqSet(id, r, save){   // muda a frequencia do alterador e de TODA ligacao dele (mesmo id = o mesmo movimento)
   const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal, f = frqField(m); if (!f) return;
   if (r != null){ if (f === 'lfo') m.lfo = Object.assign({}, m.lfo, { r }); else m.env = Object.assign({ a: 0, d: 0.5 }, m.env, { r }); }
@@ -3991,7 +4039,7 @@ function frqSet(id, r, save){   // muda a frequencia do alterador e de TODA liga
   if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
   if (G6) G6.dirty(); }
 function ctlLay(c){
-  const I = HZ.BEV0 + HZ.PAD, n = ctlRowsOf(c.id).length, W = CTL6.W, bt = isBtnCtl(c), fq = !bt && !!frqCtl(c), r0 = CTL6.SCR_Y + CTL6.SCR_H + 8 + (bt ? BTN_H : 0) + (fq ? FRQ_H : 0);
+  const I = HZ.BEV0 + HZ.PAD, n = ctlRowsOf(c.id).length, W = CTL6.W, bt = isBtnCtl(c), ek = ekList(c), r0 = CTL6.SCR_Y + CTL6.SCR_H + 8 + (bt ? BTN_H : 0) + (ek.length ? FRQ_H : 0);
   const H = g4u(r0 + Math.max(1, n) * CTL6.ROW + I + 4);
   // ENVELOPE E2 (REPAGINADA 2026-11-27, "a gramatica dos modulos de imagem"): a ENTRADA (gatilho, evento) na borda ESQUERDA com o nome em
   // plaqueta; as DUAS SAIDAS juntas na placa ESCURA "OUT" da direita (sinal = redondo, ½ = o comparador, quadrado); INVERTER no canto de cima
@@ -4000,16 +4048,17 @@ function ctlLay(c){
     name: [I, I], sub: [I, I + HZ.NAME_H + 4], inv: [W - I - 16, I + 11], scr: { x: I + 44, y: sy, w: ox - I - 50, h: sh },
     rows: Array.from({ length: n }, (_, i) => ({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 88, x1: W - I - 8, lx: I + 2, ix: I + 72 })),   // ix = o INVERTER desta linha
     btn: bt ? (y0 => ({ b: [I + 2, y0, 96, 40], m: [[I + 106, y0, W - 2 * I - 108, 18], [I + 106, y0 + 22, W - 2 * I - 108, 18]],
-      k: [0, 1, 2].map(i => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / 3, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
-    frq: fq ? (y0 => ({ k: [I + 26, y0 + 22], t: [I + 54, y0 + 15] }))(CTL6.SCR_Y + CTL6.SCR_H + 6) : null };
+      k: BK.map((_, i) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / BK.length, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
+    ek: ek.length ? ek.map((t, i) => ({ t, k: [I + 44 + i * 112, CTL6.SCR_Y + CTL6.SCR_H + 26] })) : null };   // os knobs do envelope (FREQUENCIA, SEGURA)
 }
 // ENVELOPE DE BOTAO (2026-12-05, pedido: "quero ter o botao envelope de botao, que ativa no ratio que eu definir conforme aperto o botao";
 // "ratio" = QUANTO MEXE + knobs de VELOCIDADE; "os dois (escolho no modulo)"): um ALTERADOR (familia Mão) com um BOTAO grande, a tecla
 // SEGURAR (sobe e fica enquanto segura, cai ao soltar) | DISPARAR (cada aperto sobe e cai sozinho) e 3 knobs: quanto, sobe, cai. O aperto
 // vai NA HORA pelo /btn (o motor: dash_data.btn_step); MIDI learn no botao (solta = nota off) e nos knobs. Sem gatilho de evento.
-const BTN_H = 100, BK = ['q', 'a', 'r'], BK_NOME = ['quanto', 'sobe', 'cai'], BTN_PADRAO = { g: 1, a: 0.15, r: 0.4, q: 1 };   // = dash_data.BTN_PADRAO
+// ADSR (2026-12-06, pedido: "faca o 1"): + ASSENTA (D: o tempo do topo ate' o nivel) e NIVEL (S: onde fica enquanto segura); nivel 100% = o de antes
+const BTN_H = 112, BK = ['q', 'a', 'd', 's', 'r'], BK_NOME = ['quanto', 'sobe', 'assenta', 'nível', 'cai'], BTN_PADRAO = { g: 1, a: 0.15, d: 0.3, s: 1, r: 0.4, q: 1 };   // = dash_data.BTN_PADRAO
 const btnS = k => 0.01 + 4 * k * k;   // = dash_data.btn_s
-const btnFmt = (k, v) => k === 'q' ? Math.round(v * 100) + '%' : (s => s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(1).replace('.', ',') + ' s')(btnS(v));
+const btnFmt = (k, v) => k === 'q' || k === 's' ? Math.round(v * 100) + '%' : (s => s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(1).replace('.', ',') + ' s')(btnS(v));
 const BTN_HELD = {};   // id -> { on, n (apertos), st (o estado do envelope daqui: a tela sem ligacao) }
 const btnHeld = id => BTN_HELD[id] || (BTN_HELD[id] = { on: false, n: 0, st: {} });
 function btnOf(id){ const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal; return m && m.modo === 'botao' ? Object.assign({}, BTN_PADRAO, m.btn) : null; }
@@ -4028,14 +4077,22 @@ function btnPress(id, on, ptr){
       if (btnPtr === id){ btnPtr = null; btnPress(id, false); } };
     window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true); window.addEventListener('blur', up); }
 }
-const envJs = (a, d, x) => x < 0 ? 0 : (a = Math.max(0, a || 0), d = Math.max(1e-3, d || 0.5), x < a ? x / a : (t => t < 1 ? (1 - t) ** 2 : 0)((x - a) / d));   // = dash_data.env
+const envJs = (a, d, x, h) => x < 0 ? 0 : (a = Math.max(0, a || 0), d = Math.max(1e-3, d || 0.5), h = Math.max(0, h || 0), x < a ? x / a : x < a + h ? 1 : (t => t < 1 ? (1 - t) ** 2 : 0)((x - a - h) / d));   // = dash_data.env (h = SEGURA)
 function btnStepJs(bt, st, now, on, n){   // = dash_data.btn_step (a TELA do alterador sem ligacao: o motor so' calcula quem move um knob)
-  const ta = btnS(bt.a ?? 0.15), tr = btnS(bt.r ?? 0.4);
-  if (!('c' in st)) Object.assign(st, { c: n, t0: -1e9, y: 0, t: now });
-  if (n !== st.c){ if (n > st.c) st.t0 = now; st.c = n; }
+  const ta = btnS(bt.a ?? 0.15), tr = btnS(bt.r ?? 0.4), sl = clamp01(bt.s ?? 1), td = sl < 1 ? btnS(bt.d ?? 0.3) : 0;
+  if (!('c' in st)) Object.assign(st, { c: n, t0: -1e9, y: 0, t: now, ph: 'r' });
+  if (n !== st.c){ if (n > st.c){ st.t0 = now; st.ph = 'a'; } st.c = n; }
   let y;
-  if (bt.g ?? 1){ const dt = Math.max(0, now - st.t); y = on || now - st.t0 < ta ? Math.min(1, st.y + dt / ta) : Math.max(0, st.y - dt / tr); st.y = y; }
-  else y = envJs(ta, tr, now - st.t0);
+  if (bt.g ?? 1){ const dt = Math.max(0, now - st.t); let ph = st.ph || 'r'; y = st.y;
+    if (on || now - st.t0 < ta){ if (ph === 'r') ph = 'a';
+      if (ph === 'a'){ y += dt / ta; if (y >= 1){ y = 1; ph = 'd'; } }
+      else if (ph === 'd'){ y = td > 0 ? y - dt / td * (1 - sl) : sl; if (y <= sl){ y = sl; ph = 's'; } }
+      else y = sl; }
+    else { if (ph !== 'r') st.yr = Math.max(y, 1e-6); y = Math.max(0, y - dt / tr * (st.yr ?? 1)); ph = 'r'; }
+    st.y = y; st.ph = ph; }
+  else { const x = now - st.t0;
+    if (x < ta + td || td <= 0) y = td <= 0 ? envJs(ta, tr, x) : x < 0 ? 0 : x < ta ? x / ta : 1 - (1 - sl) * (x - ta) / td;
+    else { const u = (x - ta - td) / tr; y = u < 1 ? sl * (1 - u) ** 2 : 0; } }
   st.t = now; return y * clamp01(bt.q ?? 1);
 }
 function depthOf(o, seen = new Set()){   // coluna do ARRUMAR = o caminho mais longo ate' uma fonte (corrente A + camadas)
@@ -4942,9 +4999,9 @@ function forEachMod(cb){
 function shareMv(src){   // devolve true se mexeu num movimento de CAIXA (fader na SAIDA: vai no /overlays)
   let rows = false;
   forEachMod((m, w) => { if (m === src || m.id !== src.id) return;
-    for (const k of Object.keys(m)) if (!['lo', 'hi', 'mais'].includes(k)) delete m[k];   // a receita viaja; a faixa e os OUTROS ativadores ficam
-    const c = JSON.parse(JSON.stringify(src)); delete c.mais;
-    Object.assign(m, c, { lo: m.lo, hi: m.hi }); if (w.row) rows = true; });
+    for (const k of Object.keys(m)) if (!INV_FAIXA.includes(k)) delete m[k];   // a receita viaja; a faixa, a PAUSA (REC ARM) e os OUTROS ativadores ficam
+    const c = JSON.parse(JSON.stringify(src)); delete c.mais; const pz = m.pausa; delete c.pausa;
+    Object.assign(m, c, { lo: m.lo, hi: m.hi }); if (pz) m.pausa = 1; else delete m.pausa; if (w.row) rows = true; });
   return rows;
 }
 function mvList(){   // um por id: uses = os knobs que ele move (o controlador nao conta), ctl = o no' dele
@@ -8346,9 +8403,8 @@ G6 = (() => {
     const trigOf = c => { const sm = (c.mod || {}).sinal || {}, src = sm.modo === 'disparo' && (sm.ev || {}).src; return src && !hasSrc(src) ? evName(src).replace(/^seção · /, '') : 'gatilho'; };
     const ctls = ctlStore().filter(c => !isMaoId(c.id)).map(c => { const L = ctlLay(c); return { id: c.id, c, L, x: (c.xy || [24, 24])[0], y: (c.xy || [24, 24])[1], w: L.W, h: L.H, col: nodeColor(c.id),
       name: ctlName((c.mod || {}).sinal || {}), sub: modShort((c.mod || {}).sinal || {}), out: L.out, rg: ctlRowsOf(c.id), trig: trigOf(c) }; });
-    for (const c of ctls) if (c.L.frq){ const id = c.id;   // FREQUENCIA no MIDI learn (knob: as paradas)
-      reg('frq:' + id, { kind: 'cont', get: () => frqK(frqR(((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || {})), set: v => frqSet(id, frqOf(v), false),
-        commit: () => frqSet(id, null, true), label: c.name + ' · frequência' }); }
+    for (const c of ctls) for (const e of c.L.ek || []){ const id = c.id, E = EK[e.t], sm = () => ((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || {};   // FREQUENCIA / SEGURA no MIDI learn
+      reg(E.mid + ':' + id, { kind: 'cont', get: () => stopK(E.L, E.get(sm())), set: v => ekSet(id, e.t, stopOf(E.L, v), false), commit: () => ekSet(id, e.t, null, true), label: c.name + ' · ' + E.nome }); }
     for (const c of ctls) if (c.L.btn){ const id = c.id, nm = c.name;   // ENVELOPE DE BOTAO: o botao (solta = nota off) e os 3 knobs no MIDI learn
       reg('btn:' + id, { kind: 'trig', fire: () => btnPress(id, true), up: () => btnPress(id, false), get: () => btnHeld(id).on, label: nm + ' · botão' });
       BK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
@@ -8659,7 +8715,7 @@ G6 = (() => {
     const gr2 = x.createRadialGradient(c.w / 2, S_.y + S_.h / 2, 4, c.w / 2, S_.y + S_.h / 2, c.w * 0.6); gr2.addColorStop(0, '#102018'); gr2.addColorStop(1, '#030605');
     x.fillStyle = gr2; rr(x, S_.x, S_.y, S_.w, S_.h, 4); x.fill();
     x.fillStyle = '#ffffff0b'; for (let i = 1; i < 5; i++) x.fillRect(S_.x + i * S_.w / 5, S_.y, 1, S_.h); for (let i = 1; i < 4; i++) x.fillRect(S_.x, S_.y + i * S_.h / 4, S_.w, 1);   // a grade
-    if (!c.rg.length) tiny(x, 'arraste o jack até um knob', c.w / 2, L.scr.y + L.scr.h + 18, dark);
+    if (!c.rg.length) tiny(x, 'arraste o jack até um knob', c.w / 2, L.scr.y + L.scr.h + 18 + (L.btn ? BTN_H : 0) + (L.ek ? FRQ_H : 0), dark);   // embaixo dos knobs do envelope/botao
     c.rg.forEach((u, i) => { const R_ = L.rows[i]; let t = rgName(u); x.font = HZ.LBL_FONT; while (t.length > 3 && x.measureText(t).width + 10 > (R_.ix ? R_.ix - 11 : R_.x0) - R_.lx - 12) t = t.slice(0, -2) + '…';
       x.fillStyle = rgCol(c.id, u); rr(x, R_.lx, R_.y - 6, 4, 12, 2); x.fill(); lbl(x, t, R_.lx + 7, R_.y - HZ.LBL / 2, dark, 'left');   // a COR do cabo + o nome curto do knob
       x.fillStyle = '#0006'; rr(x, R_.x0, R_.y - 3, R_.x1 - R_.x0, 6, 3); x.fill(); });
@@ -8955,22 +9011,22 @@ G6 = (() => {
         g.fillStyle = rel ? '#16181b' : '#c9ced3'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, sx0 + sw0 - tw + 2, sy0 + 10.5); g.textBaseline = 'alphabetic'; }
       drawRows(c, z);
       if (c.L.btn) drawBtnPanel(c, z);
-      if (c.L.frq) drawFrq(c, z);
+      if (c.L.ek) drawEk(c, z);
       if (sel.key === CTL_KEY && (ctlStore()[sel.j] || {}).id === c.id) selRing(c.x - 4, c.y - 4, c.w + 8, c.h + 8, 16, z);
     }
-    function drawFrq(c, z){   // FREQUENCIA: o knob (paradas = divisoes do compasso) + o ritmo escrito e em Hz
-      const m = (c.c.mod || {}).sinal || {}, r = frqR(m), k = frqK(r), [kx, ky] = c.L.frq.k, KX = c.x + kx, KY = c.y + ky, R = 13;
-      const turning = act && act.kind === 'fknob' && act.id === c.id, a0 = Math.PI * 0.75, a1 = a0 + Math.PI * 1.5 * k;
-      g.lineCap = 'round'; g.strokeStyle = '#00000066'; g.lineWidth = 3.5; g.beginPath(); g.arc(KX, KY, R + 4, a0, a0 + Math.PI * 1.5); g.stroke();
-      g.strokeStyle = c.col; g.beginPath(); g.arc(KX, KY, R + 4, a0, a1 + 1e-3); g.stroke(); g.lineCap = 'butt';
-      g.fillStyle = '#ffffff44'; for (let i = 0; i < FRQ.length; i++){ const a = a0 + Math.PI * 1.5 * i / (FRQ.length - 1); g.beginPath(); g.arc(KX + Math.cos(a) * (R + 9), KY + Math.sin(a) * (R + 9), 1.1, 0, 7); g.fill(); }   // as paradas
-      const kg = g.createRadialGradient(KX - 4, KY - 5, 2, KX, KY, R); kg.addColorStop(0, turning ? '#ffffff' : '#eef0f2'); kg.addColorStop(1, '#7d848c');
-      g.fillStyle = kg; g.beginPath(); g.arc(KX, KY, R, 0, 7); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
-      g.strokeStyle = '#1b1d20'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(KX + Math.cos(a1) * 4, KY + Math.sin(a1) * 4); g.lineTo(KX + Math.cos(a1) * (R - 2), KY + Math.sin(a1) * (R - 2)); g.stroke(); g.lineCap = 'butt';
-      const [tx, ty] = c.L.frq.t, hz = frqHz(r), env_ = frqField(m) === 'env';
-      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = skDark('fonte') ? '#d8dce0' : '#2f3235';
-      g.font = '600 10px system-ui, sans-serif'; g.fillText(env_ && !(m.env || {}).r ? 'frequência · no evento' : 'frequência · 1 ciclo a cada', c.x + tx, c.y + ty);
-      g.font = '700 12px system-ui, sans-serif'; g.fillText(frqFmt(r) + (hz ? '  ·  ' + hz : ''), c.x + tx, c.y + ty + 16); g.textBaseline = 'alphabetic';
+    function drawEk(c, z){   // os knobs do ENVELOPE: FREQUENCIA (paradas = divisoes do compasso) e SEGURA; nome e valor embaixo
+      const m = (c.c.mod || {}).sinal || {};
+      for (const e of c.L.ek){ const E = EK[e.t], v = E.get(m), k = stopK(E.L, v), [kx, ky] = e.k, KX = c.x + kx, KY = c.y + ky, R = 13;
+        const turning = act && act.kind === 'fknob' && act.id === c.id && act.t === e.t, a0 = Math.PI * 0.75, a1 = a0 + Math.PI * 1.5 * k;
+        g.lineCap = 'round'; g.strokeStyle = '#00000066'; g.lineWidth = 3.5; g.beginPath(); g.arc(KX, KY, R + 4, a0, a0 + Math.PI * 1.5); g.stroke();
+        g.strokeStyle = c.col; g.beginPath(); g.arc(KX, KY, R + 4, a0, a1 + 1e-3); g.stroke(); g.lineCap = 'butt';
+        g.fillStyle = '#ffffff44'; for (let i = 0; i < E.L.length; i++){ const a = a0 + Math.PI * 1.5 * i / (E.L.length - 1); g.beginPath(); g.arc(KX + Math.cos(a) * (R + 9), KY + Math.sin(a) * (R + 9), 1.1, 0, 7); g.fill(); }   // as paradas
+        const kg = g.createRadialGradient(KX - 4, KY - 5, 2, KX, KY, R); kg.addColorStop(0, turning ? '#ffffff' : '#eef0f2'); kg.addColorStop(1, '#7d848c');
+        g.fillStyle = kg; g.beginPath(); g.arc(KX, KY, R, 0, 7); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
+        g.strokeStyle = '#1b1d20'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(KX + Math.cos(a1) * 4, KY + Math.sin(a1) * 4); g.lineTo(KX + Math.cos(a1) * (R - 2), KY + Math.sin(a1) * (R - 2)); g.stroke(); g.lineCap = 'butt';
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = skDark('fonte') ? '#d8dce0' : '#2f3235';
+        g.font = '600 10px system-ui, sans-serif'; g.fillText(E.nome, KX, KY + R + 11); g.font = '700 10px system-ui, sans-serif'; g.fillText(E.fmt(v, m), KX, KY + R + 23); }
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     }
     function drawBtnPanel(c, z){   // ENVELOPE DE BOTAO: o botao (afunda e acende com o sinal), as teclas segurar/disparar e os 3 knobs
       const B = c.L.btn, bt = btnOf(c.id) || BTN_PADRAO, H = btnHeld(c.id), tn = performance.now(), lv = btnStepJs(bt, H.st, tn / 1000, H.on, H.n);
@@ -8997,7 +9053,7 @@ G6 = (() => {
         g.fillStyle = kg; g.beginPath(); g.arc(KX, KY, R, 0, 7); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
         g.strokeStyle = '#1b1d20'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(KX + Math.cos(a1) * 4, KY + Math.sin(a1) * 4); g.lineTo(KX + Math.cos(a1) * (R - 2), KY + Math.sin(a1) * (R - 2)); g.stroke(); g.lineCap = 'butt';
         g.font = '600 10px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = skDark('fonte') ? '#d8dce0' : '#2f3235';
-        g.fillText(`${BK_NOME[i]} ${btnFmt(k, v)}`, KX, KY + R + 13); });
+        g.fillText(BK_NOME[i], KX, KY + R + 12); g.font = '700 10px system-ui, sans-serif'; g.fillText(btnFmt(k, v), KX, KY + R + 24); });
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     }
     function drawRows(c, z){
@@ -9183,8 +9239,8 @@ G6 = (() => {
       if (c.L.btn){ const B = c.L.btn;   // ENVELOPE DE BOTAO: o botao, as teclas, os knobs
         if (inRect(wx, wy, c.x + B.b[0], c.y + B.b[1], B.b[2], B.b[3])) return { kind: 'bbtn', c };
         for (let k = 0; k < 2; k++){ const m_ = B.m[k]; if (inRect(wx, wy, c.x + m_[0], c.y + m_[1], m_[2], m_[3])) return { kind: 'bmode', c, g: k ? 0 : 1 }; }
-        for (let k = 0; k < 3; k++){ const q = B.k[k]; if (near(wx, wy, c.x + q[0], c.y + q[1], Math.max(17, 12 / cam.z))) return { kind: 'bknob', c, k }; } }
-      if (c.L.frq && near(wx, wy, c.x + c.L.frq.k[0], c.y + c.L.frq.k[1], Math.max(18, 12 / cam.z))) return { kind: 'fknob', c };   // a FREQUENCIA
+        for (let k = 0; k < BK.length; k++){ const q = B.k[k]; if (near(wx, wy, c.x + q[0], c.y + q[1], Math.max(17, 12 / cam.z))) return { kind: 'bknob', c, k }; } }
+      for (const e of c.L.ek || []) if (near(wx, wy, c.x + e.k[0], c.y + e.k[1], Math.max(18, 12 / cam.z))) return { kind: 'fknob', c, t: e.t };   // FREQUENCIA / SEGURA
       if (c.L.inv && inRect(wx, wy, c.x + c.L.inv[0] - 16, c.y + c.L.inv[1] - 11, 32, 22)) return { kind: 'cinv', c };   // o INVERTER
       for (let k = 0; k < c.rg.length; k++){ const R_ = c.L.rows[k]; if (R_ && R_.ix && inRect(wx, wy, c.x + R_.ix - 11, c.y + R_.y - 9, 22, 18)) return { kind: 'rinv', c, i: k }; }   // o inverter DE UMA linha
       if (inRect(wx, wy, c.x, c.y, c.w, c.h)) return { kind: 'ctl', c, row: rowHit(c, wx, wy) }; }   // row = uma linha da FAIXA (o resto do corpo arrasta)
@@ -9474,7 +9530,7 @@ G6 = (() => {
     if (tn - wheelDev.t > 300) wheelDev.pad = !e.ctrlKey && e.deltaMode === 0 && (e.deltaX !== 0 || Math.abs(e.deltaY) < 40);
     wheelDev.t = tn;
     const p = e.altKey && !((cable && cable.sticky) || (cvHand && cvHand.sticky) || (evHand && evHand.sticky)) ? pick(e) : null;   // so' com Alt (e nunca com o cabo na mao) a roda gira controle
-    if (p && p.kind === 'ctrl' && (p.c.kind === 'knob' || p.c.kind === 'fader') && p.c.md) return;   // ligado: nao gira
+    if (p && p.kind === 'ctrl' && (p.c.kind === 'knob' || p.c.kind === 'fader') && p.c.md && !p.c.md.pausa) return;   // ligado: nao gira (pausado pelo REC ARM: gira)
     if (p && p.kind === 'ctl' && p.row) return rangeWheel(p, e);   // na linha da faixa: abre/fecha em volta do meio
     if (p && p.kind === 'ctrl' && (p.c.kind === 'rot' || p.c.kind === 'notch' || (p.c.kind === 'btn' && p.c.sty !== 'S3'))){   // a roda na ESCOLHA = proxima / anterior (com folga: um passo por gesto)
       const t = performance.now(); if (t - (G6.optWheelT || 0) < 160) return; G6.optWheelT = t; const c = p.c.kind === 'btn' ? p.n.ctrls.find(q => (q.kind === 'rot' || q.kind === 'notch') && q.kn === p.c.kn) : p.c;
@@ -9503,11 +9559,12 @@ G6 = (() => {
     if (p && p.kind === 'ewire'){ selEv = p.l; dirty = true; return void (act = { kind: 'none' }); }
     if (p && p.kind === 'ctrl'){
       if (MIDI.learn && (p.c.id || p.c.lid)){ MIDI.armed = p.c.id || p.c.lid; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return; }
-      if (p.c.kind === 'fader' && p.c.md){ pointAt(p.c.md.id, 'ligado a um alterador: a faixa muda NO alterador (puxe o jack pra soltar)'); return void (act = { kind: 'none' }); }
+      if (p.c.kind === 'fader' && p.c.md && !p.c.md.pausa){ pointAt(p.c.md.id, 'ligado a um alterador: a faixa muda NO alterador (puxe o jack pra soltar)'); return void (act = { kind: 'none' }); }
       if (p.c.kind === 'cvj' && !p.c.md){ toast('jack do alterador: puxe um cabo do jack de um alterador até aqui'); return void (act = { kind: 'none' }); }
       if ((p.c.kind === 'notch' || p.c.kind === 'rot') && !p.c.md){ act = { kind: 'opt', c: p.c, n: p.n, sx, sy, ly: e.clientY, acc: 0, moved: false, shift: e.shiftKey }; return; }   // ESCOLHA: arrastar = entalhes
       if ((p.c.kind === 'notch' || p.c.kind === 'rot') && p.c.md && p.zone !== 'jack'){ pointAt(p.c.md.id, `“${knobLabel(p.c.nn)}” segue um alterador: a opção muda por ele (o centro/jack pega o cabo)`); return void (act = { kind: 'none' }); }
-      if (p.c.kind === 'knob' && p.c.md && p.zone !== 'jack'){ pointAt(p.c.md.id, 'ligado a um alterador: o knob não gira — a faixa muda NO alterador; o centro (jack) pega o cabo'); return void (act = { kind: 'none' }); }
+      if (p.c.kind === 'knob' && p.c.md && !p.c.md.pausa && p.zone !== 'jack'){ pointAt(p.c.md.id, 'ligado a um alterador: o knob não gira — a faixa muda NO alterador; o centro (jack) pega o cabo'); return void (act = { kind: 'none' }); }
+      if (p.c.kind === 'knob' && p.c.md && p.c.md.pausa && p.zone !== 'jack') return turnStart(e, p.n, p.c);   // PAUSADO (REC ARM): o knob gira; o centro ainda pega o cabo
       // (2026-11-18) knob/jack LIVRE nao solta cabo: o cabo so' vem DE FORA (do jack do alterador) PRA DENTRO; o centro do knob livre gira como a saia
       if ((p.c.kind === 'knob' || p.c.kind === 'rot' || p.c.kind === 'cvj') && p.c.md){   // LIGADO = JACK: apertar PEGA o cabo (outro alvo = muda; vazio = tira; clique = escolhe)
         const k = scene.ctls.find(x => x.id === p.c.md.id);
@@ -9530,12 +9587,12 @@ G6 = (() => {
       if (p.kind === 'cout'){ cvHand = { c: p.c, a: [p.c.x + p.c.out[0], p.c.y + p.c.out[1]], ptr: world(e), picked: new Map(), hot: null, col: handCol(cableColor(JSON.stringify(['cv', 'novo', p.c.id])), 'cv') };
         wireDrag = 'cv'; act = { kind: 'cv', sx, sy, moved: false }; return; }
     }
-    if (p && p.kind === 'fknob'){   // FREQUENCIA: arrastar na vertical (pra cima = mais rapido), uma parada a cada 22 px; 2 cliques = o ritmo natural
-      const id = p.c.id; if (MIDI.learn){ MIDI.armed = 'frq:' + id; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return void (act = { kind: 'none' }); }
-      const t = performance.now(); if (lastTap.c && lastTap.c.id === 'frq:' + id && t - lastTap.t < 350){ lastTap = { c: null, t: 0 };
-        const m = (p.c.c.mod || {}).sinal || {}; if (frqField(m) === 'env'){ if (m.env) delete m.env.r; frqSet(id, null, true); } else frqSet(id, 4, true); return void (act = { kind: 'none' }); }
-      lastTap = { c: { id: 'frq:' + id }, t };
-      act = { kind: 'fknob', id, y0: e.clientY, k0: frqK(frqR((p.c.c.mod || {}).sinal || {})), r: null }; activeDrag = 'frq:' + id; dirty = true; return; }
+    if (p && p.kind === 'fknob'){   // FREQUENCIA / SEGURA: arrastar na vertical (pra cima = mais), uma parada a cada 22 px; 2 cliques = o padrao
+      const id = p.c.id, E = EK[p.t], lid = E.mid + ':' + id; if (MIDI.learn){ MIDI.armed = lid; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return void (act = { kind: 'none' }); }
+      const t = performance.now(), m = (p.c.c.mod || {}).sinal || {}; if (lastTap.c && lastTap.c.id === lid && t - lastTap.t < 350){ lastTap = { c: null, t: 0 };
+        if (p.t === 'h') ekSet(id, 'h', 0, true); else if (frqField(m) === 'env'){ if (m.env) delete m.env.r; frqSet(id, null, true); } else frqSet(id, 4, true); return void (act = { kind: 'none' }); }
+      lastTap = { c: { id: lid }, t };
+      act = { kind: 'fknob', id, t: p.t, y0: e.clientY, k0: stopK(E.L, E.get(m)), r: null }; activeDrag = lid; dirty = true; return; }
     if (p && (p.kind === 'bbtn' || p.kind === 'bmode' || p.kind === 'bknob')){   // ENVELOPE DE BOTAO
       const id_ = p.kind === 'bbtn' ? 'btn:' + p.c.id : p.kind === 'bknob' ? `bk:${p.c.id}:${BK[p.k]}` : null;
       if (MIDI.learn && id_){ MIDI.armed = id_; MIDI.done = null; MIDI.miss = ''; renderMidi(); midiBar(); dirty = true; return void (act = { kind: 'none' }); }
@@ -9571,7 +9628,7 @@ G6 = (() => {
     if (act.kind === 'maof'){ macroV[act.i] = r3(maoFv(act.m, act.i, world(e)[1])); IO_MACRO.live(); dirty = true; return; }
     if (act.kind === 'maop' || act.kind === 'bbtn') return;
     if (act.kind === 'bknob'){ const v = r3(clamp01(act.v0 + (act.y0 - e.clientY) / 160)); btnSet(act.id, b => { b[BK[act.k]] = v; }, false); dirty = true; return; }   // pra cima = mais
-    if (act.kind === 'fknob'){ const r = frqOf(act.k0 + (act.y0 - e.clientY) / (22 * (FRQ.length - 1))); if (r !== act.r){ act.r = r; frqSet(act.id, r, false); } dirty = true; return; }
+    if (act.kind === 'fknob'){ const L = EK[act.t].L, r = stopOf(L, act.k0 + (act.y0 - e.clientY) / (22 * (L.length - 1))); if (r !== act.r){ act.r = r; ekSet(act.id, act.t, r, false); } dirty = true; return; }
     if (act.kind === 'opt'){ const a = act, c = a.c; if (Math.abs(e.clientX - a.sx) + Math.abs(e.clientY - a.sy) > 4) a.moved = true; if (!a.moved) return;   // ENTALHES: o fader pula pro mais perto; o rotativo passa um a cada 22 px
       if (c.kind === 'notch'){ const wx = world(e)[0] - a.n.x; let bi = 0, bd = 1e9; c.stops.forEach((v, i) => { const d = Math.abs(v - wx); if (d < bd){ bd = d; bi = i; } }); if (bi !== c.live()) c.pick(bi); return; }
       a.acc += a.ly - e.clientY; a.ly = e.clientY; while (Math.abs(a.acc) >= 22){ const d = Math.sign(a.acc); a.acc -= d * 22; const i = c.live() + d; if (i >= 0 && i < c.N) c.pick(i); } return; }
@@ -9603,7 +9660,7 @@ G6 = (() => {
     if (a.kind === 'maop'){ dirty = true; return; }
     if (a.kind === 'bbtn'){ dirty = true; return; }   // (soltar = btnPress: o pointerup da janela, em qualquer lugar)
     if (a.kind === 'bknob'){ activeDrag = ''; btnSet(a.id, () => {}, true); dirty = true; return; }
-    if (a.kind === 'fknob'){ activeDrag = ''; if (a.r != null) frqSet(a.id, null, true); dirty = true; return; }
+    if (a.kind === 'fknob'){ activeDrag = ''; if (a.r != null) ekSet(a.id, a.t, null, true); dirty = true; return; }
     if (a.kind === 'evc'){ if (!evHand) return; if (!a.moved){ evHand.sticky = true; dirty = true;
         toast('cabo de evento na mão: clique no LIGA, num seletor, no ▶▶ de uma fonte, num alterador ou num knob · Esc cancela'); return; }
       return evFinish(e); }

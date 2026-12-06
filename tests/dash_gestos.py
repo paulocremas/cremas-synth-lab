@@ -2870,10 +2870,10 @@ def t6_frequencia_do_tempo(c):
     k, kn = c.js(f"const n = {NK('Matiz')}; return [n.key, knobsOf(n.an.file)[0]]")
     c.js(f"linkMv({json.dumps(k)}, 0, {json.dumps(kn)}, {C}); return 1")
     time.sleep(0.6)
-    assert c.js(f"const c = G6.scene.ctls.find(c => c.id === {C}); return !!(c && c.L.frq)"), 'o envelope de batida devia ter o knob FREQUENCIA'
+    assert c.js(f"const c = G6.scene.ctls.find(c => c.id === {C}); return c && c.L.ek ? c.L.ek.map(e => e.t) : null") == ['frq', 'h'], 'o envelope de batida devia ter FREQUENCIA e SEGURA'
     c.js(f"const c = G6.scene.ctls.find(c => c.id === {C}); G6.frameBox(c.x - 40, c.y - 40, c.x + c.w + 40, c.y + c.h + 40); return 1")
     time.sleep(1.0)
-    q = c.js(f"const c = G6.scene.ctls.find(c => c.id === {C}); return G6.scr(c.x + c.L.frq.k[0], c.y + c.L.frq.k[1])")
+    q = c.js(f"const c = G6.scene.ctls.find(c => c.id === {C}), e = c.L.ek.find(e => e.t === 'frq'); return G6.scr(c.x + e.k[0], c.y + e.k[1])")
     c.drag([q, (q[0], q[1] - 30), (q[0], q[1] - 50)])
     time.sleep(0.6)
     r = c.js(f"return [ctlStore().find(x => x.id === {C}).mod.sinal.env.r, stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].env.r]")
@@ -2890,8 +2890,70 @@ def t6_frequencia_do_tempo(c):
     assert r == 0.125, f'LFO: MIDI no maximo = 1/8 de batida por ciclo: {r}'
     c.js(f"newCtl({{kind: 'ev', src: 'kick'}}, [{xy[0] + 600}, {xy[1]}]); return 1")
     time.sleep(0.6)
-    assert c.js("const id = ctlStore()[ctlStore().length - 1].id, c = G6.scene.ctls.find(c => c.id === id); return c ? !c.L.frq : null"), 'o envelope de KICK (som) nao tem frequencia'
+    assert c.js("const id = ctlStore()[ctlStore().length - 1].id, c = G6.scene.ctls.find(c => c.id === id); return c && c.L.ek ? c.L.ek.map(e => e.t) : null") == ['h'], 'o envelope de KICK (som) tem SEGURA e nao tem frequencia'
+    # SEGURA: arrastar pra cima = mais tempo no topo (env.h); a conta (envJs h) = a do motor (dash_data.env)
+    kid = c.js("return ctlStore()[ctlStore().length - 1].id")
+    c.js(f"const c = G6.scene.ctls.find(c => c.id === {json.dumps(kid)}); G6.frameBox(c.x - 40, c.y - 40, c.x + c.w + 40, c.y + c.h + 40); return 1")
+    time.sleep(1.0)
+    q = c.js(f"const c = G6.scene.ctls.find(c => c.id === {json.dumps(kid)}), e = c.L.ek.find(e => e.t === 'h'); return G6.scr(c.x + e.k[0], c.y + e.k[1])")
+    c.drag([q, (q[0], q[1] - 40), (q[0], q[1] - 90)])
+    time.sleep(0.6)
+    h = c.js(f"return ctlStore().find(x => x.id === {json.dumps(kid)}).mod.sinal.env.h ?? null")
+    assert h and h >= 0.25, f'SEGURA: arrastar pra cima devia segurar no topo: {h}'
+    r = c.js(f"return [envJs(0, 0.5, {h} * 0.9, {h}), envJs(0, 0.5, {h} + 0.25, {h})]")
+    assert r[0] == 1 and 0 < r[1] < 1, f'SEGURA: fica no topo h batidas e depois cai: {r}'
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+
+
+@v6
+def t6_envelope_de_botao_adsr(c):
+    """/v6 (2026-12-06, pedido: "faca o 1" = ADSR no envelope de botao): 5 knobs (quanto, sobe, ASSENTA, NIVEL, cai); segurando: sobe,
+    assenta no nivel e fica; soltar cai do nivel; nivel 100% = o de antes; o espelho btnStepJs = a conta do motor"""
+    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
+    c.js(f"newCtl({{kind: 'btn'}}, {json.dumps(xy)}); return 1")
+    time.sleep(0.6)
+    cid = c.js("return ctlStore()[ctlStore().length - 1].id")
+    assert c.js("return BK.join()") == 'q,a,d,s,r' and c.js(f"const c = G6.scene.ctls.find(c => c.id === {json.dumps(cid)}); return c.L.btn.k.length") == 5, '5 knobs no botao'
+    r = c.js("""const bt = { g: 1, a: 0, d: 0.5, s: 0.4, r: 0.5, q: 1 }, st = {}; btnStepJs(bt, st, 0, false, 0);
+      return [btnStepJs(bt, st, 0.05, true, 1), btnStepJs(bt, st, 0.5, true, 1), btnStepJs(bt, st, 2.0, true, 1), btnStepJs(bt, st, 2.5, false, 1), btnStepJs(bt, st, 3.2, false, 1)]""")
+    assert r[0] == 1 and 0.4 < r[1] < 1 and r[2] == 0.4 and 0 < r[3] < 0.4 and r[4] == 0, f'ADSR (= dash_data.btn_step): {r}'
+    c.js(f"btnSet({json.dumps(cid)}, b => {{ b.s = 0.3; }}, true); return 1")
+    time.sleep(0.6)
+    assert c.js(f"return ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal.btn.s") == 0.3, 'o NIVEL grava (e o servidor guarda)'
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+
+
+@v6
+def t6_rec_arm_quem_manda(c):
+    """/v6 (2026-12-06, pedido: "o rec arm ser uma especie de mute no fader correspondente… ao clicar no rec arm o fader para de mandar e o
+    envelope manda; a luz vermelha ligada"): MIDI Mix, REC ARM fora do modo cenas: REC ARM n alterna o alterador ligado no alvo do fader n —
+    aceso = o alterador manda (o fader e' ignorado); apagado = pausa (o fader manda); a pausa e' da LIGACAO (nao viaja pro mesmo id)"""
+    k, kn = c.js(f"const n = {NK('Matiz')}; return [n.key, knobsOf(n.an.file)[0]]")
+    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
+    c.js(f"newCtl({{kind: 'preset', name: 'respira'}}, {json.dumps(xy)}); return 1"); time.sleep(0.6)
+    cid = c.js("return ctlStore()[ctlStore().length - 1].id")
+    c.js(f"linkMv({json.dumps(k)}, 0, {json.dumps(kn)}, {json.dumps(cid)}); return 1"); time.sleep(0.6)
+    bid = c.js(f"const s = stackOf({json.dumps(k)})[0]; return `bar:${{{json.dumps(k)}}}:${{s.id || 0}}:{kn}`")
+    c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
+         "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
+         f"MIDI.scenes = {{}}; LS.set('v6recCenas', false); MIDI.map = {{ 'cc/1/19': {json.dumps(bid)} }}; saveMidi(); midiLeds(true); return 1")
+    time.sleep(0.4)
+    assert c.js("return midiMap()['note/1/3']") == 'recmod:1', 'REC ARM 1 = quem manda no fader 1 (automatico)'
+    last = lambda: c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
+    assert last().get('3') == 127, 'alterador ligado no alvo do fader 1: REC ARM 1 aceso (ele manda)'
+    v0 = c.js(f"return CTRL[{json.dumps(bid)}].get()")
+    c.js("midiMsg({ data: [0xB0, 19, 5] }); return 1"); time.sleep(0.5)
+    assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - v0) < 1e-6, 'aceso: o fader e ignorado (o alterador manda)'
+    c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
+    r = c.js(f"return [stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null, ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal.pausa ?? null]")
+    assert r == [1, None], f'REC ARM: pausa SO NESTA ligacao (o alterador mesmo nao): {r}'
+    assert last().get('3') == 0, 'pausado: REC ARM apagado (o fader manda)'
+    c.js("MIDI.takeover = false; midiMsg({ data: [0xB0, 19, 100] }); return 1"); time.sleep(0.6)
+    assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - 100 / 127) < 0.02, 'pausado: o fader manda no knob'
+    c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
+    assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null") is None and last().get('3') == 127, 'de novo: o alterador volta a mandar (aceso)'
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")
 
 
 @v6

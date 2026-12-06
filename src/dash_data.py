@@ -489,7 +489,7 @@ def env_ciclo(en, src, bpos):
     if r <= 0 or src not in ENV_BASE:
         return None
     s = r / ENV_BASE[src]
-    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, bpos - math.floor(bpos / r) * r)
+    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, bpos - math.floor(bpos / r) * r, float(en.get('h', 0) or 0) * s)
 
 
 def _h(k):
@@ -523,15 +523,17 @@ MOV_PRESETS = {
 }
 
 
-def env(a, d, x):
+def env(a, d, x, h=0.0):
     """ENVELOPE AD em batidas: x = batidas desde o disparo. Sobe em `a` (linear), cai em `d` (curva (1-t)^2: soco
-    rapido e cauda). Antes do disparo / depois do fim = 0."""
+    rapido e cauda). Antes do disparo / depois do fim = 0. h = SEGURA (2026-12-06): fica no topo h batidas antes de cair (AHD)."""
     if x < 0:
         return 0.0
-    a, d = max(0.0, float(a or 0)), max(1e-3, float(d or 0.5))
+    a, d, h = max(0.0, float(a or 0)), max(1e-3, float(d or 0.5)), max(0.0, float(h or 0))
     if x < a:
         return x / a
-    t = (x - a) / d
+    if x < a + h:
+        return 1.0
+    t = (x - a - h) / d
     return (1.0 - t) ** 2 if t < 1 else 0.0
 
 
@@ -541,7 +543,7 @@ def btn_s(k):
     return 0.01 + 4.0 * k * k
 
 
-BTN_PADRAO = {'g': 1, 'a': 0.15, 'r': 0.4, 'q': 1.0}   # segurar · sobe ~0,1 s · cai ~0,65 s · mexe tudo
+BTN_PADRAO = {'g': 1, 'a': 0.15, 'd': 0.3, 's': 1.0, 'r': 0.4, 'q': 1.0}   # segurar · sobe ~0,1 s · assenta ~0,37 s · nivel 100% (= sem D) · cai ~0,65 s · mexe tudo
 
 
 def btn_step(bt, st, now, on, presses):
@@ -549,20 +551,46 @@ def btn_step(bt, st, now, on, presses):
     bt = {g, a, r, q} (knobs 0..1; a/r -> btn_s); st = o estado dele (dict, mudado aqui); on = segurando AGORA; presses = contador de
     apertos (um toque mais curto que um quadro ainda conta). g = 1 SEGURAR: sobe (linear) em `a` enquanto segura — no minimo o tempo
     de subir, entao um toque rapido ainda sobe —, fica em 1, cai em `r` ao soltar. g = 0 DISPARAR: cada aperto = sobe em `a` e cai em
-    `r` (a curva do env), quanto tempo segura nao importa. Saida 0..1 x `q` (QUANTO MEXE)."""
+    `r` (a curva do env), quanto tempo segura nao importa. Saida 0..1 x `q` (QUANTO MEXE).
+    ADSR (2026-12-06, pedido: "faca o 1" = D e S no envelope de botao): `d` = ASSENTA (o tempo de ir do topo ate' o nivel) e `s` = o
+    NIVEL que fica enquanto segura (0..1). SEGURAR: sobe -> assenta em s -> fica -> cai ao soltar. DISPARAR: sobe -> assenta -> cai
+    sozinho (do nivel s). s = 1 = sem D (o de antes)."""
     ta, tr = btn_s(bt.get('a', BTN_PADRAO['a'])), btn_s(bt.get('r', BTN_PADRAO['r']))
+    sl = max(0.0, min(1.0, float(bt.get('s', BTN_PADRAO['s']))))
+    td = btn_s(bt.get('d', BTN_PADRAO['d'])) if sl < 1.0 else 0.0
     if 'c' not in st:
-        st.update(c=presses, t0=-1e9, y=0.0, t=now)
+        st.update(c=presses, t0=-1e9, y=0.0, t=now, ph='r')
     if presses != st['c']:
         if presses > st['c']:
-            st['t0'] = now
+            st['t0'], st['ph'] = now, 'a'
         st['c'] = presses
     if bt.get('g', 1):
-        dt, y = max(0.0, now - st['t']), st['y']
-        y = min(1.0, y + dt / ta) if on or now - st['t0'] < ta else max(0.0, y - dt / tr)
-        st['y'] = y
+        dt, y, ph = max(0.0, now - st['t']), st['y'], st.get('ph', 'r')
+        if on or now - st['t0'] < ta:
+            if ph == 'r':                                 # segurando sem aperto novo visto: sobe de onde esta'
+                ph = 'a'
+            if ph == 'a':
+                y += dt / ta
+                if y >= 1.0:
+                    y, ph = 1.0, 'd'
+            elif ph == 'd':
+                y = y - dt / td * (1.0 - sl) if td > 0 else sl
+                if y <= sl:
+                    y, ph = sl, 's'
+            else:
+                y = sl
+        else:
+            if ph != 'r':                                 # comecou a soltar: cai do nivel de agora ate' 0 em `r` (o R inteiro)
+                st['yr'] = max(y, 1e-6)
+            y, ph = max(0.0, y - dt / tr * st.get('yr', 1.0)), 'r'
+        st['y'], st['ph'] = y, ph
     else:
-        y = env(ta, tr, now - st['t0'])
+        x = now - st['t0']
+        if x < ta + td or td <= 0:
+            y = env(ta, tr, x) if td <= 0 else (x / ta if x < ta else 1.0 - (1.0 - sl) * (x - ta) / td) if x >= 0 else 0.0
+        else:
+            u = (x - ta - td) / tr
+            y = sl * (1.0 - u) ** 2 if u < 1 else 0.0
     st['t'] = now
     return y * max(0.0, min(1.0, float(bt.get('q', 1.0))))
 
@@ -1045,7 +1073,7 @@ MODULE_CTRL_MENU = ['movimento', 'movimento e eventos', 'mistura desta entrada',
 # Quem chama: o servidor depois de cada transação (PRISMA_CHECK=1 = falha alto; sem = só avisa no log) e os testes.
 INV_CODES = ('id_repetido', 'fio_solto', 'movimento_divergente', 'cena_repetida')   # (2026-12-05: os bancos de cenas sairam)
 # (pilha de fonte que SAIU não é erro: "fora do pool some mas fica lembrado" — volta com a fonte; os ids dela não contam)
-_MOV_FAIXA = ('lo', 'hi', 'mais')   # o que cada knob tem de SEU num movimento compartilhado; o resto (a receita) é igual pro mesmo id
+_MOV_FAIXA = ('lo', 'hi', 'mais', 'pausa')   # o que cada knob tem de SEU num movimento compartilhado (pausa = REC ARM); o resto (a receita) é igual pro mesmo id
 
 
 def _mods(overlays, bindings):
@@ -1333,6 +1361,16 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert btn_step(bt, st, 0.1, True, 1) == 0.5 and btn_step(bt, st, 2.0, True, 1) == 0.5, 'segurando: sobe e fica (x quanto)'
     assert 0 < btn_step(bt, st, 2.5, False, 1) < 0.5 and btn_step(bt, st, 3.2, False, 1) == 0.0, 'soltou: cai em r'
     assert btn_step(bt, st, 4.0, False, 2) > 0, 'toque mais curto que um quadro (on nunca visto) ainda sobe'
+    st, bt = {}, {'g': 1, 'a': 0.0, 'd': 0.5, 's': 0.4, 'r': 0.5, 'q': 1.0}   # ADSR: assenta em ~1 s ate' 40%
+    btn_step(bt, st, 0.0, False, 0)
+    assert btn_step(bt, st, 0.05, True, 1) == 1.0, 'ADSR: o topo'
+    assert 0.4 < btn_step(bt, st, 0.5, True, 1) < 1.0 and btn_step(bt, st, 2.0, True, 1) == 0.4, 'ADSR: assenta no nivel e fica'
+    assert 0 < btn_step(bt, st, 2.5, False, 1) < 0.4 and btn_step(bt, st, 3.2, False, 1) == 0.0, 'ADSR: soltou, cai do nivel (em r inteiro)'
+    st, bt = {}, {'g': 0, 'a': 0.0, 'd': 0.5, 's': 0.4, 'r': 0.5, 'q': 1.0}
+    btn_step(bt, st, 0.0, False, 0); btn_step(bt, st, 0.0, False, 1)   # o aperto em t = 0
+    v = [btn_step(bt, st, t, False, 1) for t in (0.02, 0.5, 1.2, 3.0)]
+    assert v[0] > 0.9 and 0.4 < v[1] < 1 and 0 < v[2] < 0.4 and v[3] == 0.0, f'ADSR disparar: sobe, assenta, cai sozinho {v}'
+    assert env(0.0, 0.5, 0.3, 0.5) == 1.0 and env(0.0, 0.5, 0.75, 0.5) == 0.25, 'SEGURA: fica no topo h batidas e depois cai'
     assert env_ciclo({'a': 0, 'd': 0.5}, 'batida', 3.0) is None and env_ciclo({'r': 1, 'd': 0.5}, 'kick', 3.0) is None, 'sem r / fora do relogio'
     assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.0) == 1.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.5) == 1.0, 'r=1/2: 2 socos por batida'
     assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.25) == 0.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 2}, 'batida', 2.2) > 0.6, 'a forma escala com r'

@@ -1352,13 +1352,15 @@ def _norm_mod1(v, extra=True):
         d['ev'] = ev
         q = v.get('env') if isinstance(v.get('env'), dict) else {}
         d['env'] = {'a': num(q, 'a', 0.0, 16.0, 0.0), 'd': num(q, 'd', 1 / 16, 64.0, 0.5)}
+        if isinstance(q.get('h'), (int, float)) and q['h'] > 0:   # SEGURA (2026-12-06): batidas no topo antes de cair
+            d['env']['h'] = num(q, 'h', 0.0, 16.0, 0.0)
         if q.get('r') is not None:   # FREQUENCIA (envelope de relogio vira LFO; dash_data.env_ciclo): batidas por ciclo
             d['env']['r'] = num(q, 'r', 1 / 16, 64.0, 1.0)
     elif d.get('modo') == 'disparo':
         del d['modo']                                   # disparo sem evento valido = movimento comum
     if d.get('modo') == 'botao':   # ENVELOPE DE BOTAO (dash_data.btn_step): g = segurar(1)/disparar(0), a/r = knobs de tempo, q = quanto mexe
         q = v.get('btn') if isinstance(v.get('btn'), dict) else {}
-        d['btn'] = {'g': 0 if q.get('g') == 0 else 1, **{k: num(q, k, 0.0, 1.0, dash_data.BTN_PADRAO[k]) for k in ('a', 'r', 'q')}}
+        d['btn'] = {'g': 0 if q.get('g') == 0 else 1, **{k: num(q, k, 0.0, 1.0, dash_data.BTN_PADRAO[k]) for k in ('a', 'd', 's', 'r', 'q')}}
     if d.get('modo') == 'segue':
         q = v.get('seg') if isinstance(v.get('seg'), dict) else {}
         d['seg'] = {'a': num(q, 'a', 0.0, 5000.0, 10.0), 'r': num(q, 'r', 0.0, 10000.0, 200.0)}
@@ -1368,6 +1370,8 @@ def _norm_mod1(v, extra=True):
         d['id'] = str(v['id'])
     if isinstance(v.get('nome'), str) and v['nome'].strip():
         d['nome'] = v['nome'].strip()[:24]
+    if v.get('pausa'):   # PAUSADO nesta ligacao (REC ARM do MIDI Mix, 2026-12-06): o knob/fader manda, o alterador nao
+        d['pausa'] = 1
     if extra and isinstance(v.get('mais'), list):
         mais = [x for x in (_norm_mod1(e, False) for e in v['mais'][:7]) if x]
         if mais:
@@ -3942,7 +3946,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     fl = _norm_overlays([{'file': 'x.frag', 'filhos': {'fundo': [-200.4, 30], 'x y': [1, 2], 'modo': [True, 1], 'sentido': [1e9, -5]}}], dedupe=False)[0]
     assert fl['filhos'] == {'fundo': [-200, 30], 'sentido': [10000, -5]}, fl
     bm = _norm_mod1({'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 2, 'r': 'x', 'q': 0.3}, 'id': 'v1'})
-    assert bm == {'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 1.0, 'r': 0.4, 'q': 0.3}, 'id': 'v1'}, bm   # envelope de botao: limites e padrao
+    assert bm == {'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 1.0, 'd': 0.3, 's': 1.0, 'r': 0.4, 'q': 0.3}, 'id': 'v1'}, bm   # envelope de botao: limites e padrao
     v5 = _norm_overlays([{'file': 'webcam:/dev/video0', 'id': 'c1', 'xy': [12.4, '30'], 'fold': 1, 'n': 3}, {'file': '@c1', 'xy': 'x', 'n': '2'}])
     assert (v5[0]['xy'], v5[0]['fold'], v5[0]['id'], v5[0]['n']) == ([12, 30], 1, 'c1', 3) and not {'xy', 'n'} & set(v5[1]), v5
     gn = _norm_overlays([{'file': 'a.png', 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'nome': ' saída 1 ', 'rect': [0.5, 0, 0.5, 1], 'xy': [9, 9],
