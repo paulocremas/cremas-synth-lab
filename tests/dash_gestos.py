@@ -2714,6 +2714,45 @@ def t6_cena_segurar(c):
 
 
 @v6
+def t6_envelope_de_botao(c):
+    """/v6 (2026-12-05, pedido: "o botao envelope de botao, que ativa no ratio que eu definir conforme aperto"): o alterador BOTAO (familia
+    Mão) — SEGURAR = sobe e fica enquanto segura, cai ao soltar; DISPARAR = cada aperto sobe e cai sozinho; knobs quanto/sobe/cai valem em
+    TODA ligacao (mesmo id); o aperto vai pro /btn; MIDI: o botao solta na nota off"""
+    assert any(i['name'] == 'envelope de botão' and i['g'] == 'mao' for i in c.js("return ctlItems().map(i => ({ name: i.name, g: i.g }))")), 'sem o envelope de botão na família Mão'
+    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
+    c.js(f"newCtl({{kind: 'btn'}}, {json.dumps(xy)}); return 1")
+    time.sleep(0.6)
+    cid = c.js("return ctlStore()[ctlStore().length - 1].id")
+    k, kn = c.js(f"const n = {NK('Matiz')}; return [n.key, knobsOf(n.an.file)[0]]")
+    c.js(f"linkMv({json.dumps(k)}, 0, {json.dumps(kn)}, {json.dumps(cid)}); return 1")
+    time.sleep(0.6)
+    c.js("const c = G6.scene.ctls.find(c => c.L.btn); G6.frameBox(c.x - 40, c.y - 40, c.x + c.w + 40, c.y + c.h + 40); return 1")
+    time.sleep(1.0)
+    b = c.js("const c = G6.scene.ctls.find(c => c.L.btn); return G6.scr(c.x + c.L.btn.b[0] + 40, c.y + c.L.btn.b[1] + 20)")
+    c.mouse('mousePressed', b[0], b[1], 'left', 1, 1)
+    time.sleep(0.4)
+    r = c.js(f"return [btnHeld({json.dumps(cid)}).on, modLevel(ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal, lastAudio)]")
+    assert r[0] and r[1] > 0.9, f'segurando o botao: o sinal devia subir e ficar: {r}'
+    c.mouse('mouseReleased', b[0], b[1], 'left', 1, 0)
+    time.sleep(1.0)
+    r = c.js(f"return [btnHeld({json.dumps(cid)}).on, modLevel(ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal, lastAudio)]")
+    assert not r[0] and r[1] < 0.05, f'soltou: o sinal devia cair (cai ~650 ms): {r}'
+    q = c.js("const c = G6.scene.ctls.find(c => c.L.btn); return G6.scr(c.x + c.L.btn.k[0][0], c.y + c.L.btn.k[0][1])")
+    c.drag([q, (q[0], q[1] + 40), (q[0], q[1] + 60)])
+    time.sleep(0.6)
+    r = c.js(f"return [ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal.btn.q, stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].btn.q]")
+    assert r[0] < 0.8 and r[0] == r[1], f'o knob QUANTO (arrastar pra baixo = menos) devia valer na ligacao tambem: {r}'
+    m = c.js("const c = G6.scene.ctls.find(c => c.L.btn); return G6.scr(c.x + c.L.btn.m[1][0] + 20, c.y + c.L.btn.m[1][1] + 8)")
+    c.click(*m)
+    time.sleep(0.5)
+    assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].btn.g") == 0, 'a tecla DISPARAR nao trocou o modo'
+    r = c.js(f"const id = {json.dumps(cid)}, s = []; MIDI.map = {{ 'note/1/40': 'btn:' + id }}; midiRun('note/1/40', 0, true); s.push(btnHeld(id).on);"
+             "midiRun('note/1/40', 0, false); s.push(btnHeld(id).on); MIDI.map = {}; return s")
+    assert r == [True, False], f'MIDI: nota = aperta, nota off = solta: {r}'
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+
+
+@v6
 def t6_sem_saida_mais_saida(c):
     """/v6 (2026-12-05, pedido: "depois de deletar a saida nao consegui adicionar de novo"): sem saida, o aviso "nada vai pro ar · + saída"
     aparece no canvas; o clique cria UMA saida ja' lendo a ponta da corrente; a roda abre com a saida no topo"""

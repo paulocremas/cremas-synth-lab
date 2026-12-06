@@ -451,7 +451,7 @@
 </article>
 
 <!-- ===================================================== MOVIMENTO -->
-<article id="alteradores" data-g="Movimento" data-t="Alteradores: knob que anda sozinho" data-k="alterador lfo loop envelope segue faixa de até inverter comparador pulsa respira movimento modulação osciloscópio">
+<article id="alteradores" data-g="Movimento" data-t="Alteradores: knob que anda sozinho" data-k="alterador lfo loop envelope segue faixa de até inverter comparador pulsa respira movimento modulação osciloscópio botão segurar disparar gate">
   <div class="crumb">Movimento</div>
   <h1>Alteradores: knob que anda sozinho</h1>
   <p class="um">Um alterador é um módulo prateado com um osciloscópio que <b>produz um <span class="t sig">sinal</span> de 0 a 1</b>.
@@ -462,6 +462,7 @@
     <tr><td><b>loop</b></td><td>repete uma forma (onda, serra, degraus, acaso) no tempo da música</td><td><i>respira</i>: sobe e desce a cada 4 batidas</td></tr>
     <tr><td><b>envelope</b></td><td>um evento dispara um "soco": sobe rápido, cai devagar</td><td><i>pulsa</i>: a cada bumbo, salta e volta</td></tr>
     <tr><td><b>segue</b></td><td>acompanha um sinal, suavizado</td><td><i>segue o grave</i>: o zoom acompanha o baixo</td></tr>
+    <tr><td><b>botão</b></td><td>você aperta (na tela ou no MIDI)</td><td><i>segurar</i>: o knob sobe e fica até soltar</td></tr>
   </table></div>
   <div class="som"><p>LFO (loop), envelope disparado (envelope) e seguidor de envoltória (segue).</p></div>
   <h2>Como ligar</h2>
@@ -478,9 +479,22 @@
   cinco lugares, cada um na medida, e trocar a forma de todos de uma vez.</p></div>
   <h2>O envelope de perto</h2>
   <ul>
-    <li><b>Gatilho</b> (jack quadrado à esquerda): o <a href="#eventos">evento</a> que dispara.</li>
-    <li><b>OUT ∿</b> = o sinal para os knobs. <b>OUT ½</b> = o <b>comparador</b>: um evento toda vez que o sinal passa da metade.</li>
+    <li><b>Gatilho</b> (jack quadrado à esquerda) = <b>QUANDO</b> o envelope dispara. Ligue nele um cabo <span class="t ev">verde</span> de
+      evento: do relógio (batida, compasso), do som (kick, caixa), de um pad da MÃO… Cada vez que o evento acontece, o envelope dá um
+      "soco": sobe e cai. Sem nada ligado, a plaqueta mostra o evento escolhido no menu (ex.: "drop").</li>
+    <li><b>OUT ∿</b> (redondo) = o <span class="t sig">sinal</span> que vai pros knobs.</li>
+    <li><b>OUT ½</b> (quadrado) = um <span class="t ev">evento</span> que sai toda vez que o sinal deste envelope <b>passa da metade</b>.
+      Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶▶ de uma fonte. Ex.: o "pulsa" no kick, com o ½ no
+      ▶▶ de um vídeo = o vídeo troca de clipe junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
+  </ul>
+  <h2>Envelope de botão</h2>
+  <p>Na roda, família <b>Mão</b> › <b>envelope de botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho.</p>
+  <ul>
+    <li>Tecla <b>segurar</b>: enquanto segura, o knob sobe e fica lá; soltou, cai. Tecla <b>disparar</b>: cada aperto sobe e cai
+      sozinho, não importa quanto tempo você segura.</li>
+    <li>Knobs: <b>quanto</b> (até onde o movimento vai), <b>sobe</b> e <b>cai</b> (10 ms a 4 s). Arraste pra cima = mais.</li>
+    <li>MIDI: clique direito no botão (ou learn) e aperte um botão do controlador; soltar o físico solta aqui. Os knobs também aprendem.</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>O knob não gira mais com o mouse!</summary><p>Knob ligado a um alterador obedece a ele. Mexer à mão faz o
@@ -490,7 +504,9 @@
   <details><summary>Os movimentos enlouqueceram no show.</summary><p>Boia do <b>SOCORRO › CONGELAR MOVIMENTOS</b>: todo knob para onde
   está. De novo, solta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
-    <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue, lfo, ev, env, lo, hi, id, …}</code>.</li>
+    <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue|botao, lfo, ev, env, btn, lo, hi, id, …}</code>.</li>
+    <li>Botão: <code>btn = {g: segurar 1 | disparar 0, a, r, q}</code>; o aperto vai pelo <code>POST /btn</code> →
+      <code>state['btn']</code>/<code>btn_n</code>; a conta é <code>dash_data.btn_step</code> (o dash tem o espelho <code>btnStepJs</code>).</li>
     <li><b>Mesmo <code>id</code> = o mesmo movimento</b>: o alterador é só o lugar no canvas (pilha <code>~ctl</code>, receita em
       <code>mod.sinal</code>); cada knob guarda a receita + a própria faixa.</li>
     <li>Motor: <code>_mod_value</code>/<code>_mod_total</code>, estado por id em <code>_MV</code>; o sinal vai pro dash em <code>MV_OUT</code>
@@ -714,6 +730,11 @@
   <h2>Dúvidas</h2>
   <details><summary>Apareceu "PROTEÇÃO" na barra.</summary><p>A proteção está agindo: anti-estrobo (a imagem piscou demais e virou um
   pulso lento) ou teto (brilho alto, master baixou). Ajustes em <b>Equipamento › Saída › Proteção</b>.</p></details>
+  <details><summary>A imagem ficou lenta, com rastro ou embaçada, sem nada na cena.</summary><p>Quase sempre é o <b>anti-estrobo</b>:
+  com mais de 3 piscadas por segundo (luz de palco no vídeo, "pulsa" forte no kick) ele mistura cada quadro com os anteriores — tudo que
+  se mexe deixa rastro — e segura 1 s depois que as piscadas param. A barra mostra "ANTI-ESTROBO suavizando". Em
+  <b>Equipamento › Saída › Proteção</b>: menos <b>força</b> = menos rastro; "a partir de" mais flashes/s = age menos; desmarcar = desliga
+  (cuidado: ele existe por causa de quem tem epilepsia fotossensível).</p></details>
   <details><summary>A tela escureceu "do nada".</summary><p>Veja a boia: a caixa-preta lista o motivo. Depois veja <a href="#problemas">Deu problema</a>.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>Proteção: <code>Limiter</code> (<code>LIMITS</code>; flash medido em luminância
   linear, como no WCAG; suavização <code>ANTIFLASH_SRC</code>). Caixa-preta: <code>src/caixa_preta.py</code> (<code>DURA_S</code>,

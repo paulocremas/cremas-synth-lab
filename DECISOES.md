@@ -115,7 +115,9 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
 - Envelope: INVERTER de cima vira todas as ligações; a teclinha ↗/↘ de CADA linha inverte só aquela (`ctlInvert(id, i)`).
 - Desfazer guardado POR CENA + refazer (Ctrl+Shift+Z / Ctrl+Y). Cena por letra = SEGURAR a letra (tocar só avisa).
 
-**Movimento:** o que mexe no knob é um ALTERADOR (o corpo no canvas, pilha `~ctl`) e o que ele faz é o MOVIMENTO (`mod[knob]`).
+**Movimento:** o que mexe no knob é um ALTERADOR (o corpo no canvas, pilha `~ctl`) e o que ele faz é o MOVIMENTO (`mod[knob]`). ENVELOPE DE
+BOTÃO (2026-12-05): alterador da família Mão com botão grande + tecla SEGURAR (sobe e fica, cai ao soltar) | DISPARAR (sobe e cai
+sozinho) + knobs quanto / sobe / cai (10 ms–4 s); aperto direto pelo `/btn` (sem grade), MIDI solta na nota off; sem gatilho de evento.
 Eventos (relógio e som, `~ev`) viram cabo verde até um LIGA, seletor, ▶▶ de fonte, alterador ou knob. MÃO (`~mao`) = M1–M4 + pads.
 
 **Equipamento** (gaveta ≤ 640 px, o canvas fica à vista): Entrada (SIMPLES: volume, kick, grave, médio, agudo com o medidor do que
@@ -661,3 +663,18 @@ isso conectado em nada; o que é antigo de efeito pode remover" · "talvez o bra
 - Brave: `<meta name="color-scheme" content="dark">` + a janela do dash com `WebContentsForceDark` desligado e `forceDarkModeEnabled=false`.
 Testes: `t6_roda_categorias` (reescrito: grupos em vez de anéis), `t6_sem_saida_mais_saida`, `t6_copiar_saida`, `t6_efeito_antigo_sai`,
 `t6_leds_configuraveis`; `t6_rec_arm` liga a opção; `t6_lista_arrasta_pro_card` confere já em cima do card (o meio do arrasto cruzava um cabo).
+
+### 2026-12-05 — envelope de botão; o "embaçado sem nada na cena" (pedidos do usuário, via chat)
+Pedidos: "quero ter o botão envelope de botão, que ativa no ratio que eu definir conforme aperto o botão" (respostas: "os dois (escolho
+no módulo)"; ratio = "quanto mexe, mas queria definir através de um knob também a velocidade") · "às vezes parece que efeitos são
+aplicados incorretamente como slow e embaçamento… coisas que não estão na cena" · "ainda não entendo o gatilho e o ½".
+- ENVELOPE DE BOTÃO = `modo: 'botao'` com `btn = {g, a, r, q}` (knobs 0..1; tempo = `btn_s`, 10 ms–4 s, curva quadrada). Conta em
+  `dash_data.btn_step` (motor) e `btnStepJs` (a tela do alterador sem ligação: o motor só calcula quem move um knob). SEGURAR: sobe
+  linear, um toque mais curto que um quadro ainda sobe (no mínimo o tempo de subir). Aperto: `POST /btn {id, on}` → `state['btn']`,
+  `state['btn_n']` (contador). Soltar pelo ponteiro = pointerup/cancel/blur na JANELA (nunca fica preso). MIDI: `btn:<id>` (trig com
+  `up`, nota off ou CC 0) e `bk:<id>:q|a|r`. Teste `t6_envelope_de_botao`.
+- EMBAÇADO: duas causas achadas. (1) as pilhas lembradas pela fonte com efeitos antigos (Fumaça, Líquido, Campo de Fluido, Partículas,
+  Silhueta no vídeo do Rolling Loud) viravam nós ao abrir a fonte — resolvido pelo `dropLegacy` (entregue antes; o estado vivo já está
+  limpo). (2) o ANTI-ESTROBO (decisão 1 acima, pelo padrão): com > 3 piscadas/s mistura cada quadro com os anteriores e segura 1 s =
+  rastro. Não mudei o padrão (é proteção de saúde); o wiki (Segurança) explica e a barra já diz "ANTI-ESTROBO suavizando".
+- Gatilho / ½: o wiki (Alteradores › O envelope de perto) ganhou o QUANDO e um exemplo de encadear pelo ½.

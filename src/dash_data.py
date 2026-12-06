@@ -482,7 +482,7 @@ def _h(k):
 
 # MOVIMENTO (Claude Doc "PRISMA — sync com a musica"): fonte -> modo -> forma -> faixa. mod[knob] = {b, lo, hi, lfo?,
 # modo?, ev?, env?, seg?, q?, id?, nome?}. Formato velho (sem modo) = 'loop' se b tem 'lfo', senao 'segue' sem slew.
-MOV_MODES = ('loop', 'disparo', 'segue')
+MOV_MODES = ('loop', 'disparo', 'segue', 'botao')   # botao = ENVELOPE DE BOTAO (btn_step)
 TRACK_SIGNALS = ('rosto.x', 'rosto.y', 'rosto.tam', 'mao.x', 'mao.y', 'corpo.x', 'corpo.abre', 'obj.x', 'obj.y', 'obj.tam')
 TRACK_GATES = ('rosto.on', 'mao.on', 'corpo.on', 'obj.on')
 SECOES = ('intro', 'sobe', 'drop', 'pausa')
@@ -516,6 +516,38 @@ def env(a, d, x):
         return x / a
     t = (x - a) / d
     return (1.0 - t) ** 2 if t < 1 else 0.0
+
+
+def btn_s(k):
+    """ENVELOPE DE BOTAO: knob 0..1 -> segundos (10 ms .. ~4 s; curva quadrada = o comeco do knob e' o mais fino)."""
+    k = max(0.0, min(1.0, float(k or 0)))
+    return 0.01 + 4.0 * k * k
+
+
+BTN_PADRAO = {'g': 1, 'a': 0.15, 'r': 0.4, 'q': 1.0}   # segurar · sobe ~0,1 s · cai ~0,65 s · mexe tudo
+
+
+def btn_step(bt, st, now, on, presses):
+    """ENVELOPE DE BOTAO (2026-12-05, pedido: "o botao envelope de botao, que ativa no ratio que eu definir conforme aperto"):
+    bt = {g, a, r, q} (knobs 0..1; a/r -> btn_s); st = o estado dele (dict, mudado aqui); on = segurando AGORA; presses = contador de
+    apertos (um toque mais curto que um quadro ainda conta). g = 1 SEGURAR: sobe (linear) em `a` enquanto segura — no minimo o tempo
+    de subir, entao um toque rapido ainda sobe —, fica em 1, cai em `r` ao soltar. g = 0 DISPARAR: cada aperto = sobe em `a` e cai em
+    `r` (a curva do env), quanto tempo segura nao importa. Saida 0..1 x `q` (QUANTO MEXE)."""
+    ta, tr = btn_s(bt.get('a', BTN_PADRAO['a'])), btn_s(bt.get('r', BTN_PADRAO['r']))
+    if 'c' not in st:
+        st.update(c=presses, t0=-1e9, y=0.0, t=now)
+    if presses != st['c']:
+        if presses > st['c']:
+            st['t0'] = now
+        st['c'] = presses
+    if bt.get('g', 1):
+        dt, y = max(0.0, now - st['t']), st['y']
+        y = min(1.0, y + dt / ta) if on or now - st['t0'] < ta else max(0.0, y - dt / tr)
+        st['y'] = y
+    else:
+        y = env(ta, tr, now - st['t0'])
+    st['t'] = now
+    return y * max(0.0, min(1.0, float(bt.get('q', 1.0))))
 
 
 def ev_ok(cond, k, salt=0):
@@ -1278,6 +1310,17 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert 'off' not in g[0] and 'opacity' not in g[1] and migrate_graph(g) is g and v5[1]['opacity'] == 0.5, 'migra sem mexer no original'
     v4 = migrate_graph([{'file': 'a.png', 'id': 'r1', 'off': 1}, {'file': '@r1', 'id': 'r2'}, {'file': 'b.png', 'id': 'r3', 'off': 1}])
     assert v4[3]['layers'] == [{'from': '@r2'}, {'from': '@r3', 'off': 1}], 'v4: mudo continua na saida (desligado); lido por outra nao'
+    # ENVELOPE DE BOTAO: segurar sobe e fica, soltar cai; toque rapido ainda sobe; disparar = sobe e cai sozinho; quanto = escala
+    st, bt = {}, {'g': 1, 'a': 0.0, 'r': 0.5, 'q': 0.5}   # sobe em 10 ms, cai em ~1,01 s, mexe a metade
+    assert btn_step(bt, st, 0.0, False, 0) == 0.0
+    assert btn_step(bt, st, 0.1, True, 1) == 0.5 and btn_step(bt, st, 2.0, True, 1) == 0.5, 'segurando: sobe e fica (x quanto)'
+    assert 0 < btn_step(bt, st, 2.5, False, 1) < 0.5 and btn_step(bt, st, 3.2, False, 1) == 0.0, 'soltou: cai em r'
+    assert btn_step(bt, st, 4.0, False, 2) > 0, 'toque mais curto que um quadro (on nunca visto) ainda sobe'
+    st, bt = {}, {'g': 0, 'a': 0.0, 'r': 0.5, 'q': 1.0}
+    btn_step(bt, st, 0.0, False, 0)
+    assert btn_step(bt, st, 0.0, True, 1) == 0.0 and btn_step(bt, st, 0.01, True, 1) == 1.0 and btn_step(bt, st, 0.5, True, 1) < 0.5 and btn_step(bt, st, 1.2, True, 1) == 0.0, \
+        'disparar: cai sozinho mesmo segurando'
+    assert btn_s(0) == 0.01 and abs(btn_s(1) - 4.01) < 1e-9
     so = [{'file': 'a.png', 'id': 'r1', 'semsaida': 1}]
     assert migrate_graph(so) is so, 'semsaida (a ultima saida apagada) nao migra'
     assert migrate_graph([])[0]['layers'] == [] and stable_id('x') == stable_id('x') != stable_id('y')

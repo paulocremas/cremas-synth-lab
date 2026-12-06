@@ -1308,6 +1308,9 @@ def _norm_mod1(v, extra=True):
         d['env'] = {'a': num(q, 'a', 0.0, 16.0, 0.0), 'd': num(q, 'd', 1 / 16, 64.0, 0.5)}
     elif d.get('modo') == 'disparo':
         del d['modo']                                   # disparo sem evento valido = movimento comum
+    if d.get('modo') == 'botao':   # ENVELOPE DE BOTAO (dash_data.btn_step): g = segurar(1)/disparar(0), a/r = knobs de tempo, q = quanto mexe
+        q = v.get('btn') if isinstance(v.get('btn'), dict) else {}
+        d['btn'] = {'g': 0 if q.get('g') == 0 else 1, **{k: num(q, k, 0.0, 1.0, dash_data.BTN_PADRAO[k]) for k in ('a', 'r', 'q')}}
     if d.get('modo') == 'segue':
         q = v.get('seg') if isinstance(v.get('seg'), dict) else {}
         d['seg'] = {'a': num(q, 'a', 0.0, 5000.0, 10.0), 'r': num(q, 'r', 0.0, 10000.0, 200.0)}
@@ -1321,7 +1324,7 @@ def _norm_mod1(v, extra=True):
         mais = [x for x in (_norm_mod1(e, False) for e in v['mais'][:7]) if x]
         if mais:
             d['mais'] = mais
-    return d if d['b'] or 'ev' in d else None
+    return d if d['b'] or 'ev' in d or 'btn' in d else None
 
 
 def _ev_ok(v):   # nome de EVENTO valido: o vocabulario + o COMPARADOR de um alterador (fase 3: 'cmp:<id>' sobe quando o sinal dele passa de 0,5)
@@ -2994,6 +2997,20 @@ def _r_grid(raw, path, base):
     return grid_request(_j(raw))
 
 
+@rota('/btn')   # ENVELOPE DE BOTAO: {id, on: 1|0} = apertou/soltou (na hora, sem grade) -> state['btn'][id], state['btn_n'][id] (apertos)
+def _r_btn(raw, path, base):
+    b = _j(raw)
+    mid = str(b.get('id') or '')
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,24}', mid):
+        raise ValueError('id do alterador invalido')
+    on = 1 if b.get('on') else 0
+    if on:
+        n = _state.setdefault('btn_n', {})
+        n[mid] = n.get(mid, 0) + 1
+    _state.setdefault('btn', {})[mid] = on
+    return b'{}'
+
+
 @rota('/warp')   # knob: ARRASTO INFINITO — {x, y} px fisicos da tela -> o cursor volta pra la' (plat)
 def _r_warp(raw, path, base):
     b = _j(raw)
@@ -3867,6 +3884,8 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert not ({'id', 'grp', 'pub', 'gname'} & set(v4[1])), 'id/grp invalidos e pub que nao e lista somem'
     fl = _norm_overlays([{'file': 'x.frag', 'filhos': {'fundo': [-200.4, 30], 'x y': [1, 2], 'modo': [True, 1], 'sentido': [1e9, -5]}}], dedupe=False)[0]
     assert fl['filhos'] == {'fundo': [-200, 30], 'sentido': [10000, -5]}, fl
+    bm = _norm_mod1({'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 2, 'r': 'x', 'q': 0.3}, 'id': 'v1'})
+    assert bm == {'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 1.0, 'r': 0.4, 'q': 0.3}, 'id': 'v1'}, bm   # envelope de botao: limites e padrao
     v5 = _norm_overlays([{'file': 'webcam:/dev/video0', 'id': 'c1', 'xy': [12.4, '30'], 'fold': 1, 'n': 3}, {'file': '@c1', 'xy': 'x', 'n': '2'}])
     assert (v5[0]['xy'], v5[0]['fold'], v5[0]['id'], v5[0]['n']) == ([12, 30], 1, 'c1', 3) and not {'xy', 'n'} & set(v5[1]), v5
     gn = _norm_overlays([{'file': 'a.png', 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'nome': ' saída 1 ', 'rect': [0.5, 0, 0.5, 1], 'xy': [9, 9],

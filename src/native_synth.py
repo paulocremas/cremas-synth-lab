@@ -897,13 +897,17 @@ def _mod_value(v, m, levels, trk=None):
     q = outra fonte que multiplica x (quantidade movida por um sinal: a 'energia' aprofunda a respiracao).
     levels = state (bpos, now_t, ev = contadores de evento, faixas...); trk(nome, ev=False) = rastreio da caixa.
     Sem lo/hi = do valor do knob `v` ate 1. Sem movimento = `v`."""
-    if not m or not (m.get('b') or m.get('ev')):
+    if not m or not (m.get('b') or m.get('ev') or m.get('modo') == 'botao'):
         return v
     lo, hi = m.get('lo', v), m.get('hi', 1.0)
     if levels.get('mv_freeze'):                           # SOCORRO "congelar movimentos": cada um para onde estava
         return lo + (hi - lo) * MV_OUT.get(m.get('id'), 0.0)
     modo = m.get('modo')
-    if modo == 'disparo' and isinstance(m.get('ev'), dict):
+    if modo == 'botao':                                   # ENVELOPE DE BOTAO: o aperto vem do dash (/btn -> state['btn'], state['btn_n'])
+        mid = str(m.get('id') or '')
+        x = dash_data.btn_step(m.get('btn') or {}, _MV.setdefault(_mv_key(m), {}), levels.get('now_t', 0.0),
+                               bool((levels.get('btn') or {}).get(mid)), int((levels.get('btn_n') or {}).get(mid, 0)))
+    elif modo == 'disparo' and isinstance(m.get('ev'), dict):
         e, key = m['ev'], _mv_key(m)
         if len(_MV) > 512:
             _MV.clear()
@@ -950,7 +954,7 @@ def _mod_total(v, m, levels, trk=None):
     if not extra:
         return r
     for e in extra:
-        if isinstance(e, dict) and (e.get('b') or e.get('ev')):
+        if isinstance(e, dict) and (e.get('b') or e.get('ev') or e.get('modo') == 'botao'):
             r += _mod_value(v, e, levels, trk) - e.get('lo', v)
     return min(1.0, max(0.0, r))
 
