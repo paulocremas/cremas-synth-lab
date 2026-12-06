@@ -2525,7 +2525,10 @@ for (let i = 0; i < 8; i++) reg('rec:' + (i + 1), { kind: 'trig', fire: () => re
 // e' DESTA ligacao (como lo/hi: INV_FAIXA / dash_data._MOV_FAIXA). O learn por cima de um REC ARM vence (o pulso que voce mapear).
 const liveMd = m => m && !m.pausa ? m : null;   // PAUSADO (REC ARM): o controle e' LIVRE na tela (desenha e gira o valor que o fader manda)
 const recModAuto = () => { const o = {}; if (isMix() && !recOn()) REC_ARM.forEach((k, i) => { o[k] = 'recmod:' + (i + 1); }); return o; };
-const midiMap = () => Object.assign(recModAuto(), MIDI.map, MIDI.scenes[activeScene] || {}, recAuto());
+// FIXOS DE VERDADE (12-06, pedido: "faca o send all, bank left e right nao possiveis de deletar"): no MIDI Mix eles valem SEMPRE (camada
+// por cima de tudo); a lista nao tem o × deles e "apagar todos" nao os tira
+const mixFixos = () => isMix() ? { 'note/1/25': 'cue:prev', 'note/1/26': 'cue:next', 'sendall/0/0': 'cue:go' } : {};
+const midiMap = () => Object.assign(recModAuto(), MIDI.map, MIDI.scenes[activeScene] || {}, recAuto(), mixFixos());
 function modOfCtrl(id){   // o movimento ligado no alvo de um controle (bar: knob/opacidade do atomo | lay:/row: a entrada do mixer/saida) | null
   id = String(id || '');
   if (id.startsWith('bar:')){ const p = id.split(':'), n = p.pop(), sid = p.pop(), key = p.slice(1).join(':');
@@ -2539,10 +2542,12 @@ function recModPress(i){
   if (!f) return toast(`REC ARM ${i + 1}: o fader ${i + 1} não está mapeado em nada`, 'midi');
   const r = modOfCtrl(f); if (!r) return toast(`REC ARM ${i + 1}: o alvo do fader ${i + 1} (${midiLabel(f)}) não tem alterador ligado`, 'midi');
   if (r.m.pausa) delete r.m.pausa; else r.m.pausa = 1;
+  if (!r.m.pausa) LED.ph[REC_ARM[i]] = performance.now() - ledOffAt(LEDCFG.alt);   // (12-06: "comece a piscar ja' quando solta") o ciclo parte da hora do aperto, pela parte APAGADA
   if (r.row) sendOverlays(true); else sendBindings(true);
   mesa('', { mv: 1 }); midiLeds(true); if (G6) G6.dirty();
   toast(r.m.pausa ? `fader ${i + 1} manda (alterador pausado)` : `alterador manda em ${midiLabel(f)} (fader ${i + 1} parado)`, 'midi'); }
-for (let i = 0; i < 8; i++) reg('recmod:' + (i + 1), { kind: 'trig', fire: () => recModPress(i), get: () => { const r = recModOf(i); return r && !r.m.pausa ? 1 : 0; },
+const ledOffAt = m => m === 'suave' ? LEDCFG.lento * 1.2 : m === 'lento' ? LEDCFG.lento / 2 : m === 'rapido' ? LEDCFG.rapido / 2 : m === 'duplo' ? LEDCFG.lento * 0.1 : 0;   // onde o jeito m APAGA
+for (let i = 0; i < 8; i++) reg('recmod:' + (i + 1), { kind: 'trig', fire: () => recModPress(i), up: () => midiLeds(true), get: () => { const r = recModOf(i); return r && !r.m.pausa ? 1 : 0; },
   label: `REC ARM ${i + 1} · quem manda no fader ${i + 1} (alterador ⇄ fader)` });
 const midiKeyOf = id => (Object.entries(midiMap()).find(([, v]) => v === id) || [])[0];
 const midiLabel = id => (CTRL[id] || {}).label || id;
@@ -2569,7 +2574,7 @@ function midiBar(){
 // LEDs DO CONTROLADOR (2026-12-02, pedido: "por que meu midi esta' apagado?"): controladores como o AKAI MIDI Mix nao tem luz de
 // ligado — o LED de cada botao so' acende quando o PROGRAMA manda (nota de volta pro mesmo numero). Aceso = botao mapeado aqui;
 // chave/escolha acompanha o estado (ligada = aceso), cena = a que esta' no ar; um toque pisca. So' manda o que MUDOU.
-const LED = { sent: {}, flash: {} };
+const LED = { sent: {}, flash: {}, ph: {} };   // ph = o inicio do pisca de cada botao (REC ARM: a hora do aperto)
 // (2026-12-06, pedidos: "o botao do midi ficar ligado quando tem algo mapeado nele, se nao tiver fica desligado" · "quando uma proxima
 // cena e' selecionada o send all fica piscando" · "todos os botoes selecionaveis brilhem num ritmo diferente quando abrir o mapeamento"):
 // mapeado = ACESO (a chave desligada tambem: LED_PADRAO.off), sem mapa = APAGADO (no MIDI Mix os 16 com LED sao sempre mandados);
@@ -2592,7 +2597,7 @@ function midiLeds(force){
     const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
     if (id === 'cue:go') on = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // GO / SEND ALL: pisca enquanto ha' PROXIMA
     else if (id.startsWith('recmod:')){ const r = recModOf(+id.slice(7) - 1);   // (12-06: "rec arm ligado quando o fader esta' sincronizado e pisca quando clicado")
-      on = !r ? false : r.m.pausa ? true : ledPat(LEDCFG.alt, t); }   // nada ligado = apagado · o fader manda = aceso · o alterador manda = pisca
+      on = !r ? false : r.m.pausa ? true : ledPat(LEDCFG.alt, t - (LED.ph[k] || 0)); }   // o pisca comeca NO APERTO (ja' apagando)   // nada ligado = apagado · o fader manda = aceso · o alterador manda = pisca
     else if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
@@ -2614,7 +2619,15 @@ function midiLeds(force){
     for (const o of outs) try { o.send([st, +n, on ? 127 : 0]); } catch {}
   }
 }
-setInterval(() => midiLeds(false), 40);   // 40 ms: o pisca rapido do REC ARM (PROXIMA) sem tremer; so' manda o que mudou
+setInterval(() => midiLeds(false), 40);
+// AO FECHAR (2026-12-06, pedido: "ao fechar o prisma quero que as luzes do midi desliguem"): apaga TODA nota do canal 1..16 que o PRISMA
+// acendeu (+ os 16 do MIDI Mix) — no Esc segurado (antes do /quit) e quando a janela do painel some (pagehide: o X, o app fechando)
+function midiAllOff(){
+  if (!MIDI.access) return; LED.test = 1;   // (o laco dos LEDs para de mandar)
+  const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)), keys = new Set([...Object.keys(LED.sent), ...MIX_LEDS]);
+  for (const k of keys){ const [t, ch, n] = k.split('/'); if (t !== 'note') continue; for (const o of outs) try { o.send([0x90 | ((+ch - 1) & 15), +n, 0]); } catch {} }
+  LED.sent = {}; }
+window.addEventListener('pagehide', midiAllOff);   // 40 ms: o pisca rapido do REC ARM (PROXIMA) sem tremer; so' manda o que mudou
 function midiInit(){
   if (MIDI.access || !navigator.requestMIDIAccess){
     if (!navigator.requestMIDIAccess) MIDI.err = 'Web MIDI indisponível neste navegador (Chrome, Edge ou Firefox).';
@@ -2795,10 +2808,11 @@ const LED_ESTADOS = [['air', 'cena NO AR', 'a cena que está no ar (REC ARM ou b
   ['learn', 'mapeando (MIDI learn)', 'com o mapeamento aberto: os botões que dá pra escolher'], ['go', 'GO com PRÓXIMA', 'o botão do GO (SEND ALL) enquanto há uma PRÓXIMA esperando'],
   ['alt', 'REC ARM: alterador manda', 'o REC ARM da coluna quando o alterador está mandando (o fader manda = aceso)']];
 // (12-06, pedido: botao de cena "so' aceso"): cena no ar / PROXIMA = aceso; quem pisca com PROXIMA e' o GO ('go')
-const LED_PADRAO = { air: 'aceso', cue: 'aceso', has: 'aceso', on: 'aceso', off: 'aceso', map: 'aceso', learn: 'suave', go: 'rapido', alt: 'suave', goNota: '', lento: 1000, rapido: 320, toque: 1 };
+const LED_PADRAO = { air: 'aceso', cue: 'aceso', has: 'aceso', on: 'aceso', off: 'aceso', map: 'aceso', learn: 'suave', go: 'rapido', alt: 'suave', goNota: '', lento: 1000, rapido: 320, toque: 0 };
 const LEDCFG = Object.assign({}, LED_PADRAO, LS.get('v6recLed', {}));
 if (!LS.get('v6ledMapAceso', false)){ LS.set('v6ledMapAceso', true); LEDCFG.off = 'aceso'; LEDCFG.learn = 'duplo'; LS.set('v6recLed', LEDCFG); }   // (12-06) mapeado = aceso, uma vez
 if (!LS.get('v6ledCenaAceso', false)){ LS.set('v6ledCenaAceso', true); Object.assign(LEDCFG, { air: 'aceso', cue: 'aceso', go: 'rapido' }); LS.set('v6recLed', LEDCFG); }   // (12-06) cena = aceso, uma vez
+if (!LS.get('v6ledSemToque', false)){ LS.set('v6ledSemToque', true); LEDCFG.toque = 0; LS.set('v6recLed', LEDCFG); }   // (12-06: "ao apertar da' uma piscadinha… arrume") sem o pisca do toque, uma vez
 if (!LS.get('v6ledLearnSuave', false)){ LS.set('v6ledLearnSuave', true); LEDCFG.learn = 'suave'; LS.set('v6recLed', LEDCFG); }   // (12-06: "a piscada deve ser mais suave")
 // TESTAR LUZES (12-06: "o send all e' o botao da extrema direita superior" — ele nao manda nota; se tiver luz, qual nota acende?): acende
 // as notas 0..47 do canal 1, uma por vez, dizendo qual; a que acender o SEND ALL vai no campo "luz do GO".
@@ -2911,7 +2925,7 @@ function renderMidi(){
         (inp => { inp.onchange = () => ledSet('goNota', inp.value === '' ? '' : Math.max(0, Math.min(127, Math.round(+inp.value)))); return inp; })(h('input', { type: 'number', class: 'inp sm', min: 0, max: 127, placeholder: '—', value: LEDCFG.goNota ?? '' })),
         h('button', { class: 'btn sm', text: LED.test ? 'parar o teste' : 'testar luzes', onclick: ledTest }), h('span', { class: 'hint', text: 'acende as notas 0–47 uma por vez e diz qual' })),
       h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar (o LED inverte um instante a cada toque)'),
-        h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 1); } })));
+        h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 0); } })));
     p.append(det); }
   // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
   const keyOf = midiKeyOf;
@@ -2930,7 +2944,8 @@ function renderMidi(){
     p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Mapas ' + tit })));
     for (const [k, id] of ents)
       p.append(h('div', { class: 'mrow' }, hwTag(k), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
-        h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { delete L[k]; saveMidi(); } }, icon('x', 'sm'))));
+        (k in mixFixos()) ? h('span', { class: 'hint', text: 'fixo', title: 'BANK ◀ ▶ e SEND ALL do MIDI Mix são fixos (escolher a PRÓXIMA e levar pro ar)' })
+          : h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { delete L[k]; saveMidi(); } }, icon('x', 'sm'))));
   }
   if (any || Object.keys(MIDI.scenes).length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas (de todas as cenas)',
     onclick: () => askConfirm('Apagar todos os mapas MIDI deste navegador (de todas as cenas)?', () => { MIDI.map = {}; MIDI.scenes = {}; saveMidi(); }, 'apagar') })));
@@ -9857,7 +9872,7 @@ window.addEventListener('keydown', e => {
   const t0 = performance.now(), r = escRing();
   const step = () => { if (!escHold) return; const u = Math.min(1, (performance.now() - t0) / ESC_HOLD_MS); r.style.setProperty('--u', u);
     if (u < 1){ escHold.raf = requestAnimationFrame(step); return; }
-    escHold = null; r.remove(); fetch('/quit', { method: 'POST' }).catch(() => {});
+    escHold = null; r.remove(); midiAllOff(); fetch('/quit', { method: 'POST' }).catch(() => {});
     document.body.append(h('div', { style: 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#fff;font:600 24px system-ui', text: 'fechando o prisma…' })); };
   escHold = { raf: requestAnimationFrame(step) };
 }, true);
@@ -9867,9 +9882,10 @@ window.addEventListener('keyup', e => { if (e.key === 'Escape') escCancel(); }, 
 function outEscShow(u){
   if (escHold) return;   // segurando aqui no dash: o anel e' o dele
   const r = document.getElementById('esc-ring');
-  if (u <= 0){ if (r && r.dataset.out) r.remove(); return; }
+  if (u <= 0){ if (r && r.dataset.out) r.remove(); if (outEscShow.off){ outEscShow.off = 0; LED.test = 0; midiLeds(true); } return; }   // soltou antes: as luzes voltam
   const rr = r || escRing(); rr.dataset.out = '1'; rr.style.setProperty('--u', u);
   rr.querySelector('b').textContent = u >= 1 ? 'fechando o PRISMA…' : 'segurando Esc na saída: fecha o PRISMA';
+  if (u >= 0.9 && !outEscShow.off){ outEscShow.off = 1; midiAllOff(); }   // fechando pela saida: apaga as luzes do MIDI antes do navegador cair
 }
 window.addEventListener('blur', escCancel);
 // TAMPA DE PROTECAO (fase 4): o BLACKOUT fica sob uma tampa — o 1o clique LEVANTA (2,5 s), o 2o aperta. A tecla do teclado (.) segue direta.

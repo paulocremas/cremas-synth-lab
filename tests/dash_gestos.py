@@ -1695,10 +1695,11 @@ def t6_midi_learn_claro(c):
     c.js("window._f = 0; CTRL['t:x'] = { kind: 'trig', fire: () => { window._f++; }, label: 'teste' }; setLearn(true); midiArm('t:x'); return 1")
     c.js(burst); time.sleep(0.3)
     r = c.js("return [midiMap()['sendall/0/0'] || null, Object.entries(midiMap()).filter(([k]) => k.startsWith('cc/')).map(([k, v]) => v).includes('t:x'), MIDI.miss]")
-    assert r[:2] == [None, False] and 'fixos' in r[2], f'a rajada do SEND ALL e\' o botao SEND ALL (nao um CC) e, no MIDI Mix, ele e\' FIXO (= GO; 12-06): o learn recusa: {r}'
-    c.js("setLearn(false); MIDI.map['sendall/0/0'] = 't:x'; return 1"); time.sleep(0.6)
+    assert r[:2] == ['cue:go', False] and 'fixos' in r[2], f'a rajada do SEND ALL e\' o botao SEND ALL (nao um CC) e, no MIDI Mix, ele e\' FIXO (= GO; 12-06): o learn recusa: {r}'
+    c.js("setLearn(false); window._go = CTRL['cue:go']; CTRL['cue:go'] = CTRL['t:x']; return 1"); time.sleep(0.6)   # (SEND ALL = GO fixo: conta pelo GO)
     c.js(burst); time.sleep(0.2)
     assert c.js("return window._f") == 1, f'uma rajada = um disparo: {c.js("return window._f")}'
+    c.js("CTRL['cue:go'] = window._go; return 1")
     c.js("MIDI.map = {}; saveMidi(); return 1")
 
 
@@ -1825,7 +1826,7 @@ def t6_rec_arm(c):
       return [T('note/1/3'), T('note/1/6'), T('note/1/9'), T('note/1/12'), T('note/1/4'),
         (recScene(3) || { name: '—' }).name, C['sendall/0/0'].classList.contains('on'), d.getBoundingClientRect().width <= document.getElementById('eq').getBoundingClientRect().width,
         document.querySelector('#eq').scrollWidth <= document.querySelector('#eq').clientWidth + 1]""")
-    assert r and r[:3] == ['st-c', 'st-a', 'st-b'] and r[3] == r[5] and r[4] == 'st-a' and r[6:] == [False, True, True], f'o desenho devia mostrar o alvo de cada botao (REC ARM = a cena da posicao): {r}'
+    assert r and r[:3] == ['st-c', 'st-a', 'st-b'] and r[3] == r[5] and r[4] == 'st-a' and r[6:] == [True, True, True], f'(12-06: SEND ALL = GO, fixo) o desenho devia mostrar o alvo de cada botao (REC ARM = a cena da posicao): {r}'
     time.sleep(1.1)
     seen = c.js("""return new Promise(ok => { const el = MXD.cells['note/1/6'], v = new Set(); const t = setInterval(() => v.add(el.classList.contains('lit')), 30);
       setTimeout(() => { clearInterval(t); ok([...v].sort()); }, 700); })""")
@@ -1877,9 +1878,9 @@ def t6_rec_arm(c):
     c.js("cueScene(''); openDrawer(''); return 1"); time.sleep(0.3)
     # mais de 8: paginas (BANK ▶ = page:next troca a pagina; o SOLO nao faz nada sozinho)
     r = c.js("""const keep = lastScenes; lastScenes = Array.from({ length: 11 }, (_, i) => ({ name: 'f' + i })); MIDI.page = 0;
-      MIDI.map = { 'note/1/25': 'page:prev', 'note/1/26': 'page:next' };
+      MIDI.map = { 'note/1/40': 'page:prev', 'note/1/41': 'page:next' };   // (12-06: BANK e' fixo = PROXIMA; a pagina vai por learn)
       const r = [recScene(0).name, recPages()]; midiRun('note/1/27', 0, true); r.push(recScene(0).name); midiRun('note/1/27', 0, false);
-      midiRun('note/1/26', 0, true); r.push(recScene(0).name, !!recScene(2), !!recScene(3)); midiRun('note/1/25', 0, true); r.push(recScene(0).name);
+      midiRun('note/1/41', 0, true); r.push(recScene(0).name, !!recScene(2), !!recScene(3)); midiRun('note/1/40', 0, true); r.push(recScene(0).name);
       lastScenes = keep; MIDI.page = 0; sceneSig = ''; renderScenes(); return r""")
     assert r == ['f0', 2, 'f0', 'f8', True, False, 'f0'], f'11 cenas: BANK ▶ = pagina 2 (cenas 9-11), BANK ◀ volta; SOLO sozinho nao mexe: {r}'
     c.js("cueScene(''); MIDI.map = {}; MIDI.scenes = {}; LS.set('v6recCenas', false); saveMidi(); return 1")
@@ -2809,7 +2810,7 @@ def t6_bank_escolhe_cena(c):
     c.js("goScene('bk-a'); return 1"); time.sleep(1.0)
     c.js("cueScene(''); MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null };"
          "MIDI.map = { 'note/1/25': 'page:prev', 'note/1/26': 'page:next', 'sendall/0/0': 'cue:go' }; MIDI.scenes = {}; LS.set('v6midiBankCena', false); bankCena(); return 1")
-    assert c.js("return [MIDI.map['note/1/25'], MIDI.map['note/1/26']]") == ['cue:prev', 'cue:next'], 'o BANK velho (pagina) devia migrar pra escolher a PROXIMA'
+    assert c.js("return [midiMap()['note/1/25'], midiMap()['note/1/26']]") == ['cue:prev', 'cue:next'], 'o BANK (mesmo com o mapa velho de pagina) escolhe a PROXIMA (fixo)'
     time.sleep(0.4)
     assert c.js("return lastCue") == '', 'sem PROXIMA ate usar o BANK'
     c.js("openDrawer('eq', 'controle'); return 1"); time.sleep(0.8)
@@ -2827,6 +2828,8 @@ def t6_bank_escolhe_cena(c):
     c.js("midiRun('sendall/0/0', 1, true); return 1"); time.sleep(1.2)
     assert c.js("return [activeScene, lastCue]") == ['bk-b', ''], 'SEND ALL leva a PROXIMA pro ar e fica sem PROXIMA'
     assert blink() == [True], 'levou: o SEND ALL para de piscar'
+    c.js("MIDI.map = {}; MIDI.scenes = {}; saveMidi(); return 1"); time.sleep(0.3)   # (12-06) FIXOS: apagar todos nao tira BANK/SEND ALL
+    assert c.js("return [midiMap()['note/1/25'], midiMap()['note/1/26'], midiMap()['sendall/0/0']]") == ['cue:prev', 'cue:next', 'cue:go'], 'BANK e SEND ALL sao fixos (nao se apagam)'
     c.js(f"openDrawer(''); MIDI.map = {{}}; MIDI.access = null; saveMidi(); goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
 
 
@@ -2850,10 +2853,14 @@ def t6_leds_mapeado_e_learn(c):
         v = seen.get(n, [])
         assert 127 in v and 0 in v, f'learn aberto: o MUTE/REC ARM {n} (livre) devia piscar: {seen}'
     assert 0 not in seen.get('1', []) and 0 not in seen.get('4', []), f'learn aberto: o MAPEADO fica aceso sem piscar: {seen}'
-    assert not any(seen.get(n) for n in ('25', '26')), f'BANK (fixo) nao pisca: {seen}'
+    assert all(127 not in seen.get(n, []) for n in ('25', '26')), f'BANK (fixo) nao pisca: {seen}'
     c.js("window._sent = []; midiLeds(true); return 1"); time.sleep(0.3)
     last = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
     assert last.get('7') == 0 and last.get('1') == 127, f'learn fechado: volta ao normal: {last}'
+    c.js("window._sent = []; midiAllOff(); return 1"); time.sleep(0.3)   # (12-06: "ao fechar o prisma as luzes do midi desliguem")
+    last = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
+    assert last.get('1') == 0 and last.get('4') == 0 and all(v == 0 for v in last.values()) and len(last) >= 16, f'fechar: toda luz apagada: {last}'
+    c.js("LED.test = 0; return 1")
     c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")
 
 
@@ -2955,6 +2962,10 @@ def t6_rec_arm_quem_manda(c):
     r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {json.dumps(k)}), q = n && n.ctrls.find(q => q.kind === 'knob' && q.kn && q.kn.n === {json.dumps(kn)}); return q ? [!!q.md, q.get()] : null")
     assert r and not r[0] and abs(r[1] - 100 / 127) < 0.02, f'pausado: o knob da TELA fica livre e mostra o valor do fader (12-06: "a animacao nao muda"): {r}'
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
+    c.js("window._sent = []; midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.15)
+    r = c.js("return window._sent.filter(m => m[2] === 3).map(m => m[3])")
+    c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
+    assert r and r[-1] == 0, f'(12-06) apertou pro alterador mandar: o pisca comeca NA HORA (ja apagando): {r}'
     assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null") is None and blink(3) == [0, 127], 'de novo: o alterador volta a mandar (pisca)'
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
     c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")

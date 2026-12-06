@@ -2,6 +2,47 @@
 
 Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit e tirar daqui.
 
+## HANDOFF (2026-12-06) — MIDI Mix: animação ao ligar + REC ARM sempre "mutador" do fader
+**Estado ao parar** (branch `roda-painel`, commitado junto deste handoff; já entregue no app — `dist/prisma` + pasta de dados):
+`mixFixos` (BANK/SEND ALL fixos), `LEDCFG.toque` = 0, `midiAllOff` (luzes apagam ao fechar), pisca do REC ARM partindo do aperto
+(`LED.ph`/`ledOffAt`), + `CLAUDE.md`/`DECISOES.md`/testes. Os testes de MIDI passam sozinhos; a SUÍTE INTEIRA ainda não rodou limpa com
+isso (a última rodou com o `dash5.html` mudando no meio: 95/97, as 2 falhas passam sozinhas) → rodar `tests/dash_gestos.py` sem mexer
+em nada, depois `/push`.
+
+**1. Animação das luzes ao ligar** (pedido: "padrões interessantes quase infinitos com MUTE e REC ARM, BANK desligado, no máximo
+1,5–2 s, depois as luzes ficam de acordo com o PRISMA").
+- Onde: `midiLeds` (dash5.html) já tem a trava `LED.test` (o laço para de mandar) — usar a mesma ideia: `ledIntro()` chamada quando o
+  MIDI Mix aparece (o `hook` dentro de `midiInit`, junto do `bankCena()`; também no `onstatechange` = plugou depois), uma vez por
+  conexão. Grade = 2 linhas × 8 (MUTE `note/1/(3i+1)`, REC ARM `note/1/(3i+3)`: `MIX_LEDS`); BANK (25/26) e SOLO apagados.
+- "Quase infinito": gerar o padrão por SEMENTE (`Math.random` no início) escolhendo 1 de N geradores e parâmetros — ex.: onda
+  varrendo (fase = coluna × k), espelho do centro pras pontas, xadrez alternando, autômato celular 1D (regra 30/90/110 sobre 8
+  colunas, a 2ª linha = a geração anterior), "chuva" aleatória com decaimento, Lissajous (linha = sin, coluna = cos). Quadros de
+  ~60–80 ms, total ≤ 1,8 s, os últimos ~200 ms apagando tudo, então `LED.test = 0; midiLeds(true)` (o estado do PRISMA).
+- Só manda o que MUDOU (como o `midiLeds`: diff contra o último quadro) — 16 notas por quadro no pior caso.
+- Interromper se o usuário mexer (qualquer `midiMsg` durante a intro = acaba e mostra o estado na hora). Não rodar em teste
+  (`PRISMA_NO_BROWSER`/headless: o teste chama direto) e nem se `MIDI.learn`.
+- Config: caixa "animação ao ligar" em Controle › LEDs (`LEDCFG.intro`, padrão 1). Teste novo: fake outputs (como
+  `t6_leds_mapeado_e_learn`), `ledIntro()` → só notas de `MIX_LEDS` acendem, BANK nunca, termina em ≤ 2 s com o estado normal.
+
+**2. REC ARM = SEMPRE o "mutador" do fader da coluna** (pedido: "troquei a cena e o botão do arm rec além de estar servindo de botão
+não parece ligado no fader… que seja sempre o mutador, podendo vincular um fader a algo clicando no arm rec até").
+- CAUSA achada: (a) o mapa do FADER é POR CENA (`midiLayer`: `bar:`/`lay:`/`row:` → `'scene'`), então na outra cena o fader n não
+  tem alvo e o `recModOf` dá null (luz apagada, aperto só avisa); (b) um REC ARM aprendido por learn (camada global/cena) VENCE o
+  `recModAuto` (que fica por BAIXO no `midiMap`) — por isso ele "serve de botão".
+- Mudar: `recModAuto` vai pra camada FIXA de cima (como `mixFixos`: `midiMap = …, recAuto(), mixFixos(), recModFix()`), com o
+  `recOn()` (REC ARM = cenas) ainda vencendo se ligado; o learn RECUSA REC ARM (`MIX_FIXOS` += os 8 REC ARM quando `!recOn()`, com
+  mensagem "REC ARM = mutador do fader n"); mapas velhos de learn nos REC ARM saem uma vez (como o `recMigrate`).
+- "Vincular clicando no REC ARM": REC ARM n com o fader n SEM alvo (nesta cena) = arma o learn do FADER ao contrário — entra num
+  modo "escolha o alvo do fader n" (barra do learn: "clique no knob/fader da tela que o fader n vai controlar"); o 1º controle
+  clicado vira `MIDI.scenes[activeScene]['cc/1/(MIX_CC(n)+3)'] = id` (camada da cena, a do `midiLayer`). Esc cancela. Reusar
+  `MIDI.learn`/`MIDI.armed` com um campo novo (ex.: `MIDI.pickFor = 'cc/1/…'`): no clique do canvas (`pointerdown`, ramo do learn
+  que hoje faz `MIDI.armed = p.c.id`) — se `pickFor`, grava o mapa em vez de armar.
+- Luz: igual hoje (`recmod`: apagado = fader sem alvo OU alvo sem alterador · aceso = o fader manda · pisca suave = o alterador manda;
+  pisca desde o aperto). Avaliar: fader com alvo SEM alterador = aceso fraco? (o aparelho só tem aceso/apagado → ficar apagado).
+- Testes: `t6_rec_arm_quem_manda` (trocar de cena e voltar: o mutador segue o mapa daquela cena; learn em REC ARM recusado;
+  REC ARM sem alvo → clicar num knob vincula o fader), e rever `t6_midi_learn_claro`/`t6_rec_arm` (o learn em REC ARM hoje é aceito
+  quando `!recOn()`). Docs: wiki (MIDI), `DECISOES.md`, linha do MIDI no `CLAUDE.md`.
+
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.
 - Calibrar a SEÇÃO com 2–3 faixas reais (heurística: falha sem bumbo e em drop sem pausa); teclas/pads pra forçar seção.

@@ -742,3 +742,9 @@ reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP conti
   desenha e gira o valor que o fader manda); a pausa entrou no `cvSig` (a tela refaz ao alternar).
 - (mesmo dia) "rec arm ligado quando o fader está sincronizado e pisca (suavemente) quando o botão for clicado": LED do `recmod` =
   apagado (nada ligado) · ACESO = o fader manda (pausa) · PISCA no estado `alt` (padrão `suave`) = o alterador manda.
+- (mesmo dia) "faça o send all, bank left e right não possíveis de deletar": camada `mixFixos()` POR CIMA de tudo no `midiMap` (MIDI
+  Mix: 25 = `cue:prev`, 26 = `cue:next`, SEND ALL = `cue:go`); a lista mostra "fixo" no lugar do ×; "apagar todos" não os tira. A
+  página dos REC ARM (`page:prev/next`) só por learn em outro botão.
+- (mesmo dia) "ao apertar o botão ele dá uma piscadinha… arrume": "piscar ao apertar" (`LEDCFG.toque`) DESLIGADO por padrão (migra uma vez, `v6ledSemToque`); dá pra religar em Controle › LEDs.
+- (mesmo dia) "ao fechar o prisma quero que as luzes do midi desliguem": `midiAllOff` (toda nota que o PRISMA acendeu + os 16 do MIDI Mix) no Esc segurado do painel (antes do `/quit`), no `pagehide` e quando a saída avisa que está fechando (`output.esc` ≥ 0,9; soltou antes = as luzes voltam).
+- (mesmo dia) "ao clicar o rec arm pra mutar o fader ele comece a piscar já quando solta": o pisca do `recmod` parte da hora do aperto (`LED.ph`), pela parte APAGADA (`ledOffAt`), e a luz é reenviada ao soltar.
