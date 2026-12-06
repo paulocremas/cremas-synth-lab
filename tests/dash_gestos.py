@@ -3029,10 +3029,13 @@ def t6_leds_intro(c):
          "MIDI.scenes = {}; LS.set('v6recCenas', false); MIDI.map = { 'note/1/1': 'pad:1' }; saveMidi(); midiLeds(true); LEDCFG.intro = 1; return 1")
     time.sleep(0.3)
     assert c.js("return LED_PADRAO.intro") == 1, 'a animacao vem ligada por padrao'
-    r = c.js("const s = new Set(), n = new Set(); for (let i = 1; i < 40; i++){ const f = introFrames(i * 7919, 24); s.add(JSON.stringify(f.fr)); n.add(f.nome); } return [s.size, n.size]")
-    assert r[0] >= 35 and r[1] >= 5, f'sementes diferentes = padroes diferentes (e varios geradores): {r}'
-    r = c.js("return introFrames(12345, 24).fr.flat().filter(Boolean).length")
-    assert 0 < r < 24 * 16, f'o padrao acende e apaga: {r}'
+    # (12-06: "sempre bonitas… balanco matematico… ideia de conclusao") poucas variacoes, todas ESPELHADAS no meio, terminando com as 16 acesas
+    r = c.js("""const n = new Set(); let esp = true, fim = true, comeco = true;
+      for (let i = 0; i < 40; i++){ const f = introFrames(i * 7919, 21); n.add(f.nome);
+        for (const q of f.fr) for (let j = 0; j < 16; j++) if (q[j] !== q[2 * (7 - (j >> 1)) + (j & 1)]) esp = false;
+        if (!f.fr[f.fr.length - 1].every(Boolean)) fim = false; if (f.fr[0].every(Boolean)) comeco = false; }
+      return [n.size, esp, fim, comeco]""")
+    assert r == [8, True, True, True], f'8 variacoes, espelhadas, terminando todas acesas: {r}'
     assert c.js("window._sent = []; window._t0 = performance.now(); return ledIntro(4242)"), 'ledIntro devia tocar'
     time.sleep(0.5)
     assert c.js("midiLeds(true); return !!LED.intro"), 'durante a animacao o laco dos LEDs nao manda'
@@ -3046,12 +3049,32 @@ def t6_leds_intro(c):
     assert not r[3] and r[4] <= 2000, f'termina em <= 2 s: {r}'
     last = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
     assert last.get('1') == 127 and last.get('7') == 0, f'no fim: o estado do PRISMA (MUTE 1 mapeado aceso, o resto apagado): {last}'
+    r = c.js("""const tEnd = Math.max(...window._sent.map(m => m[0])), on = {};
+      for (const m of window._sent) if (m[0] < tEnd - 5) on[m[2]] = m[3];
+      return MIX_LEDS.filter(k => on[+k.split('/')[2]] !== 127).length""")
+    assert r == 0, f'(12-06) antes do estado, as 16 luzes acendem: {r} apagadas'
     c.js("ledIntro(99); return 1"); time.sleep(0.3)
     c.js("window._sent = []; midiMsg({ data: [0xB0, 16, 10] }); return 1"); time.sleep(0.2)
     r = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return [!!LED.intro, o['1'], o['7']]")
     assert r == [False, 127, 0], f'mexer no controlador interrompe e mostra o estado na hora: {r}'
     assert c.js("LEDCFG.intro = 0; const r = ledIntro(5); LEDCFG.intro = 1; return r") is False, 'desligado na config: nao toca'
     assert c.js("setLearn(true); const r = ledIntro(5); setLearn(false); return r") is False, 'nao toca com o MIDI learn aberto'
+    # (12-06: "a animacao ao desligar o prisma tambem · a saida sempre o contrario da entrada") o Esc segurado chama ledOutro (aqui direto:
+    # sem o native o SSE manda output.esc = 0 e o outEscShow cancelaria): a de ligar AO CONTRARIO, termina APAGADA e travada
+    assert c.js("return LED.seed") == 99, 'a de ligar guarda a variacao (a de fechar toca a mesma)'
+    c.js("window._sent = []; window._t0 = performance.now(); ledOutro(); return 1")
+    assert c.js("return LED.intro && LED.intro.fim") == 'apaga', 'ledOutro devia comecar a animacao de fechar'
+    q = c.js("const f = introFrames(99, 15).fr; return [f[f.length - 1], f[0]]")
+    time.sleep(0.03)
+    first = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return MIX_LEDS.map(k => o[+k.split('/')[2]] === 127)")
+    assert first == q[0], f'fechar comeca de onde ligar terminou (todas acesas): {first}'
+    time.sleep(1.4)
+    r = c.js("""const o = {}; for (const m of window._sent) o[m[2]] = m[3]; midiLeds(true);
+      return [window._sent.some(m => m[3] === 127), MIX_LEDS.every(k => o[+k.split('/')[2]] === 0), !!LED.intro, LED.test]""")
+    assert r == [True, True, False, 1], f'fechar: animacao, depois tudo apagado e travado (o laco nao reacende): {r}'
+    c.js("window._sent = []; ledOutroCancel(); return 1"); time.sleep(0.2)
+    r = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return [LED.test, o['1']]")
+    assert r == [0, 127], f'soltou o Esc antes de fechar: as luzes voltam ao estado: {r}'
     c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")
 
 

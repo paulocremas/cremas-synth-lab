@@ -2667,55 +2667,60 @@ function midiAllOff(){
   for (const k of keys){ const [t, ch, n] = k.split('/'); if (t !== 'note') continue; for (const o of outs) try { o.send([0x90 | ((+ch - 1) & 15), +n, 0]); } catch {} }
   LED.sent = {}; }
 window.addEventListener('pagehide', midiAllOff);
-// ANIMACAO AO LIGAR (12-06, pedido: "padroes interessantes quase infinitos com MUTE e REC ARM, BANK desligado, no maximo 1,5–2 s, depois as
-// luzes ficam de acordo com o PRISMA"): uma vez por conexao do MIDI Mix. SEMENTE -> 1 de 7 geradores + parametros (+ espelho/inverte/troca de
-// linha) = a grade 2 x 8 (MUTE em cima, REC ARM embaixo) quadro a quadro; 60–80 ms por quadro, ate' ~1,6 s, ~200 ms apagado, entao o estado
-// do PRISMA. So' manda o que mudou; BANK/SOLO apagados; qualquer mensagem do controlador interrompe (mostra o estado na hora).
-// LEDCFG.intro (Controle › LEDs). Gerador = (rnd, N) => N quadros de 16 (indice 2*coluna + linha, a ordem do MIX_LEDS).
-const INTRO_GEN = {
-  onda: (rnd, N) => { const k = 0.5 + rnd() * 1.4, w = 0.25 + rnd() * 0.35, ph = rnd() * Math.PI, th = rnd() * 0.6 - 0.3;
-    return [...Array(N).keys()].map(f => [...Array(16).keys()].map(j => Math.sin(f * w - (j >> 1) * k + (j & 1) * ph) > th)); },
-  espelho: (rnd, N) => { const sp = 0.25 + rnd() * 0.3, fora = rnd() < 0.5, larg = 1 + Math.floor(rnd() * 2), lag = rnd() < 0.5 ? 1 : 0;
-    return [...Array(N).keys()].map(f => [...Array(16).keys()].map(j => { const d = Math.floor(Math.abs((j >> 1) - 3.5)), q = Math.floor(f * sp) + (j & 1) * lag;
-      return ((fora ? q - d : q + d) % 4 + 4) % 4 < larg; })); },
-  xadrez: (rnd, N) => { const per = 2 + Math.floor(rnd() * 3), bloco = 1 + Math.floor(rnd() * 2);
-    return [...Array(N).keys()].map(f => [...Array(16).keys()].map(j => (Math.floor((j >> 1) / bloco) + (j & 1) + Math.floor(f / per)) % 2 === 0)); },
-  automato: (rnd, N) => { const regra = [30, 90, 110, 150, 184, 45][Math.floor(rnd() * 6)]; let g = [...Array(8)].map(() => rnd() < 0.5);
-    if (rnd() < 0.4) g = [...Array(8).keys()].map(c => c === 3 || c === 4);
-    const out = []; let prev = g; for (let f = 0; f < N; f++){ out.push([...Array(16).keys()].map(j => (j & 1 ? prev : g)[j >> 1]));
-      prev = g; g = g.map((_, c) => (regra >> ((g[(c + 7) % 8] << 2) | (g[c] << 1) | +g[(c + 1) % 8])) & 1 ? true : false); }
-    return out; },
-  chuva: (rnd, N) => { const p = 0.08 + rnd() * 0.15, dec = 0.55 + rnd() * 0.3, v = Array(16).fill(0);
-    return [...Array(N).keys()].map(() => { for (let j = 0; j < 16; j++) v[j] = rnd() < p ? 1 : v[j] * dec; return v.map(x => x > 0.45); }); },
-  lissajous: (rnd, N) => { const a = 0.15 + rnd() * 0.3, b = 0.2 + rnd() * 0.5, fi = rnd() * 6.28, rastro = rnd() < 0.6;
-    const at = f => [3.5 + 3.5 * Math.sin(a * f + fi), Math.cos(b * f) > 0 ? 0 : 1];
-    return [...Array(N).keys()].map(f => [...Array(16).keys()].map(j => [f, ...(rastro ? [f - 1, f - 2] : [])].some(t => { const [x, y] = at(t); return (j & 1) === y && Math.abs((j >> 1) - x) < 0.6; }))); },
-  vaivem: (rnd, N) => { const sp = 0.5 + rnd() * 0.5, larg = 1 + Math.floor(rnd() * 3), cruza = rnd() < 0.5;
-    return [...Array(N).keys()].map(f => { const q = Math.floor(f * sp) % 14, x = q < 7 ? q : 14 - q;
-      return [...Array(16).keys()].map(j => { const xx = (j & 1) && cruza ? 7 - x : x; return (j >> 1) >= xx && (j >> 1) < xx + larg; }); }); },
+// ANIMACAO AO LIGAR / FECHAR (12-06, pedidos: "padroes interessantes com MUTE e REC ARM, BANK desligado, no maximo 1,5–2 s" · "sempre
+// bonitas, pode limitar as variacoes, a saida sempre o contrario da entrada; lembre do formato dos botoes; balanco matematico e a ideia
+// de conclusao"): a grade do MIDI Mix = 2 linhas x 8 colunas (MUTE em cima, REC ARM embaixo). Tudo e' ESPELHADO no meio (coluna c e 7-c
+// sempre iguais: ANEL 0 = o centro .. 3 = a borda). Dois tempos: VARRE (um par espelhado anda centro <-> bordas) e ENCHE (cada botao
+// acende numa ordem simetrica, com aceleracao suave, ate' TODAS acesas = a conclusao). 2 x 4 = 8 variacoes, sorteadas ao ligar; FECHAR
+// toca a MESMA de tras pra frente (todas acesas -> esvazia -> o par volta ao centro -> apaga). Quadro = 16 (indice 2*coluna + linha).
+const ANEL = c => Math.floor(Math.abs(c - 3.5));
+const INTRO_VARRE = {
+  ida_volta: (u, c, r) => ANEL(c) === Math.round(3 * Math.sin(Math.PI * u)) && r === (u < 0.5 ? 0 : 1),   // vai pelas de cima, volta pelas de baixo
+  zigue: (u, c, r) => { const p = Math.min(3, Math.floor(u * 4)); return ANEL(c) === p && r === p % 2; },   // do centro pras bordas, trocando de linha
 };
-function introFrames(seed, N){   // os quadros da semente (o teste chama direto)
-  let s_ = (seed >>> 0) || 1; const rnd = () => (s_ = (Math.imul(s_, 1664525) + 1013904223) >>> 0) / 4294967296;
-  const nomes = Object.keys(INTRO_GEN), nome = nomes[Math.floor(rnd() * nomes.length)];
-  const esp = rnd() < 0.3, inv = rnd() < 0.2, troca = rnd() < 0.3;
-  const fr = INTRO_GEN[nome](rnd, N).map(q => [...Array(16).keys()].map(j => { let c = j >> 1, r = j & 1; if (esp && c > 3) c = 7 - c; if (troca) r = 1 - r; return q[2 * c + r] !== inv; }));
-  return { nome, fr }; }
-function ledIntro(seed){
-  if (!MIDI.access || !isMix() || MIDI.learn || LED.test || LED.intro || !LEDCFG.intro) return false;
+const INTRO_ENCHE = {   // a hora (0..1) em que cada botao acende
+  centro: (c, r) => (ANEL(c) + r * 0.5) / 4.5,          // do meio pras pontas
+  bordas: (c, r) => (3 - ANEL(c) + r * 0.5) / 4.5,      // das pontas pro meio
+  cortina: (c, r) => ((1 - r) * 4 + ANEL(c)) / 8,       // a linha de baixo, depois a de cima
+  xadrez: (c, r) => (((ANEL(c) + r) % 2) * 4 + ANEL(c)) / 8,   // metade em xadrez (espelhado), depois a outra metade
+};
+function introFrames(seed, N){   // os quadros da semente (o teste chama direto): termina SEMPRE com as 16 acesas
+  const V = Object.keys(INTRO_VARRE), E = Object.keys(INTRO_ENCHE), s_ = seed >>> 0;
+  const v = V[s_ % V.length], e = E[Math.floor(s_ / V.length) % E.length], N1 = Math.max(2, Math.round(N * 0.4)), N2 = Math.max(2, N - N1);
+  const cel = fn => [...Array(16).keys()].map(j => fn(j >> 1, j & 1));
+  const fr = [...[...Array(N1).keys()].map(f => cel((c, r) => INTRO_VARRE[v](f / (N1 - 1), c, r))),
+    ...(L => [...Array(N2).keys()].map(f => { const k = Math.ceil((f + 1) * L.length / N2);   // DEGRAUS iguais: cada nivel da ordem, o mesmo tempo
+      return cel((c, r) => L.indexOf(INTRO_ENCHE[e](c, r)) < k); }))([...new Set(cel(INTRO_ENCHE[e]))].sort((a, b) => a - b))];
+  return { nome: v + '·' + e, fr }; }
+// (12-06, pedido: "ao ligar, antes de ficar as luzes que estao sendo usadas, todas liguem · a animacao ao desligar o prisma tambem"):
+// LIGAR = animacao -> as 16 ACESAS (~250 ms) -> o estado do PRISMA; DESLIGAR (ledOutro, durante o Esc segurado: o anel a partir de 40%)
+// = animacao -> tudo apagado, e fica travado (LED.test) ate' fechar; soltar o Esc antes = ledOutroCancel (as luzes voltam).
+function ledAnim(seed, fim, ms){
   const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)); if (!outs.length) return false;
   if (seed == null) seed = Math.floor(Math.random() * 4294967296);
-  const dt = 60 + (seed % 21), N = Math.floor(1600 / dt), { fr } = introFrames(seed, N), tok = LED.intro = { seed }, last = {};
+  const dt = 70, N = Math.floor(ms / dt), fr = introFrames(seed, N).fr, tok = LED.intro = { seed, fim }, last = {};
+  if (fim === 'apaga') fr.reverse(); else LED.seed = seed;   // FECHAR = a de ligar de tras pra frente
   const send = want => { for (const [k, on] of Object.entries(want)){ if (last[k] === on) continue; last[k] = on;
       const n = +k.split('/')[2]; for (const o of outs) try { o.send([0x90, n, on ? 127 : 0]); } catch {} }
     mixDrawLeds(last); };
+  const todas = on => { const want = {}; for (const k of MIX_LEDS) want[k] = on; send(want); };
   send({ 'note/1/25': false, 'note/1/26': false, 'note/1/27': false });   // BANK e SOLO apagados
   let f = 0; const step = () => { if (LED.intro !== tok) return;
-    if (LED.test){ LED.intro = null; return; }   // fechando (midiAllOff) / testar luzes: nao volta o estado
+    if (LED.test && fim === 'acende'){ LED.intro = null; return; }   // fechando (midiAllOff) / testar luzes: nao volta o estado
     if (f < N){ const q = fr[f++], want = {}; MIX_LEDS.forEach((k, j) => { want[k] = q[j]; }); send(want); tok.t = setTimeout(step, dt); }
-    else if (f === N){ f++; const want = {}; for (const k of MIX_LEDS) want[k] = false; send(want); tok.t = setTimeout(step, 200); }   // o fim apagado
-    else ledIntroEnd(); };
+    else if (f === N && fim === 'acende'){ f++; todas(true); tok.t = setTimeout(step, 250); }   // as 16 acesas, entao o estado
+    else if (fim === 'acende') ledIntroEnd();
+    else { todas(false); LED.test = 1; LED.intro = null; LED.sent = {}; } };   // desligando: tudo apagado e travado
   step(); return true; }
-function ledIntroEnd(){ if (!LED.intro) return; clearTimeout(LED.intro.t); LED.intro = null; LED.sent = {}; midiLeds(true); }   // 40 ms: o pisca rapido do REC ARM (PROXIMA) sem tremer; so' manda o que mudou
+function ledIntro(seed){
+  if (!MIDI.access || !isMix() || MIDI.learn || LED.test || LED.intro || !LEDCFG.intro) return false;
+  return ledAnim(seed, 'acende', 1500); }
+function ledIntroEnd(){ if (!LED.intro || LED.intro.fim !== 'acende') return; clearTimeout(LED.intro.t); LED.intro = null; LED.sent = {}; midiLeds(true); }   // 40 ms: o pisca rapido do REC ARM (PROXIMA) sem tremer; so' manda o que mudou
+function ledOutro(seed){
+  if (!MIDI.access || !isMix() || !LEDCFG.intro || (LED.intro && LED.intro.fim === 'apaga')) return false;
+  if (LED.intro){ clearTimeout(LED.intro.t); LED.intro = null; }
+  LED.test = 0; return ledAnim(seed ?? LED.seed, 'apaga', 1050); }
+function ledOutroCancel(){ const t = LED.intro; if (t && t.fim === 'apaga'){ clearTimeout(t.t); LED.intro = null; } LED.test = 0; LED.sent = {}; midiLeds(true); }
 function midiInit(){
   if (MIDI.access || !navigator.requestMIDIAccess){
     if (!navigator.requestMIDIAccess) MIDI.err = 'Web MIDI indisponível neste navegador (Chrome, Edge ou Firefox).';
@@ -2751,7 +2756,7 @@ function midiBurst(cc){
 }
 function midiMsg(e){
   const [st, d1, d2] = e.data, type = st & 0xf0, ch = (st & 0x0f) + 1;
-  if (LED.intro) ledIntroEnd();   // mexeu no controlador: a animacao para e as luzes mostram o estado
+  if (LED.intro && LED.intro.fim === 'acende') ledIntroEnd();   // mexeu no controlador: a animacao para e as luzes mostram o estado
   let key, v = 0, on = false;
   if (type === 0xB0) physSet(`cc/${ch}/${d1}`, d2 / 127);   // a POSICAO do knob/fader fisico (o desenho acompanha; a rajada do SEND ALL le todos)
   if (type === 0xB0 && midiBurst(d1)){ key = 'sendall/0/0'; on = true; clearTimeout(MIDI.pendT); }
@@ -3018,8 +3023,8 @@ function renderMidi(){
         h('button', { class: 'btn sm', text: LED.test ? 'parar o teste' : 'testar luzes', onclick: ledTest }), h('span', { class: 'hint', text: 'acende as notas 0–47 uma por vez e diz qual' })),
       h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar (o LED inverte um instante a cada toque)'),
         h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 0); } })),
-      h('div', { class: 'krow', title: 'MIDI Mix: ao conectar, MUTE e REC ARM tocam um padrão sorteado (≤ 2 s); depois as luzes mostram o PRISMA. Mexer no controlador interrompe' },
-        h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.intro ? { checked: true } : {}), onchange: e => ledSet('intro', e.target.checked ? 1 : 0) }), 'animação das luzes ao ligar'),
+      h('div', { class: 'krow', title: 'MIDI Mix: ao conectar, MUTE e REC ARM tocam um padrão sorteado (≤ 2 s), acendem todas e então mostram o PRISMA (mexer no controlador interrompe); ao fechar (Esc segurado) outro padrão, terminando apagado' },
+        h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.intro ? { checked: true } : {}), onchange: e => ledSet('intro', e.target.checked ? 1 : 0) }), 'animação das luzes ao ligar e ao fechar'),
         h('button', { class: 'btn sm', text: 'ver', title: 'toca uma animação sorteada agora', onclick: () => { if (!LEDCFG.intro) return toast('ligue a “animação das luzes ao ligar”', 'midi');
           if (!isMix()) return toast('a animação é do MIDI Mix (16 LEDs) — conecte um', 'midi'); ledIntro(); } })));
     p.append(det); }
@@ -9961,16 +9966,17 @@ requestAnimationFrame(loop);
 const ESC_HOLD_MS = 2000;
 let escHold = null;
 function escRing(){ let r = document.getElementById('esc-ring'); if (!r){ r = h('div', { id: 'esc-ring' }, h('b', { text: 'segure Esc pra fechar o PRISMA' })); document.body.append(r); } return r; }
-function escCancel(){ if (!escHold) return; cancelAnimationFrame(escHold.raf); escHold = null; const r = document.getElementById('esc-ring'); if (r) r.remove(); }
+function escCancel(){ if (!escHold) return; cancelAnimationFrame(escHold.raf); if (escHold.outro) ledOutroCancel(); escHold = null; const r = document.getElementById('esc-ring'); if (r) r.remove(); }
 window.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.repeat || escHold) return;
   if (MIDI.learn) return;   // (2026-12-02) o 1o Esc so' sai do MIDI learn: sem o anel de "segure pra fechar"
   const t0 = performance.now(), r = escRing();
   const step = () => { if (!escHold) return; const u = Math.min(1, (performance.now() - t0) / ESC_HOLD_MS); r.style.setProperty('--u', u);
+    if (u >= 0.4 && !escHold.outro){ escHold.outro = 1; ledOutro(); }   // as luzes do MIDI se despedem enquanto o anel enche
     if (u < 1){ escHold.raf = requestAnimationFrame(step); return; }
     escHold = null; r.remove(); midiAllOff(); fetch('/quit', { method: 'POST' }).catch(() => {});
     document.body.append(h('div', { style: 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#fff;font:600 24px system-ui', text: 'fechando o prisma…' })); };
-  escHold = { raf: requestAnimationFrame(step) };
+  escHold = { raf: requestAnimationFrame(step), outro: 0 };
 }, true);
 window.addEventListener('keyup', e => { if (e.key === 'Escape') escCancel(); }, true);
 // (2026-12-05, bug: "segurar Esc na tela de saida buga o dash") o Esc segurado NA JANELA DE SAIDA enche o MESMO anel aqui (o native
@@ -9978,10 +9984,11 @@ window.addEventListener('keyup', e => { if (e.key === 'Escape') escCancel(); }, 
 function outEscShow(u){
   if (escHold) return;   // segurando aqui no dash: o anel e' o dele
   const r = document.getElementById('esc-ring');
-  if (u <= 0){ if (r && r.dataset.out) r.remove(); if (outEscShow.off){ outEscShow.off = 0; LED.test = 0; midiLeds(true); } return; }   // soltou antes: as luzes voltam
+  if (u <= 0){ if (r && r.dataset.out) r.remove(); if (outEscShow.off || outEscShow.outro){ outEscShow.off = outEscShow.outro = 0; ledOutroCancel(); } return; }   // soltou antes: as luzes voltam
   const rr = r || escRing(); rr.dataset.out = '1'; rr.style.setProperty('--u', u);
   rr.querySelector('b').textContent = u >= 1 ? 'fechando o PRISMA…' : 'segurando Esc na saída: fecha o PRISMA';
-  if (u >= 0.9 && !outEscShow.off){ outEscShow.off = 1; midiAllOff(); }   // fechando pela saida: apaga as luzes do MIDI antes do navegador cair
+  if (u >= 0.4 && !outEscShow.outro){ outEscShow.outro = 1; ledOutro(); }   // a despedida das luzes (~1 s, termina apagada)
+  if (u >= 0.95 && !outEscShow.off){ outEscShow.off = 1; if (!LED.intro) midiAllOff(); }   // fechando pela saida: apaga as luzes do MIDI antes do navegador cair
 }
 window.addEventListener('blur', escCancel);
 // TAMPA DE PROTECAO (fase 4): o BLACKOUT fica sob uma tampa — o 1o clique LEVANTA (2,5 s), o 2o aperta. A tecla do teclado (.) segue direta.

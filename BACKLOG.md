@@ -2,6 +2,25 @@
 
 Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit e tirar daqui.
 
+## HANDOFF (2026-12-06, 2ª) — MIDI Mix: conferir no aparelho o que foi feito às cegas
+**Estado ao parar** (branch `roda-painel`; entregue no app — `dist/prisma` + pasta de dados; o `native_synth.py` só vale reabrindo):
+feitos e com teste (decisões no fim do `DECISOES.md`, 2026-12-06): animação das luzes ao LIGAR e ao FECHAR (`introFrames`: 8
+variações espelhadas, varre + enche; fechar = a mesma ao contrário, no Esc segurado a 40%), REC ARM = sempre o mutador do fader
+(`recModAuto` na camada fixa; fader sem alvo = `MIDI.pickFor`), módulo apagado tira o atalho MIDI (`midiPoda`/`MIDI.gone`; Ctrl+Z
+devolve se a tecla segue livre), LFO não para com a ligação pausada e a fase segue contínua ao mudar a frequência
+(`dash_data.fase_continua`). Suíte de gestos inteira: 99 ok, 0 falhas. O 1º lote está no commit `11d7e9a` (pushado); o 2º (animação nova + este handoff)
+ficou SEM commit — começar com `/push`.
+
+**O que NÃO deu pra ver (sem o aparelho nem o motor com GL nos testes):**
+1. As 8 animações NO MIDI Mix de verdade (ritmo de 70 ms por quadro, os 250 ms todas acesas): perguntar ao usuário se agradam;
+   ajustar `INTRO_VARRE`/`INTRO_ENCHE` (só padrões ESPELHADOS — teste `t6_leds_intro` confere — e que terminem todos acesos).
+2. O FECHAR com o app de verdade: a despedida começa a 40% do anel (~1,2 s antes do fim) e dura ~1,05 s. Conferir que o aparelho
+   termina APAGADO tanto no Esc do painel quanto no Esc da janela de saída (o `native` mata o navegador logo depois do 100%); se
+   cortar no meio, começar antes (0,3) ou encurtar (`ledOutro`, 1050 ms). O `pagehide` (fechar no X) só apaga, sem animação.
+3. O "escolha o alvo do fader" (REC ARM com o fader sem alvo nesta cena): a barra e o REC ARM piscando; clicar num knob vincula.
+4. Fase contínua: depois de mexer na frequência a onda não fica mais alinhada ao "1" do compasso (troca aceita no DECISOES). Se o
+   usuário quiser, realinhar devagar ao "1" (ou no próximo compasso) em `fase_continua`.
+
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.
 - Calibrar a SEÇÃO com 2–3 faixas reais (heurística: falha sem bumbo e em drop sem pausa); teclas/pads pra forçar seção.

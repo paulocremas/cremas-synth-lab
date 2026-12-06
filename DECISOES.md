@@ -773,4 +773,11 @@ reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP conti
   a tecla já tem outro alvo = fica o novo e o velho é esquecido. Teste `t6_midi_some_com_o_modulo`.
 - "ao clicar em aprender midi está piscando o arm rec de um fader que está sendo usado… devem piscar apenas os botões livres e
   selecionáveis": resolvido pelo REC ARM fixo (no learn, fixo = apagado; só o REC ARM que abriu o "escolha o alvo" pisca).
+- "ao ligar quero que antes de ficar as luzes que estão sendo usadas todas liguem e a animação ao desligar o prisma também" + "corrija o
+  algoritmo pra animações sempre bonitas, pode limitar as variações, a saída sempre o contrário da entrada; o formato dos botões; balanço
+  matemático e a ideia de conclusão": os 7 geradores sorteados saíram. Agora 2 tempos sobre a grade 2×8, sempre ESPELHADOS no meio
+  (`ANEL` 0 = centro … 3 = borda): VARRE (`INTRO_VARRE`: ida_volta, zigue — um par espelhado) e ENCHE (`INTRO_ENCHE`: centro, bordas,
+  cortina, xadrez — degraus iguais até as 16 acesas = a conclusão). 2 × 4 = 8 variações. Ligar: ~1,5 s + as 16 acesas 250 ms → o estado.
+  Fechar (`ledOutro`, a MESMA variação de trás pra frente, `LED.seed`): começa no Esc segurado (painel ou saída) a 40% do anel (~1 s,
+  termina apagada e travada em `LED.test`); soltar antes = `ledOutroCancel`. O `pagehide` (janela sumindo) só apaga: a página já morreu.
 
