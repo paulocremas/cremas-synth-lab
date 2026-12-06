@@ -2951,8 +2951,27 @@ def t6_rec_arm_quem_manda(c):
     blink = lambda n: c.js(f"window._sent = []; return new Promise(ok => setTimeout(() => ok([...new Set(window._sent.filter(m => m[2] === {n}).map(m => m[3]))].sort()), 2300))")
     assert blink(3) == [0, 127], 'o alterador manda: REC ARM 1 PISCA'
     v0 = c.js(f"return CTRL[{json.dumps(bid)}].get()")
-    c.js("midiMsg({ data: [0xB0, 19, 5] }); return 1"); time.sleep(0.5)
-    assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - v0) < 1e-6, 'aceso: o fader e ignorado (o alterador manda)'
+    c.js("midiMsg({ data: [0xB0, 19, 5] }); return 1"); time.sleep(0.8)
+    assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - v0) < 1e-6, 'o alterador manda: o fader nao mexe no valor'
+    # (12-06: "quando o fader esta' mutado quero que ele passe a controlar o limite maximo de variacao do envelope")
+    assert abs(c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].hi") - 5 / 127) < 0.002, 'o alterador manda: o fader ajusta o TETO (hi) da ligacao'
+    # (12-06: "o arm rec piscar junto com o oscilador; envelope que demora pisca rapidinho as vezes"): a luz segue o sinal do motor
+    r = c.js("""const m = { id: 'tz' }, k = 'note/1/99', out = []; delete LED.rb[k];
+      mvLive.tz = 0.9; out.push(recBlink(k, m, 1000)); mvLive.tz = 0.5; out.push(recBlink(k, m, 1100)); mvLive.tz = 0.2; out.push(recBlink(k, m, 1200));
+      mvLive.tz = 0.9; out.push(recBlink(k, m, 1300)); out.push(recBlink(k, m, 1300 + REC_VIVO + 300));
+      mvLive.tz = 0.1; out.push(recBlink(k, m, 9000), recBlink(k, m, 9000 + REC_VIVO + 40), recBlink(k, m, 9000 + REC_VIVO + 300));
+      delete mvLive.tz; delete LED.rb[k]; return out""")
+    assert r == [True, True, False, True, True, False, True, False], f'REC ARM = o sinal (com folga); ALTO parado = aceso; APAGADO ha REC_VIVO = piscada curta: {r}'
+    # (12-06: "segurar o rec arm pra trocar o fader entre o maximo e o minimo; segura um pouco e solta")
+    c.js("midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.7)
+    c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
+    assert c.js(f"return [faderLim(0), stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null]") == ['lo', None], 'segurar e soltar: o fader vai pro MINIMO (sem trocar quem manda)'
+    c.js("midiMsg({ data: [0xB0, 19, 20] }); return 1"); time.sleep(0.8)
+    r = c.js(f"const m = stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}]; return [m.lo, m.hi]")
+    assert abs(r[0] - 20 / 127) < 0.002 and abs(r[1] - 5 / 127) < 0.002, f'no MINIMO: o fader mexe no lo (o hi fica): {r}'
+    c.js("midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.7)
+    c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
+    assert c.js("return faderLim(0)") == 'hi', 'segurar de novo: volta pro MAXIMO'
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
     r = c.js(f"return [stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null, ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal.pausa ?? null]")
     assert r == [1, None], f'REC ARM: pausa SO NESTA ligacao (o alterador mesmo nao): {r}'
@@ -2963,10 +2982,10 @@ def t6_rec_arm_quem_manda(c):
     r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {json.dumps(k)}), q = n && n.ctrls.find(q => q.kind === 'knob' && q.kn && q.kn.n === {json.dumps(kn)}); return q ? [!!q.md, q.get()] : null")
     assert r and not r[0] and abs(r[1] - 100 / 127) < 0.02, f'pausado: o knob da TELA fica livre e mostra o valor do fader (12-06: "a animacao nao muda"): {r}'
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
-    c.js("window._sent = []; midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.15)
+    c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.5)   # (12-06: o toque vale no SOLTAR)
+    c.js("window._sent = []; midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.15)
     r = c.js("return window._sent.filter(m => m[2] === 3).map(m => m[3])")
-    c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
-    assert r and r[-1] == 0, f'(12-06) apertou pro alterador mandar: o pisca comeca NA HORA (ja apagando): {r}'
+    assert r and r[-1] == 0, f'(12-06) tocou pro alterador mandar: o pisca comeca NA HORA (ja apagando): {r}'
     assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null") is None and blink(3) == [0, 127], 'de novo: o alterador volta a mandar (pisca)'
     # (12-06, pedido: "troquei a cena e o arm rec… nao parece ligado no fader · que seja sempre o mutador, podendo vincular um fader clicando no arm rec")
     r = c.js("setLearn(true); midiArm('cue:go'); midiMsg({ data: [0x90, 3, 127] }); const r = [midiMap()['note/1/3'], MIDI.miss, MIDI.armed]; setLearn(false); return r")
@@ -3039,20 +3058,20 @@ def t6_leds_intro(c):
     assert c.js("window._sent = []; window._t0 = performance.now(); return ledIntro(4242)"), 'ledIntro devia tocar'
     time.sleep(0.5)
     assert c.js("midiLeds(true); return !!LED.intro"), 'durante a animacao o laco dos LEDs nao manda'
-    time.sleep(1.9)
+    time.sleep(5.4)
     r = c.js("""const ok = new Set([...MIX_LEDS.map(k => +k.split('/')[2]), 25, 26, 27]);
       return [window._sent.filter(m => !ok.has(m[2])).length, window._sent.filter(m => [25, 26, 27].includes(m[2]) && m[3] && m[0] < Math.max(...window._sent.map(m => m[0])) - 5).length,   // (o fim = o estado do PRISMA, que pode acender o BANK)
        
         window._sent.filter(m => m[3] === 127).length, !!LED.intro, Math.max(...window._sent.map(m => m[0])) - window._t0]""")
     assert r[0] == 0 and r[1] == 0, f'so MUTE/REC ARM acendem; BANK/SOLO apagados: {r}'
     assert r[2] > 3, f'a animacao acendeu luzes: {r}'
-    assert not r[3] and r[4] <= 2000, f'termina em <= 2 s: {r}'
+    assert not r[3] and r[4] <= 5900 and c.js("return LED_TOTAL_MS") == 5600, f'(12-06: "pode demorar bem mais") termina em ~5,6 s: {r}'
+    # (12-06: "ao ligar acende tudo, pisca duas vezes e na terceira acende so' o que esta' configurado")
+    seq = c.js("""const f = n => window._sent.filter(m => m[2] === n).map(m => m[3]).filter((v, i, a) => i === 0 || v !== a[i - 1]);
+      return [f(1).slice(-5), f(7).slice(-4)]""")
+    assert seq == [[127, 0, 127, 0, 127], [127, 0, 127, 0]], f'no fim: todas acesas, pisca 2x, na 3a so o configurado (MUTE 1): {seq}'
     last = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
     assert last.get('1') == 127 and last.get('7') == 0, f'no fim: o estado do PRISMA (MUTE 1 mapeado aceso, o resto apagado): {last}'
-    r = c.js("""const tEnd = Math.max(...window._sent.map(m => m[0])), on = {};
-      for (const m of window._sent) if (m[0] < tEnd - 5) on[m[2]] = m[3];
-      return MIX_LEDS.filter(k => on[+k.split('/')[2]] !== 127).length""")
-    assert r == 0, f'(12-06) antes do estado, as 16 luzes acendem: {r} apagadas'
     c.js("ledIntro(99); return 1"); time.sleep(0.3)
     c.js("window._sent = []; midiMsg({ data: [0xB0, 16, 10] }); return 1"); time.sleep(0.2)
     r = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return [!!LED.intro, o['1'], o['7']]")
@@ -3064,11 +3083,10 @@ def t6_leds_intro(c):
     assert c.js("return LED.seed") == 99, 'a de ligar guarda a variacao (a de fechar toca a mesma)'
     c.js("window._sent = []; window._t0 = performance.now(); ledOutro(); return 1")
     assert c.js("return LED.intro && LED.intro.fim") == 'apaga', 'ledOutro devia comecar a animacao de fechar'
-    q = c.js("const f = introFrames(99, 15).fr; return [f[f.length - 1], f[0]]")
-    time.sleep(0.03)
-    first = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return MIX_LEDS.map(k => o[+k.split('/')[2]] === 127)")
-    assert first == q[0], f'fechar comeca de onde ligar terminou (todas acesas): {first}'
-    time.sleep(1.4)
+    q = c.js("""const a = ledSeq(99, 'acende'), b = ledSeq(99, 'apaga'), n = a.length - LED_FIM.length, J = JSON.stringify;
+      return [J(a.slice(0, n).reverse()) === J(b), b.reduce((x, y) => x + y[1], 0)]""")
+    assert q[0] and 2900 <= q[1] <= 3000, f'(12-06: "sem as piscadas finais pra fechar") fechar = SO os quadros de ligar de tras pra frente: {q}'
+    time.sleep(3.3)
     r = c.js("""const o = {}; for (const m of window._sent) o[m[2]] = m[3]; midiLeds(true);
       return [window._sent.some(m => m[3] === 127), MIX_LEDS.every(k => o[+k.split('/')[2]] === 0), !!LED.intro, LED.test]""")
     assert r == [True, True, False, 1], f'fechar: animacao, depois tudo apagado e travado (o laco nao reacende): {r}'

@@ -781,3 +781,33 @@ reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP conti
   Fechar (`ledOutro`, a MESMA variação de trás pra frente, `LED.seed`): começa no Esc segurado (painel ou saída) a 40% do anel (~1 s,
   termina apagada e travada em `LED.test`); soltar antes = `ledOutroCancel`. O `pagehide` (janela sumindo) só apaga: a página já morreu.
 
+- "a animação do midi pode demorar mais e deve ter o mesmo tempo para abrir e para fechar" + "ao ligar ele acende tudo, pisca duas vezes e
+  na terceira acende só o que está configurado": `ledSeq` = os quadros (`LED_ANIM_MS` 1,6 s) + `LED_FIM` (16 acesas 300 ms, apagadas 200,
+  acesas 300, apagadas 200) → o estado. Fechar = a MESMA lista de trás pra frente (mesmo tempo, ~2,6 s). Pra caber, o Esc segurado
+  passou de 2 s pra 3 s — DESFEITO logo depois (abaixo, "bem mais").
+- "o arm rec piscar junto com o oscilador; ao acelerar ele pisca mais; envelope que demora muito pisca rapidamente às vezes":
+  `recBlink` — com o alterador mandando, a luz = o sinal dele (SSE `mv`) acima da metade (liga > 0,6, apaga < 0,4); sem mudar há
+  `REC_VIVO` (1,5 s) = apagado com uma piscada de 80 ms a cada 1,5 s. Sem o sinal do motor = o pisca fixo de antes (`LEDCFG.alt`).
+  O SSE vem a 30 Hz: acima de ~7 Hz o LED não acompanha (serrilha).
+- "quando o fader está mutado quero que ele passe a controlar o limite máximo de variação do envelope (em relação ao módulo)":
+  entendido "mutado" = o fader parado porque o ALTERADOR manda (REC ARM piscando). Aí o fader grava o `hi` da LIGAÇÃO (0..1 do
+  próprio controle; `lo` fica), ao vivo, gravando 300 ms depois (`midiRun`). Sem pegada (takeover): o teto salta pro fader.
+- "faça piscar tudo duas vezes antes de desligar": FECHAR = os quadros de ligar de trás pra frente → o mesmo `LED_FIM` (16 acesas, apagadas,
+  acesas, apagadas) → apagado. Deixa de ser o espelho exato da de ligar (que pisca 2× antes do estado), mas dura o mesmo.
+- "pode demorar bem mais": `LED_ANIM_MS` 3 s (quadro de 100 ms) + `LED_FIM` 500/350/500/350 = ~4,7 s em cada sentido. Não cabe no Esc
+  segurado, então o Esc volta a **2 s** e só CONFIRMA: depois vem a despedida e só então o `/quit` (`fechaComLuzes`). Pela saída o
+  native fica com `output.esc = 1` e ESPERA o dash mandar o `/quit` (sem dash: fecha sozinho em `ESC_SEM_DASH_S` = 8 s); soltar o Esc
+  depois de confirmado não cancela. Sem MIDI Mix o dash fecha na hora. O `/quit` direto (SIGTERM) segue imediato.
+- "faça o prisma fechar instantâneo e sem esperar a animação, mas continue a animação": o Esc de 2 s fecha NA HORA (de volta ao de
+  antes). A animação de fechar fica REGISTRADA no servidor (`luzesFimRegistra` → `/luzes-fim`); no `finally` do native,
+  `dash_server.luzes_fim` → `plat.midi_despedida`: um `sh` SOLTO (sem pdeathsig) espera a porta crua `/dev/snd/midiC<n>D0` soltar (o
+  navegador a prende com EBUSY até morrer) e toca. Linux só; Windows/sem a placa = o dash apaga (`ledsFechando`).
+- "as duas piscadas finais com duração maior, diferente da animação": `LED_FIM` 800/500/800/500 (a animação anda a 100 ms).
+- "faça com que não tenha as piscadas finais para fechar": fechar = só os quadros ao contrário → apagado (~3 s). Desfaz o "piscar tudo
+  duas vezes antes de desligar" e o "mesmo tempo" (pedidos anteriores do mesmo dia).
+- REC ARM: "parece que dá uma piscada a mais; a piscada rápida só quando o sinal fica bastante tempo sem ativar": a piscada de vivo
+  apagava a luz no meio de um sinal ALTO parado (> 1,5 s). Agora alto = aceso; só APAGADO há `REC_VIVO` (3 s) pisca 80 ms a cada 3 s.
+- "segurar o rec arm para trocar o fader entre controlar o máximo e o mínimo; segura um pouco e solta": toque = quem manda (agora no
+  SOLTAR); segurou ≥ `REC_SEGURA` (500 ms) e soltou = `MIDI.lim[i]` alterna `hi`/`lo` (lembrado no navegador; aviso ao passar dos
+  500 ms e ao trocar). Sem sinal no LED de qual dos dois está valendo (só o aviso).
+

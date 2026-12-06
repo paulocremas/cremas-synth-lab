@@ -2561,12 +2561,28 @@ function recModPress(i){
   if (!f) return recPick(i);
   const r = modOfCtrl(f); if (!r) return toast(`REC ARM ${i + 1}: o alvo do fader ${i + 1} (${midiLabel(f)}) não tem alterador ligado`, 'midi');
   if (r.m.pausa) delete r.m.pausa; else r.m.pausa = 1;
-  if (!r.m.pausa) LED.ph[REC_ARM[i]] = performance.now() - ledOffAt(LEDCFG.alt);   // (12-06: "comece a piscar ja' quando solta") o ciclo parte da hora do aperto, pela parte APAGADA
+  if (!r.m.pausa) LED.ph[REC_ARM[i]] = performance.now() - ledOffAt(LEDCFG.alt);  delete LED.rb[REC_ARM[i]];   // (12-06: "comece a piscar ja' quando solta") o ciclo parte da hora do aperto, pela parte APAGADA
   if (r.row) sendOverlays(true); else sendBindings(true);
   mesa('', { mv: 1 }); midiLeds(true); if (G6) G6.dirty();
   toast(r.m.pausa ? `fader ${i + 1} manda (alterador pausado)` : `alterador manda em ${midiLabel(f)} (fader ${i + 1} parado)`, 'midi'); }
 const ledOffAt = m => m === 'suave' ? LEDCFG.lento * 1.2 : m === 'lento' ? LEDCFG.lento / 2 : m === 'rapido' ? LEDCFG.rapido / 2 : m === 'duplo' ? LEDCFG.lento * 0.1 : 0;   // onde o jeito m APAGA
-for (let i = 0; i < 8; i++) reg('recmod:' + (i + 1), { kind: 'trig', fire: () => recModPress(i), up: () => midiLeds(true), get: () => { const r = recModOf(i); return r && !r.m.pausa ? 1 : 0; },
+// SEGURAR O REC ARM (12-06, pedido: "segurar o rec arm pra trocar o fader entre controlar o maximo e o minimo; segura um pouco e solta pra
+// trocar"): toque = quem manda (recModPress, no SOLTAR); segurou >= REC_SEGURA e soltou = o fader passa a mexer no outro limite da faixa
+// (MIDI.lim[i] = 'lo' | 'hi', lembrado) enquanto o alterador manda. Fader sem alvo: o aperto ja' abre o "escolha o alvo" (como antes).
+const REC_SEGURA = 500;
+MIDI.lim = LS.get('v6faderLim', {}); MIDI.recDown = {};
+const faderLim = i => MIDI.lim[i] === 'lo' ? 'lo' : 'hi';
+function recModDown(i){
+  if (!midiMap()[`cc/1/${MIX_CC(i) + 3}`]) return recPick(i);
+  clearTimeout((MIDI.recDown[i] || {}).tm);
+  MIDI.recDown[i] = { t: performance.now(), tm: setTimeout(() => toast(`solte: o fader ${i + 1} passa a mexer no ${faderLim(i) === 'hi' ? 'MÍNIMO' : 'MÁXIMO'} da variação`, 'midi'), REC_SEGURA) }; }
+function recModUp(i){
+  const d = MIDI.recDown[i]; delete MIDI.recDown[i]; if (d) clearTimeout(d.tm);
+  if (d && performance.now() - d.t >= REC_SEGURA){ MIDI.lim[i] = faderLim(i) === 'hi' ? 'lo' : 'hi'; LS.set('v6faderLim', MIDI.lim);
+    toast(`fader ${i + 1} mexe no ${MIDI.lim[i] === 'lo' ? 'MÍNIMO (de)' : 'MÁXIMO (até)'} da variação quando o alterador manda`, 'midi'); }
+  else if (d) recModPress(i);
+  midiLeds(true); }
+for (let i = 0; i < 8; i++) reg('recmod:' + (i + 1), { kind: 'trig', fire: () => recModDown(i), up: () => recModUp(i), get: () => { const r = recModOf(i); return r && !r.m.pausa ? 1 : 0; },
   label: `REC ARM ${i + 1} · quem manda no fader ${i + 1} (alterador ⇄ fader)` });
 const midiKeyOf = id => (Object.entries(midiMap()).find(([, v]) => v === id) || [])[0];
 // ATALHO DE MODULO APAGADO (12-06, pedido: "quando um modulo vinculado e' deletado deve ser deletado o atalho do midi junto; se o atalho ja'
@@ -2613,7 +2629,21 @@ function midiBar(){
 // LEDs DO CONTROLADOR (2026-12-02, pedido: "por que meu midi esta' apagado?"): controladores como o AKAI MIDI Mix nao tem luz de
 // ligado — o LED de cada botao so' acende quando o PROGRAMA manda (nota de volta pro mesmo numero). Aceso = botao mapeado aqui;
 // chave/escolha acompanha o estado (ligada = aceso), cena = a que esta' no ar; um toque pisca. So' manda o que MUDOU.
-const LED = { sent: {}, flash: {}, ph: {} };   // ph = o inicio do pisca de cada botao (REC ARM: a hora do aperto)
+const LED = { sent: {}, flash: {}, ph: {}, rb: {} };   // rb = o REC ARM seguindo o sinal (recBlink)
+// REC ARM PISCA COM O SINAL (12-06, pedido: "o arm rec piscar junto com o oscilador; ao acelerar ele pisca mais; envelope que demora muito
+// pode piscar rapidinho as vezes pra mostrar que esta' ativo"): o alterador manda = a luz e' o SINAL dele (SSE mv, 0..1) acima da metade
+// (com folga: liga > 0,6, apaga < 0,4) — LFO pisca na frequencia dele, envelope pisca a cada disparo. Sem mudar ha' REC_VIVO ms (LFO lento,
+// envelope longo, nada disparando) = apagado com uma piscada curta a cada REC_VIVO. Sem o sinal do motor = o pisca fixo (LEDCFG.alt).
+// (12-06: "parece que da' uma piscada a mais; a piscada rapida so' quando o sinal fica bastante tempo sem ativar"): a piscada de "vivo"
+// era tambem com o sinal ALTO parado (apagava no meio do aceso). Agora so' APAGADO ha' REC_VIVO; alto = aceso.
+const REC_VIVO = 3000;
+function recBlink(k, m, t){
+  const v = m.id != null ? mvLive[m.id] : null;
+  if (v == null) return ledPat(LEDCFG.alt, t - (LED.ph[k] || 0));   // o pisca comeca NO APERTO (ja' apagando)
+  const B = LED.rb[k] || (LED.rb[k] = { on: v > 0.5, t });
+  const on = B.on ? v > 0.4 : v > 0.6;
+  if (on !== B.on){ B.on = on; B.t = t; }
+  return on || (t - B.t >= REC_VIVO && (t - B.t) % REC_VIVO < 80); }   // ph = o inicio do pisca de cada botao (REC ARM: a hora do aperto)
 // (2026-12-06, pedidos: "o botao do midi ficar ligado quando tem algo mapeado nele, se nao tiver fica desligado" · "quando uma proxima
 // cena e' selecionada o send all fica piscando" · "todos os botoes selecionaveis brilhem num ritmo diferente quando abrir o mapeamento"):
 // mapeado = ACESO (a chave desligada tambem: LED_PADRAO.off), sem mapa = APAGADO (no MIDI Mix os 16 com LED sao sempre mandados);
@@ -2636,7 +2666,7 @@ function midiLeds(force){
     const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
     if (id === 'cue:go') on = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // GO / SEND ALL: pisca enquanto ha' PROXIMA
     else if (id.startsWith('recmod:')){ const r = recModOf(+id.slice(7) - 1);   // (12-06: "rec arm ligado quando o fader esta' sincronizado e pisca quando clicado")
-      on = !r ? false : r.m.pausa ? true : ledPat(LEDCFG.alt, t - (LED.ph[k] || 0)); }   // o pisca comeca NO APERTO (ja' apagando)   // nada ligado = apagado · o fader manda = aceso · o alterador manda = pisca
+      on = !r ? false : r.m.pausa ? true : recBlink(k, r.m, t); }   // nada ligado = apagado · o fader manda = aceso · o alterador manda = pisca
     else if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
@@ -2666,7 +2696,7 @@ function midiAllOff(){
   const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)), keys = new Set([...Object.keys(LED.sent), ...MIX_LEDS]);
   for (const k of keys){ const [t, ch, n] = k.split('/'); if (t !== 'note') continue; for (const o of outs) try { o.send([0x90 | ((+ch - 1) & 15), +n, 0]); } catch {} }
   LED.sent = {}; }
-window.addEventListener('pagehide', midiAllOff);
+window.addEventListener('pagehide', ledsFechando);
 // ANIMACAO AO LIGAR / FECHAR (12-06, pedidos: "padroes interessantes com MUTE e REC ARM, BANK desligado, no maximo 1,5–2 s" · "sempre
 // bonitas, pode limitar as variacoes, a saida sempre o contrario da entrada; lembre do formato dos botoes; balanco matematico e a ideia
 // de conclusao"): a grade do MIDI Mix = 2 linhas x 8 colunas (MUTE em cima, REC ARM embaixo). Tudo e' ESPELHADO no meio (coluna c e 7-c
@@ -2694,32 +2724,46 @@ function introFrames(seed, N){   // os quadros da semente (o teste chama direto)
   return { nome: v + '·' + e, fr }; }
 // (12-06, pedido: "ao ligar, antes de ficar as luzes que estao sendo usadas, todas liguem · a animacao ao desligar o prisma tambem"):
 // LIGAR = animacao -> as 16 ACESAS (~250 ms) -> o estado do PRISMA; DESLIGAR (ledOutro, durante o Esc segurado: o anel a partir de 40%)
-// = animacao -> tudo apagado, e fica travado (LED.test) ate' fechar; soltar o Esc antes = ledOutroCancel (as luzes voltam).
-function ledAnim(seed, fim, ms){
+// = animacao -> tudo apagado, e fica travado (LED.test) ate' fechar (o Esc ja' confirmou; ledOutroCancel = so' o teste/"ver").
+// (12-06, pedidos: "a animacao pode demorar mais e deve ter o mesmo tempo pra abrir e pra fechar" · "ao ligar acende tudo, pisca duas
+// vezes e na terceira acende so' o que esta' configurado"): LIGAR = os quadros (LED_ANIM_MS) -> as 16 acesas, apagadas, acesas, apagadas
+// (LED_FIM) -> o estado do PRISMA (a 3a vez = so' o configurado). FECHAR = so' os quadros de tras pra frente -> apagado
+// (sem as piscadas: pedido do mesmo dia). FECHAR nao espera (12-06: "fechar instantaneo, mas continue a
+// animacao"): a de fechar fica REGISTRADA no servidor (luzesFimRegistra -> /luzes-fim) e quem toca e' o plat.midi_despedida, solto, ao fechar.
+const LED_ANIM_MS = 3000, LED_FIM = [[1, 800], [0, 500], [1, 800], [0, 500]],   // (12-06: "as duas piscadas finais com duracao maior, diferente da animacao")   // (12-06: "pode demorar bem mais")
+  LED_TOTAL_MS = LED_ANIM_MS + LED_FIM.reduce((a, x) => a + x[1], 0);
+function ledSeq(seed, fim){   // [[16 luzes, ms], ...] (o teste chama direto)
+  const dt = 100, fr = introFrames(seed, Math.floor(LED_ANIM_MS / dt)).fr;
+  const anim = fr.map(q => [q, dt]), pisca = LED_FIM.map(([v, ms]) => [Array(16).fill(!!v), ms]);
+  return fim === 'apaga' ? anim.reverse() : [...anim, ...pisca]; }   // (12-06: "faca com que nao tenha as piscadas finais pra fechar")
+function ledAnim(seed, fim){
   const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)); if (!outs.length) return false;
   if (seed == null) seed = Math.floor(Math.random() * 4294967296);
-  const dt = 70, N = Math.floor(ms / dt), fr = introFrames(seed, N).fr, tok = LED.intro = { seed, fim }, last = {};
-  if (fim === 'apaga') fr.reverse(); else LED.seed = seed;   // FECHAR = a de ligar de tras pra frente
+  const seq = ledSeq(seed, fim), tok = LED.intro = { seed, fim }, last = {};
+  if (fim !== 'apaga'){ LED.seed = seed; luzesFimRegistra(); }   // FECHAR = a de ligar de tras pra frente (registrada pro fim)
   const send = want => { for (const [k, on] of Object.entries(want)){ if (last[k] === on) continue; last[k] = on;
       const n = +k.split('/')[2]; for (const o of outs) try { o.send([0x90, n, on ? 127 : 0]); } catch {} }
     mixDrawLeds(last); };
-  const todas = on => { const want = {}; for (const k of MIX_LEDS) want[k] = on; send(want); };
   send({ 'note/1/25': false, 'note/1/26': false, 'note/1/27': false });   // BANK e SOLO apagados
   let f = 0; const step = () => { if (LED.intro !== tok) return;
     if (LED.test && fim === 'acende'){ LED.intro = null; return; }   // fechando (midiAllOff) / testar luzes: nao volta o estado
-    if (f < N){ const q = fr[f++], want = {}; MIX_LEDS.forEach((k, j) => { want[k] = q[j]; }); send(want); tok.t = setTimeout(step, dt); }
-    else if (f === N && fim === 'acende'){ f++; todas(true); tok.t = setTimeout(step, 250); }   // as 16 acesas, entao o estado
-    else if (fim === 'acende') ledIntroEnd();
-    else { todas(false); LED.test = 1; LED.intro = null; LED.sent = {}; } };   // desligando: tudo apagado e travado
+    if (f < seq.length){ const [q, ms] = seq[f++], want = {}; MIX_LEDS.forEach((k, j) => { want[k] = q[j]; }); send(want); tok.t = setTimeout(step, ms); }
+    else if (fim === 'acende') ledIntroEnd();   // a 3a vez: so' o configurado
+    else { const want = {}; for (const k of MIX_LEDS) want[k] = false; send(want); LED.test = 1; LED.intro = null; LED.sent = {}; } };   // desligando: tudo apagado e travado
   step(); return true; }
+function luzesFimRegistra(){   // a despedida que o PRISMA toca ao fechar (ja' sem o dash); LED.fimOk = o servidor achou a porta do aparelho
+  const on = MIDI.access && isMix() && LEDCFG.intro && LED.seed != null;
+  post('/luzes-fim', on ? { nome: 'MIDI Mix', notas: MIX_LEDS.map(k => +k.split('/')[2]), quadros: ledSeq(LED.seed, 'apaga') } : {})
+    .then(r => { LED.fimOk = !!(on && r && r.ok); }).catch(() => { LED.fimOk = false; }); }
+function ledsFechando(){ if (LED.fimOk){ LED.test = 1; if (LED.intro){ clearTimeout(LED.intro.t); LED.intro = null; } } else midiAllOff(); }   // fechando: a despedida e' do servidor (o dash so' para de mandar) | sem ela, apaga
 function ledIntro(seed){
   if (!MIDI.access || !isMix() || MIDI.learn || LED.test || LED.intro || !LEDCFG.intro) return false;
-  return ledAnim(seed, 'acende', 1500); }
+  return ledAnim(seed, 'acende'); }
 function ledIntroEnd(){ if (!LED.intro || LED.intro.fim !== 'acende') return; clearTimeout(LED.intro.t); LED.intro = null; LED.sent = {}; midiLeds(true); }   // 40 ms: o pisca rapido do REC ARM (PROXIMA) sem tremer; so' manda o que mudou
 function ledOutro(seed){
   if (!MIDI.access || !isMix() || !LEDCFG.intro || (LED.intro && LED.intro.fim === 'apaga')) return false;
   if (LED.intro){ clearTimeout(LED.intro.t); LED.intro = null; }
-  LED.test = 0; return ledAnim(seed ?? LED.seed, 'apaga', 1050); }
+  LED.test = 0; return ledAnim(seed ?? LED.seed, 'apaga'); }
 function ledOutroCancel(){ const t = LED.intro; if (t && t.fim === 'apaga'){ clearTimeout(t.t); LED.intro = null; } LED.test = 0; LED.sent = {}; midiLeds(true); }
 function midiInit(){
   if (MIDI.access || !navigator.requestMIDIAccess){
@@ -2809,8 +2853,14 @@ function midiRun(key, v, on, d2){
     return;
   }
   if (!key.startsWith('cc')) return;
-  if (isMix() && !recOn()){ const i = [...Array(8).keys()].find(j => key === `cc/1/${MIX_CC(j) + 3}`);   // REC ARM aceso: o alterador manda, o fader para
-    if (i != null && midiMap()[REC_ARM[i]] === 'recmod:' + (i + 1)){ const r = modOfCtrl(id); if (r && !r.m.pausa) return; } }
+  // (12-06, pedido: "quando o fader esta' mutado quero que ele passe a controlar o limite maximo de variacao do envelope (em relacao ao
+  // modulo que o fader esta' atribuido)"): o alterador manda (REC ARM piscando) = o fader nao mexe no valor, mexe no HI da LIGACAO (o teto
+  // da faixa, 0..1 do proprio controle; lo fica). Ao vivo como um arrasto; grava 300 ms depois do ultimo movimento.
+  if (isMix() && !recOn()){ const i = [...Array(8).keys()].find(j => key === `cc/1/${MIX_CC(j) + 3}`);
+    if (i != null && midiMap()[REC_ARM[i]] === 'recmod:' + (i + 1)){ const r = modOfCtrl(id);
+      if (r && !r.m.pausa){ const io = r.row ? IO_OVL : KNOB_BIND; io.touch(); r.m[faderLim(i)] = r3(v); io.live();   // (segurar o REC ARM troca: teto | piso)
+        clearTimeout(MIDI.commitT['hi:' + id]); MIDI.commitT['hi:' + id] = setTimeout(() => io.commit(), 300);
+        if (G6) G6.dirty(); return; } } }
   const cur = c.get(), p = MIDI.pick[id] || (MIDI.pick[id] = { m: null, a: null });
   const ours = p.a !== null && Math.abs(cur - p.a) < 0.002;
   const ok = !MIDI.takeover || ours || Math.abs(v - cur) < 0.04 || (p.m !== null && (p.m - cur) * (v - cur) <= 0);
@@ -2927,7 +2977,7 @@ const ledPat = (m, t) => m === 'rapido' ? t % LEDCFG.rapido < LEDCFG.rapido / 2 
   : m === 'suave' ? t % (2 * LEDCFG.lento) < LEDCFG.lento * 1.2 : m === 'aceso';   // suave = ciclo de 2x o lento, mais aceso que apagado (o desenho esmaece)
 function ledCss(){ const r = document.documentElement.style; r.setProperty('--led-lento', LEDCFG.lento + 'ms'); r.setProperty('--led-rapido', LEDCFG.rapido + 'ms'); }
 ledCss();
-function ledSet(k, v){ LEDCFG[k] = v; LS.set('v6recLed', LEDCFG); ledCss(); sceneSig = ''; renderScenes(); midiLeds(true); renderMidi(); }
+function ledSet(k, v){ LEDCFG[k] = v; LS.set('v6recLed', LEDCFG); ledCss(); sceneSig = ''; renderScenes(); midiLeds(true); renderMidi();  if (k === 'intro') luzesFimRegistra(); }
 const ledTxt = () => `LED: tem cena = ${(LED_MODOS.find(x => x[0] === LEDCFG.has) || [])[1]}, no ar = ${(LED_MODOS.find(x => x[0] === LEDCFG.air) || [])[1]}, PRÓXIMA = ${(LED_MODOS.find(x => x[0] === LEDCFG.cue) || [])[1]}`;
 function mixShort(id){
   if (!id) return '';
@@ -3023,7 +3073,7 @@ function renderMidi(){
         h('button', { class: 'btn sm', text: LED.test ? 'parar o teste' : 'testar luzes', onclick: ledTest }), h('span', { class: 'hint', text: 'acende as notas 0–47 uma por vez e diz qual' })),
       h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar (o LED inverte um instante a cada toque)'),
         h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 0); } })),
-      h('div', { class: 'krow', title: 'MIDI Mix: ao conectar, MUTE e REC ARM tocam um padrão sorteado (≤ 2 s), acendem todas e então mostram o PRISMA (mexer no controlador interrompe); ao fechar (Esc segurado) outro padrão, terminando apagado' },
+      h('div', { class: 'krow', title: 'MIDI Mix: ao conectar, MUTE e REC ARM tocam uma de 8 animações (~5,6 s): acendem todas, piscam 2 vezes e na 3ª mostram o PRISMA (mexer no controlador interrompe); ao fechar (Esc segurado) a mesma de trás pra frente e apaga' },
         h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.intro ? { checked: true } : {}), onchange: e => ledSet('intro', e.target.checked ? 1 : 0) }), 'animação das luzes ao ligar e ao fechar'),
         h('button', { class: 'btn sm', text: 'ver', title: 'toca uma animação sorteada agora', onclick: () => { if (!LEDCFG.intro) return toast('ligue a “animação das luzes ao ligar”', 'midi');
           if (!isMix()) return toast('a animação é do MIDI Mix (16 LEDs) — conecte um', 'midi'); ledIntro(); } })));
@@ -9961,20 +10011,22 @@ renderUndo(); renderNext();
 loadInputs(); loadShaders(); loadMedia(); loadTransitions(); loadScenes();
 connect();
 requestAnimationFrame(loop);
-// SEGURAR Esc 2 s fecha o app inteiro (plano fase 4, 2026-11-26; antes: 3x Esc em 1,2 s — Esc tambem cancela cabo/painel e fechava junto).
+// SEGURAR Esc 2 s fecha o app inteiro, depois da despedida das luzes do MIDI (plano fase 4, 2026-11-26; antes: 3x Esc em 1,2 s — Esc tambem cancela cabo/painel e fechava junto).
 // Um ANEL enche no meio da tela enquanto segura; soltar antes cancela. Igual na janela de saida (native).
 const ESC_HOLD_MS = 2000;
+function fechaComLuzes(){   // o Esc confirmou: fecha NA HORA (a despedida das luzes do MIDI segue sozinha: luzesFimRegistra)
+  if (fechaComLuzes.on) return; fechaComLuzes.on = 1;
+  ledsFechando(); fetch('/quit', { method: 'POST' }).catch(() => {}); }
 let escHold = null;
 function escRing(){ let r = document.getElementById('esc-ring'); if (!r){ r = h('div', { id: 'esc-ring' }, h('b', { text: 'segure Esc pra fechar o PRISMA' })); document.body.append(r); } return r; }
-function escCancel(){ if (!escHold) return; cancelAnimationFrame(escHold.raf); if (escHold.outro) ledOutroCancel(); escHold = null; const r = document.getElementById('esc-ring'); if (r) r.remove(); }
+function escCancel(){ if (!escHold) return; cancelAnimationFrame(escHold.raf); escHold = null; const r = document.getElementById('esc-ring'); if (r) r.remove(); }
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || e.repeat || escHold) return;
+  if (e.key !== 'Escape' || e.repeat || escHold || fechaComLuzes.on) return;   // (ja' fechando)
   if (MIDI.learn) return;   // (2026-12-02) o 1o Esc so' sai do MIDI learn: sem o anel de "segure pra fechar"
   const t0 = performance.now(), r = escRing();
   const step = () => { if (!escHold) return; const u = Math.min(1, (performance.now() - t0) / ESC_HOLD_MS); r.style.setProperty('--u', u);
-    if (u >= 0.4 && !escHold.outro){ escHold.outro = 1; ledOutro(); }   // as luzes do MIDI se despedem enquanto o anel enche
     if (u < 1){ escHold.raf = requestAnimationFrame(step); return; }
-    escHold = null; r.remove(); midiAllOff(); fetch('/quit', { method: 'POST' }).catch(() => {});
+    escHold = null; r.remove(); fechaComLuzes();
     document.body.append(h('div', { style: 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.85);color:#fff;font:600 24px system-ui', text: 'fechando o prisma…' })); };
   escHold = { raf: requestAnimationFrame(step), outro: 0 };
 }, true);
@@ -9984,11 +10036,10 @@ window.addEventListener('keyup', e => { if (e.key === 'Escape') escCancel(); }, 
 function outEscShow(u){
   if (escHold) return;   // segurando aqui no dash: o anel e' o dele
   const r = document.getElementById('esc-ring');
-  if (u <= 0){ if (r && r.dataset.out) r.remove(); if (outEscShow.off || outEscShow.outro){ outEscShow.off = outEscShow.outro = 0; ledOutroCancel(); } return; }   // soltou antes: as luzes voltam
+  if (u <= 0){ if (r && r.dataset.out) r.remove(); if (outEscShow.off){ outEscShow.off = 0; LED.test = 0; LED.sent = {}; midiLeds(true); } return; }   // soltou antes: as luzes voltam
   const rr = r || escRing(); rr.dataset.out = '1'; rr.style.setProperty('--u', u);
   rr.querySelector('b').textContent = u >= 1 ? 'fechando o PRISMA…' : 'segurando Esc na saída: fecha o PRISMA';
-  if (u >= 0.4 && !outEscShow.outro){ outEscShow.outro = 1; ledOutro(); }   // a despedida das luzes (~1 s, termina apagada)
-  if (u >= 0.95 && !outEscShow.off){ outEscShow.off = 1; if (!LED.intro) midiAllOff(); }   // fechando pela saida: apaga as luzes do MIDI antes do navegador cair
+  if (u >= 0.95 && !outEscShow.off){ outEscShow.off = 1; ledsFechando(); }   // fechando pela saida (o native fecha sozinho): as luzes = a despedida do servidor | apagadas
 }
 window.addEventListener('blur', escCancel);
 // TAMPA DE PROTECAO (fase 4): o BLACKOUT fica sob uma tampa — o 1o clique LEVANTA (2,5 s), o 2o aperta. A tecla do teclado (.) segue direta.

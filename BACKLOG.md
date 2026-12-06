@@ -2,24 +2,76 @@
 
 Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit e tirar daqui.
 
-## HANDOFF (2026-12-06, 2ª) — MIDI Mix: conferir no aparelho o que foi feito às cegas
-**Estado ao parar** (branch `roda-painel`; entregue no app — `dist/prisma` + pasta de dados; o `native_synth.py` só vale reabrindo):
-feitos e com teste (decisões no fim do `DECISOES.md`, 2026-12-06): animação das luzes ao LIGAR e ao FECHAR (`introFrames`: 8
-variações espelhadas, varre + enche; fechar = a mesma ao contrário, no Esc segurado a 40%), REC ARM = sempre o mutador do fader
-(`recModAuto` na camada fixa; fader sem alvo = `MIDI.pickFor`), módulo apagado tira o atalho MIDI (`midiPoda`/`MIDI.gone`; Ctrl+Z
-devolve se a tecla segue livre), LFO não para com a ligação pausada e a fase segue contínua ao mudar a frequência
-(`dash_data.fase_continua`). Suíte de gestos inteira: 99 ok, 0 falhas. O 1º lote está no commit `11d7e9a` (pushado); o 2º (animação nova + este handoff)
-ficou SEM commit — começar com `/push`.
+## HANDOFF (2026-12-06, 3ª) — MIDI Mix: o que o usuário reprovou/pediu no aparelho
+**Estado ao parar** (branch `roda-painel`; entregue no app — `dist/prisma` + pasta de dados; o `native_synth.py` só vale reabrindo).
+Pushado até `0ab3bab`. SEM commit (começar com `/push`): animação longa (`ledSeq`, `LED_ANIM_MS` 3 s + `LED_FIM` 800/500/800/500 só no
+ligar; fechar = os quadros ao contrário), Esc 2 s fecha NA HORA + despedida num processo solto (`luzesFimRegistra` → `/luzes-fim` →
+`dash_server.luzes_fim` no `finally` do native → `plat.midi_despedida`, `sh` na porta crua `/dev/snd/midiC<n>D0`), REC ARM pisca com o
+sinal (`recBlink`, `REC_VIVO` 3 s), fader com o alterador mandando mexe no `hi`/`lo` (`faderLim`; segurar REC ARM ≥ `REC_SEGURA` e soltar
+troca; toque vale no SOLTAR: `recModDown`/`recModUp`). Decisões no fim do `DECISOES.md`. Suíte de gestos: 99 ok, 0 falhas.
+O usuário APROVOU: o fader mexer no limite da variação ("ficou perfeito").
 
-**O que NÃO deu pra ver (sem o aparelho nem o motor com GL nos testes):**
-1. As 8 animações NO MIDI Mix de verdade (ritmo de 70 ms por quadro, os 250 ms todas acesas): perguntar ao usuário se agradam;
-   ajustar `INTRO_VARRE`/`INTRO_ENCHE` (só padrões ESPELHADOS — teste `t6_leds_intro` confere — e que terminem todos acesos).
-2. O FECHAR com o app de verdade: a despedida começa a 40% do anel (~1,2 s antes do fim) e dura ~1,05 s. Conferir que o aparelho
-   termina APAGADO tanto no Esc do painel quanto no Esc da janela de saída (o `native` mata o navegador logo depois do 100%); se
-   cortar no meio, começar antes (0,3) ou encurtar (`ledOutro`, 1050 ms). O `pagehide` (fechar no X) só apaga, sem animação.
-3. O "escolha o alvo do fader" (REC ARM com o fader sem alvo nesta cena): a barra e o REC ARM piscando; clicar num knob vincula.
-4. Fase contínua: depois de mexer na frequência a onda não fica mais alinhada ao "1" do compasso (troca aceita no DECISOES). Se o
-   usuário quiser, realinhar devagar ao "1" (ou no próximo compasso) em `fase_continua`.
+**MODO: SEGUIR SEM PERGUNTAR** (pedido do usuário): toda decisão abaixo — inclusive as marcadas "decidir com o usuário" / "levar ao
+usuário" / "confirmar" — é tomada pelo recomendado, registrada no `DECISOES.md` e listada no resumo final. Nada de AskUserQuestion.
+
+**A fazer (pedidos do usuário, na ordem sugerida):**
+1. **A animação de FECHAR não funciona** no aparelho. Investigar de verdade: o log do native (`luzes do MIDI -> sem despedida`?), a
+   resposta do `/luzes-fim` (`LED.fimOk` no console do dash), se o `sh` nasce e se a porta solta (`EBUSY` enquanto o Brave vive; o `sh`
+   espera 6 s). Testar `plat.midi_despedida('MIDI Mix', …)` com o app FECHADO (a porta livre) e depois com o fluxo inteiro. Suspeitas: o
+   `pagehide` → `ledsFechando`; o Brave demorar > 6 s pra morrer; o app aberto antes da entrega (plat velho → `hasattr` falso).
+2. **MIDI learn × REC ARM** (`midiLeds`, bloco `if (MIDI.learn)`; `recPick`/`learnArm`/`MIDI.pickFor`):
+   - REC ARM de fader JÁ ligado: ACESO fixo no learn (hoje apaga). REC ARM de fader livre: PISCA (clicar nele = atribuir o fader).
+   - Alvo escolhido na tela é BOTÃO (não serve pra fader): os REC ARM ficam acesos sem piscar (como já selecionados).
+   - Clicar FORA de qualquer elemento durante a seleção = cancela (desseleciona).
+   - Vincular um fader pelo REC ARM dele (o `recPick`) tem que funcionar sempre; o HOVER do elemento sob o mouse no learn/pick mais claro.
+3. **REC ARM aceso ao ligar um fader** (mesmo sem alterador no alvo): fader com alvo = REC ARM ACESO (hoje: sem alterador = apagado,
+   `midiLeds` → `recModOf` nulo). Com alterador: aceso = fader manda, pisca com o sinal = alterador manda.
+4. **Segurar o REC ARM**: sinal CLARO antes de 2 s — ao passar do `REC_SEGURA` o REC ARM pisca RÁPIDO (= já trocou, pode soltar); ao
+   soltar volta ao normal. Hoje só um toast.
+5. **Soft takeover ao trocar quem manda**: ao o fader voltar a mandar (REC ARM → pausa) — e ao trocar teto/piso — o valor só muda quando o
+   fader PASSA pelo valor atual (`MIDI.pick`/`MIDI.takeover` em `midiRun`; hoje o `hi`/`lo` salta e o fader manda direto).
+6. **Mensagens**: os toasts de baixo (`toast(..., 'midi')`) são confusos — reescrever curtos e claros; a barra do learn (`midiBar`) é
+   grande demais. Regra do usuário: "tudo mais intuitivo e simples".
+7. **LFO rápido no osciloscópio** (print: "LFO seno · 0.125 batidas", knob frequência ⅛ bat): a onda sai serrilhada/irregular. O SSE
+   manda `mv` a 30 Hz (`dash_server`, `time.sleep(1/30)`) → acima de ~7 Hz serrilha (scope e `recBlink`). Ver se ⅛ de batida é o
+   PERÍODO certo (talvez o usuário espere mais lento) e/ou desenhar a onda pela fórmula (LFO conhecido) em vez das amostras.
+8. **Cabo do OUT** (`outDown`, CLAUDE.md: "OUT = sempre cabo novo"): o usuário quer o contrário — puxar um cabo que JÁ sai de um OUT pega
+   ESSE cabo; cabo NOVO = com Shift ou Ctrl (procurar se já há mecânica parecida, ex. Shift+arrastar = cópia). Atualizar o CLAUDE.md e o
+   teste do `outDown`.
+9. **TEXTOS DOS MÓDULOS — decisões a tomar ANTES de mexer** (print: o card BOTÃO com a plaqueta "botão · segurar · 100%"; pedido:
+   "confusas demais; às vezes é melhor evitar a informação do que entregar algo enigmático"). Levar ao usuário, com proposta, estas
+   decisões (e registrar no `DECISOES.md`):
+   - a plaqueta-resumo (`modSrcText` e afins: "LFO seno · 0.125 batidas", "botão · segurar · 100%") — tirar, ou trocar por UMA palavra
+     que diz o que o módulo FAZ agora? (nunca repetir o que já está visível: título, chave segurar/disparar, knob "quanto");
+   - números crus ("0.125 batidas", "100%") só onde a pessoa mexe; frações musicais escritas como músico (⅛, 1 compasso), nunca decimal;
+   - frases-ajuda dentro do card ("arraste o jack até um knob") — só quando o módulo está solto/sem ligação, ou nunca?;
+   - regra geral: cada texto no card responde "o que isto faz / o que eu mexo"; se não responde, sai.
+10. **Tipografia/estilo dos textos dos módulos**: difíceis de ler e não ornam com os módulos (plaquetas rosa com texto ciano sobre o
+    card). Propor UM estilo de rótulo que venha das peças do canvas (memória "estética do programa todo vem do canvas"; legibilidade 1º;
+    peles `SKINS` escuras, `skinContrast`) e mostrar antes/depois com `tests/paineis_foto.py`/`tests/estetica.py` antes de aplicar.
+11. **Jack das opacidades**: "faça o jack das opacidades debaixo da telinha compartilhando o espaço com o fader" — hoje o OUT tem `∿` e
+    `½` (a saída de meia-amplitude?) numa caixinha à direita da telinha. Confirmar com o usuário QUAL jack (o `½`? o de opacidade da
+    camada?) e desenhar: o jack embaixo da telinha, na mesma faixa do fader (layout no `G6`/`hzLayout`; teste `cards`).
+12. **Módulo ADSR (novo)**: um módulo que fica ENTRE o sinal e o alvo ("ligar entre o sinal e o módulo") e molda o sinal com
+    ataque/decaimento/sustentação/repouso — sem mexer no fader × sinal (o fader segue ajustando o teto/piso da ligação). Com ele, o
+    módulo BOTÃO perde os knobs sobe/assenta/nível/cai (fica: o botão, segurar/disparar, quanto). Contrato primeiro em
+    `dash_data.MODULES` (porta/controle novo), motor em `dash_data`/`native_synth` (`_mod_value`; hoje o ADSR do botão é
+    `dash_data.btn_step` + espelho `btnStepJs` — mudar os dois), cenas antigas com ADSR no botão: migrar pra um ADSR no fio.
+    Decidir com o usuário: o ADSR dispara por quê (borda do sinal de entrada? um gatilho próprio?) e se serve pra qualquer sinal (LFO).
+13. Depois: conferir no aparelho, um por vez, os itens que sobraram do handoff anterior — o "escolha o alvo do fader" (REC ARM com o fader
+   sem alvo: a barra e o REC ARM piscando; clicar num knob vincula) e a fase contínua do LFO (a onda não volta ao "1" do compasso depois
+   de mexer na frequência; realinhar só se o usuário pedir, em `dash_data.fase_continua`).
+
+**Prompt pro próximo chat:**
+> Aplique o HANDOFF (2026-12-06, 3ª) do topo do BACKLOG.md: comece com /push (o lote está sem commit); depois faça os itens 1–8 na
+> ordem (o 1 é bug: a animação de fechar não toca no MIDI Mix — investigue antes de mexer), com os testes, entregue no app a cada item
+> e no fim me passe a lista do que conferir no aparelho. SIGA SEM ME PERGUNTAR: em toda decisão (inclusive itens 9–12: textos,
+> estilo, jack, módulo ADSR), faça o que achar recomendado, registre no DECISOES.md e me diga no fim o que escolheu. No fim tire a
+> seção do BACKLOG.
+
+**Esforço sugerido: alto (high).** Itens de UX no `dash5.html` que se cruzam (learn, REC ARM, LEDs, takeover, cabos), um bug que
+precisa de investigação com o aparelho e um módulo novo que mexe no motor; médio tende a quebrar o que já foi aprovado. Se o chat
+ficar longo, dividir: 1–8 num chat, 9–12 (design + ADSR) noutro, também em alto.
 
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.

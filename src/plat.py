@@ -775,6 +775,58 @@ def quit_self():
         os.kill(os.getpid(), signal.SIGTERM)
 
 
+def midi_porta(nome):
+    """(12-06) a porta MIDI CRUA do controlador `nome` (ex. 'MIDI Mix'): /dev/snd/midiC<n>D0 da placa cujo nome tem `nome`.
+    Linux; None no Windows / sem a placa."""
+    if IS_WIN or not os.path.exists('/proc/asound/cards'):
+        return None
+    import re
+    try:
+        txt = open('/proc/asound/cards').read()
+    except OSError:
+        return None
+    for ln in txt.splitlines():
+        m = re.match(r'\s*(\d+) \[[^\]]*\]: .* - (.*)$', ln)
+        if m and nome.lower() in m.group(2).lower():
+            dev = f'/dev/snd/midiC{m.group(1)}D0'
+            if os.path.exists(dev):
+                return dev
+    return None
+
+
+def _despedida_sh(dev, notas, quadros, espera=6.0):
+    """o script sh da despedida: espera a porta ABRIR (o navegador do dash a solta ao morrer), manda cada quadro (so' o que mudou:
+    nota on 127 / off 0, canal 1) e o tempo dele, e termina com tudo apagado. quadros = [[16 bools, ms], ...]."""
+    oct_ = lambda bs: ''.join('\\%03o' % b for b in bs)
+    out = [f'd={dev}', 'i=0', f'until printf "" 2>/dev/null >>"$d"; do i=$((i+1)); [ $i -gt {int(espera / 0.05)} ] && exit 0; sleep 0.05; done']
+    last = {}
+    for q, ms in list(quadros) + [[[False] * len(notas), 0]]:
+        bs = []
+        for n, on in zip(notas, q):
+            if last.get(n) != bool(on):
+                last[n] = bool(on)
+                bs += [0x90, int(n) & 127, 127 if on else 0]
+        if bs:
+            out.append(f"printf '{oct_(bs)}' 2>/dev/null >>\"$d\"")
+        if ms:
+            out.append(f'sleep {ms / 1000:.3f}')
+    return '\n'.join(out) + '\n'
+
+
+def midi_despedida(nome, notas, quadros):
+    """(12-06, pedido: "faca o prisma fechar instantaneo e sem esperar a animacao, mas continue a animacao"): toca os quadros nas luzes
+    do controlador num processo SOLTO (sobrevive ao PRISMA; sem pdeathsig). Linux (porta crua); False no Windows / sem a placa."""
+    dev = midi_porta(nome)
+    if not dev:
+        return False
+    try:
+        subprocess.Popen(['sh', '-c', _despedida_sh(dev, notas, quadros)], start_new_session=True, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
+
+
 def config_dir():
     """~/.config/prisma | %APPDATA%\\prisma"""
     base = os.environ.get('APPDATA') if IS_WIN else None
@@ -826,6 +878,13 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
         assert kill_by_arg(_tok) == 1, 'kill_by_arg: devia achar SO o processo com o argumento exato'
         assert _a.wait(5) is not None and _b.poll() is None, 'kill_by_arg matou o errado'
         _b.kill(); _b.wait()
+    if not IS_WIN:   # despedida das luzes: o script manda so' o que muda e termina apagado (aqui num arquivo no lugar da porta)
+        import tempfile
+        _f = tempfile.NamedTemporaryFile(delete=False); _f.close()
+        _sh = _despedida_sh(_f.name, [1, 3], [[[True, True], 10], [[True, False], 10]], espera=0.2)
+        subprocess.run(['sh', '-c', _sh], timeout=5, check=True)
+        assert open(_f.name, 'rb').read() == bytes([0x90, 1, 127, 0x90, 3, 127, 0x90, 3, 0, 0x90, 1, 0]), open(_f.name, 'rb').read()
+        os.unlink(_f.name)
     if _SETPRIV:   # filho morre junto: pai morto com kill -9 -> o "ffmpeg" (sleep) recebe TERM
         _pai = subprocess.Popen([sys.executable, '-c', 'import subprocess,sys,time;'
                                  f'p=subprocess.Popen({child_cmd(["sleep", "30"])!r});print(p.pid,flush=True);time.sleep(30)'],

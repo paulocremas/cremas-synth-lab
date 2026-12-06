@@ -3399,6 +3399,29 @@ def _r_out_analysis(raw, path, base):
     return {'enabled': set_out_analysis(_j(raw).get('enabled'))}
 
 
+# DESPEDIDA DAS LUZES DO MIDI (12-06, pedido: "faca o prisma fechar instantaneo e sem esperar a animacao, mas continue a animacao"): o
+# dash registra a animacao de fechar (quadros das 16 luzes + ms) ao ligar o controlador; ao FECHAR (qualquer jeito, no finally do
+# native) luzes_fim() entrega pro plat.midi_despedida, que toca num processo solto depois que o navegador solta a porta.
+_LUZES = _fica('_LUZES', {})
+
+
+@rota('/luzes-fim')   # {nome: 'MIDI Mix', notas: [16], quadros: [[16 bools, ms], ...]} | {} = esquece
+def _r_luzes_fim(raw, path, base):
+    d = _j(raw, vazio=True) or {}
+    _LUZES.clear()
+    if d.get('quadros') and d.get('notas'):
+        _LUZES.update(nome=str(d.get('nome') or 'MIDI Mix'), notas=[int(n) for n in d['notas']][:64],
+                      quadros=[[[bool(x) for x in q][:64], max(0, min(5000, int(ms)))] for q, ms in d['quadros']][:400])
+    return {'ok': bool(_LUZES) and hasattr(plat, 'midi_porta') and bool(plat.midi_porta(_LUZES['nome']))}
+
+
+def luzes_fim():
+    """chamado UMA vez ao fechar (finally do native): toca a despedida registrada. True = tocando."""
+    L = dict(_LUZES)
+    _LUZES.clear()
+    return bool(L) and hasattr(plat, 'midi_despedida') and plat.midi_despedida(L['nome'], L['notas'], L['quadros'])
+
+
 @rota('/quit')   # Esc segurado 2 s = Alt+F4 em tudo: SIGTERM no proprio processo -> o handle_sigterm do native zera running (sai pelo
 def _r_quit(raw, path, base):   # fluxo normal) e o atexit fecha o navegador do dash
     grid_flush()   # o que a grade mudou e ainda nao foi pro disco (F2)

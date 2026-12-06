@@ -4338,7 +4338,7 @@ def main():
     out_img = {'peaks': {'edge': 1e-6, 'motion': 1e-6, 'sharpness': 1e-6, 'colorfulness': 1e-6},
                'prev_val': [None], 'prev_mean': [None]}
     esc_down = None   # (plano fase 4, 2026-11-26) SEGURAR Esc 2 s fecha o app — 3x Esc tambem cancelava coisas e fechava junto
-    ESC_HOLD_S = 2.0
+    ESC_HOLD_S = 2.0   # (12-06) fecha NA HORA: as luzes do MIDI se despedem depois, sozinhas (dash_server.luzes_fim no finally)
     # (2026-12-05, bug: "segurar Esc na tela de saida buga o dash, nao fecha tudo junto") Esc TOCADO sai da tela cheia ao SOLTAR.
     # Antes saia no APERTO: a janela era reaberta no meio do segurar, perdia o foco, o SDL mandava o Esc SOLTO (zerava a conta) e o
     # resto do Esc segurado caia no dash (que so' conta aperto novo: nada fechava e o dash levava uma rajada de Esc).
@@ -6348,4 +6348,8 @@ if __name__ == '__main__':
             dash_server.grid_flush()
         except Exception as e:  # noqa: BLE001 — fechar nunca trava por isso
             print('grade -> nao gravou ao fechar:', e)
+        try:   # (12-06) as luzes do MIDI se despedem num processo solto (espera o navegador do dash soltar a porta)
+            dash_server.luzes_fim()
+        except Exception as e:  # noqa: BLE001
+            print('luzes do MIDI -> sem despedida:', e)
         dash_server.stop()  # fecha o socket ja -> o dash detecta a queda e mostra "encerrado"
