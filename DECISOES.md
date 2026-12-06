@@ -748,3 +748,29 @@ reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP conti
 - (mesmo dia) "ao apertar o botão ele dá uma piscadinha… arrume": "piscar ao apertar" (`LEDCFG.toque`) DESLIGADO por padrão (migra uma vez, `v6ledSemToque`); dá pra religar em Controle › LEDs.
 - (mesmo dia) "ao fechar o prisma quero que as luzes do midi desliguem": `midiAllOff` (toda nota que o PRISMA acendeu + os 16 do MIDI Mix) no Esc segurado do painel (antes do `/quit`), no `pagehide` e quando a saída avisa que está fechando (`output.esc` ≥ 0,9; soltou antes = as luzes voltam).
 - (mesmo dia) "ao clicar o rec arm pra mutar o fader ele comece a piscar já quando solta": o pisca do `recmod` parte da hora do aperto (`LED.ph`), pela parte APAGADA (`ledOffAt`), e a luz é reenviada ao soltar.
+
+### 2026-12-06 — MIDI Mix: animação ao ligar; REC ARM sempre mutador; LFO contínuo (pedidos do usuário, via chat)
+- "padrões interessantes quase infinitos com MUTE e REC ARM, BANK desligado, no máximo 1,5–2 s, depois as luzes de acordo com o PRISMA":
+  `ledIntro` (uma vez por conexão do MIDI Mix, no `hook` do `midiInit`). Semente → 1 de 7 geradores (`INTRO_GEN`: onda, espelho, xadrez,
+  autômato 1D regra 30/90/110/150/184/45, chuva com decaimento, Lissajous, vaivém) + parâmetros + espelho/inverte/troca de linha
+  (`introFrames`); 60–80 ms por quadro até ~1,6 s, ~200 ms apagado, então `midiLeds(true)`. Trava `LED.intro`; só manda o que mudou;
+  BANK/SOLO apagados; qualquer `midiMsg` interrompe; não roda com learn aberto. Caixa + "ver" em Controle › LEDs (`LEDCFG.intro`, padrão 1). Teste `t6_leds_intro`.
+- "troquei a cena e o arm rec além de servir de botão não parece ligado no fader… que seja sempre o mutador, podendo vincular um fader
+  clicando no arm rec": causas = o mapa do FADER é por cena (na outra cena, sem alvo) e o learn num REC ARM vencia o `recModAuto`.
+  Agora `recModAuto` mora na camada FIXA de cima (`midiMap`: global, cena, `recAuto`, `recModAuto`, `mixFixos`; o "REC ARM = cenas"
+  segue valendo quando ligado); o learn recusa REC ARM ("mutador do fader n"); mapas velhos neles saem uma vez (`recMutMigrate`,
+  `v6midiRecMut`). Fader sem alvo: apertar o REC ARM = learn ao contrário (`MIDI.pickFor`; a barra pede o alvo; o REC ARM pisca);
+  o 1º knob/fader clicado (`learnArm`, todos os cliques do learn passam por ele) vira o alvo na camada do `midiLayer`; Esc cancela.
+  Fader com alvo sem alterador = apagado (o aparelho só tem aceso/apagado). Teste `t6_rec_arm_quem_manda` (troca de cena, recusa, vincular).
+- "quando o mute do fader está ligado a animação do lfo para": o motor (`_mod_value`) saía cedo na ligação pausada e o `MV_OUT` (o
+  osciloscópio) congelava. Agora calcula o sinal sempre e só não aplica no knob (também nos `mais`).
+- "ao mexer na frequência do envelope ela altera o formato da onda… quero a onda contínua": a fase era `bpos / r` — trocar r saltava.
+  `dash_data.fase_continua` (estado no `_MV` do movimento) reancora a fase ao mudar r, como o `Tempo._set_bpm`; vale pro LFO e pro
+  envelope com FREQUÊNCIA (`env_ciclo(..., o)`). Troca: depois de mexer na frequência a onda não fica mais alinhada ao "1" do compasso.
+- "quando um módulo vinculado é deletado deve ser deletado o atalho do midi junto; se o atalho já foi reatribuído e a pessoa dá ctrl z o
+  atalho permanece na nova atribuição": `midiPoda` a cada `pushUndo` (inclusive o desfazer) — mapa da cena com alvo de módulo
+  (`bar:`/`lay:`/`row:`) sem alvo (`midiAlvoExiste`: a fileira + o átomo) vai pra `MIDI.gone`; o alvo voltou e a tecla segue livre = volta;
+  a tecla já tem outro alvo = fica o novo e o velho é esquecido. Teste `t6_midi_some_com_o_modulo`.
+- "ao clicar em aprender midi está piscando o arm rec de um fader que está sendo usado… devem piscar apenas os botões livres e
+  selecionáveis": resolvido pelo REC ARM fixo (no learn, fixo = apagado; só o REC ARM que abriu o "escolha o alvo" pisca).
+

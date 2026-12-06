@@ -881,8 +881,9 @@ def _mv_key(m):
 
 def _src_level(b, m, levels, trk):
     """Valor 0..1 de UMA fonte: 'lfo' (forma no relogio), rastreio ('mao.y': sinal da caixa), ou o state."""
-    if b == 'lfo':
-        return dash_data.lfo(m.get('lfo'), levels.get('bpos', 0.0))
+    if b == 'lfo':   # fase continua: mudar a frequencia (lfo.r) nao quebra a onda (dash_data.fase_continua)
+        bp, L = levels.get('bpos', 0.0), m.get('lfo') or {}
+        return dash_data.lfo(L, bp, dash_data.fase_continua(_MV.setdefault(_mv_key(m), {}), L.get('r') or 4, bp))
     if '.' in b:
         return float(trk(b)) if trk else 0.0
     return float(levels.get(b, 0.0))
@@ -897,11 +898,11 @@ def _mod_value(v, m, levels, trk=None):
     q = outra fonte que multiplica x (quantidade movida por um sinal: a 'energia' aprofunda a respiracao).
     levels = state (bpos, now_t, ev = contadores de evento, faixas...); trk(nome, ev=False) = rastreio da caixa.
     Sem lo/hi = do valor do knob `v` ate 1. Sem movimento = `v`."""
-    if not m or not (m.get('b') or m.get('ev') or m.get('modo') == 'botao') or m.get('pausa'):   # pausa = REC ARM: o knob manda
+    if not m or not (m.get('b') or m.get('ev') or m.get('modo') == 'botao'):
         return v
     lo, hi = m.get('lo', v), m.get('hi', 1.0)
     if levels.get('mv_freeze'):                           # SOCORRO "congelar movimentos": cada um para onde estava
-        return lo + (hi - lo) * MV_OUT.get(m.get('id'), 0.0)
+        return v if m.get('pausa') else lo + (hi - lo) * MV_OUT.get(m.get('id'), 0.0)
     modo = m.get('modo')
     if modo == 'botao':                                   # ENVELOPE DE BOTAO: o aperto vem do dash (/btn -> state['btn'], state['btn_n'])
         mid = str(m.get('id') or '')
@@ -927,7 +928,11 @@ def _mod_value(v, m, levels, trk=None):
                     st['t'] = bp
             st['c'] = c
         en = m.get('env') or {}
-        x = dash_data.env_ciclo(en, src, bp)              # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
+        try:
+            o = dash_data.fase_continua(st, en['r'], bp) if float(en.get('r') or 0) > 0 else 0.0   # (a fase segue continua ao mudar r)
+        except (TypeError, ValueError):
+            o = 0.0
+        x = dash_data.env_ciclo(en, src, bp, o)           # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
         if x is None:
             x = dash_data.env(en.get('a', 0), en.get('d', 0.5), bp - st['t'], en.get('h', 0))
     else:
@@ -945,6 +950,8 @@ def _mod_value(v, m, levels, trk=None):
         x *= min(1.0, max(0.0, _src_level(m['q'], m, levels, trk)))
     if m.get('id'):
         MV_OUT[m['id']] = x                               # o dash mostra o sinal VIVO do motor (SSE 'mv')
+    if m.get('pausa'):   # pausa = REC ARM: o knob manda — mas o sinal segue VIVO (12-06: "com o mute ligado a animacao do lfo para")
+        return v
     return lo + (hi - lo) * x
 
 
@@ -956,8 +963,10 @@ def _mod_total(v, m, levels, trk=None):
     if not extra:
         return r
     for e in extra:
-        if isinstance(e, dict) and (e.get('b') or e.get('ev') or e.get('modo') == 'botao') and not e.get('pausa'):
-            r += _mod_value(v, e, levels, trk) - e.get('lo', v)
+        if isinstance(e, dict) and (e.get('b') or e.get('ev') or e.get('modo') == 'botao'):
+            y = _mod_value(v, e, levels, trk)             # (pausado: so' o sinal vivo anda)
+            if not e.get('pausa'):
+                r += y - e.get('lo', v)
     return min(1.0, max(0.0, r))
 
 
@@ -6041,6 +6050,12 @@ def _selfcheck():
         'quantidade movida pela energia'
     tk = lambda n, as_ev=False: {'mao.y': 0.8}.get(n, 3 if as_ev else 0.0)
     assert near(_mod_value(0, {'b': ['mao.y'], 'lo': 0, 'hi': 0.5}, {}, tk), 0.4), 'rastreio = fonte (mao sobe = mais)'
+    lf = {'b': ['lfo'], 'modo': 'loop', 'lo': 0, 'hi': 1, 'lfo': {'f': 'sin', 'r': 4}, 'id': 'lfc'}   # (12-06) a frequencia muda sem a onda pular
+    y0 = _mod_value(0, lf, {'bpos': 9.0}); lf['lfo'] = {'f': 'sin', 'r': 1}
+    assert near(_mod_value(0, lf, {'bpos': 9.0}), y0), 'LFO: fase continua ao mudar r'
+    pz = dict(lf, pausa=1, id='lfp')
+    assert _mod_value(0.33, pz, {'bpos': 3.0}) == 0.33 and 'lfp' in MV_OUT, 'pausado (REC ARM): o knob manda, mas o sinal VIVO segue (a animacao nao para)'
+    a_ = MV_OUT['lfp']; _mod_value(0.33, pz, {'bpos': 3.5}); assert MV_OUT['lfp'] != a_, 'pausado: o sinal anda'
     assert near(_mod_value(0, dict(pul, lo=0.2, hi=0.6), {'mv_freeze': 1, 'bpos': 99.0, 'ev': {'kick': 99}}), 0.2 + 0.4 * MV_OUT['tp']), 'congelado'
     gm = {'b': [], 'modo': 'disparo', 'ev': {'src': 'rosto.on'}, 'env': {'a': 0, 'd': 2}, 'lo': 0, 'hi': 1, 'id': 'gm'}
     _mod_value(0, gm, {'bpos': 0.0}, lambda n, as_ev=False: 1 if as_ev else 0.0)

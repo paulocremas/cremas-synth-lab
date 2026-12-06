@@ -453,12 +453,13 @@ def norm_band_gate(d, names):
     return out
 
 
-def lfo(p, bpos):
+def lfo(p, bpos, o=0.0):
     """Valor 0..1 de um LFO no TEMPO da musica. p = {f: forma (LFO_SHAPES), r: batidas por ciclo, ph: fase
     0..1}; bpos = batidas desde um '1' (continuo; sem tempo detectado o native conta a 120 BPM). sin/tri
-    comecam em 0 no '1'; sq = metade ligado; rnd = acaso suave (um valor novo por ciclo, deslizando do anterior)."""
+    comecam em 0 no '1'; sq = metade ligado; rnd = acaso suave (um valor novo por ciclo, deslizando do anterior).
+    o = ciclos a mais (fase_continua: a frequencia mudou sem a onda pular)."""
     p = p or {}
-    c = bpos / max(1 / 16, float(p.get('r') or 4)) + float(p.get('ph') or 0)
+    c = bpos / max(1 / 16, float(p.get('r') or 4)) + float(p.get('ph') or 0) + o
     x, f = c % 1.0, p.get('f', 'sin')
     if f == 'tri':
         return 1.0 - abs(2.0 * x - 1.0)
@@ -478,10 +479,24 @@ def lfo(p, bpos):
 ENV_BASE = {'batida': 1.0, 'compasso': 4.0}   # o periodo natural (batidas) do envelope de RELOGIO: o knob FREQUENCIA muda env.r
 
 
-def env_ciclo(en, src, bpos):
+def fase_continua(st, r, bpos):
+    """FASE CONTINUA (2026-12-06, pedido: "ao mexer na frequencia ela altera o formato da onda… quero a onda continua"): a fase de um LFO
+    preso ao relogio era bpos / r — trocar r SALTAVA a fase (a onda quebrava). Como o Tempo._set_bpm reancora o t0: quando r muda, guarda em
+    st (o estado do movimento: 'fr' = o r de antes, 'fo' = ciclos a mais) o desvio que mantem a fase de agora. Devolve 'fo'."""
+    r = max(1 / 16, float(r))
+    if 'fr' not in st:
+        st['fr'], st['fo'] = r, 0.0
+    elif st['fr'] != r:
+        st['fo'] = (bpos / st['fr'] + st['fo'] - bpos / r) % 1.0
+        st['fr'] = r
+    return st['fo']
+
+
+def env_ciclo(en, src, bpos, o=0.0):
     """ENVELOPE COMO LFO (2026-12-06, pedido: "no envelope de tempo quero algo mais tipo lfo, controlando a frequencia por knob"): com
     env.r (batidas por ciclo) o envelope de batida/compasso dispara SOZINHO a cada r batidas, preso ao relogio (como o LFO), e a FORMA
-    (a, d) escala junto (r / o periodo natural): mais rapido = o mesmo soco, mais curto. None = sem env.r (segue o evento)."""
+    (a, d) escala junto (r / o periodo natural): mais rapido = o mesmo soco, mais curto. None = sem env.r (segue o evento).
+    o = ciclos a mais (fase_continua)."""
     try:
         r = float((en or {}).get('r'))
     except (TypeError, ValueError):
@@ -489,7 +504,7 @@ def env_ciclo(en, src, bpos):
     if r <= 0 or src not in ENV_BASE:
         return None
     s = r / ENV_BASE[src]
-    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, bpos - math.floor(bpos / r) * r, float(en.get('h', 0) or 0) * s)
+    return env(float(en.get('a', 0) or 0) * s, float(en.get('d', 0.5) or 0.5) * s, r * ((bpos / r + o) % 1.0), float(en.get('h', 0) or 0) * s)
 
 
 def _h(k):
@@ -1373,6 +1388,11 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert env(0.0, 0.5, 0.3, 0.5) == 1.0 and env(0.0, 0.5, 0.75, 0.5) == 0.25, 'SEGURA: fica no topo h batidas e depois cai'
     assert env_ciclo({'a': 0, 'd': 0.5}, 'batida', 3.0) is None and env_ciclo({'r': 1, 'd': 0.5}, 'kick', 3.0) is None, 'sem r / fora do relogio'
     assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.0) == 1.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.5) == 1.0, 'r=1/2: 2 socos por batida'
+    st = {}; fase_continua(st, 4, 10.0); o = fase_continua(st, 2, 10.0)
+    assert abs(lfo({'r': 2}, 10.0, o) - lfo({'r': 4}, 10.0)) < 1e-9 and abs(lfo({'r': 2}, 10.5, o) - lfo({'r': 4}, 10.0)) > 0.01, 'trocar r: a fase continua (e a onda segue no r novo)'
+    st = {}; o1 = fase_continua(st, 2, 10.3); E = {'a': 0.1, 'd': 0.5}
+    y1 = env_ciclo(dict(E, r=2), 'batida', 10.3, o1); o2 = fase_continua(st, 1, 10.3)
+    assert abs(env_ciclo(dict(E, r=1), 'batida', 10.3, o2) - y1) < 1e-9 and 0 < y1 < 1, 'envelope com frequencia: trocar r nao pula o envelope'
     assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.25) == 0.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 2}, 'batida', 2.2) > 0.6, 'a forma escala com r'
     st, bt = {}, {'g': 0, 'a': 0.0, 'r': 0.5, 'q': 1.0}
     btn_step(bt, st, 0.0, False, 0)

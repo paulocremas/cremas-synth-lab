@@ -76,7 +76,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT = sempre cabo novo
-  (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI: LEDs = `LEDCFG`/`midiLeds`; REC ARM = cenas só com `recOn()`; BANK/SEND ALL fixos (`mixFixos`, por cima de tudo); REC ARM = `recmod` (`mod.pausa`); fechar = `midiAllOff`. Peles = `SKINS`, todas
+  (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`): LEDs = `LEDCFG`/`midiLeds` (+ `ledIntro`, `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
+  (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`); módulo
+  apagado tira o atalho (`midiPoda`). Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast`. Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
   (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Rolar a vista NÃO refaz fios; escolher nó/fio
   não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização

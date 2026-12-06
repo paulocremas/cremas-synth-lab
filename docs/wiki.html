@@ -609,17 +609,22 @@
   <h2>MIDI: o que é bom saber</h2>
   <ul>
     <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
-    <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
+    <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global. Apagar um módulo tira os
+      atalhos dele; Ctrl+Z traz de volta (se a tecla não foi usada pra outra coisa no meio).</li>
     <li><b>REC ARM = quem manda no fader</b> (MIDI Mix, com o "REC ARM = cenas" desligado): se o alvo do fader da mesma coluna tem um
       alterador ligado, o REC ARM alterna quem manda. <b>Aceso fixo</b> = o fader manda (sincronizado); <b>piscando suave</b> = o
-      alterador manda (o fader é ignorado); <b>apagado</b> = nada ligado. Vale só naquela ligação. Um REC ARM com MIDI learn em cima segue o que você mapeou.</li>
+      alterador manda (o fader é ignorado); <b>apagado</b> = nada ligado. Vale só naquela ligação; o alterador continua andando (e desenhando a onda) enquanto o fader manda.
+      O REC ARM é <b>sempre</b> esse mutador (o learn não aceita REC ARM). O mapa do fader é <b>por cena</b>: se o fader não tem alvo nesta
+      cena, apertar o REC ARM abre "escolha o alvo" — clique no knob/fader da tela que o fader vai controlar (Esc cancela).</li>
     <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
       PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
-      PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). Os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).
+      PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). O <b>SOLO</b> fica <b>livre</b> pro learn (ex.: um pad da MÃO = um pulso).
       Opcional (Equipamento › Controle): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
     <li><b>LEDs do controlador</b> (Equipamento › Controle): botão <b>mapeado = aceso</b>, sem nada = apagado. Cada estado escolhe o
       jeito do LED — cena no ar, PRÓXIMA, na lista, chave ligada, desligada, botão de ação, <b>mapeando</b>, <b>GO com PRÓXIMA</b> — entre
       aceso, apagado, pisca lento, pisca rápido, pisca suave e pisca duplo; as velocidades em ms; piscar ao apertar. Botão de cena = aceso.
+      <b>Animação ao ligar</b> (MIDI Mix): ao conectar, MUTE e REC ARM tocam um padrão sorteado (onda, espelho, xadrez, autômato, chuva,
+      Lissajous, vaivém…) por até 2 s; depois as luzes mostram o PRISMA. Mexer no controlador interrompe; "ver" toca uma agora.
       Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶ / SEND ALL são
       <b>fixos</b> (o learn recusa).</li>
     <li><b>Testar luzes</b> (Controle › LEDs): acende as notas 0–47 uma por vez e diz qual. Se um botão sem nota própria (ex.: o SEND

@@ -1772,9 +1772,9 @@ def t6_rec_arm(c):
     c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
          "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
          "MIDI.map = {}; MIDI.scenes = {}; LS.set('v6recCenas', false); Object.assign(LEDCFG, { air: 'lento', cue: 'rapido' }); return 1")   # (12-06: cena = aceso por padrao; aqui o pisca)
-    # (2026-12-05, pedido: "o rec arm ainda esta' interagindo… quero usar como um pulse") por PADRAO os REC ARM sao LIVRES: nada automatico, o learn aceita
-    r = c.js("setLearn(true); midiArm('cue:go'); midiMsg({ data: [0x90, 3, 127] }); setLearn(false); const r = [recAuto(), midiMap()['note/1/3'] || null]; MIDI.map = {}; saveMidi(); return r")
-    assert r == [{}, 'cue:go'], f'REC ARM devia estar livre por padrao (e o learn aceitar): {r}'
+    # por PADRAO os REC ARM nao sao cenas; (12-06: "que seja sempre o mutador") sao o mutador do fader e o learn RECUSA
+    r = c.js("setLearn(true); midiArm('cue:go'); midiMsg({ data: [0x90, 3, 127] }); const r = [recAuto(), midiMap()['note/1/3'] || null, MIDI.miss]; setLearn(false); MIDI.map = {}; saveMidi(); return r")
+    assert r[0] == {} and r[1] == 'recmod:1' and 'mutador do fader 1' in r[2], f'REC ARM fora do modo cenas = mutador fixo (o learn recusa): {r}'
     c.js("LS.set('v6recCenas', true); MIDI.map = { 'note/1/3': 'scene:st-a', 'note/1/4': 'scene:st-b' }; MIDI.scenes = {}; recMigrate(); return 1")
     assert c.js("return [MIDI.map['note/1/3'] || null, MIDI.map['note/1/4']]") == [None, 'scene:st-b'], 'o mapa velho no REC ARM devia sair (e o do MUTE ficar)'
     c.js("MIDI.map = {}; saveMidi(); goScene('st-a'); return 1"); time.sleep(0.9)
@@ -2849,9 +2849,10 @@ def t6_leds_mapeado_e_learn(c):
     c.js("window._sent = []; setLearn(true); return 1"); time.sleep(4.5)
     seen = c.js("const o = {}; for (const m of window._sent) (o[m[2]] = o[m[2]] || []).push(m[3]); return o")
     c.js("setLearn(false); return 1"); time.sleep(0.3)
-    for n in ('7', '3'):
+    for n in ('7', '10'):
         v = seen.get(n, [])
-        assert 127 in v and 0 in v, f'learn aberto: o MUTE/REC ARM {n} (livre) devia piscar: {seen}'
+        assert 127 in v and 0 in v, f'learn aberto: o MUTE {n} (livre) devia piscar: {seen}'
+    assert 127 not in seen.get('3', []), f'(12-06) REC ARM = mutador fixo: nao pisca no learn: {seen}'
     assert 0 not in seen.get('1', []) and 0 not in seen.get('4', []), f'learn aberto: o MAPEADO fica aceso sem piscar: {seen}'
     assert all(127 not in seen.get(n, []) for n in ('25', '26')), f'BANK (fixo) nao pisca: {seen}'
     c.js("window._sent = []; midiLeds(true); return 1"); time.sleep(0.3)
@@ -2943,9 +2944,9 @@ def t6_rec_arm_quem_manda(c):
     bid = c.js(f"const s = stackOf({json.dumps(k)})[0]; return `bar:${{{json.dumps(k)}}}:${{s.id || 0}}:{kn}`")
     c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
          "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
-         f"MIDI.scenes = {{}}; LS.set('v6recCenas', false); MIDI.map = {{ 'cc/1/19': {json.dumps(bid)} }}; saveMidi(); midiLeds(true); return 1")
+         f"LS.set('v6recCenas', false); MIDI.map = {{ 'note/1/3': 'cue:go' }}; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/19': {json.dumps(bid)} }} }}; saveMidi(); midiLeds(true); return 1")
     time.sleep(0.4)
-    assert c.js("return midiMap()['note/1/3']") == 'recmod:1', 'REC ARM 1 = quem manda no fader 1 (automatico)'
+    assert c.js("return midiMap()['note/1/3']") == 'recmod:1', 'REC ARM 1 = quem manda no fader 1 (camada FIXA: vence ate um learn velho nele)'
     last = lambda: c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
     blink = lambda n: c.js(f"window._sent = []; return new Promise(ok => setTimeout(() => ok([...new Set(window._sent.filter(m => m[2] === {n}).map(m => m[3]))].sort()), 2300))")
     assert blink(3) == [0, 127], 'o alterador manda: REC ARM 1 PISCA'
@@ -2967,7 +2968,90 @@ def t6_rec_arm_quem_manda(c):
     c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
     assert r and r[-1] == 0, f'(12-06) apertou pro alterador mandar: o pisca comeca NA HORA (ja apagando): {r}'
     assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null") is None and blink(3) == [0, 127], 'de novo: o alterador volta a mandar (pisca)'
+    # (12-06, pedido: "troquei a cena e o arm rec… nao parece ligado no fader · que seja sempre o mutador, podendo vincular um fader clicando no arm rec")
+    r = c.js("setLearn(true); midiArm('cue:go'); midiMsg({ data: [0x90, 3, 127] }); const r = [midiMap()['note/1/3'], MIDI.miss, MIDI.armed]; setLearn(false); return r")
+    assert r[0] == 'recmod:1' and 'mutador do fader 1' in r[1] and r[2] == 'cue:go', f'o learn recusa REC ARM: {r}'
+    a0 = c.js("return activeScene")
+    c.js("scenePost('/scene-new', { name: 'rq-b' }); return 1"); time.sleep(0.8)
+    c.js("goScene('rq-b'); return 1"); time.sleep(1.2)
+    r = c.js("return [activeScene, midiMap()['note/1/3'], midiMap()['cc/1/19'] || null, recModOf(0)]")
+    assert r[:3] == ['rq-b', 'recmod:1', None] and r[3] is None, f'na outra cena o fader 1 nao tem alvo (o mapa e por cena): {r}'
+    time.sleep(0.2)
+    assert last().get('3') == 0, 'fader sem alvo: REC ARM apagado'
+    c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
+    r = c.js("return [MIDI.learn, MIDI.pickFor, document.getElementById('midi-bar').textContent]")
+    assert r[0] and r[1] == 'cc/1/19' and 'fader 1' in r[2] and 'Esc' in r[2], f'REC ARM sem alvo = escolha o alvo do fader na tela: {r}'
+    c.key('Escape'); time.sleep(0.3)
+    assert c.js("return [MIDI.learn, MIDI.pickFor]") == [False, ''], 'Esc cancela o "escolha o alvo"'
+    c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.2)
+    assert c.js("return !!recModOf(0)"), 'de volta: o mutador segue o mapa DAQUELA cena'
+    c.js("delete MIDI.scenes[activeScene]['cc/1/19']; saveMidi(); return 1"); time.sleep(0.2)
+    c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    c.click(*scr(c, CTXY(NK('Matiz'), 'knob'))); time.sleep(0.4)
+    r = c.js("return [(MIDI.scenes[activeScene] || {})['cc/1/19'] || null, MIDI.learn, MIDI.pickFor]")
+    assert r == [kid, False, ''], f'clicar num knob da tela vincula o fader 1 a ele (camada da cena) e fecha: {r} ({kid})'
+    c.js("scenePost('/scene-del', { name: 'rq-b' }).catch(() => 0); return 1"); time.sleep(0.4)
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    c.js("MIDI.map = {}; MIDI.scenes = {}; saveMidi(); MIDI.access = null; return 1")
+
+
+@v6
+def t6_midi_some_com_o_modulo(c):
+    """/v6 (2026-12-06, pedido: "quando um modulo vinculado e' deletado deve ser deletado o atalho do midi junto; se o atalho ja' foi
+    reatribuido e a pessoa da' ctrl z o atalho permanece na nova atribuicao"): apagar o modulo tira o mapa; Ctrl+Z traz de volta;
+    reatribuido antes do Ctrl+Z = fica o novo"""
+    k, kid = c.js(f"const n = {NK('Matiz')}; return [n.key, {CT(NK('Matiz'), 'knob')}.id]")
+    K = json.dumps(k)
+    c.js(f"MIDI.map = {{}}; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': {json.dumps(kid)} }} }}; MIDI.gone = []; saveMidi(); return 1")
+    c.js(f"delModule({{ key: {K}, j: -1 }}); return 1"); time.sleep(0.8)
+    r = c.js(f"return [rowOf(mkBase({K})) ? 1 : 0, (MIDI.scenes[activeScene] || {{}})['cc/1/16'] || null]")
+    assert r == [0, None], f'apagar o modulo devia tirar o atalho MIDI dele: {r}'
+    c.js("undo(); return 1"); time.sleep(0.8)
+    r = c.js(f"return [rowOf(mkBase({K})) ? 1 : 0, (MIDI.scenes[activeScene] || {{}})['cc/1/16'] || null]")
+    assert r == [1, kid], f'Ctrl+Z: o modulo e o atalho voltam: {r}'
+    c.js(f"delModule({{ key: {K}, j: -1 }}); return 1"); time.sleep(0.8)
+    c.js("MIDI.map['cc/1/16'] = 'master'; saveMidi(); return 1")
+    c.js("undo(); return 1"); time.sleep(0.8)
+    r = c.js(f"return [rowOf(mkBase({K})) ? 1 : 0, (MIDI.scenes[activeScene] || {{}})['cc/1/16'] || null, midiMap()['cc/1/16'], MIDI.gone.length]")
+    assert r == [1, None, 'master', 0], f'reatribuido antes do Ctrl+Z: o atalho fica no novo (e o velho e esquecido): {r}'
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    c.js("MIDI.map = {}; MIDI.scenes = {}; saveMidi(); return 1")
+
+
+@v6
+def t6_leds_intro(c):
+    """/v6 (2026-12-06, pedido: "padroes interessantes quase infinitos com MUTE e REC ARM, BANK desligado, no maximo 1,5–2 s, depois as
+    luzes ficam de acordo com o PRISMA"): ledIntro(semente) so' acende MUTE/REC ARM, BANK/SOLO apagados, termina em <= 2 s com o estado
+    normal; sementes diferentes = padroes diferentes; mexer no controlador interrompe; desligado na config ou no learn = nao toca"""
+    c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
+         "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
+         "MIDI.scenes = {}; LS.set('v6recCenas', false); MIDI.map = { 'note/1/1': 'pad:1' }; saveMidi(); midiLeds(true); LEDCFG.intro = 1; return 1")
+    time.sleep(0.3)
+    assert c.js("return LED_PADRAO.intro") == 1, 'a animacao vem ligada por padrao'
+    r = c.js("const s = new Set(), n = new Set(); for (let i = 1; i < 40; i++){ const f = introFrames(i * 7919, 24); s.add(JSON.stringify(f.fr)); n.add(f.nome); } return [s.size, n.size]")
+    assert r[0] >= 35 and r[1] >= 5, f'sementes diferentes = padroes diferentes (e varios geradores): {r}'
+    r = c.js("return introFrames(12345, 24).fr.flat().filter(Boolean).length")
+    assert 0 < r < 24 * 16, f'o padrao acende e apaga: {r}'
+    assert c.js("window._sent = []; window._t0 = performance.now(); return ledIntro(4242)"), 'ledIntro devia tocar'
+    time.sleep(0.5)
+    assert c.js("midiLeds(true); return !!LED.intro"), 'durante a animacao o laco dos LEDs nao manda'
+    time.sleep(1.9)
+    r = c.js("""const ok = new Set([...MIX_LEDS.map(k => +k.split('/')[2]), 25, 26, 27]);
+      return [window._sent.filter(m => !ok.has(m[2])).length, window._sent.filter(m => [25, 26, 27].includes(m[2]) && m[3] && m[0] < Math.max(...window._sent.map(m => m[0])) - 5).length,   // (o fim = o estado do PRISMA, que pode acender o BANK)
+       
+        window._sent.filter(m => m[3] === 127).length, !!LED.intro, Math.max(...window._sent.map(m => m[0])) - window._t0]""")
+    assert r[0] == 0 and r[1] == 0, f'so MUTE/REC ARM acendem; BANK/SOLO apagados: {r}'
+    assert r[2] > 3, f'a animacao acendeu luzes: {r}'
+    assert not r[3] and r[4] <= 2000, f'termina em <= 2 s: {r}'
+    last = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
+    assert last.get('1') == 127 and last.get('7') == 0, f'no fim: o estado do PRISMA (MUTE 1 mapeado aceso, o resto apagado): {last}'
+    c.js("ledIntro(99); return 1"); time.sleep(0.3)
+    c.js("window._sent = []; midiMsg({ data: [0xB0, 16, 10] }); return 1"); time.sleep(0.2)
+    r = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return [!!LED.intro, o['1'], o['7']]")
+    assert r == [False, 127, 0], f'mexer no controlador interrompe e mostra o estado na hora: {r}'
+    assert c.js("LEDCFG.intro = 0; const r = ledIntro(5); LEDCFG.intro = 1; return r") is False, 'desligado na config: nao toca'
+    assert c.js("setLearn(true); const r = ledIntro(5); setLearn(false); return r") is False, 'nao toca com o MIDI learn aberto'
     c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")
 
 
