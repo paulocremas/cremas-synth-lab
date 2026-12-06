@@ -2940,18 +2940,22 @@ def t6_rec_arm_quem_manda(c):
     time.sleep(0.4)
     assert c.js("return midiMap()['note/1/3']") == 'recmod:1', 'REC ARM 1 = quem manda no fader 1 (automatico)'
     last = lambda: c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return o")
-    assert last().get('3') == 127, 'alterador ligado no alvo do fader 1: REC ARM 1 aceso (ele manda)'
+    blink = lambda n: c.js(f"window._sent = []; return new Promise(ok => setTimeout(() => ok([...new Set(window._sent.filter(m => m[2] === {n}).map(m => m[3]))].sort()), 2300))")
+    assert blink(3) == [0, 127], 'o alterador manda: REC ARM 1 PISCA'
     v0 = c.js(f"return CTRL[{json.dumps(bid)}].get()")
     c.js("midiMsg({ data: [0xB0, 19, 5] }); return 1"); time.sleep(0.5)
     assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - v0) < 1e-6, 'aceso: o fader e ignorado (o alterador manda)'
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
     r = c.js(f"return [stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null, ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal.pausa ?? null]")
     assert r == [1, None], f'REC ARM: pausa SO NESTA ligacao (o alterador mesmo nao): {r}'
-    assert last().get('3') == 0, 'pausado: REC ARM apagado (o fader manda)'
+    assert last().get('3') == 127 and blink(3) in ([], [127]), 'o fader manda (sincronizado): REC ARM 1 ACESO fixo'
     c.js("MIDI.takeover = false; midiMsg({ data: [0xB0, 19, 100] }); return 1"); time.sleep(0.6)
     assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - 100 / 127) < 0.02, 'pausado: o fader manda no knob'
+    time.sleep(0.4)
+    r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {json.dumps(k)}), q = n && n.ctrls.find(q => q.kind === 'knob' && q.kn && q.kn.n === {json.dumps(kn)}); return q ? [!!q.md, q.get()] : null")
+    assert r and not r[0] and abs(r[1] - 100 / 127) < 0.02, f'pausado: o knob da TELA fica livre e mostra o valor do fader (12-06: "a animacao nao muda"): {r}'
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
-    assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null") is None and last().get('3') == 127, 'de novo: o alterador volta a mandar (aceso)'
+    assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null") is None and blink(3) == [0, 127], 'de novo: o alterador volta a mandar (pisca)'
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
     c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")
 

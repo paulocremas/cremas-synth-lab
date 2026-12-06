@@ -45,7 +45,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
 - Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth`; som e master/blackout NÃO.
-- **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM).
+- **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM);
+  BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam).
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
   CALIBRAR SILÊNCIO (`POST /silencio` → `tuning.SILENCIO`) só vale na `fonte` medida.

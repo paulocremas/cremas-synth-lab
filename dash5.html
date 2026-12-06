@@ -2523,6 +2523,7 @@ for (let i = 0; i < 8; i++) reg('rec:' + (i + 1), { kind: 'trig', fire: () => re
 // com o MIDI Mix e os REC ARM fora do modo cenas, REC ARM n (sem learn em cima) = 'recmod:n' — alterna o alterador LIGADO no alvo do
 // fader n: aceso = o alterador manda (o fader e' ignorado) · apagado = mod.pausa (o motor usa o valor do knob = o fader manda). A pausa
 // e' DESTA ligacao (como lo/hi: INV_FAIXA / dash_data._MOV_FAIXA). O learn por cima de um REC ARM vence (o pulso que voce mapear).
+const liveMd = m => m && !m.pausa ? m : null;   // PAUSADO (REC ARM): o controle e' LIVRE na tela (desenha e gira o valor que o fader manda)
 const recModAuto = () => { const o = {}; if (isMix() && !recOn()) REC_ARM.forEach((k, i) => { o[k] = 'recmod:' + (i + 1); }); return o; };
 const midiMap = () => Object.assign(recModAuto(), MIDI.map, MIDI.scenes[activeScene] || {}, recAuto());
 function modOfCtrl(id){   // o movimento ligado no alvo de um controle (bar: knob/opacidade do atomo | lay:/row: a entrada do mixer/saida) | null
@@ -2590,7 +2591,8 @@ function midiLeds(force){
     const c = CTRL[id]; let on = true;
     const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
     if (id === 'cue:go') on = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // GO / SEND ALL: pisca enquanto ha' PROXIMA
-    else if (id.startsWith('recmod:')) on = !!(c && c.get());   // REC ARM = quem manda: aceso = o alterador · apagado = o fader (ou nada ligado)
+    else if (id.startsWith('recmod:')){ const r = recModOf(+id.slice(7) - 1);   // (12-06: "rec arm ligado quando o fader esta' sincronizado e pisca quando clicado")
+      on = !r ? false : r.m.pausa ? true : ledPat(LEDCFG.alt, t); }   // nada ligado = apagado · o fader manda = aceso · o alterador manda = pisca
     else if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
@@ -2790,9 +2792,10 @@ const LED_MODOS = [['lento', 'pisca lento'], ['rapido', 'pisca rápido'], ['suav
 const LED_ESTADOS = [['air', 'cena NO AR', 'a cena que está no ar (REC ARM ou botão de cena)'], ['cue', 'cena PRÓXIMA', 'a cena marcada como PRÓXIMA (o GO leva)'],
   ['has', 'cena na lista', 'botão de uma cena que existe, fora do ar'], ['on', 'chave LIGADA', 'liga/desliga, olho, tecla de escolha: ligado'],
   ['off', 'chave DESLIGADA', 'liga/desliga, olho, tecla de escolha: desligado'], ['map', 'botão de ação', 'GO, TAP, ◀ ▶, pad da MÃO, blackout… (sem estado)'],
-  ['learn', 'mapeando (MIDI learn)', 'com o mapeamento aberto: os botões que dá pra escolher'], ['go', 'GO com PRÓXIMA', 'o botão do GO (SEND ALL) enquanto há uma PRÓXIMA esperando']];
+  ['learn', 'mapeando (MIDI learn)', 'com o mapeamento aberto: os botões que dá pra escolher'], ['go', 'GO com PRÓXIMA', 'o botão do GO (SEND ALL) enquanto há uma PRÓXIMA esperando'],
+  ['alt', 'REC ARM: alterador manda', 'o REC ARM da coluna quando o alterador está mandando (o fader manda = aceso)']];
 // (12-06, pedido: botao de cena "so' aceso"): cena no ar / PROXIMA = aceso; quem pisca com PROXIMA e' o GO ('go')
-const LED_PADRAO = { air: 'aceso', cue: 'aceso', has: 'aceso', on: 'aceso', off: 'aceso', map: 'aceso', learn: 'suave', go: 'rapido', goNota: '', lento: 1000, rapido: 320, toque: 1 };
+const LED_PADRAO = { air: 'aceso', cue: 'aceso', has: 'aceso', on: 'aceso', off: 'aceso', map: 'aceso', learn: 'suave', go: 'rapido', alt: 'suave', goNota: '', lento: 1000, rapido: 320, toque: 1 };
 const LEDCFG = Object.assign({}, LED_PADRAO, LS.get('v6recLed', {}));
 if (!LS.get('v6ledMapAceso', false)){ LS.set('v6ledMapAceso', true); LEDCFG.off = 'aceso'; LEDCFG.learn = 'duplo'; LS.set('v6recLed', LEDCFG); }   // (12-06) mapeado = aceso, uma vez
 if (!LS.get('v6ledCenaAceso', false)){ LS.set('v6ledCenaAceso', true); Object.assign(LEDCFG, { air: 'aceso', cue: 'aceso', go: 'rapido' }); LS.set('v6recLed', LEDCFG); }   // (12-06) cena = aceso, uma vez
@@ -4203,9 +4206,9 @@ function renderBoxes(){
   autoPlace(false); syncCtls(false);
   const rows = rowsTopDown(), live = liveKeys();
   const sig = JSON.stringify([mode, [...live].sort(), rows.map(o => [chKey(o), o.file || '', o.kind || '', o.id || '', o.fold || 0, o.xy, o.nome || '', o.n || 0, o.rect || 0, (o.tray || []).join('|'),
-      (o.layers || []).map(L => [L.from, L.off || 0, L.blend || '', (L.mod || {}).opacity ? 1 : 0])]),
+      (o.layers || []).map(L => [L.from, L.off || 0, L.blend || '', (L.mod || {}).opacity ? ((L.mod.opacity.pausa) ? 2 : 1) : 0])]),
     rows.map(o => { const k = chKey(o), m = matteOf(k) || {};
-      return [stackOf(k).map(s => [s.file, s.off || 0, s.in || '', s.ins || [], s.id || '', s.espelho || '', (s.pub || []).length, Object.entries(s.mod || {}).map(([n, m]) => n + modIcon(m) + (m.nome || '') + (m.id || '')).join(), s.post || []]),
+      return [stackOf(k).map(s => [s.file, s.off || 0, s.in || '', s.ins || [], s.id || '', s.espelho || '', (s.pub || []).length, Object.entries(s.mod || {}).map(([n, m]) => n + (m.pausa ? '‖' : '') + modIcon(m) + (m.nome || '') + (m.id || '')).join(), s.post || []]),
               stackOf(k + MK).map(s => [s.file, s.off || 0, s.ins || []]), m.op || '', m.cut || 0]; }),
     postStore().map(x => [x.id, x.file, x.off || 0]), ctlStore().map(c => [c.id, c.xy, JSON.stringify(c.mod || {})]), openAt, lastMedia.length, lastVideoInputs.length, Object.keys(lastMeta).length, lastShaderList.length, tvAR().toFixed(3), tema.t, tema.leve]);   // + a proporcao da tela (palco) e o tema da mini TV
   const sp = JSON.stringify(sel), wp = JSON.stringify(selWire);
@@ -8155,7 +8158,7 @@ G6 = (() => {
   // ---------- CONTROLES (migracao 2, 2026-11-18): knob, fader, liga, olho — os MESMOS ids/get/set do dash5 (o MIDI aprendido segue) ----------
   const alcFmt = v => { const d = Math.round((v - 0.5) * 200); return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + '%'; };
   function knobSpec(key, s, n){   // = o `one` do nodeKnobs: com ativador = ALCANCE; opacidade; ou o fx do atomo
-    const file = s.file, sid = s.id || 0, md = (s.mod || {})[n], bipL = metaOf(file).bipolar || [];
+    const file = s.file, sid = s.id || 0, md = liveMd((s.mod || {})[n]), bipL = metaOf(file).bipolar || [];
     const cur = () => { const x = stackOf(key)[0]; return x && x.file === file ? x : null; };
     const lab = n === 'opacity' ? 'opacidade' : knobLabel(n);
     const lohi = () => { const x = cur(), m = ((x || {}).mod || {})[n] || {}, v = x ? knobV(key, x, n) : fxDefault(file, n); return [m.lo ?? v, m.hi ?? 1]; };   // ligado: a faixa (so' MOSTRA; edita no alterador)
@@ -8355,7 +8358,7 @@ G6 = (() => {
           n.knobs = HL.knobs;
           n.ctrls.push({ kind: 'led', x: HL.led[0], y: HL.led[1], r: 12, fire: () => toggleAtom(key, 0) });   // LIGA (o vidro vermelho), no canto
           if (HL.hfader){ const sid = s.id || 0, file = s.file, cur = () => { const x = stackOf(key)[0]; return x && x.file === file ? x : null; }, V = HL.hfader;   // FADER de opacidade (horizontal, embaixo da tela)
-            const md = (s.mod || {}).opacity, lohi = () => { const m = ((cur() || {}).mod || {}).opacity || {}; return [m.lo ?? 0, m.hi ?? 1]; };   // LIGADO: nao arrasta; a trilha mostra a faixa + o valor vivo
+            const md = liveMd((s.mod || {}).opacity), lohi = () => { const m = ((cur() || {}).mod || {}).opacity || {}; return [m.lo ?? 0, m.hi ?? 1]; };   // LIGADO: nao arrasta; a trilha mostra a faixa + o valor vivo
             n.ctrls.push({ kind: 'fader', x: (V.x0 + V.x1) / 2, y: V.y, x0: V.x0, x1: V.x1, id: `bar:${key}:${sid}:opacity`, label: `${fxName(file)} · opacidade`, dflt: 1, fmt: pctFmt, io: KNOB_BIND, md, lohi,
               get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = Math.round(v * 1000) / 1000; } });
             n.ctrls.push({ kind: 'cvj', x: V.jack[0], y: V.jack[1], r: 12, n: 'opacity', md });   // o JACK do alterador (na coluna das entradas)
@@ -8364,7 +8367,7 @@ G6 = (() => {
           if (HL.wide){ const ax = HL.wide.x, ay = HL.wide.y, file = s.file, sid = s.id || 0;   // TECLAS (escolha/chave) entre o nome e os knobs
             n.wide = HL.wide;
             const cur = () => { const x = stackOf(key)[0]; return x && x.file === file ? x : null; };
-            for (const it of HL.wide.items){ const sp = it.sp, N = sp.N, nn = it.n, md = (s.mod || {})[nn], lid = `bar:${key}:${sid}:${nn}`;
+            for (const it of HL.wide.items){ const sp = it.sp, N = sp.N, nn = it.n, md = liveMd((s.mod || {})[nn]), lid = `bar:${key}:${sid}:${nn}`;
               const get = () => { const x = cur(); return x ? fxVal(key, x, nn) : fxDefault(file, nn); }, idx = v => Math.max(0, Math.min(N - 1, Math.floor(v * N)));
               const mdNow = () => ((cur() || {}).mod || {})[nn];
               const live = () => { const m = mdNow(); if (!m) return idx(get()); const lo = m.lo ?? get(), hi = m.hi ?? 1; return idx(clamp01(lo + (hi - lo) * modLevel(m, lastAudio))); };   // ligado: a opcao do valor VIVO
@@ -8388,7 +8391,7 @@ G6 = (() => {
           n.rowLbl = n.Lidx.map((i, r) => { const L = i < 900 ? ls[i] : null, src = L && nodeKeyOfRef(L.from), R_ = HL.rows[r];   // cada ENTRADA ligada (= layerRow)
             if (!L) return o.jacks ? 'livre' : o.kind === 'out' ? 'entrada' : '+ entrada';
             const cur = () => ((rowOf(key) || {}).layers || [])[i], id = o.id === 'o1' && src ? 'row:' + src : `lay:${key}:${L.from}`;
-            const lmd = (L.mod || {}).opacity, lohi = () => { const m = (((cur() || {}).mod) || {}).opacity || {}; return [m.lo ?? 0, m.hi ?? 1]; };   // ligado = jack (oscilador)
+            const lmd = liveMd((L.mod || {}).opacity), lohi = () => { const m = (((cur() || {}).mod) || {}).opacity || {}; return [m.lo ?? 0, m.hi ?? 1]; };   // ligado = jack (oscilador)
             n.ctrls.push({ kind: 'fader', x0: R_.f[0], x1: R_.f[1], y: R_.f[2], id, label: `${mixName(o)} · ${src ? nodeTitle(src) : '?'}`, dflt: 1, fmt: pctFmt, io: IO_OVL, lay: true, layerIdx: i, md: lmd, lohi,
               get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = Math.round(v * 1000) / 1000; } });
             n.ctrls.push({ kind: 'cvj', x: R_.cj[0], y: R_.cj[1], r: 12, n: 'opacity', lay: true, layerIdx: i, md: lmd });   // o JACK do alterador da camada (na ponta do fader)

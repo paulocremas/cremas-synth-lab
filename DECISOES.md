@@ -733,3 +733,12 @@ do fader, ao clicar no rec arm o fader para de mandar e o envelope manda; a luz 
   Aceso = o alterador manda e o CC do fader é ignorado; apagado = pausado (o motor devolve o valor do knob = o fader manda; o knob da tela
   também gira). A pausa é da LIGAÇÃO (não viaja pelo mesmo id: entrou em `_MOV_FAIXA`/`INV_FAIXA`/`shareMv`). Testes
   `t6_envelope_de_botao_adsr`, `t6_rec_arm_quem_manda`; `t6_frequencia_do_tempo` cobre o SEGURA.
+
+### 2026-12-06 — bug: o LFO "bugava" (pedido do usuário: "pq o lfo buga tanto?? ele não sobe e desce normal?")
+Causa: o relógio dos LFOs (`Tempo.pos` = (t − t0) × BPM / 60) SALTAVA a cada reestimativa do BPM (1×/s): 0,1 BPM depois de 10 min =
+1 batida de salto (num LFO de 1 compasso, ¼ de ciclo). Valia também pros contadores batida/compasso/frase. Conserto: `Tempo._set_bpm`
+reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP continua redefinindo o "1" (gesto do usuário). Self-check em `ritmo.py`.
+- (mesmo dia) "quando o fader está mutado a animação do fader não muda": com a ligação PAUSADA o controle da tela vira LIVRE (`liveMd`:
+  desenha e gira o valor que o fader manda); a pausa entrou no `cvSig` (a tela refaz ao alternar).
+- (mesmo dia) "rec arm ligado quando o fader está sincronizado e pisca (suavemente) quando o botão for clicado": LED do `recmod` =
+  apagado (nada ligado) · ACESO = o fader manda (pausa) · PISCA no estado `alt` (padrão `suave`) = o alterador manda.

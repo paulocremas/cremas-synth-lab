@@ -53,7 +53,7 @@ class Tempo:
         self.env.append(flux)
         self.n += 1
         if not self.manual and self.n % int(self.fps) == 0 and len(self.env) >= self.fps * 4:
-            self._estimate()
+            self._estimate(t)
         # PLL: ataque forte perto da batida prevista puxa o relogio (20% do erro)
         self.thr = self.thr * 0.97 + flux * 0.03
         if flux > self.thr * 1.6 and flux > 1e-3 and t - self._gl > 0.08:
@@ -69,7 +69,7 @@ class Tempo:
                 if abs(err) < 0.25 * T:
                     self.t0 += err * 0.2
 
-    def _estimate(self):
+    def _estimate(self, t=None):
         x = np.asarray(self.env) - np.mean(self.env)
         n = len(x)
         if not np.any(x):
@@ -94,7 +94,16 @@ class Tempo:
         self.conf = float(max(0.0, min(1.0, ac[L] / ac[0])))
         if self.conf < 0.08:
             return
-        self.bpm = bpm if not self.bpm or abs(bpm - self.bpm) / self.bpm > 0.04 else self.bpm * 0.8 + bpm * 0.2
+        self._set_bpm(bpm if not self.bpm or abs(bpm - self.bpm) / self.bpm > 0.04 else self.bpm * 0.8 + bpm * 0.2, t)
+
+    def _set_bpm(self, bpm, t=None):
+        """Troca o BPM SEM SALTO no relogio (2026-12-06, "pq o lfo buga tanto?"): pos = (t - t0) x bpm / 60, entao um ajuste
+        de 0,1 BPM depois de 10 min pulava 1 batida inteira (LFO, contadores de batida/compasso). Reancora t0 pra que a
+        posicao AGORA continue a mesma; so' a velocidade daqui pra frente muda."""
+        if t is not None and self.bpm and self.t0 is not None and bpm > 0 and bpm != self.bpm:
+            p = (t - self.t0) * self.bpm / 60.0
+            self.t0 = t - p * 60.0 / bpm
+        self.bpm = bpm
 
     def tap(self, t):
         """Toque do TAP. Pausa > 2 s comeca sequencia nova e esse toque vira o '1' do compasso."""
@@ -332,6 +341,9 @@ def key_hue(tonic, minor, mode='quintas'):
 
 
 if __name__ == '__main__':   # self-check: python src/ritmo.py
+    _t = Tempo(43.0); _t.bpm, _t.t0 = 160.0, 0.0
+    _p = _t.pos(600.0); _t._set_bpm(160.3, 600.0)
+    assert abs(_t.pos(600.0) - _p) < 1e-9 and abs(_t.pos(601.0) - _p - 160.3 / 60) < 1e-9, 'BPM ajustado: o relogio nao salta'
     rate, hop = 44100, 1024
     fps = rate / hop
     rng = np.random.default_rng(3)
