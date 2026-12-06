@@ -34,7 +34,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Duas abas = MESCLA (`merge3`, depois `solta_fios`/`chaves_unicas`); troca de cena = barreira (409); o SSE só adota a mesa sem pedido
   próprio pendente (`inflight`, `revMine`) e fora de gesto (`TOUCH_MS`). Porta, controle ou item de menu novo entra PRIMEIRO no contrato
   `dash_data.MODULES` (`t6_contrato_dos_modulos`).
-- TRAVAS sempre na ordem `_SHOW_LOCK` (disco de cenas/bancos/mesa: `_no_show`, `_write_show`, `_grava_mesa`) → `_GRID_LOCK` (só a mesa
+- TRAVAS sempre na ordem `_SHOW_LOCK` (disco de cenas/mesa: `_no_show`, `_write_show`, `_grava_mesa`) → `_GRID_LOCK` (só a mesa
   viva, SEM disco) → `_knob_lock` (dentro do `_tx`); fora de ordem = deadlock (`PRISMA_CHECK=1` acusa). Estado do `dash_server` que
   sobrevive ao hot-reload = `_fica(...)`. O app aberto recarrega o `dash_server` com o `plat.py` VELHO: função nova do `plat` chamada dali
   = `hasattr` (senão o servidor cai na entrega).

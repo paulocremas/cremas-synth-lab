@@ -52,7 +52,7 @@ Pra fechar tudo: aperte **Esc três vezes** em qualquer uma das duas janelas.
 sudo apt remove prisma
 ```
 
-Suas configurações, sets e mídias ficam em `~/.local/share/prisma/` e **não** são apagados. Pra
+Suas configurações, cenas e mídias ficam em `~/.local/share/prisma/` e **não** são apagadas. Pra
 apagar também: `rm -r ~/.local/share/prisma ~/.config/prisma`.
 
 ---
@@ -65,10 +65,10 @@ Na página de versões, baixe o arquivo que termina em **`-setup.exe`** (ex.: `P
 
 > **Sem instalar (portátil):** baixe o **`-windows-portatil.zip`**, clique com o botão direito >
 > **Extrair tudo**, abra a pasta **PRISMA** e dê dois cliques em **`prisma.exe`** (o aviso do
-> SmartScreen do passo 2 vale aqui também). Roda de qualquer lugar, até de um pendrive: sets,
+> SmartScreen do passo 2 vale aqui também). Roda de qualquer lugar, até de um pendrive: cenas,
 > mídias e ajustes ficam na pasta `dados` ali dentro. Pra remover, apague a pasta. Quando sair
 > versão nova, ele avisa e abre a página pra baixar o zip novo — copie a pasta `dados` da versão
-> antiga pra nova pra manter seus sets.
+> antiga pra nova pra manter suas cenas.
 
 ### 2. Instalar
 
@@ -95,7 +95,7 @@ outra entrada (microfone, placa de som), escolha no painel, aba **Áudio**.
 
 **Configurações > Aplicativos > Aplicativos instalados > PRISMA! > Desinstalar.**
 
-Configurações, sets e mídias ficam em `%LOCALAPPDATA%\prisma` (cole isso na barra do Explorador de
+Configurações, cenas e mídias ficam em `%LOCALAPPDATA%\prisma` (cole isso na barra do Explorador de
 Arquivos) e **não** são apagados — apague a pasta se quiser remover tudo.
 
 ---
@@ -110,7 +110,7 @@ Toda vez que o PRISMA! abre com internet, ele confere se existe versão nova:
     reabre o PRISMA! já atualizado;
   - **Agora não**: abre a versão que você tem. A pergunta volta na próxima vez.
 
-Atualizar **não apaga** seus sets, mídias e ajustes.
+Atualizar **não apaga** suas cenas, mídias e ajustes.
 
 ---
 

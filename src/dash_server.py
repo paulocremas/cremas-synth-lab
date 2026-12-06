@@ -152,9 +152,9 @@ def rev_bump(why=''):
 
 
 _SHOW_LOCK = _fica('_SHOW_LOCK', threading.RLock())
-# (fase 5, stress) LER-MUDAR-GRAVAR do SHOW (cenas, bancos e a mesa no disco): um de cada vez. Antes cada funcao lia SCENES/SHOW_SETS,
+# (fase 5, stress) LER-MUDAR-GRAVAR do SHOW (cenas e a mesa no disco): um de cada vez. Antes cada funcao lia SCENES,
 # mudava e gravava sozinha: duas ao mesmo tempo (duas abas, a aba e o MIDI, o auto-save) = a ultima apagava o que a outra gravou
-# (banco criado que sumia, banco ativo apontando pra nada). ORDEM DAS TRAVAS: _SHOW_LOCK -> _GRID_LOCK -> _knob_lock (a do _tx).
+# (cena criada que sumia, ordem desfeita). ORDEM DAS TRAVAS: _SHOW_LOCK -> _GRID_LOCK -> _knob_lock (a do _tx).
 # Nunca pegar a do show segurando a da grade (deadlock); com PRISMA_CHECK=1 isso vira erro. A da grade e' curta e SEM disco: o motor
 # pega ela na troca de cena (fim do quadro) e nao pode esperar um fsync.
 
@@ -170,7 +170,7 @@ class _trava_show:
 
 
 def _no_show(f):
-    """a funcao inteira com a trava do show (le-muda-grava cenas/bancos/mesa no disco sem ninguem no meio)"""
+    """a funcao inteira com a trava do show (le-muda-grava cenas/mesa no disco sem ninguem no meio)"""
     def g(*a, **k):
         with _trava_show():
             return f(*a, **k)
@@ -248,8 +248,7 @@ def _check_inv(why=''):
     try:
         st = {'overlays': _current_layers('overlays', 'OVERLAYS'), 'bindings': _current_bindings()}
         if _tuning is not None:
-            st.update(scenes=[sc.get('name') for sc in getattr(_tuning, 'SCENES', None) or []],
-                      sets=getattr(_tuning, 'SHOW_SETS', None), active_set=getattr(_tuning, 'SHOW_SET', None))
+            st.update(scenes=[sc.get('name') for sc in getattr(_tuning, 'SCENES', None) or []])
         bad = dash_data.invariants(st)
         if 'SCENES' in why and _tuning is not None:   # gravou as cenas: o grafo de CADA cena guardada tambem tem que fechar
             for sc in getattr(_tuning, 'SCENES', None) or []:
@@ -1835,24 +1834,18 @@ def _active_scene_name():
     return str(getattr(_tuning, 'SCENE', '') or '')
 
 
-_ADD_SHOW = {'SCENES': 'SETS (cenas) da aba Visuals: fonte + camadas + shader + camadas de shader + forca dos efeitos (dash, sub-aba Sets)',
-             'SCENE': '', 'SHOW_SETS': 'BANCOS DE CENAS do show (SHOW_SETS): playlists de cenas (dash: cena ▾)', 'SHOW_SET': ''}
+_ADD_SHOW = {'SCENES': 'CENAS do show, NA ORDEM (◀ ▶, PROXIMA, GO e os REC ARM andam nela): fontes + camadas + shaders + forcas',
+             'SCENE': ''}
 
 
-def _write_show(scenes=None, active=None, sets=None, active_set=None, tuning_path=None):
-    """Cenas (SCENES, SCENE) e bancos (SHOW_SETS, SHOW_SET) numa GRAVACAO SO' (fase 5: renomear/apagar/criar cena mexe nos dois;
-    em duas gravacoes, entre elas — ou com o PC caindo ali — o banco apontava pra cena que nao existia e a releitura tirava a cena
-    do banco). Acrescenta os blocos se o tuning.py e' antigo. json.dumps serve de literal Python (so' str/numero/lista/dict)."""
+def _write_show(scenes=None, active=None, tuning_path=None):
+    """Cenas (SCENES) e a no ar (SCENE) numa GRAVACAO SO'. Acrescenta os blocos se o tuning.py e' antigo. json.dumps serve de
+    literal Python (so' str/numero/lista/dict)."""
     vals = {}
     if scenes is not None:
         vals['SCENES'] = (_linhas(scenes, ascii=False), [dict(sc) for sc in scenes])
     if active is not None:
         vals['SCENE'] = (json.dumps(active, ensure_ascii=False), active)
-    if sets is not None:
-        sets = [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
-        vals['SHOW_SETS'] = (_linhas(sets, ascii=False), [dict(s, scenes=list(s['scenes'])) for s in sets])
-    if active_set is not None:
-        vals['SHOW_SET'] = (json.dumps(active_set, ensure_ascii=False), active_set)
     _tx(tuning_path, vals, add=_ADD_SHOW)
 
 
@@ -1862,118 +1855,39 @@ def _write_scenes(scenes, active=None, tuning_path=None):
     return scenes
 
 
-# SETS DO SHOW (2026-12-02, pedido: "alem de cenas quero sets que vao conter varias cenas"): set = PLAYLIST ordenada de nomes de
-# cena (a mesma cena pode estar em varios; editar a cena muda em todos). SHOW_SETS/SHOW_SET no tuning.py (MEDIA_SET e' outra coisa:
-# a pasta de midia). Sem SHOW_SETS = um set virtual "todas" com todas as cenas (nada gravado ate' mexer). ◀ ▶, PROXIMA e GO andam
-# DENTRO do set ativo; trocar de set NAO corta a imagem: so' marca a 1a cena dele como PROXIMA (o GO leva).
-ALL_SET = 'todas'
-
-
-def _read_sets():
-    names = [sc.get('name') for sc in _read_scenes()]
-    raw = getattr(_tuning, 'SHOW_SETS', None) or []
-    sets = [{'name': str(s.get('name', '')), 'scenes': [n for n in (s.get('scenes') or []) if n in names]} for s in raw
-            if s.get('name') and s.get('name') != ALL_SET]
-    return [{'name': ALL_SET, 'scenes': names, 'all': 1}] + sets   # 'todas' = SEMPRE a 1a, virtual (nao grava, nao edita)
-
-
-def _active_set_name(sets=None):
-    sets = sets if sets is not None else _read_sets()
-    cur = str(getattr(_tuning, 'SHOW_SET', '') or '')
-    return cur if any(s['name'] == cur for s in sets) else sets[0]['name']
-
-
-def _set_order():
-    """Os nomes das cenas do set ativo, na ordem (o que ◀ ▶ / PROXIMA / GO percorrem)."""
-    sets = _read_sets()
-    a = _active_set_name(sets)
-    return next(s['scenes'] for s in sets if s['name'] == a)
-
-
-def _write_sets(sets, active=None, tuning_path=None):
-    _write_show(sets=sets, active_set=active, tuning_path=tuning_path)
-    return [{'name': s['name'], 'scenes': list(s['scenes'])} for s in sets if not s.get('all')]
+# SO' CENAS (2026-12-05, pedido: "esquecer a ideia de sets e usar so' cenas — o tonebank nao tem sets"): os BANCOS DE CENAS
+# (playlists montadas: SHOW_SETS/SHOW_SET, /set-cmd, desde 2026-12-02) SAIRAM. UMA lista, na ordem do SCENES: ◀ ▶, PROXIMA, GO e os
+# REC ARM andam nela; o BANK do MIDI Mix so' troca a PAGINA de 8 (como num sintetizador: banco = o LUGAR, nao uma lista a montar).
+def _scene_order():
+    """Os nomes das cenas, na ordem (o que ◀ ▶ / PROXIMA / GO percorrem)."""
+    return [sc.get('name') for sc in _read_scenes()]
 
 
 @_no_show
-def set_cmd(b, tuning_path=None):
-    """/set-cmd {op, ...}: new {name} (nasce com a cena no ar) | rename {name, newname} | del {name} | select {name} |
-    step {d: +-1} (BANK do MIDI) | add {name, scene, at?} | remove {name, scene} | move {name, scene, to}."""
-    op = b.get('op')
-    sets = _read_sets()
-    active = _active_set_name(sets)
-    names = [sc.get('name') for sc in _read_scenes()]
-    find = lambda n: next((s for s in sets if s['name'] == n), None)
-    def need(n, edit=True):
-        s = find(n)
-        if s is None:
-            raise ValueError(f'banco de cenas desconhecido: {n!r}')
-        if edit and s.get('all'):
-            raise ValueError(f'"{ALL_SET}" e\' a lista de todas as cenas: crie um banco pra montar o seu')
-        return s
-    new_active = None
-    if op == 'new':
-        n = str(b.get('name', '')).strip()
-        if not n:
-            raise ValueError('nome vazio')
-        if find(n):
-            raise ValueError(f'banco ja existe: {n}')
-        cur = _active_scene_name()
-        sets.append({'name': n, 'scenes': [cur] if cur in names else []})
-        new_active = n
-    elif op == 'rename':
-        s, nn = need(b.get('name')), str(b.get('newname', '')).strip()
-        if not nn:
-            raise ValueError('nome vazio')
-        if nn != s['name'] and find(nn):
-            raise ValueError(f'banco ja existe: {nn}')
-        if active == s['name']:
-            new_active = nn
-        s['name'] = nn
-    elif op == 'del':
-        need(b.get('name'))
-        sets = [s for s in sets if s['name'] != b.get('name')]
-        if active == b.get('name'):
-            new_active = sets[0]['name']
-    elif op in ('select', 'step'):
-        if op == 'step':
-            i = next(i for i, s in enumerate(sets) if s['name'] == active)
-            new_active = sets[(i + (1 if int(b.get('d') or 1) > 0 else -1)) % len(sets)]['name']
-        else:
-            new_active = need(b.get('name'), edit=False)['name']
-    elif op == 'move' and b.get('name') == ALL_SET:   # (2026-12-02) arrastar em "todas" = a ordem das PROPRIAS cenas (SCENES)
-        scenes = _read_scenes()
-        sc = next((x for x in scenes if x.get('name') == b.get('scene')), None)
-        if sc is None:
-            raise ValueError(f'cena desconhecida: {b.get("scene")!r}')
-        rest = [x for x in scenes if x is not sc]
-        at = max(0, min(len(rest), int(b.get('to') or 0)))
-        _write_scenes(rest[:at] + [sc] + rest[at:], tuning_path=tuning_path)
-        return active
-    elif op in ('add', 'remove', 'move'):
-        s, sc = need(b.get('name')), b.get('scene')
-        if sc not in names:
-            raise ValueError(f'cena desconhecida: {sc!r}')
-        if op == 'remove':
-            s['scenes'] = [x for x in s['scenes'] if x != sc]
-        else:
-            rest = [x for x in s['scenes'] if x != sc]
-            at = b.get('to', b.get('at'))
-            at = len(rest) if at is None else max(0, min(len(rest), int(at)))
-            s['scenes'] = rest[:at] + [sc] + rest[at:]
-    else:
-        raise ValueError(f'op desconhecida: {op!r}')
-    if op in ('select', 'step') and new_active == active:   # (2026-12-02) mesmo set (so' existe 1): nao mexe em NADA — antes marcava
-        return active                                        # outra cena como PROXIMA em silencio e o GO seguinte a jogava no ar
-    _write_sets(sets, active=new_active, tuning_path=tuning_path)
-    if op in ('select', 'step') and _state is not None:   # trocar de set NAO corta: a 1a cena dele vira a PROXIMA
-        order = _set_order()
-        first = next((n for n in order if n != _active_scene_name()), '') if order else ''
-        try:
-            set_cue(first)
-        except ValueError:
-            pass
-    return _active_set_name()
+def move_scene(name, to, tuning_path=None):
+    """/scene-move {name, to}: arrastar na lista = a ordem das cenas (SCENES). Devolve a posicao final."""
+    scenes = _read_scenes()
+    sc = _find_scene(name, scenes)
+    rest = [x for x in scenes if x is not sc]
+    at = max(0, min(len(rest), int(to or 0)))
+    _write_scenes(rest[:at] + [sc] + rest[at:], tuning_path=tuning_path)
+    return at
+
+
+@_no_show
+def _migrate_banks(tuning_path=None):
+    """(2026-12-05) tuning.py com BANCOS (SHOW_SETS): as cenas ficam na ordem dos bancos (o 1o banco primeiro; repetida = o 1o
+    lugar; as de fora no fim) e SHOW_SETS vira [] (o _tx nao apaga variavel; vazio = nada a migrar). Idempotente."""
+    raw = getattr(_tuning, 'SHOW_SETS', None) if _tuning is not None else None
+    if not raw:
+        return False
+    order = []
+    for s in raw:
+        order += [n for n in (s.get('scenes') or []) if n not in order]
+    pos = {n: i for i, n in enumerate(order)}
+    scenes = sorted(_read_scenes(), key=lambda sc: pos.get(sc.get('name'), len(order)))   # sorted e' estavel: as de fora na mesma ordem
+    _tx(tuning_path, {'SCENES': (_linhas(scenes, ascii=False), [dict(sc) for sc in scenes]), 'SHOW_SETS': ('[]', [])})
+    return True
 
 
 def scene_capture():
@@ -2079,7 +1993,7 @@ def set_cue(name=None, step=0):
     """PROXIMA cena (preview, sem ir pro ar): por nome, ou step +-1 na ordem da lista (encoder MIDI; parte
     da proxima ou, sem ela, da ativa). '' = limpa. O native abre as fontes dela (aquecimento) e desenha a
     previa quando pedida (state['scene_cue_sc']). Devolve o nome (ou '')."""
-    names = _set_order()   # (2026-12-02) dentro do SET ativo
+    names = _scene_order()
     if step and names:
         cur = _state.get('scene_cue') or _active_scene_name()
         i = names.index(cur) if cur in names else -1
@@ -2101,7 +2015,7 @@ GO_GUARD_S = 0.5   # GO DUPLO (2026-12-02, como o "double GO protection" do QLab
 @_no_show
 def take_cue():
     """GO: a proxima vai pro ar (transicao + quantizacao de sempre) e a proxima passa a ser a SEGUINTE do
-    banco (setlist; da' a volta no fim). Devolve a que entrou ('' = GO duplo ignorado)."""
+    lista (setlist; da' a volta no fim). Devolve a que entrou ('' = GO duplo ignorado)."""
     name = _state.get('scene_cue')
     if not name:
         raise ValueError('nenhuma cena marcada como proxima')
@@ -2110,9 +2024,9 @@ def take_cue():
         return ''
     _state['go_t'] = t
     request_scene(name)
-    names = _set_order()   # (2026-12-02) a seguinte DO BANCO
+    names = _scene_order()
     nxt = names[(names.index(name) + 1) % len(names)] if name in names else ''
-    set_cue(nxt if nxt != name else '')   # banco de 1 cena (ou cena fora do banco): nao fica a do ar como PROXIMA
+    set_cue(nxt if nxt != name else '')   # uma cena so': nao fica a do ar como PROXIMA
     return name
 
 
@@ -2138,14 +2052,7 @@ def create_scene(name, tuning_path=None):
     if any(sc.get('name') == name for sc in scenes):
         raise ValueError(f'scene ja existe: {name}')
     scenes.append(_scene_with({'name': name, 'key': '', 'transition': ''}, scene_capture()))
-    sets = None
-    if _active_set_name() != ALL_SET:   # cena nova entra no fim do SET ativo (na MESMA gravacao)
-        sets = _read_sets()
-        a = _active_set_name(sets)
-        for s in sets:
-            if s['name'] == a and name not in s['scenes']:
-                s['scenes'].append(name)
-    _write_show(scenes, name, sets, tuning_path=tuning_path)
+    _write_show(scenes, name, tuning_path=tuning_path)
     return name
 
 
@@ -2160,10 +2067,7 @@ def rename_scene(name, newname, tuning_path=None):
         raise ValueError(f'scene ja existe: {newname}')
     sc['name'] = newname
     active = newname if _active_scene_name() == name else None
-    sets = getattr(_tuning, 'SHOW_SETS', None) and _read_sets()   # (antes de gravar: _read_sets filtra pelos nomes que existem)
-    for s in sets or ():
-        s['scenes'] = [newname if x == name else x for x in s['scenes']]
-    _write_show(scenes, active, sets or None, tuning_path=tuning_path)
+    _write_show(scenes, active, tuning_path=tuning_path)
     if _state is not None:   # (fase 5) a PROXIMA e a troca pendente seguem o nome (antes: a PROXIMA ficava com o velho e o GO dava 400)
         if _state.get('scene_cue') == name:
             _state['scene_cue'] = newname
@@ -2182,8 +2086,7 @@ def delete_scene(name, tuning_path=None):
         raise ValueError('precisa sobrar pelo menos uma scene')
     scenes = [x for x in scenes if x.get('name') != name]
     was_active = _active_scene_name() == name
-    sets = [dict(s, scenes=[x for x in s['scenes'] if x != name]) for s in _read_sets()] if getattr(_tuning, 'SHOW_SETS', None) else None
-    _write_show(scenes, None, sets, tuning_path=tuning_path)
+    _write_show(scenes, None, tuning_path=tuning_path)
     if _state is not None and _state.get('scene_cue') == name:   # (fase 5) a PROXIMA apagada sai (antes apontava pra cena que nao existe)
         set_cue('')
     if was_active:
@@ -2259,7 +2162,7 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
 def _scenes_payload():
     return {'list': [{'name': sc.get('name', ''), 'key': sc.get('key', ''),
                       'transition': sc.get('transition', '')} for sc in _read_scenes()],
-            'active': _active_scene_name(), 'sets': _read_sets(), 'set': _active_set_name()}
+            'active': _active_scene_name()}
 
 
 def set_active_media_set(name, tuning_path=None, media_dir=None):
@@ -3337,13 +3240,7 @@ def _r_bindings(raw, path, base):
     return _mesa_resp(*_mesa_post({'bindings': (b['bindings'], base)}, bool(b.get('save'))), so='bindings')
 
 
-@rota('/set-cmd')   # SETS do show (playlists de cenas)
-def _r_set_cmd(raw, path, base):
-    set_cmd(_j(raw))
-    return dict(_scenes_payload(), cue=(_state or {}).get('scene_cue') or '')
-
-
-@rota('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition')
+@rota('/scene', '/scene-new', '/scene-rename', '/scene-del', '/scene-key', '/scene-transition', '/scene-move')
 def _r_scene(raw, path, base):
     b = _j(raw)
     if path == '/scene':
@@ -3356,6 +3253,8 @@ def _r_scene(raw, path, base):
         delete_scene(b['name'])
     elif path == '/scene-key':
         set_scene_key(b['name'], b.get('key', ''))
+    elif path == '/scene-move':   # arrastar na lista = a ordem
+        move_scene(b['name'], b.get('to', 0))
     else:
         set_scene_transition(b['name'], b.get('transition', ''))
     return _scenes_payload()
@@ -3781,6 +3680,11 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
         _migrate_to_scenes()
     except (OSError, KeyError, ValueError) as e:
         print(f'dash: migracao pastas->sets pulada ({e})')
+    try:
+        if _migrate_banks():
+            print('dash: bancos de cenas sairam (2026-12-05): as cenas ficaram na ordem dos bancos')
+    except (OSError, KeyError, ValueError) as e:
+        print(f'dash: migracao bancos->lista pulada ({e})')
     try:
         srv = ThreadingHTTPServer(('127.0.0.1', port), _Handler)
     except OSError as e:
@@ -4576,56 +4480,38 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert 'presets/default/b.frag' not in _find_scene('prn')['pool']['shaders']
     rename_transition('fade.glsl', 'glow', p2, _TRANS)
     assert _find_scene('prn')['transition'] == 'glow.glsl'
-    # SETS do show (2026-12-02): sem SHOW_SETS = 'todas'; set = playlist; PROXIMA/GO andam DENTRO do set; trocar set so' marca a PROXIMA
-    assert [s['name'] for s in _read_sets()] == [ALL_SET] and _set_order() == [sc['name'] for sc in _read_scenes()]
+    # SO' CENAS (2026-12-05): UMA lista na ordem do SCENES; ◀ ▶ / PROXIMA / GO andam nela; arrastar = /scene-move
+    assert sorted(_scene_order()) == ['B', 'default', 'prn'], _scene_order()
+    st_s = globals()['_state']; globals()['_state'] = {}
+    move_scene('B', 0, p2); move_scene('default', 99, p2)
+    assert _scene_order() == ['B', 'prn', 'default'], ('arrastar = a ordem', _scene_order())
     try:
-        set_cmd({'op': 'remove', 'name': ALL_SET, 'scene': 'B'}, p2); assert False, '"todas" nao se edita'
+        move_scene('nao existe', 0, p2); assert False, 'mover cena que nao existe'
     except ValueError:
         pass
-    st_s0 = globals()['_state']; globals()['_state'] = {}
-    set_cmd({'op': 'step', 'd': 1}, p2)
-    assert 'scene_cue' not in _state, 'BANK com um set so nao pode marcar PROXIMA (o GO jogaria outra cena no ar)'
-    globals()['_state'] = st_s0
-    st_s = globals()['_state']; globals()['_state'] = {}
-    set_cmd({'op': 'new', 'name': 'sexta'}, p2)
-    assert _active_set_name() == 'sexta' and _set_order() == ['default'], _read_sets()
-    set_cmd({'op': 'add', 'name': 'sexta', 'scene': 'B'}, p2); set_cmd({'op': 'add', 'name': 'sexta', 'scene': 'prn', 'at': 0}, p2)
-    assert _set_order() == ['prn', 'default', 'B']
-    set_cmd({'op': 'move', 'name': 'sexta', 'scene': 'B', 'to': 0}, p2)
-    assert _set_order() == ['B', 'prn', 'default']
-    o0 = [sc['name'] for sc in _read_scenes()]
-    set_cmd({'op': 'move', 'name': ALL_SET, 'scene': o0[0], 'to': len(o0) - 1}, p2)
-    assert [sc['name'] for sc in _read_scenes()] == o0[1:] + o0[:1] and _active_set_name() == 'sexta', 'arrastar em "todas" = a ordem das cenas'
-    set_cmd({'op': 'move', 'name': ALL_SET, 'scene': o0[0], 'to': 0}, p2)
-    assert [sc['name'] for sc in _read_scenes()] == o0
-    assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem do set'
+    assert _active_scene_name() == 'default'
+    assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem da lista (parte da no ar, da a volta)'
     set_cue('B'); _state.pop('go_t', None)
-    assert take_cue() == 'B' and _state.get('scene_cue') == 'prn', 'GO: a seguinte do banco vira a PROXIMA'
+    assert take_cue() == 'B' and _state.get('scene_cue') == 'prn', 'GO: a seguinte da lista vira a PROXIMA'
     assert take_cue() == '' and _state.get('scene_cue') == 'prn', 'GO duplo (< GO_GUARD_S) nao pula cena'
     _state['go_t'] = -1e9
     assert take_cue() == 'prn' and _state.get('scene_cue') == 'default', 'GO de novo anda mais uma'
     _state['go_t'] = -1e9
-    assert take_cue() == 'default' and _state.get('scene_cue') == 'B', 'no fim do banco da a volta'
+    assert take_cue() == 'default' and _state.get('scene_cue') == 'B', 'no fim da lista da a volta'
     _state.pop('go_t', None); set_cue('')
-    set_cmd({'op': 'new', 'name': 'ensaio'}, p2)
-    set_cmd({'op': 'step', 'd': -1}, p2)
-    assert _active_set_name() == 'sexta' and _state.get('scene_cue') == 'B', 'BANK: set anterior + a 1a cena dele vira a PROXIMA'
-    set_cmd({'op': 'remove', 'name': 'sexta', 'scene': 'default'}, p2)
-    assert _set_order() == ['B', 'prn']
     rename_scene('prn', 'Show 1', p2)
     assert _find_scene('Show 1')['key'] == 'x'
-    assert _set_order() == ['B', 'Show 1'], 'renomear a cena segue no set'
-    set_cmd({'op': 'rename', 'name': 'sexta', 'newname': 'sábado'}, p2)
-    assert _active_set_name() == 'sábado'
+    assert _scene_order() == ['B', 'Show 1', 'default'], 'renomear fica no mesmo lugar'
+    # tuning.py com BANCOS (antes de 2026-12-05): as cenas ficam na ordem dos bancos e SHOW_SETS esvazia
+    _ss = [{'name': 's1', 'scenes': ['default']}, {'name': 's2', 'scenes': ['Show 1', 'default', 'sumiu']}]
+    _tx(p2, {'SHOW_SETS': (json.dumps(_ss), _ss)}, add={'SHOW_SETS': ''})
+    assert _migrate_banks(p2) and _scene_order() == ['default', 'Show 1', 'B'], ('bancos -> ordem', _scene_order())
+    assert not _migrate_banks(p2), 'migrar de novo nao faz nada'
     ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
-    assert [s['name'] for s in ns['SHOW_SETS']] == ['sábado', 'ensaio'] and ns['SHOW_SET'] == 'sábado', ('sets no tuning.py', ns.get('SHOW_SETS'), ns.get('SHOW_SET'))
+    assert ns['SHOW_SETS'] == [] and [sc['name'] for sc in ns['SCENES']] == ['default', 'Show 1', 'B'], ns.get('SHOW_SETS')
     globals()['_state'] = st_s
     delete_scene('B', p2); delete_scene('Show 1', p2)
-    assert _set_order() == [], 'apagar a cena tira do set'
-    set_cmd({'op': 'del', 'name': 'sábado'}, p2)
-    assert _active_set_name() == ALL_SET, 'apagou o ativo: volta pra "todas"'
-    set_cmd({'op': 'del', 'name': 'ensaio'}, p2)
-    assert [s['name'] for s in _read_sets()] == [ALL_SET]
+    assert _scene_order() == ['default']
     try:
         delete_scene('default', p2); assert False, 'apagou o ultimo set'
     except ValueError:

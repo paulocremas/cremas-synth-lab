@@ -994,7 +994,7 @@ MODULE_CTRL_MENU = ['movimento', 'movimento e eventos', 'mistura desta entrada',
 # O que TEM que valer no estado depois de qualquer mudança. Função PURA (sem servidor, sem disco), com espelho no dash5
 # (`invariants`, mesma entrada, mesma saída — teste t6_js_python_concordam). Devolve [(codigo, detalhe)] ordenado; [] = ok.
 # Quem chama: o servidor depois de cada transação (PRISMA_CHECK=1 = falha alto; sem = só avisa no log) e os testes.
-INV_CODES = ('id_repetido', 'fio_solto', 'movimento_divergente', 'cena_repetida', 'banco_sem_cena', 'banco_ativo_sumiu')
+INV_CODES = ('id_repetido', 'fio_solto', 'movimento_divergente', 'cena_repetida')   # (2026-12-05: os bancos de cenas sairam)
 # (pilha de fonte que SAIU não é erro: "fora do pool some mas fica lembrado" — volta com a fonte; os ids dela não contam)
 _MOV_FAIXA = ('lo', 'hi', 'mais')   # o que cada knob tem de SEU num movimento compartilhado; o resto (a receita) é igual pro mesmo id
 
@@ -1020,7 +1020,7 @@ def _mods(overlays, bindings):
 
 
 def invariants(st):
-    """st = {overlays, bindings, scenes: [nome | {name}], sets: [{name, scenes}], active_set}. Cada chave é opcional."""
+    """st = {overlays, bindings, scenes: [nome | {name}]}. Cada chave é opcional."""
     ov, bd = st.get('overlays') or [], st.get('bindings') or {}
     bad = set()
     seen = set()   # ids: fileira, staging/saída e cada item de pilha (átomo, máscara, alterador, MÃO) — um espaço só (graph_index)
@@ -1048,14 +1048,6 @@ def invariants(st):
     names = [s if isinstance(s, str) else (s or {}).get('name') for s in st.get('scenes') or ()]
     for n in {n for n in names if names.count(n) > 1}:
         bad.add(('cena_repetida', n))
-    if st.get('scenes') is not None:
-        for s in st.get('sets') or ():
-            for n in s.get('scenes') or ():
-                if n not in names:
-                    bad.add(('banco_sem_cena', f"{s.get('name')}: {n}"))
-    act = st.get('active_set')
-    if act and act != 'todas' and st.get('sets') is not None and act not in [s.get('name') for s in st.get('sets') or ()]:
-        bad.add(('banco_ativo_sumiu', act))
     return sorted(bad)
 
 
@@ -1220,7 +1212,7 @@ _INV_BOM = {'overlays': [{'file': 'a.png', 'id': 'r1'}, {'file': '@r1', 'id': 'r
                                               'mod': {'giro': {'b': ['lfo'], 'lfo': {'f': 'sin'}, 'id': 'm1', 'lo': 0.2, 'hi': 0.8}}}]},
                          '~ctl': {'shaders': [{'file': 'ctl', 'id': 'c1', 'mod': {'sinal': {'b': ['lfo'], 'lfo': {'f': 'sin'}, 'id': 'm1'}}}]},
                          'sumiu.png': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1'}]}},   # pilha lembrada de fonte que saiu: o k1 dela nao conta
-            'scenes': ['A', 'B'], 'sets': [{'name': 'show', 'scenes': ['A']}], 'active_set': 'show'}
+            'scenes': ['A', 'B']}
 _INV_CASES = [
     (_INV_BOM, []),
     (dict(_INV_BOM, overlays=_INV_BOM['overlays'] + [{'file': 'b.png', 'id': 'r1'}, {'file': 'c.png', 'id': 'k1'}]),
@@ -1230,8 +1222,7 @@ _INV_CASES = [
     (dict(_INV_BOM, bindings=dict(_INV_BOM['bindings'], **{'@r1': {'shaders': [{'file': 'Matiz.frag', 'id': 'k1', 'ins': ['@nada'],
                                                                                  'mod': {'giro': {'b': ['kick'], 'id': 'm1'}}}]}})),
      [('fio_solto', '@r1 -> @nada'), ('movimento_divergente', 'm1')]),
-    (dict(_INV_BOM, scenes=['A', 'A', 'B'], sets=[{'name': 'show', 'scenes': ['A', 'C']}], active_set='velho'),
-     [('banco_ativo_sumiu', 'velho'), ('banco_sem_cena', 'show: C'), ('cena_repetida', 'A')]),
+    (dict(_INV_BOM, scenes=['A', 'A', {'name': 'B'}]), [('cena_repetida', 'A')]),
     ({'overlays': [], 'bindings': {}}, []),
 ]
 
@@ -1452,7 +1443,6 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
         assert invariants(st_) == want, (invariants(st_), want)
         assert {c for c, _d in want} <= set(INV_CODES), want
     assert {c for _s, w in _INV_CASES for c, _d in w} == set(INV_CODES), 'todo codigo de invariante tem um caso de teste'
-    assert invariants(dict(_INV_BOM, scenes=None)) == [], 'sem a lista de cenas: nao da pra acusar banco sem cena'
     # MESCLA DE 3 (fase 3): o que esta aba mudou por cima do que o outro mudou, sem desfazer o outro
     r1, r2, r3 = {'id': 'r1', 'opacity': 1.0}, {'id': 'r2', 'opacity': 1.0}, {'id': 'r3', 'file': 'c.png'}
     B = [r1, r2]

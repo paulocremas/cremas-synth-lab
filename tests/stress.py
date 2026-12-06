@@ -8,17 +8,17 @@ Níveis:
 
 O que cada um cobre (o detalhe está na docstring de cada função t_*):
   RÁPIDO (só Python, ~20 s)
-  estado        Hypothesis RuleBasedStateMachine contra as funções do dash_server (tuning.py temporário): cenas e bancos
-                (criar, renomear, apagar, pôr/tirar/mover), PRÓXIMA/GO (incl. GO duplo), duas abas + a grade mexendo no grafo
+  estado        Hypothesis RuleBasedStateMachine contra as funções do dash_server (tuning.py temporário): cenas
+                (criar, renomear, apagar, mover), PRÓXIMA/GO (incl. GO duplo), duas abas + a grade mexendo no grafo
                 (nó, cabo, laço, apagar com cabos, movimento, evento) com a MESCLA; invariantes e tuning.py relido a cada passo
   disco         kill -9 no meio do _tx: o tuning.py é o velho OU o novo inteiro; .tmp limpo ao abrir; estragado volta o .bom
-  servidor_concorrente   8 threads (cenas, bancos, GO, 2 abas, o motor, a grade): nada some, nada trava, invariantes fecham
+  servidor_concorrente   8 threads (cenas, ordem, GO, 2 abas, o motor, a grade): nada some, nada trava, invariantes fecham
   recarga       hot-reload do dash_server: revisão, histórico da mescla, travas e gravação pendente sobrevivem
   STRESS (+ navegador na 9333 e o motor numa cópia na 8795; ~15 min)
   monkey        gestos aleatórios com semente: erro de JS, fps real, memória/DOM/ouvintes, arrasto que põe cena no ar
   abas          5 abas arrastando juntas + rede caindo + hot-reload no meio de um arrasto: convergem, nada se perde
-  midi          1000 CC/s, rajadas de SEND ALL, BANK e REC ARM martelados: pedidos/s, LEDs/s, GO por rajada, valor final
-  escala        150 nós, 40 alteradores, 200 cenas, 50 bancos: abrir, fps parado/andando/arrastando, trocar, painel de cenas
+  midi          1000 CC/s, rajadas de SEND ALL, BANK (página) e REC ARM martelados: pedidos/s, LEDs/s, GO por rajada, valor final
+  escala        150 nós, 40 alteradores, 200 cenas: abrir, fps parado/andando/arrastando, trocar, painel de cenas
   motor         o native de verdade trocando de cena a cada 100 ms por 10 min: fps, memória, ffmpeg, caixa-preta, órfãos
 Precisa do hypothesis no .venv (só pros testes): uv pip install --python .venv/bin/python hypothesis
 """
@@ -68,7 +68,7 @@ def mesa0():
 
 
 def server_fresh(tmp):
-    """dash_server limpo (os globais que o start() poria), tuning.py = cópia do do repo com cena/mesa/bancos FIXOS. -> (D, caminho)"""
+    """dash_server limpo (os globais que o start() poria), tuning.py = cópia do do repo com cena/mesa FIXOS. -> (D, caminho)"""
     import dash_server as D
     tpath = os.path.join(tmp, 'tuning.py')
     shutil.copy(os.path.join(SRC, 'tuning.py'), tpath)
@@ -93,7 +93,6 @@ def server_fresh(tmp):
     D._req.client = ''
     ov, bd = mesa0()
     D._write_scenes([{'name': 'A', 'key': '', 'transition': '', 'selected': SRC_CAM, 'sources': ov, 'bindings': bd}], active='A')
-    D._write_sets([], active='todas')
     D.set_overlays(ov, save=True)
     D.set_bindings(bd, save=True)
     D._mesa_log('overlays', D.rev_now(), D._current_layers('overlays', 'OVERLAYS'))
@@ -122,15 +121,14 @@ def reler(tpath):
     return ns
 
 
-BLOCOS = ('SCENES', 'SCENE', 'SHOW_SETS', 'SHOW_SET', 'OVERLAYS', 'BINDINGS', 'SCENE_GRADE')
+BLOCOS = ('SCENES', 'SCENE', 'OVERLAYS', 'BINDINGS', 'SCENE_GRADE')
 
 
 def estado_ruim(D, tpath):
     """[(código, detalhe)]: invariantes da mesa viva + de CADA cena guardada + o tuning.py relido = o módulo"""
     import dash_data
     bad = list(dash_data.invariants({'overlays': D._current_layers('overlays', 'OVERLAYS'), 'bindings': D._current_bindings(),
-                                     'scenes': [sc.get('name') for sc in D._read_scenes()],
-                                     'sets': getattr(D._tuning, 'SHOW_SETS', None), 'active_set': getattr(D._tuning, 'SHOW_SET', None)}))
+                                     'scenes': [sc.get('name') for sc in D._read_scenes()]}))
     for sc in D._read_scenes():
         bad += [(c, f"cena {sc.get('name')}: {d}") for c, d in
                 dash_data.invariants({'overlays': sc.get('sources') or [], 'bindings': sc.get('bindings') or {}})]
@@ -366,9 +364,9 @@ class Aba:
 # ======================================================================== 1. ESTADO (Hypothesis)
 def t_estado():
     """Máquina de estados (Hypothesis RuleBasedStateMachine) contra as funções do dash_server, em processo, num tuning.py
-    temporário. O MODELO (o que tem que ser) é pequeno: nomes das cenas na ordem, a cena no ar, os bancos, o banco ativo e a
-    PRÓXIMA. Regras: criar/renomear/apagar cena e banco (inclusive nomes repetidos, vazios e o 'todas'), pôr/tirar/mover cena no
-    banco, ◀ ▶ do banco, PRÓXIMA (nome e passo ±1), GO e GO DUPLO (relógio de mentira); duas ABAS (cópia da mesa + base) fazendo
+    temporário. O MODELO (o que tem que ser) é pequeno: nomes das cenas na ordem, a cena no ar e a PRÓXIMA. Regras:
+    criar/renomear/apagar cena (inclusive nomes repetidos e vazios), mover na lista (inclusive cena que não existe), PRÓXIMA
+    (nome e passo ±1), GO e GO DUPLO (relógio de mentira); duas ABAS (cópia da mesa + base) fazendo
     gestos no grafo (nó, cabo, laço, apagar com cabos, movimento, alterador, evento, valor) e mandando a lista inteira (MESCLA /
     409); a GRADE (pad do MIDI) desligando caixa/camada/átomo. Depois de CADA passo: invariantes da mesa e de cada cena, o
     tuning.py relido = o módulo, o modelo = o servidor, e nenhuma invariante acusada no servidor (PRISMA_CHECK) no meio."""
@@ -404,7 +402,7 @@ def t_estado():
             self.rel = Relogio()
             self.D.time = self.rel
             # o MODELO
-            self.cenas, self.no_ar, self.bancos, self.banco, self.prox = ['A'], 'A', [], 'todas', ''
+            self.cenas, self.no_ar, self.prox = ['A'], 'A', ''
             self.abas = {c: Aba(c, self.D) for c in ('a', 'b')}
             self.ult = ''
 
@@ -418,9 +416,7 @@ def t_estado():
 
         # ---- o modelo
         def ordem(self):
-            if self.banco == 'todas':
-                return list(self.cenas)
-            return next(s for n, s in self.bancos if n == self.banco)
+            return list(self.cenas)
 
         def chama(self, path, body, ok):
             """ok = o modelo diz que vale (200) ou não (400 e NADA muda no disco)"""
@@ -441,10 +437,6 @@ def t_estado():
                 n = n.strip()
                 self.cenas.append(n)
                 self.no_ar = n
-                if self.banco != 'todas':
-                    s = self.ordem()
-                    if n not in s:
-                        s.append(n)
 
         @rule(i=ix, n=nomes)
         def renomeia_cena(self, i, n):
@@ -455,8 +447,6 @@ def t_estado():
             if ok:
                 self.cenas[self.cenas.index(old)] = new
                 self.no_ar = new if self.no_ar == old else self.no_ar
-                for _b, s in self.bancos:
-                    s[:] = [new if x == old else x for x in s]
                 if self.prox == old:   # a PRÓXIMA segue o nome (antes ficava o nome velho e o GO dava 400)
                     self.prox = new
 
@@ -467,8 +457,6 @@ def t_estado():
             self.chama('/scene-del', {'name': n}, ok)
             if ok:
                 self.cenas.remove(n)
-                for _b, s in self.bancos:
-                    s[:] = [x for x in s if x != n]
                 if self.prox == n:   # a PRÓXIMA apagada sai (antes ficava apontando pra cena que não existe)
                     self.prox = ''
                 if self.no_ar == n:
@@ -480,75 +468,15 @@ def t_estado():
             self.chama('/scene', {'name': n}, True)
             self.no_ar = n
 
-        # ---- bancos
-        def acha(self, n):
-            return next((s for b, s in self.bancos if b == n), None)
-
-        @rule(n=nomes)
-        def cria_banco(self, n):
-            new = n.strip()
-            ok = bool(new) and new != 'todas' and self.acha(new) is None
-            self.chama('/set-cmd', {'op': 'new', 'name': n}, ok)
-            if ok:
-                self.bancos.append((new, [self.no_ar]))
-                self.banco = new
-
-        @rule(i=ix, n=nomes)
-        def renomeia_banco(self, i, n):
-            todos = ['todas'] + [b for b, _s in self.bancos]
-            old = todos[i % len(todos)]
-            new = n.strip()
-            ok = old != 'todas' and bool(new) and (new == old or (new != 'todas' and self.acha(new) is None))
-            self.chama('/set-cmd', {'op': 'rename', 'name': old, 'newname': n}, ok)
-            if ok:
-                k = [b for b, _s in self.bancos].index(old)
-                self.bancos[k] = (new, self.bancos[k][1])
-                self.banco = new if self.banco == old else self.banco
-
-        @rule(i=ix)
-        def apaga_banco(self, i):
-            todos = ['todas'] + [b for b, _s in self.bancos]
-            n = todos[i % len(todos)]
-            self.chama('/set-cmd', {'op': 'del', 'name': n}, n != 'todas')
-            if n != 'todas':
-                self.bancos = [(b, s) for b, s in self.bancos if b != n]
-                self.banco = 'todas' if self.banco == n else self.banco
-
-        @rule(i=ix, d=stt.sampled_from([1, -1]), passo=stt.booleans())
-        def escolhe_banco(self, i, d, passo):
-            todos = ['todas'] + [b for b, _s in self.bancos]
-            if passo:
-                new = todos[(todos.index(self.banco) + d) % len(todos)]
-                self.chama('/set-cmd', {'op': 'step', 'd': d}, True)
-            else:
-                new = todos[i % len(todos)]
-                self.chama('/set-cmd', {'op': 'select', 'name': new}, True)
-            if new != self.banco:   # trocar de banco NÃO corta: a 1a cena dele (que não está no ar) vira a PRÓXIMA
-                self.banco = new
-                self.prox = next((x for x in self.ordem() if x != self.no_ar), '')
-
-        @rule(i=ix, j=ix, op=stt.sampled_from(['add', 'remove', 'move']), to=stt.integers(-2, 9))
-        def mexe_no_banco(self, i, j, op, to):
-            todos = ['todas'] + [b for b, _s in self.bancos]
-            b, sc = todos[i % len(todos)], self.cenas[j % len(self.cenas)]
-            if b == 'todas':
-                ok = op == 'move'
-                self.chama('/set-cmd', {'op': op, 'name': b, 'scene': sc, 'to': to}, ok)
-                if ok:
-                    rest = [x for x in self.cenas if x != sc]
-                    at = max(0, min(len(rest), to))
-                    self.cenas = rest[:at] + [sc] + rest[at:]
-                return
-            self.chama('/set-cmd', {'op': op, 'name': b, 'scene': sc, 'to': to}, True)
-            s = self.acha(b)
-            if op == 'remove':
-                s[:] = [x for x in s if x != sc]
-            else:
-                rest = [x for x in s if x != sc]
-                at = len(rest) if op == 'add' else max(0, min(len(rest), to))
-                if op == 'add':   # (o dash manda 'to' também no add: o servidor usa to se veio)
-                    at = max(0, min(len(rest), to))
-                s[:] = rest[:at] + [sc] + rest[at:]
+        # ---- a ordem (arrastar na lista)
+        @rule(j=ix, to=stt.integers(-2, 9), some=stt.booleans())
+        def move_cena(self, j, to, some):
+            sc = 'não existe' if some else self.cenas[j % len(self.cenas)]
+            self.chama('/scene-move', {'name': sc, 'to': to}, not some)
+            if not some:
+                rest = [x for x in self.cenas if x != sc]
+                at = max(0, min(len(rest), to))
+                self.cenas = rest[:at] + [sc] + rest[at:]
 
         # ---- PRÓXIMA e GO
         @rule(i=ix, limpa=stt.booleans())
@@ -647,9 +575,8 @@ def t_estado():
             bad = estado_ruim(D, self.tpath) + [('servidor_acusou', h) for h in D._inv['hits']]
             assert not bad, f'{len(bad)} problema(s) depois de [{self.ult}]: {bad[:4]}'
             ss = D._scenes_payload()
-            got = ([x['name'] for x in ss['list']], ss['active'], [(s['name'], s['scenes']) for s in ss['sets'] if not s.get('all')],
-                   ss['set'], D._state.get('scene_cue') or '')
-            want = (self.cenas, self.no_ar, [(b, list(s)) for b, s in self.bancos], self.banco, self.prox)
+            got = ([x['name'] for x in ss['list']], ss['active'], D._state.get('scene_cue') or '')
+            want = (self.cenas, self.no_ar, self.prox)
             assert got == want, f'servidor != modelo depois de [{self.ult}]:\n  servidor {got}\n  modelo   {want}'
 
     cfg = settings(max_examples=n_ex, stateful_step_count=n_passos, deadline=None, database=None,
@@ -764,7 +691,7 @@ def t_disco():
 def t_servidor_concorrente():
     """Threads de verdade no mesmo dash_server (o ThreadingHTTPServer faz isso: cada pedido numa thread) por alguns segundos:
     (1) cria cenas c0, c1, ... (ninguém apaga: TODAS têm que existir no fim); (2) renomeia a cena R <-> R2 sem parar; (3) duas
-    abas mandando a mesa com save (auto-save da cena no ar = lê/escreve SCENES); (4) bancos: cria/põe cena/tira; (5) PRÓXIMA/GO;
+    abas mandando a mesa com save (auto-save da cena no ar = lê/escreve SCENES); (4) a ORDEM: arrasta a B na lista; (5) PRÓXIMA/GO;
     (6) o MOTOR: com o GL rodando a troca fica pendente e entra no "fim do quadro" (apply_scene defer, disco numa thread); (7) a
     GRADE (pad do MIDI) + grid_flush. No fim: as cenas criadas estão lá, o nome da R existe 1 vez, invariantes fecham, tuning.py
     relido = o módulo, nenhuma thread travada (ordem das travas: show -> grade -> arquivo)."""
@@ -808,11 +735,8 @@ def t_servidor_concorrente():
         mexe.__name__ = 'aba_' + cid
         return mexe
 
-    def bancos(k):
-        post(D, '/set-cmd', {'op': 'new', 'name': f'b{k}'})
-        post(D, '/set-cmd', {'op': 'add', 'name': f'b{k}', 'scene': 'B'})
-        if k > 2:
-            post(D, '/set-cmd', {'op': 'del', 'name': f'b{k - 2}'})
+    def ordem(k):
+        post(D, '/scene-move', {'name': 'B', 'to': k % 5})
 
     def go(k):
         post(D, '/cue', {'name': 'B' if k % 2 else 'A'})
@@ -836,7 +760,7 @@ def t_servidor_concorrente():
             D.grid_flush()
 
     D._state['gl_running'] = True
-    fns = [cria, renomeia, aba('a'), aba('b'), bancos, go, motor, grade]
+    fns = [cria, renomeia, aba('a'), aba('b'), ordem, go, motor, grade]
     ths = [threading.Thread(target=laco(f), daemon=True) for f in fns]
     for t in ths:
         t.start()
@@ -963,16 +887,14 @@ def memoria(c):
     return round(m.get('JSHeapUsedSize', 0) / 1e6, 2), int(m.get('Nodes', 0)), int(m.get('JSEventListeners', 0))
 
 
-def limpa_dash(c, D, cenas, bancos):
-    """volta ao MESMO lugar pra medir memória: fecha menus/roda/popover/gaveta/painel de cenas, apaga cenas e bancos que o teste criou
+def limpa_dash(c, D, cenas):
+    """volta ao MESMO lugar pra medir memória: fecha menus/roda/popover/gaveta/painel de cenas, apaga as cenas que o teste criou
     e refaz a cena fixa"""
     import dash_gestos as T
     for _ in range(3):
         c.key('Escape')
     c.js("""document.querySelectorAll('.nmenu').forEach(x => x.remove()); closeWheel(); closePop(); if (drawer) openDrawer('');
       document.body.classList.remove('cn-open'); escCancel(); return 1""")
-    for s_ in [s_['name'] for s_ in D._read_sets() if not s_.get('all') and s_['name'] not in bancos]:
-        post(D, '/set-cmd', {'op': 'del', 'name': s_})
     if D._active_scene_name() not in cenas:
         post(D, '/scene', {'name': cenas[0]})
     for n in [sc['name'] for sc in D._read_scenes() if sc['name'] not in cenas]:
@@ -1015,14 +937,11 @@ def t_monkey():
     erros, fps, arrasto_no_ar, fora, gestos = [], [], [], 0, {}
     try:
         T.v6_open(c)
-        for nm in ('c1', 'c2', 'c3', 'c4'):   # cenas e um banco: o painel de cenas aberto em parte do tempo (arrastar pra ordenar NÃO põe no ar)
+        for nm in ('c1', 'c2', 'c3', 'c4'):   # cenas: o painel de cenas aberto em parte do tempo (arrastar pra ordenar NÃO põe no ar)
             post(D, '/scene-new', {'name': nm})
-        post(D, '/set-cmd', {'op': 'new', 'name': 'mk'})
-        for nm in ('c1', 'c2', 'c3'):
-            post(D, '/set-cmd', {'op': 'add', 'name': 'mk', 'scene': nm})
         time.sleep(1.0)
         js_erros(c)
-        cenas0, bancos0 = [sc['name'] for sc in D._read_scenes()], [s_['name'] for s_ in D._read_sets() if not s_.get('all')]
+        cenas0 = [sc['name'] for sc in D._read_scenes()]
         m0 = memoria(c)
         cps = []   # pontos de controle: 1/3, 2/3 e o fim, sempre no MESMO lugar (limpa_dash)
         c.js("window.__fps = []; return 1")
@@ -1089,7 +1008,7 @@ def t_monkey():
                 arrasto_no_ar += [(k, g, r_) for _t, r_ in poe_no_ar[n0:]]
             if k + 1 in (n_gestos // 3, 2 * n_gestos // 3):
                 fps += c.js("const f = window.__fps; window.__fps = []; return f") or []
-                cps.append(limpa_dash(c, D, cenas0, bancos0))
+                cps.append(limpa_dash(c, D, cenas0))
                 c.js("window.__fps = []; return 1")
             if k % 50 == 49:
                 erros += js_erros(c)
@@ -1104,7 +1023,7 @@ def t_monkey():
         inv = c.js("return typeof invariants === 'function' ? invariants(invState()) : []")
         hits = list(D._inv['hits'])
         D._inv['hits'][:] = []
-        cps.append(limpa_dash(c, D, cenas0, bancos0))
+        cps.append(limpa_dash(c, D, cenas0))
         m1 = cps[-1]
         erros += js_erros(c)
     finally:
@@ -1285,7 +1204,7 @@ _MIDI_FALSO = """window._sent = []; window._posts = []; const F = window.fetch; 
   MIDI.takeover = false; MIDI.pick = {};
   const ks = Object.keys(CTRL).filter(k => CTRL[k].kind === 'cont' && CTRL[k].get && CTRL[k].set && !/master|black|fxamt/.test(k)).slice(0, 8);
   ks.forEach((id, i) => { midiLayerMap(midiLayer(id), true)['cc/1/' + (16 + i)] = id; });
-  midiLayerMap('global', true)['sendall/0/0'] = 'cue:go'; midiLayerMap('global', true)['note/1/25'] = 'set:prev'; midiLayerMap('global', true)['note/1/26'] = 'set:next';
+  midiLayerMap('global', true)['sendall/0/0'] = 'cue:go'; midiLayerMap('global', true)['note/1/25'] = 'page:prev'; midiLayerMap('global', true)['note/1/26'] = 'page:next';
   saveMidi(); midiLeds(true); return ks"""
 
 
@@ -1294,7 +1213,7 @@ def t_midi():
     por alguns segundos (girar tudo ao mesmo tempo); (2) rajadas de SEND ALL (24 CCs em 5 ms = o aparelho despejando) a cada 100–600 ms;
     (3) BANK ◀ ▶ e REC ARM 1–8 martelados (50 toques/s). Mede: erros de JS (0), pedidos ao servidor por segundo (o dash junta: <= 120/s),
     fps real durante o flood, LEDs mandados por segundo (só o que muda: <= 25 por botão mapeado), GO por rajada (<= 1: a rajada vira UM
-    botão e o GO duplo segura), o valor FINAL de cada knob = o último CC (no dash e no servidor), banco ativo = o esperado pelos toques,
+    botão e o GO duplo segura), o valor FINAL de cada knob = o último CC (no dash e no servidor), a PÁGINA dos REC ARM = a esperada pelos toques,
     o mapa sem lixo e invariantes ok."""
     import dash_gestos as T
     secs = {'rapido': 2, 'stress': 5, 'soak': 60}[NIVEL]
@@ -1313,17 +1232,13 @@ def t_midi():
     erros, r = [], {}
     try:
         T.v6_open(c)
-        for nm in ('m1', 'm2', 'm3'):   # 3 cenas e 2 bancos pro BANK e o REC ARM terem onde andar
-            post(D, '/scene-new', {'name': nm})
-        post(D, '/set-cmd', {'op': 'new', 'name': 'b1'})
-        post(D, '/set-cmd', {'op': 'add', 'name': 'b1', 'scene': 'm2'})
-        post(D, '/set-cmd', {'op': 'new', 'name': 'b2'})
-        post(D, '/set-cmd', {'op': 'select', 'name': 'todas'})
+        for k in range(1, 12):   # 11 cenas (+ as do ambiente) = 2 páginas pro BANK e o REC ARM terem onde andar
+            post(D, '/scene-new', {'name': f'm{k}'})
         time.sleep(1.5)
         js_erros(c)
         ks = c.js(_MIDI_FALSO)
         assert len(ks) >= 4, f'poucos controles pra mapear: {ks}'
-        n_map0 = c.js("return JSON.stringify([MIDI.map, MIDI.sets, MIDI.scenes]).length")
+        n_map0 = c.js("return JSON.stringify([MIDI.map, MIDI.scenes]).length")
         # (1) FLOOD: 10 CCs a cada 10 ms (1000/s), valores andando, nos knobs mapeados
         c.js("window.__fps = []; window._posts = []; window._sent = []; return 1")
         ult = c.js("""const N = %d, S = %d; return new Promise(ok => { let k = 0; const last = {}; const t0 = performance.now();
@@ -1360,21 +1275,18 @@ def t_midi():
         valem = 1 + sum(1 for a, b in zip(t_raj, t_raj[1:]) if b - a > 0.5) if t_raj else 0   # rajadas a mais de 0,5 s da anterior
         r['go'] = len([g for g in gos if g[1]])
         r['go_esperado'] = valem
-        # (3) BANK e REC ARM martelados
-        bancos0 = D._active_set_name()
-        ordem = [s['name'] for s in D._read_sets()]
+        # (3) BANK (página) e REC ARM martelados
+        pg0, n_pg = c.js("return [recPage(), recPages()]")
         n_dir = c.js("""return new Promise(ok => { let d = 0, k = 0; const it = setInterval(() => { const n = k %% 3 ? 26 : 25; d += n === 26 ? 1 : -1;
             midiMsg({ data: [0x90, n, 127] }); midiMsg({ data: [0x80, n, 0] });
             const rec = [3, 6, 9, 12, 15, 18, 21, 24][k %% 8]; midiMsg({ data: [0x90, rec, 127] }); midiMsg({ data: [0x80, rec, 0] });
             if (++k >= %d){ clearInterval(it); ok(d); } }, 20); })""" % ({'rapido': 60, 'stress': 150, 'soak': 2000}[NIVEL]))
         time.sleep(2.0)
-        esperado = ordem[(ordem.index(bancos0) + n_dir) % len(ordem)]
-        r['banco'] = (D._active_set_name(), esperado)
-        r['banco_dash'] = c.js("return (lastSets.find(s => s.on) || {}).name || activeSet") if c.js("return typeof lastSets !== 'undefined'") else None
+        r['pagina'] = (c.js("return recPage()"), (pg0 + n_dir) % n_pg, n_pg)
         lixo = c.js(r"""const ok = k => /^(cc|note)\/\d+\/\d+$|^sendall\/0\/0$/.test(k); let n = 0;
-            for (const L of [MIDI.map, ...Object.values(MIDI.sets), ...Object.values(MIDI.scenes)]) for (const [k, v] of Object.entries(L || {})) if (!ok(k) || typeof v !== 'string' || !v) n++;
+            for (const L of [MIDI.map, ...Object.values(MIDI.scenes)]) for (const [k, v] of Object.entries(L || {})) if (!ok(k) || typeof v !== 'string' || !v) n++;
             return n""")
-        r['mapa'] = (n_map0, c.js("return JSON.stringify([MIDI.map, MIDI.sets, MIDI.scenes]).length"))
+        r['mapa'] = (n_map0, c.js("return JSON.stringify([MIDI.map, MIDI.scenes]).length"))
         erros += js_erros(c)
         inv = c.js("return typeof invariants === 'function' ? invariants(invState()) : []")
         hits = list(D._inv['hits'])
@@ -1384,7 +1296,7 @@ def t_midi():
         nav_fim(c, br, tmp, pasta)
     print(f"      midi: {r.get('cc_s')} CC/s por {secs} s em {len(ks)} knobs; {r.get('posts_s')} pedidos/s no pico; fps mediana {r.get('fps_med')}; "
           f"LEDs {r.get('led_s')}/s no pico ({n_note} botões mapeados); GO {r.get('go')} (esperado {r.get('go_esperado')} de "
-          f"{len(espacos)} rajadas); banco {r.get('banco')}; mapa {r.get('mapa')} bytes", flush=True)
+          f"{len(espacos)} rajadas); página (dash, esperada, de) {r.get('pagina')}; mapa {r.get('mapa')} bytes", flush=True)
     for e in erros[:3]:
         print('      erro de JS:', e[:300], flush=True)
     medida('midi', 'erros de JS', len(erros), 0, not erros)
@@ -1395,8 +1307,8 @@ def t_midi():
     medida('midi', f"knobs que NÃO ficaram no último CC {r.get('knob_errado')}", len(r.get('knob_errado') or []), 0, not r.get('knob_errado'))
     medida('midi', 'GO a mais que as rajadas de SEND ALL separadas (> 0,5 s)', (r.get('go') or 0) - (r.get('go_esperado') or 0), 0,
            r.get('go') == r.get('go_esperado'))
-    medida('midi', f"banco ativo depois de BANK martelado (servidor, esperado) {r.get('banco')}", int(r['banco'][0] != r['banco'][1]), 0,
-           r['banco'][0] == r['banco'][1])
+    medida('midi', f"página dos REC ARM depois de BANK martelado (dash, esperada, de) {r.get('pagina')}", int(r['pagina'][0] != r['pagina'][1]), 0,
+           r['pagina'][0] == r['pagina'][1] and r['pagina'][2] >= 2)
     medida('midi', 'entradas com lixo no mapa do MIDI', lixo, 0, lixo == 0)
     medida('midi', 'pilhas do dash = as do servidor no fim (1 = sim)', int(sv_ok), 1, sv_ok)
     medida('midi', f'invariantes (dash {inv[:2]}, servidor {hits[:2]})', len(inv) + len(hits), 0, not inv and not hits)
@@ -1405,10 +1317,10 @@ def t_midi():
 _ATOMOS_ESCALA = ['Matiz', 'Contornar', 'Desfocar', 'Onda', 'Paleta', 'Polar', 'Brilhar', 'Fatias', 'Niveis', 'Pontos', 'Listras', 'Grao']
 
 
-def show_grande(rnd, n_nos=150, n_alt=40, n_cenas=200, n_bancos=50):
-    """(overlays, bindings, cenas, bancos) de um show GRANDE e válido: fontes, átomos em árvore (cada um lê um anterior), misturas
+def show_grande(rnd, n_nos=150, n_alt=40, n_cenas=200):
+    """(overlays, bindings, cenas) de um show GRANDE e válido: fontes, átomos em árvore (cada um lê um anterior), misturas
     com 2–4 entradas, saídas; alteradores (~ctl) cada um seguido por 1–2 knobs (o MESMO movimento: mesmo id e receita); a cena
-    'grande' = essa mesa, as outras pequenas (fonte -> 3 átomos -> saída) e bancos com 4–20 cenas."""
+    'grande' = essa mesa, as outras pequenas (fonte -> 3 átomos -> saída)."""
     import dash_data
     ov, bd, ids = [], {}, []
     n_src, n_mix, n_out = 20, 15, 5
@@ -1460,29 +1372,26 @@ def show_grande(rnd, n_nos=150, n_alt=40, n_cenas=200, n_bancos=50):
             pbd[f'@p{j}'] = {'shaders': [{'file': f'presets/atomos/{rnd.choice(_ATOMOS_ESCALA)}.frag', 'opacity': 1.0, 'in': 'chain',
                                           'id': f'q{j}', 'fx': {'forca': round(rnd.random(), 3)}}], 'fx': {}}
         cenas.append({'name': f'cena {i + 1:03d}', 'key': '', 'transition': '', 'selected': f, 'sources': pov, 'bindings': pbd})
-    nomes = [c_['name'] for c_ in cenas]
-    bancos = [{'name': f'banco {i + 1:02d}', 'scenes': rnd.sample(nomes, rnd.randint(4, 20))} for i in range(n_bancos)]
-    bancos[0]['scenes'] = ['grande', 'cena 001'] + [n for n in bancos[0]['scenes'] if n not in ('grande', 'cena 001')]
-    return ov, bd, cenas, bancos
+    return ov, bd, cenas
 
 
 def t_escala():
     """ESCALA: um show grande — 150 nós (20 fontes, 110 átomos em árvore, 15 misturas, 5 saídas), 40 alteradores ligados a knobs,
-    200 cenas, 50 bancos — montado pelas funções do servidor. Mede no SERVIDOR: tamanho do tuning.py, ms pra gravar as cenas (o
+    200 cenas — montado pelas funções do servidor. Mede no SERVIDOR: tamanho do tuning.py, ms pra gravar as cenas (o
     auto-save), ms pra trocar de cena, KB e ms do pacote do SSE; no DASH (Chromium sem tela, sem GPU): ms pra abrir até o canvas ter os
     150, fps real parado / andando (a câmera) / arrastando um módulo, ms do quadro do canvas, ms pra trocar de cena até o canvas mostrar
-    a nova, ms pra abrir o painel de cenas com 200 cenas e 50 bancos, memória do JS, invariantes."""
+    a nova, ms pra abrir o painel de cenas com as 200 cenas na lista (antes: um banco de 4–20), memória do JS, invariantes."""
     import dash_gestos as T
     import medir_dash as M
     rnd = random.Random(SEMENTE)
     c, br, tmp, D, pasta = nav_boot(SEMENTE)
     r = {}
     try:
-        ov, bd, cenas, bancos = show_grande(rnd)
+        ov, bd, cenas = show_grande(rnd)
         bad = __import__('dash_data').invariants({'overlays': ov, 'bindings': bd})
         assert not bad, f'o show grande do teste nasceu torto: {bad[:3]}'
         with D._trava_show():
-            D._write_show(cenas, 'grande', bancos, 'banco 01')
+            D._write_show(cenas, 'grande')
             D.apply_scene('grande')
         tp = D._cfg['tuning_path']
         r['tuning_kb'] = round(os.path.getsize(tp) / 1024)
@@ -1539,7 +1448,7 @@ def t_escala():
                   else if (performance.now() - t0 > 8000) ok(-1); else requestAnimationFrame(f); }; f(); })""" % (json.dumps(alvo), n, json.dumps(alvo)))
             r['trocar_ms'].append(ms)
             time.sleep(0.8)
-        # o painel de cenas com 200 cenas e 50 bancos
+        # o painel de cenas com as 200 cenas
         r['painel_ms'] = c.js("""const t0 = performance.now(); document.getElementById('cn-btn').click();
             return new Promise(ok => { const f = () => { if (document.querySelectorAll('.pad[data-sc]').length) ok(Math.round(performance.now() - t0));
               else if (performance.now() - t0 > 5000) ok(-1); else requestAnimationFrame(f); }; f(); })""")
@@ -1576,7 +1485,7 @@ def t_escala():
     medida('escala', 'fps REAL arrastando um módulo, o pior segundo (trava; era 39,7)', r.get('arrastando_fps'), '>= 30', (r.get('arrastando_fps') or 0) >= 30)
     medida('escala', 'trocar de cena até o canvas mostrar (ms, pior)', max(r.get('trocar_ms') or [1e9]), '<= 1500',
            -1 not in (r.get('trocar_ms') or [-1]) and max(r.get('trocar_ms') or [1e9]) <= 1500)
-    medida('escala', 'abrir o painel de cenas com 200 cenas / 50 bancos (ms)', r.get('painel_ms'), '<= 500', 0 <= (r.get('painel_ms') or -1) <= 500)
+    medida('escala', 'abrir o painel de cenas com 200 cenas na lista (ms)', r.get('painel_ms'), '<= 500', 0 <= (r.get('painel_ms') or -1) <= 500)
     medida('escala', 'erros de JS', len(erros), 0, not erros)
     medida('escala', f'invariantes (dash {inv[:2]}, servidor {hits[:2]})', len(inv) + len(hits), 0, not inv and not hits)
 
@@ -1626,7 +1535,7 @@ def copia_motor():
         media.append({'name': 'video', 'file': vid, 'kind': 'video', 'fit': 'fill', 'transition': ''})
     new = {'SCENES': cenas, 'SCENE': 'A', 'OVERLAYS': cenas[0]['overlays'], 'BINDINGS': cenas[0]['bindings'], 'MEDIA': media,
            'OUTPUT_GRADE': {'on': 1}, 'LIMITS': {'on': 1, 'flash': 1, 'forca': 0.8, 'limiar': 3, 'bright': 1.0},
-           'VCAM': None, 'SCENE_QUANT': '', 'MEDIA_SET': 'default', 'TRANSITION_DEFAULT': 'dip_black.glsl', 'SHOW_SETS': [], 'SHOW_SET': 'todas'}
+           'VCAM': None, 'SCENE_QUANT': '', 'MEDIA_SET': 'default', 'TRANSITION_DEFAULT': 'dip_black.glsl'}
     p = os.path.join(tmp, 'src', 'tuning.py')
     src = open(p, encoding='utf-8').read()
     lines = src.split('\n')

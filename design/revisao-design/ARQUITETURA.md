@@ -7,7 +7,7 @@ Cada regra aqui tem um teste que quebra se ela for desrespeitada (coluna "teste"
 
 | O quê | Onde | Quem muda |
 |---|---|---|
-| O show (cenas, bancos, mesa salva, saída, proteção…) | `tuning.py` (atribuições `NOME = valor`) + o módulo `tuning` carregado | **só** `dash_server._tx` |
+| O show (cenas, mesa salva, saída, proteção…) | `tuning.py` (atribuições `NOME = valor`) + o módulo `tuning` carregado | **só** `dash_server._tx` |
 | A MESA ao vivo: camadas (`overlays`) e pilhas (`bindings`) | `_state['overlays']`, `_state['bindings']` (dict compartilhado com o native) | **só** `_set_layers` / `set_bindings` (dash_server) |
 | Preferências desta tela (zoom, pele, MIDI, cabos) | `localStorage` do perfil do dash | o dash |
 | O que o motor mede (áudio, imagem, fps, caixa-preta) | `state[...]` do native | o native |
@@ -36,13 +36,13 @@ posições guardadas = as relidas; e **ARQUITETURA**: `_write_atomic` e a trava 
 
 **Travas (fase 5).** O `_tx` grava um arquivo inteiro de cada vez, mas ler-mudar-gravar (ler as cenas, mudar uma, gravar) é de quem
 chama. Três travas, sempre NESTA ordem:
-1. `_SHOW_LOCK` (`_no_show`/`_trava_show`): cenas, bancos e a mesa no disco, um de cada vez (criar/renomear/apagar cena, `set_cmd`,
+1. `_SHOW_LOCK` (`_no_show`/`_trava_show`): cenas e a mesa no disco, um de cada vez (criar/renomear/apagar/mover cena,
    auto-save, GO, gravar a troca de cena);
 2. `_GRID_LOCK`: só a mesa VIVA (mescla, grade, troca de cena no motor, o SSE lendo camadas + pilhas). Curta e **sem disco**: o motor
    pega ela no fim do quadro e não pode esperar um fsync;
 3. `_knob_lock`: o arquivo (dentro do `_tx`).
 Pegar a 1 segurando a 2 = deadlock; com `PRISMA_CHECK=1` vira erro. Gravar a mesa = `_grava_mesa`: a foto da mesa viva é tirada dentro
-da trava do show (quem grava por último grava a mais nova) e as duas listas vão numa gravação. Cenas e bancos juntos = `_write_show`.
+da trava do show (quem grava por último grava a mais nova) e as duas listas vão numa gravação. Cenas e a no ar juntas = `_write_show`.
 Ao abrir, `_limpa_tmp` apaga o temporário de uma gravação que morreu no meio.
 **Hot-reload.** O native recarrega o `dash_server.py` (`importlib.reload`) quando ele muda no disco: toda entrega com o app aberto. O
 estado do módulo (revisão, histórico da mescla, travas, `_cfg`, a gravação pendente da grade) é declarado com `_fica(nome, novo)` e
@@ -59,7 +59,7 @@ SOBREVIVE (antes a revisão voltava a 0: as abas achavam todo SSE velho e uma de
 | `id_repetido` | id único entre fileiras, staging/saída e itens das pilhas (átomo, máscara, alterador, MÃO) |
 | `fio_solto` | todo `'@id'` lido (camada, entrada da fileira, entrada B de átomo) aponta para algo que existe (`'@-'` = sem entrada) |
 | `movimento_divergente` | o mesmo `mod.id` tem a mesma receita em todo lugar (só `lo`/`hi`/`mais` são de cada knob) |
-| `cena_repetida`, `banco_sem_cena`, `banco_ativo_sumiu` | cenas com nome único; bancos só com cenas que existem |
+| `cena_repetida` | cenas com nome único (os bancos e as invariantes deles saíram em 2026-12-05) |
 
 Pilha de fonte que saiu **não** é erro ("fora do pool some mas fica lembrado"): os ids dela não contam. O mapa do MIDI
 mora só no dash e não entra.

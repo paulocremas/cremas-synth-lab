@@ -139,7 +139,7 @@
   #right { overflow-y: auto; }
   #right > .panel, #left > #scenes-p { flex: none; }
 
-  /* ---------- CENAS: o bloco "CENAS E BANCOS" mais embaixo (revisao de design, fase 2) ---------- */
+  /* ---------- CENAS: o bloco "CENAS" mais embaixo (revisao de design, fase 2) ---------- */
   #eq-audio.simples .aud-adv { display: none !important; }
   .tag.bad { color: #ffb1b4; border-color: #7a2a2e; } .tag.warn { color: #ffd9a0; border-color: #6a4a20; }
   .stgbar.loadin { flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line2); padding-top: 10px; margin-top: 8px; } .stgbar.loadin select { min-width: 150px; }   /* ENTRADA SIMPLES (revisao geral A1) */
@@ -1030,21 +1030,11 @@
     background: radial-gradient(circle, #111 58%, transparent 59%), conic-gradient(#ff5b61 calc(var(--u, 0) * 360deg), #ffffff22 0); display: flex; align-items: center; justify-content: center; }
   #esc-ring b { position: absolute; top: 140px; white-space: nowrap; font: 700 13px var(--panel-font); color: #fff; text-shadow: 0 1px 3px #000; }
 
-  /* ================= CENAS E BANCOS (revisao de design, fase 2, 2026-12-04; a decisao no DECISOES.md) =================
-     BANCOS = fichas; CENAS = teclas numeradas pela POSICAO com o LED do REC ARM; TODAS AS CENAS e TRANSICAO recolhidas embaixo. */
+  /* ================= CENAS (revisao de design, fase 2, 2026-12-04; bancos sairam em 2026-12-05; a decisao no DECISOES.md) =================
+     UMA lista: CENAS = teclas numeradas pela POSICAO com o LED do REC ARM; TRANSICAO recolhida embaixo. */
   body[data-mode].cn-open #left { width: 300px; overflow: hidden; }
   body[data-mode].cn-open #left > #scenes-p { flex: 0 1 auto; min-height: 0; }
   #scenes-p { display: flex; flex-direction: column; min-height: 0; flex: none; max-height: 100%; gap: 8px; padding: 10px 0 10px; }
-  .bank-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding: 0 10px 10px; border-bottom: 1px solid #ffffff12; }
-  .bank-tabs .lbl.bank { width: 100%; margin-bottom: 1px; font: 800 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
-  .bank-tabs .inp { flex: 1 1 100%; }
-  .bk { height: 28px; max-width: 100%; padding: 0 10px; border-radius: 6px; border: 1px solid var(--metal-edge, #0c0d10); background: var(--key, #2d3036); color: #c3c9d1; cursor: pointer;
-    font: 700 12px var(--panel-font); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: .06em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    box-shadow: inset 0 1px 0 #ffffff14, 0 2px 0 #000a; transition: background-color .12s, color .12s; }
-  .bk:hover { color: #fff; background: linear-gradient(180deg, #3d424a, #2d3036); }
-  .bk.on { background: linear-gradient(180deg, #1f3a57, #152a40); color: #e3f0ff; border-color: #0a1828; box-shadow: inset 0 0 0 1px var(--midi), 0 0 10px #5eb0ff33, 0 2px 0 #000a; }
-  .bk.add { background: none; box-shadow: none; border: 1px dashed #ffffff30; color: var(--tx3); text-transform: none; letter-spacing: 0; font-weight: 600; }
-  .bk.add:hover { color: var(--tx); border-color: #ffffff60; }
   #scenes { position: relative; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; padding: 0 10px; min-height: 0; }
   #scenes .empty { padding: 10px 4px; color: var(--tx3); font-size: 12.5px; }
   .sc-pg { display: flex; align-items: center; gap: 4px; margin-top: 6px; padding: 0 2px; font: 700 10px var(--panel-font); font-stretch: 87.5%; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
@@ -1084,7 +1074,6 @@
   .sc-fold > summary::before { content: '▸'; color: var(--tx3); font-size: 10px; transition: transform .12s; } .sc-fold[open] > summary::before { transform: rotate(90deg); }
   .sc-fold > summary .lbl { font: 800 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
   .sc-fold > summary .hint { margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .set-out { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 0 2px; }
   #sc-opts { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0 2px; }
   #sc-opts label { display: inline-flex; gap: 4px; align-items: center; font-size: 11.5px; color: var(--tx3); }
   /* ================= ACABAMENTO (2026-11-26; as regras e a pesquisa estao no comentario do topo, "ACABAMENTO") ================= */
@@ -1200,7 +1189,6 @@
   #cn-btn { width: 212px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px 0 10px; }
   #cn-btn .cn-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.12; }
   #cn-btn .cn-t > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #top #cn-btn #set-name { font: 700 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .05em; color: var(--midi); }
   #top #cn-btn b { font: 700 13px var(--panel-font); font-stretch: 87.5%; color: #e2fff0; letter-spacing: .04em; }
   #cue-tag { display: inline-flex; flex-direction: column; justify-content: center; width: 104px; height: 34px; padding: 0 8px; border-radius: 6px; cursor: pointer; line-height: 1.15; }
   #cue-tag:hover { background: #ffffff0a; }
@@ -1436,7 +1424,7 @@
   <button class="btn" id="tap" title="TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI">TAP</button>
   <span id="scene-bar">
     <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
-    <button class="btn" id="cn-btn" title="em cima o BANCO, embaixo a cena NO AR — clique: abre os bancos e as cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶, REC ARM 1–8"><span class="cn-t"><small id="set-name"></small><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
+    <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: REC ARM 1–8 (BANK ◀ ▶ = página)"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
     <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
     <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
@@ -1453,11 +1441,9 @@
 <main id="grid">
   <aside id="left">
     <div class="panel" id="scenes-p">
-      <div id="bank-tabs" class="bank-tabs"></div>
       <div id="scenes"></div>
       <div class="sc-foot"><span id="sc-add-row"></span><span class="grow"></span>
         <button class="btn sm ed" id="sg-btn" title="imagem da cena: temperatura, luz e cor da cena inteira (fica guardada em cada cena)"><svg class="ico sm"><use href="#i-luz"/></svg> cor da cena</button></div>
-      <details id="sc-lib" class="sc-fold"><summary><span class="lbl">Todas as cenas</span><span class="hint" id="sc-lib-sum"></span></summary><div id="sc-lib-list" class="set-out"></div></details>
       <details id="sc-tr" class="sc-fold ed"><summary><span class="lbl">Transição</span><span class="hint" id="tr-sum"></span></summary>
       <div id="sc-opts">
         <label title="GRADE: trocar cena e ligar/desligar átomo ou caixa esperam o tempo da música (precisa de BPM: detectado ou TAP) · Shift = na hora">grade <select class="inp sm" id="tp-quant">
@@ -2451,55 +2437,64 @@ const MIDI = { access: null, map: LS.get('v2midiMap', {}), learn: false, armed: 
                pick: {}, edge: {}, commitT: {}, err: '' };
 const msgName = k => { const [t, c, n] = k.split('/'); return t === 'sendall' ? 'SEND ALL' : (t === 'cc' ? 'CC ' : 'Nota ') + n + ' · ch' + c; };
 const midiShort = k => { const [t, c, n] = k.split('/'); if (t === 'sendall') return 'SEND ALL'; return (t === 'cc' ? 'CC ' : 'nota ') + n + (c === '1' ? '' : ' ch' + c); };
-// CAMADAS (2026-12-02, pedido: "os midis devem ser lembrados entre sets e cenas"): o mapa tem 3 camadas, todas no localStorage desta tela —
-//   global (MIDI.map: BLACKOUT, GO, ◀ ▶, set « », TAP, master, M1–M4…) · POR SET (MIDI.sets[set]: os botoes de CENA — cada set escolhe
-//   os seus) · POR CENA (MIDI.scenes[cena]: knobs/faders/teclas dos MODULOS). Vale a mais de dentro: cena > set > global.
-//   Aprender uma tecla tira ela das 3 camadas de agora (nao fica uma escondendo a outra).
-MIDI.sets = LS.get('v6midiSet', {}); MIDI.scenes = LS.get('v6midiScene', {});
-const midiLayer = id => /^(bar|lay|row|k|src):/.test(id) ? 'scene' : /^scene:/.test(id) && id !== 'scene:prev' && id !== 'scene:next' ? 'set' : 'global';
+// CAMADAS (2026-12-02, pedido: "os midis devem ser lembrados entre sets e cenas"; a camada POR BANCO saiu com os bancos em 2026-12-05):
+//   2 camadas no localStorage desta tela — global (MIDI.map: BLACKOUT, GO, ◀ ▶, os botoes de CENA, a pagina, TAP, master, M1–M4…) ·
+//   POR CENA (MIDI.scenes[cena]: knobs/faders/teclas dos MODULOS). Vale a de dentro: cena > global. Aprender uma tecla tira ela das 2.
+MIDI.scenes = LS.get('v6midiScene', {});
+function midiSemBancos(){   // (2026-12-05, uma vez) os botoes de cena guardados POR BANCO viram globais (sem tirar um global); « banco » vira a pagina
+  if (LS.get('v6semBancos', false)) return;
+  LS.set('v6semBancos', true);
+  for (const L of Object.values(LS.get('v6midiSet', {}) || {})) for (const k in L) if (!(k in MIDI.map)) MIDI.map[k] = L[k];
+  for (const L of [MIDI.map, ...Object.values(MIDI.scenes)]) for (const k in L) if (/^set:(prev|next)$/.test(L[k])) L[k] = 'page:' + L[k].slice(4);
+  LS.set('v6midiSet', {}); LS.set('v2midiMap', MIDI.map); LS.set('v6midiScene', MIDI.scenes);
+}
+midiSemBancos();
+const midiLayer = id => /^(bar|lay|row|k|src):/.test(id) ? 'scene' : 'global';
 function midiLayerMap(layer, make){
   if (layer === 'global') return MIDI.map;
-  const store = layer === 'set' ? MIDI.sets : MIDI.scenes, k = layer === 'set' ? activeSet : activeScene;
-  if (!store[k] && make) store[k] = {};
-  return store[k] || {};
+  if (!MIDI.scenes[activeScene] && make) MIDI.scenes[activeScene] = {};
+  return MIDI.scenes[activeScene] || {};
 }
 // REC ARM (2026-12-02, pedido: "os 8 REC ARM escolhem as cenas 1..8 do banco, na ordem do navegador, automatico"): com um AKAI MIDI Mix
-// ligado, REC ARM n (notas 3, 6 … 24, canal 1) = a n-esima cena do BANCO ativo POR POSICAO (como o "by position" do Resolume e o anel do
+// ligado, REC ARM n (notas 3, 6 … 24, canal 1) = a n-esima cena da LISTA POR POSICAO (como o "by position" do Resolume e o anel do
 // Session View do Ableton: o botao e' o LUGAR, nao a cena) — criou/pos/arrastou, os botoes ja' seguem; sem learn. Apertar = a cena vira
 // PROXIMA (de novo = desmarca; a que esta' NO AR so' avisa); GO / SEND ALL leva. Camada AUTOMATICA por cima das 3 do learn: as 8 notas
-// sao reservadas (o learn recusa; um mapa velho nelas e' tirado uma vez). Banco com mais de 8 = PAGINAS de 8: a pagina segue a cena NO AR;
-// SOLO + BANK ◀ ▶ (ou ‹ › no navegador) troca a pagina. LED (uma cor so'): apagado = vazio · aceso = tem cena · pisca LENTO = no ar ·
-// pisca RAPIDO = PROXIMA. O mapa por banco (learn) continua pra botoes EXTRAS (ex.: um MUTE → uma cena fixa, pelo NOME).
-const REC_ARM = [3, 6, 9, 12, 15, 18, 21, 24].map(n => 'note/1/' + n), MIX_SOLO = 'note/1/27', MIX_BANK = ['note/1/25', 'note/1/26'];
+// sao reservadas (o learn recusa; um mapa velho nelas e' tirado uma vez). Mais de 8 cenas = PAGINAS de 8 (= o banco de um sintetizador:
+// o LUGAR na lista, nao uma lista montada): a pagina segue a cena NO AR; BANK ◀ ▶ (page:prev/next, ja' mapeados uma vez; learn livre) ou
+// ‹ › no navegador troca. LED (uma cor so'): apagado = vazio · aceso = tem cena · pisca LENTO = no ar · pisca RAPIDO = PROXIMA.
+// Botoes EXTRAS (learn, global) pra uma cena fixa, pelo NOME (ex.: um MUTE). SOLO ficou livre (era o SHIFT da pagina).
+const REC_ARM = [3, 6, 9, 12, 15, 18, 21, 24].map(n => 'note/1/' + n), MIX_SOLO = 'note/1/27';
 const isMix = () => !!MIDI.access && [...MIDI.access.inputs.values()].some(i => /MIDI Mix/i.test(i.name));
-MIDI.page = 0; MIDI.solo = false;
+MIDI.page = 0;
 const recPages = () => Math.max(1, Math.ceil(lastScenes.length / 8));
 const recPage = () => Math.min(MIDI.page, recPages() - 1);
 const recScene = i => lastScenes[recPage() * 8 + i];
 function recAuto(){ const o = {}; if (isMix()) REC_ARM.forEach((k, i) => { o[k] = 'rec:' + (i + 1); }); return o; }
 function recPress(i){
   const sc = recScene(i);
-  if (!sc) return toast(`REC ARM ${i + 1}: nenhuma cena nessa posição do banco “${activeSet}”`, 'midi');
+  if (!sc) return toast(`REC ARM ${i + 1}: nenhuma cena nessa posição da lista`, 'midi');
   if (sc.name === activeScene) return toast(`REC ARM ${i + 1}: “${sc.name}” já está NO AR`, 'midi');
   const off = sc.name === lastCue; cueScene(off ? '' : sc.name);
   toast(off ? `PRÓXIMA desmarcada (${sc.name})` : `PRÓXIMA: ${sc.name} — GO / SEND ALL leva pro ar`, 'midi');
 }
-function recPageStep(d){ const n = recPages(); if (n < 2) return toast(`o banco “${activeSet}” cabe nos 8 REC ARM (só uma página)`, 'midi');
+function recPageStep(d){ const n = recPages(); if (n < 2) return toast('as cenas cabem nos 8 REC ARM (só uma página)', 'midi');
   MIDI.page = (recPage() + d + n) % n; sceneSig = ''; renderScenes(); midiLeds(true);
-  toast(`REC ARM = cenas ${MIDI.page * 8 + 1}–${Math.min(lastScenes.length, MIDI.page * 8 + 8)} do banco (página ${MIDI.page + 1}/${n})`, 'midi'); }
+  toast(`REC ARM = cenas ${MIDI.page * 8 + 1}–${Math.min(lastScenes.length, MIDI.page * 8 + 8)} (página ${MIDI.page + 1}/${n})`, 'midi'); }
+reg('page:prev', { kind: 'trig', fire: () => recPageStep(-1), label: '‹ página dos REC ARM (8 cenas antes)' });
+reg('page:next', { kind: 'trig', fire: () => recPageStep(1), label: 'página dos REC ARM › (8 cenas depois)' });
 function recFollow(){ const i = lastScenes.findIndex(x => x.name === activeScene); if (i >= 0) MIDI.page = Math.floor(i / 8); }
 function recMigrate(){   // REC ARM virou automatico: tira (uma vez) o que o learn tinha posto nessas 8 notas
   LS.set('v6midiMixRec', true); let n = 0;
-  for (const L of [MIDI.map, ...Object.values(MIDI.sets), ...Object.values(MIDI.scenes)]) for (const k of REC_ARM) if (k in L){ delete L[k]; n++; }
-  saveMidi(); toast('MIDI Mix: REC ARM 1–8 = as cenas 1–8 do banco (automático)' + (n ? ` — ${n} mapa(s) antigo(s) nesses botões saíram` : ''), 'midi'); }
-for (let i = 0; i < 8; i++) reg('rec:' + (i + 1), { kind: 'trig', fire: () => recPress(i), label: `REC ARM ${i + 1} · a ${i + 1}ª cena do banco` });
-const midiMap = () => Object.assign({}, MIDI.map, MIDI.sets[activeSet] || {}, MIDI.scenes[activeScene] || {}, recAuto());
+  for (const L of [MIDI.map, ...Object.values(MIDI.scenes)]) for (const k of REC_ARM) if (k in L){ delete L[k]; n++; }
+  saveMidi(); toast('MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista (automático)' + (n ? ` — ${n} mapa(s) antigo(s) nesses botões saíram` : ''), 'midi'); }
+for (let i = 0; i < 8; i++) reg('rec:' + (i + 1), { kind: 'trig', fire: () => recPress(i), label: `REC ARM ${i + 1} · a ${i + 1}ª cena da página` });
+const midiMap = () => Object.assign({}, MIDI.map, MIDI.scenes[activeScene] || {}, recAuto());
 const midiKeyOf = id => (Object.entries(midiMap()).find(([, v]) => v === id) || [])[0];
 const midiLabel = id => (CTRL[id] || {}).label || id;
-function saveMidi(){ LS.set('v2midiMap', MIDI.map); LS.set('v6midiSet', MIDI.sets); LS.set('v6midiScene', MIDI.scenes); paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }
+function saveMidi(){ LS.set('v2midiMap', MIDI.map); LS.set('v6midiScene', MIDI.scenes); paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }
 // BARRA DO LEARN (2026-12-02, pedido: "deixe mais claro o que esta' sendo mapeado"): fixa no topo enquanto o learn esta' ligado —
 // o PASSO de agora (escolha o alvo | mexa o controle pra X | feito: CC → X), a ultima mensagem que CHEGOU do controlador e o problema, se houver
-const midiWhere = id => ({ global: 'vale em todos os bancos', set: 'guardado no banco “' + activeSet + '”', scene: 'guardado na cena “' + activeScene + '”' })[midiLayer(id)];
+const midiWhere = id => ({ global: 'vale em todas as cenas', scene: 'guardado na cena “' + activeScene + '”' })[midiLayer(id)];
 function midiBar(){
   let b = document.getElementById('midi-bar');
   if (!MIDI.learn){ if (b) b.remove(); return; }
@@ -2557,11 +2552,11 @@ function midiInit(){
   navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess()).then(acc => {
     MIDI.access = acc; MIDI.err = '';
     const hook = () => { for (const i of acc.inputs.values()) i.onmidimessage = midiMsg;
-      if (!LS.get('v6midiMixBank', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // AKAI MIDI Mix: BANK LEFT/RIGHT = notas 25/26
-        LS.set('v6midiMixBank', true); const M = midiMap();
-        if (!M['note/1/25'] && !midiKeyOf('set:prev')) MIDI.map['note/1/25'] = 'set:prev';
-        if (!M['note/1/26'] && !midiKeyOf('set:next')) MIDI.map['note/1/26'] = 'set:next';
-        saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = banco de cenas anterior / seguinte', 'midi'); }
+      if (!LS.get('v6midiMixPage', false) && isMix()){   // AKAI MIDI Mix: BANK LEFT/RIGHT (notas 25/26) = a pagina dos REC ARM (uma vez; learn troca)
+        LS.set('v6midiMixPage', true); const M = midiMap();
+        if (!M['note/1/25'] && !midiKeyOf('page:prev')) MIDI.map['note/1/25'] = 'page:prev';
+        if (!M['note/1/26'] && !midiKeyOf('page:next')) MIDI.map['note/1/26'] = 'page:next';
+        saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = página dos REC ARM (8 cenas de cada vez)', 'midi'); }
       if (!LS.get('v6midiMixRec', false) && isMix()) recMigrate();
       if (!LS.get('v6midiMixGo', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // SEND ALL = GO
         LS.set('v6midiMixGo', true);
@@ -2602,7 +2597,7 @@ function midiMsg(e){
     const fits = ak === 'trig' ? isNote || btnCC : ak === 'rel' ? true : !isNote;   // encoder (rel): knob OU botao (botao = +1)
     if (!fits){ MIDI.miss = ak === 'trig' ? 'isso foi um knob/fader — aqui vai um BOTÃO' : 'isso foi um botão — aqui vai um KNOB ou FADER'; midiBar(); return; }
     if (btnCC && !d2) return;   // CC de botao: aprende no aperto (127), nao na volta
-    if (REC_ARM.includes(key) && isMix()){ MIDI.miss = `REC ARM é automático (= a ${REC_ARM.indexOf(key) + 1}ª cena do banco) — use outro botão`; midiBar(); return; }
+    if (REC_ARM.includes(key) && isMix()){ MIDI.miss = `REC ARM é automático (= a ${REC_ARM.indexOf(key) + 1}ª cena da página) — use outro botão`; midiBar(); return; }
     MIDI.miss = '';
     if (!isNote){ clearTimeout(MIDI.pendT); MIDI.pendT = setTimeout(() => midiAssign(key), 100); return; }   // CC: espera ver se nao e' a rajada do SEND ALL
     return midiAssign(key);
@@ -2614,15 +2609,13 @@ function midiAssign(key){
   {
     const L = midiLayerMap(midiLayer(MIDI.armed), true);
     for (const k in L) if (L[k] === MIDI.armed) delete L[k];
-    for (const lay of ['global', 'set', 'scene']) delete midiLayerMap(lay)[key];
+    for (const lay of ['global', 'scene']) delete midiLayerMap(lay)[key];
     L[key] = MIDI.armed; MIDI.done = [key, MIDI.armed];
     toast(`${hwName(key)} → ${midiLabel(MIDI.armed)}`, 'midi');
     MIDI.armed = ''; saveMidi(); return;
   }
 }
 function midiRun(key, v, on, d2){
-  if (key === MIX_SOLO) MIDI.solo = on;   // SOLO do MIDI Mix = SHIFT: SOLO + BANK ◀ ▶ = pagina dos REC ARM (banco com mais de 8 cenas)
-  if (MIDI.solo && on && MIX_BANK.includes(key) && isMix()) return recPageStep(key === MIX_BANK[1] ? 1 : -1);
   const id = midiMap()[key], c = id && CTRL[id];
   if (!c || (c.el && !c.el.isConnected)) return;
   if (c.kind === 'rel'){
@@ -2728,12 +2721,12 @@ function mixShort(id){
   if (!id) return '';
   if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); return sc ? sc.name : '—'; }
   if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') return id.slice(6);
-  return ({ 'set:prev': '« banco', 'set:next': 'banco »', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
+  return ({ 'page:prev': '‹ página', 'page:next': 'página ›', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
 }
 function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colunas; knobs x3 | SEND ALL, BANK LEFT, BANK RIGHT; MUTE | SOLO; REC ARM; 1–8 | MASTER; faders
   const M = midiMap(), MX = { cells: {} };
   const cell = (k, cls, name, print, dflt) => { const id = M[k], lab = mixShort(id);
-    const el = h('div', { class: 'mx-c ' + cls + (id ? ' on' : ''), title: `${name} · ${msgName(k)}` + (id ? ' → ' + midiLabel(id) : k === MIX_SOLO ? ' · segure + BANK ◀ ▶ = página dos REC ARM' : ' · livre (MIDI learn)') },
+    const el = h('div', { class: 'mx-c ' + cls + (id ? ' on' : ''), title: `${name} · ${msgName(k)}` + (id ? ' → ' + midiLabel(id) : ' · livre (MIDI learn)') },
       print ? h('em', { text: print }) : null, h('i'), h('span', { text: lab || dflt || '·' }));
     MX.cells[k] = el; return el; };
   const cells = [], ROW = ['de cima', 'do meio', 'de baixo'];
@@ -2741,7 +2734,7 @@ function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colun
     for (let i = 0; i < 8; i++) cells.push(cell(`cc/1/${MIX_CC(i) + r}`, 'kn', `knob ${i + 1} ${ROW[r]}`));
     cells.push([() => cell('sendall/0/0', 'bt wht', 'SEND ALL', 'SEND ALL'), () => cell('note/1/25', 'bt org', 'BANK LEFT', 'BANK LEFT'), () => cell('note/1/26', 'bt org', 'BANK RIGHT', 'BANK RIGHT')][r]()); }
   for (let i = 0; i < 8; i++) cells.push(cell(`note/1/${3 * i + 1}`, 'bt mxled mute', `MUTE ${i + 1}`, 'MUTE'));
-  cells.push(cell(MIX_SOLO, 'bt wht', 'SOLO', 'SOLO', 'shift'));
+  cells.push(cell(MIX_SOLO, 'bt wht', 'SOLO', 'SOLO'));
   for (let i = 0; i < 8; i++) cells.push(cell(`note/1/${3 * i + 3}`, 'bt mxled rec', `REC ARM ${i + 1}`, 'REC ARM'));
   cells.push(h('div'));
   for (let i = 0; i < 8; i++) cells.push(h('div', { class: 'mx-n', text: String(i + 1) }));
@@ -2793,35 +2786,35 @@ function renderMidi(){
       onchange: e => { MIDI.takeover = e.target.checked; LS.set('v2midiTake', MIDI.takeover); } }), 'soft takeover (o knob físico só pega ao passar pelo valor)')));
   p.append(h('div', { class: 'hint', text: 'Knob/fader → CC. Botões (cena, GO, liga/desliga, blackout) → nota ou CC. dev:1…8 = os knobs do átomo escolhido (seguem a seleção).' }));
   if (isMix()) p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'O seu MIDI Mix agora' }),
-    h('span', { class: 'hint', text: 'o que cada controle faz neste banco e nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw(),
+    h('span', { class: 'hint', text: 'o que cada controle faz nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw(),
     h('div', { class: 'krow led-cfg' }, h('span', { class: 'hint', text: 'LEDs do REC ARM:' }), ...[['has', 'tem cena'], ['air', 'no ar'], ['cue', 'PRÓXIMA']].map(([k, t]) => {
-      const sel = h('select', { class: 'inp sm', title: `como o LED do REC ARM mostra a cena ${t === 'tem cena' ? 'que só está no banco' : t === 'no ar' ? 'NO AR' : 'marcada como PRÓXIMA'}` });
+      const sel = h('select', { class: 'inp sm', title: `como o LED do REC ARM mostra a cena ${t === 'tem cena' ? 'que só está na lista' : t === 'no ar' ? 'NO AR' : 'marcada como PRÓXIMA'}` });
       for (const [v, l] of LED_MODOS) sel.append(h('option', { value: v, text: l, ...(LEDCFG[k] === v ? { selected: true } : {}) }));
       sel.onchange = () => { LEDCFG[k] = sel.value; LS.set('v6recLed', { air: LEDCFG.air, cue: LEDCFG.cue, has: LEDCFG.has }); midiLeds(true); renderMidi(); };
       return h('label', { class: 'chk' }, t, sel); })));
   // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
   const keyOf = midiKeyOf;
-  const scIds = [['set:prev', '« banco'], ['set:next', 'banco »'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
+  const scIds = [['page:prev', '‹ página'], ['page:next', 'página ›'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
   const mix = isMix(), rp = recPage();
-  p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Bancos de cenas e cenas no MIDI' }),
-    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 do banco, pela ORDEM (automático; aperte = PRÓXIMA, GO leva) · ' + ledTxt() + ' · ' : '')
-      + `botão EXTRA pra uma cena: clique nela e aperte o botão (fica guardado no banco “${activeSet}”)` })));
+  p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Cenas no MIDI' }),
+    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista, pela ORDEM (automático; aperte = PRÓXIMA, GO leva; BANK ◀ ▶ = página) · ' + ledTxt() + ' · ' : '')
+      + 'botão EXTRA pra uma cena: clique nela e aperte o botão' })));
   p.append(h('div', { class: 'mscenes' }, ...scIds.map(([id, t]) => { const k = keyOf(id), armed = MIDI.learn && MIDI.armed === id;
     const ix = id.startsWith('scene:') ? lastScenes.findIndex(x => 'scene:' + x.name === id) : -1, ra = mix && ix >= 0 && Math.floor(ix / 8) === rp ? ix % 8 + 1 : 0;
     return h('button', { class: 'btn sm' + (armed ? ' on' : k || ra ? ' mapped' : ''), title: (k ? `${t}: ${hwName(k)} · clique pra trocar` : `${t}: sem botão extra · clique pra aprender`) + (ra ? ` · REC ARM ${ra} (automático)` : ''),
       onclick: () => midiArm(id) }, t, k ? h('small', { text: ' · ' + hwName(k) }) : null, ra ? h('small', { text: ' · REC ARM ' + ra }) : null); })));
   let any = false;
-  for (const [lay, tit] of [['global', 'em todos os bancos'], ['set', `neste banco · ${activeSet}`], ['scene', `nesta cena · ${activeScene || '—'}`]]){
+  for (const [lay, tit] of [['global', 'em todas as cenas'], ['scene', `nesta cena · ${activeScene || '—'}`]]){
     const L = midiLayerMap(lay), ents = Object.entries(L).sort(); if (!ents.length) continue; any = true;
     p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Mapas ' + tit })));
     for (const [k, id] of ents)
       p.append(h('div', { class: 'mrow' }, hwTag(k), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
         h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { delete L[k]; saveMidi(); } }, icon('x', 'sm'))));
   }
-  if (any || Object.keys(MIDI.sets).length || Object.keys(MIDI.scenes).length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas (todos os bancos e cenas)',
-    onclick: () => askConfirm('Apagar todos os mapas MIDI deste navegador (todos os bancos e cenas)?', () => { MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); }, 'apagar') })));
+  if (any || Object.keys(MIDI.scenes).length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas (de todas as cenas)',
+    onclick: () => askConfirm('Apagar todos os mapas MIDI deste navegador (de todas as cenas)?', () => { MIDI.map = {}; MIDI.scenes = {}; saveMidi(); }, 'apagar') })));
 }
-if (Object.keys(MIDI.map).length || Object.keys(MIDI.sets).length || Object.keys(MIDI.scenes).length) midiInit();
+if (Object.keys(MIDI.map).length || Object.keys(MIDI.scenes).length) midiInit();
 
 // =====================================================================================
 // SAIDA: master + efeitos + blackout (OUTPUT_GRADE), calibracoes (telao, cena, por tela)
@@ -3270,7 +3263,7 @@ function outOneInput(){
 }
 // ===== INVARIANTES (revisao de design, fase 3, 2026-12-05): o ESPELHO de dash_data.invariants — mesma entrada, mesma saida
 // (t6_js_python_concordam). O que TEM que valer depois de qualquer mudanca; [] = ok. Os gestos conferem depois de cada teste.
-// st = {overlays, bindings, scenes: [nome | {name}], sets: [{name, scenes}], active_set}. Pilha de fonte que saiu NAO e' erro
+// st = {overlays, bindings, scenes: [nome | {name}]}. Pilha de fonte que saiu NAO e' erro
 // ("fora do pool some mas fica lembrado"): os ids dela nao contam. Doc: design/revisao-design/ARQUITETURA.md §3.
 const INV_FAIXA = ['lo', 'hi', 'mais'];
 const stableStr = v => Array.isArray(v) ? '[' + v.map(stableStr).join(',') + ']' : v && typeof v === 'object'
@@ -3298,14 +3291,10 @@ function invariants(st){
     for (const L of o.layers || []) for (const m of Object.values(L.mod || {})){ mv(m); for (const e of (m && m.mais) || []) mv(e); } }
   const names = (st.scenes || []).map(s => typeof s === 'string' ? s : (s || {}).name);
   for (const n of new Set(names.filter((n, i) => names.indexOf(n) !== i))) add('cena_repetida', n);
-  if (st.scenes != null) for (const s of st.sets || []) for (const n of s.scenes || []) if (!names.includes(n)) add('banco_sem_cena', `${s.name}: ${n}`);
-  const act = st.active_set;
-  if (act && act !== 'todas' && st.sets != null && !(st.sets || []).some(s => s.name === act)) add('banco_ativo_sumiu', act);
   return [...bad].map(x => JSON.parse(x)).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
 }
-// o estado VIVO da mesa no formato das invariantes (os bancos do dash tem o "todas" de mentira: fica de fora)
-const invState = () => ({ overlays: lastOverlays, bindings: lastBindings, scenes: allScenes.map(s => s.name),
-  sets: lastSets.filter(s => !s.all).map(s => ({ name: s.name, scenes: s.scenes })), active_set: activeSet });
+// o estado VIVO da mesa no formato das invariantes
+const invState = () => ({ overlays: lastOverlays, bindings: lastBindings, scenes: lastScenes.map(s => s.name) });
 function graphFix(){ const g0 = migrateGraph(), g = outOneInput() || g0, a = normalizeNodes(), f = flattenPosts(), b = topoOrder(), c = syncCtls(true); if (g || a || f || b || c){ cvSig = ''; ctlSig = ''; } return g || a || f || b || c; }
 function promoteMirrors(ids){   // o ORIGINAL sumiu: o 1o espelho vira o original (herda knobs/movimento), os outros seguem ele
   for (const id of ids){
@@ -3441,30 +3430,23 @@ function fillSel(sel, items, current){
 // CENAS (esquerda): pad = vai pro ar; clique direito / segurar = PROXIMA; GO leva a proxima
 // =====================================================================================
 var lastScenes = [], activeScene = '', sceneSig = '', sceneAdding = false, lastCue = '';
-// SETS (2026-12-02): set = playlist de cenas (servidor: SHOW_SETS, /set-cmd). lastScenes = AS CENAS DO SET ATIVO, na ordem (◀ ▶, a lista,
-// o MIDI de cena: tudo anda dentro do set); allScenes = todas. 'todas' = o set virtual com todas (sempre o 1o, nao se edita).
-var allScenes = [], lastSets = [], activeSet = 'todas', setAdding = false;
+// SO' CENAS (2026-12-05, pedido: "esquecer a ideia de sets e usar so' cenas — o tonebank nao tem sets"): os BANCOS (playlists) sairam.
+// lastScenes = TODAS as cenas, na ordem do servidor (SCENES): ◀ ▶, PROXIMA, GO, os REC ARM e o arrasto andam nela.
 let lastTrans = [], lastTransDefault = 'none', transSig = '';
 function loadScenes(){ fetch('/scenes').then(r => r.json()).then(gotScenes).catch(() => {}); }
 function gotScenes(d){
-  allScenes = d.list || [];
-  lastSets = d.sets || [{ name: 'todas', scenes: allScenes.map(s => s.name), all: 1 }];
-  const was = activeSet + '|' + activeScene; activeSet = d.set || lastSets[0].name;
-  lastScenes = ((lastSets.find(s => s.name === activeSet) || {}).scenes || []).map(n => allScenes.find(s => s.name === n)).filter(Boolean);
+  lastScenes = d.list || [];
+  const was = activeScene;
   if ('cue' in d){ lastCue = d.cue || ''; renderNext(); }
   if ((d.active || '') !== activeScene) sceneLeft(activeScene, d.active || ''); activeScene = d.active || '';
-  if (was !== activeSet + '|' + activeScene){ if (was.split('|')[0] !== activeSet) MIDI.page = 0; recFollow(); }   // REC ARM: a pagina segue a cena NO AR
+  if (was !== activeScene) recFollow();   // REC ARM: a pagina segue a cena NO AR
   sceneSig = ''; renderScenes(); syncSGrade();
-  if (was !== activeSet + '|' + activeScene){ paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }   // camadas do MIDI de outro set/cena
+  if (was !== activeScene){ paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }   // a camada do MIDI da outra cena
 }
-const setPost = body => post('/set-cmd', body).then(gotScenes);
-function setStep(d){ if (lastSets.length < 2) return toast('só existe o banco “todas” — crie um banco de cenas no “cena ▾” pra usar o BANK', 'midi');
-  setPost({ op: 'step', d }).then(() => toast(`banco de cenas · ${activeSet}` + (lastCue ? ` — PRÓXIMA: ${lastCue} (GO leva)` : ''), 'midi')).catch(e => toast('banco: ' + e, 'err')); }
-function renameMidiScene(o, n){   // a cena mudou de nome: os mapas DELA e os botoes que a tocam (em todo set) seguem
+function renameMidiScene(o, n){   // a cena mudou de nome: os mapas DELA e os botoes que a tocam seguem
   if (MIDI.scenes[o]){ MIDI.scenes[n] = MIDI.scenes[o]; delete MIDI.scenes[o]; }
-  for (const L of Object.values(MIDI.sets)) for (const k in L) if (L[k] === 'scene:' + o) L[k] = 'scene:' + n;
+  for (const k in MIDI.map) if (MIDI.map[k] === 'scene:' + o) MIDI.map[k] = 'scene:' + n;
   saveMidi(); }
-function renameMidiSet(o, n){ if (MIDI.sets[o]){ MIDI.sets[n] = MIDI.sets[o]; delete MIDI.sets[o]; saveMidi(); } }
 const scenePost = (url, body) => post(url, body).then(gotScenes);
 function goScene(name){ scenePost('/scene', { name }).catch(e => toast('cena: ' + e, 'err')); }
 // botao "cenas" (MONTAR): a coluna da esquerda sob demanda
@@ -3476,37 +3458,32 @@ window.addEventListener('pointerdown', e => {
   if (e.target.closest('#left, #cn-btn, .nmenu, #tpop, dialog')) return;
   document.body.classList.remove('cn-open');
 }, true);
-// ===== CENAS E BANCOS (revisao de design, fase 2, 2026-12-04; pedido: "o design das cenas e bancos esta' confuso de visualizar").
-// De cima pra baixo: BANCOS = fichas (a acesa = o banco ativo; direito = renomear/apagar; "+ banco") · as CENAS do banco numeradas pela
-// POSICAO (1, 2, 3… = o lugar no banco = o REC ARM do MIDI Mix), cada uma com o LED do aparelho (apagado = vazio · aceso = tem · verde =
-// NO AR · laranja = PROXIMA; piscando do jeito escolhido no Equipamento › Controle) e, a cada 8, a faixa da PAGINA · "+ cena nova" ·
-// TODAS AS CENAS (as que estao fora deste banco, com "+") e TRANSICAO (grade, dura, entra com) RECOLHIDAS embaixo.
+// ===== CENAS (revisao de design, fase 2, 2026-12-04; pedido: "o design das cenas e bancos esta' confuso de visualizar"; os bancos sairam
+// em 2026-12-05). De cima pra baixo: as CENAS numeradas pela POSICAO (1, 2, 3… = o lugar na lista = o REC ARM do MIDI Mix), cada uma com
+// o LED do aparelho (apagado = vazio · aceso = tem · verde = NO AR · laranja = PROXIMA; piscando do jeito escolhido no Equipamento ›
+// Controle) e, a cada 8, a faixa da PAGINA · "+ cena nova" · TRANSICAO (grade, dura, entra com) RECOLHIDA embaixo.
 // CLIQUE numa cena = ela vira a PROXIMA (standby: nada corta); GO (o da linha, o da barra, Espaco, SEND ALL) ou 2 CLIQUES = vai pro ar
 // (padrao Ableton "escolher != disparar" + QLab standby/GO; decidido pelo padrao, DECISOES.md). DIREITO = o menu da cena (verbos + 1 linha).
-// Arrastar = ordem. O painel de engrenagem, o "próx" de cada linha, o segurar e o <select> do banco SAIRAM (tudo tem caminho no menu).
-let padClick = { name: '', t: 0 }, libOpen = false;
+// Arrastar = ordem. O painel de engrenagem, o "próx" de cada linha e o segurar SAIRAM (tudo tem caminho no menu).
+let padClick = { name: '', t: 0 };
 function sceneState(sc){ return !sc ? 'vazio' : sc.name === activeScene ? 'air' : sc.name === lastCue ? 'cue' : 'has'; }
 function ledMode(st){ return st === 'air' ? LEDCFG.air : st === 'cue' ? LEDCFG.cue : st === 'has' ? LEDCFG.has : 'apagado'; }
 function renderScenes(){
   if (scDrag && scDrag.on) return void (scDrag.dirty = true);   // arrastando uma cena: nao recria a lista (perderia o ponteiro)
-  const curSet = lastSets.find(s => s.name === activeSet) || { all: 1, scenes: [] };
   $('#cn-name').textContent = activeScene || '—';
-  { const sn = $('#set-name'); sn.textContent = curSet.all ? 'todas as cenas' : activeSet; sn.title = 'banco de cenas · ' + activeSet; }
   const mix = isMix(), rp = recPage();
-  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), allScenes.map(s => s.name), lastSets, activeSet, setAdding, activeScene, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp, LEDCFG, libOpen]);
+  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), activeScene, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp, LEDCFG]);
   if (sig === sceneSig) return;
   sceneSig = sig;
-  if (MXD && MXD.el.isConnected) setTimeout(renderMidi, 0);   // o desenho do MIDI Mix: os nomes do REC ARM seguem ordem/pagina/banco
+  if (MXD && MXD.el.isConnected) setTimeout(renderMidi, 0);   // o desenho do MIDI Mix: os nomes do REC ARM seguem ordem/pagina
   for (const id of Object.keys(CTRL)) if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') delete CTRL[id];
-  for (const sc of allScenes) reg('scene:' + sc.name, { kind: 'trig', fire: () => goScene(sc.name), label: 'cena · ' + sc.name });   // (as fora do set tambem: o mapa e' por set)
-  renderBanks(curSet);
   const bar = $('#scenes'); bar.innerHTML = '';
   const pages = recPages();
   lastScenes.forEach((sc, idx) => {
     const pg = Math.floor(idx / 8), onRec = mix && pg === rp;
     if (pages > 1 && idx % 8 === 0){   // a faixa da PAGINA (8 por pagina = os 8 REC ARM); a dos REC ARM ganha ‹ › e a cor do MIDI
       const last = Math.min(lastScenes.length, idx + 8);
-      bar.append(h('div', { class: 'sc-pg' + (onRec ? ' rec' : ''), title: onRec ? 'os 8 REC ARM do MIDI Mix = estas 8 cenas · a página segue a cena NO AR · no controlador: SOLO + BANK ◀ ▶' : '' },
+      bar.append(h('div', { class: 'sc-pg' + (onRec ? ' rec' : ''), title: onRec ? 'os 8 REC ARM do MIDI Mix = estas 8 cenas · a página segue a cena NO AR · no controlador: BANK ◀ ▶' : '' },
         h('span', { text: `${idx + 1}–${last}` + (onRec ? ' · nos REC ARM' : '') }), h('span', { class: 'grow' }),
         onRec ? h('button', { class: 'ib', text: '‹', title: 'página anterior dos REC ARM', onclick: () => recPageStep(-1) }) : null,
         onRec ? h('button', { class: 'ib', text: '›', title: 'página seguinte dos REC ARM', onclick: () => recPageStep(1) }) : null));
@@ -3515,7 +3492,7 @@ function renderScenes(){
     const pad = h('button', { class: 'pad' + (st === 'air' ? ' active' : '') + (st === 'cue' ? ' cue' : ''), 'data-sc': sc.name, 'data-st': st,
       title: (st === 'air' ? 'NO AR' : st === 'cue' ? 'PRÓXIMA: o GO leva pro ar' : 'clique: vira a PRÓXIMA (nada corta) · 2 cliques: no ar já')
         + ' · direito: menu da cena · arraste: muda a ordem' + (sc.key ? ` · segure ${sc.key.toUpperCase()}: no ar` : '') + (ra ? ` · REC ARM ${ra} do MIDI Mix` : '') },
-      h('span', { class: 'slot' + (ra ? ' ra' : ''), title: ra ? `REC ARM ${ra} do MIDI Mix (automático, pela posição)` : `${idx + 1}ª do banco` },
+      h('span', { class: 'slot' + (ra ? ' ra' : ''), title: ra ? `REC ARM ${ra} do MIDI Mix (automático, pela posição)` : `${idx + 1}ª da lista` },
         h('i', { class: 'led ' + ledMode(st) }), h('b', { text: String(idx + 1) })),
       h('span', { class: 'nm', text: sc.name }),
       h('span', { class: 'kc', text: sc.key ? sc.key.toUpperCase() : '', title: sc.key ? `segure ${sc.key.toUpperCase()} = no ar` : '' }),
@@ -3533,11 +3510,11 @@ function renderScenes(){
       if (sc.name === activeScene){ if (!dbl) toast(`“${sc.name}” já está NO AR`); return; }
       if (dbl) return void cueScene(sc.name).then(() => { if (lastCue === sc.name) cueGo(); });
       if (sc.name !== lastCue) cueScene(sc.name).then(() => { if (lastCue === sc.name) toast(`PRÓXIMA: ${sc.name} — GO (ou Espaço) leva pro ar`); }); };
-    pad.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); ctxMenu(e, sceneMenuItems(sc), { t: sc.name, d: st === 'air' ? 'NO AR' : st === 'cue' ? 'PRÓXIMA' : `${idx + 1}ª do banco` }); };
+    pad.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); ctxMenu(e, sceneMenuItems(sc), { t: sc.name, d: st === 'air' ? 'NO AR' : st === 'cue' ? 'PRÓXIMA' : `${idx + 1}ª da lista` }); };
     reg('scene:' + sc.name, { kind: 'trig', fire: () => goScene(sc.name), label: 'cena · ' + sc.name, el: pad });
     bar.append(pad);
   });
-  if (!lastScenes.length) bar.append(h('div', { class: 'empty', text: allScenes.length ? 'nenhuma cena neste banco — ponha em “todas as cenas”, embaixo' : 'nenhuma cena ainda — “+ cena nova” guarda o que está no ar' }));
+  if (!lastScenes.length) bar.append(h('div', { class: 'empty', text: 'nenhuma cena ainda — “+ cena nova” guarda o que está no ar' }));
   { const ad = $('#sc-add-row'); ad.innerHTML = '';   // + CENA NOVA (com o estado de agora)
     if (sceneAdding){
       const inp = h('input', { class: 'inp sm', placeholder: 'nome da cena nova (Enter · Esc)' });
@@ -3545,19 +3522,11 @@ function renderScenes(){
         if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) scenePost('/scene-new', { name: n }).then(() => { sceneAdding = false; sceneSig = ''; renderScenes(); }).catch(er => toast('cena: ' + er, 'err')); }
         else if (e.key === 'Escape'){ sceneAdding = false; sceneSig = ''; renderScenes(); } };
       ad.append(inp); setTimeout(() => inp.focus(), 0);
-    } else ad.append(h('button', { class: 'btn sm add', id: 'sc-add', text: '+ cena nova', title: 'guarda o que está no ar como uma cena nova (entra no fim deste banco)',
+    } else ad.append(h('button', { class: 'btn sm add', id: 'sc-add', text: '+ cena nova', title: 'guarda o que está no ar como uma cena nova (entra no fim da lista)',
       onclick: () => { sceneAdding = true; sceneSig = ''; renderScenes(); } }));
   }
-  {   // TODAS AS CENAS (biblioteca): as que estao FORA deste banco, com "+" (no banco "todas" nao ha' o que por)
-    const lib = $('#sc-lib'), fora = curSet.all ? [] : allScenes.filter(s => !curSet.scenes.includes(s.name));
-    lib.hidden = curSet.all; lib.open = libOpen;
-    $('#sc-lib-sum').textContent = fora.length ? `${fora.length} fora deste banco` : 'todas já estão neste banco';
-    const box = $('#sc-lib-list'); box.innerHTML = '';
-    for (const s of fora) box.append(h('button', { class: 'btn sm', title: `pôr “${s.name}” no fim do banco “${activeSet}”`, text: '+ ' + s.name,
-      onclick: () => setPost({ op: 'add', name: activeSet, scene: s.name }).catch(e => toast('banco: ' + e, 'err')) }));
-  }
   const tr = $('#sc-trans'); tr.innerHTML = '';
-  const cur = lastScenes.find(x => x.name === activeScene) || allScenes.find(x => x.name === activeScene);
+  const cur = lastScenes.find(x => x.name === activeScene);
   if (cur){
     const tsel = h('select', { class: 'inp sm', title: 'transição de ENTRADA da cena no ar (cada cena tem a sua: direito numa cena muda a dela)' });
     for (const [v, l] of transOpts()) tsel.append(h('option', { value: v, text: l, ...(v === (cur.transition || '') ? { selected: true } : {}) }));
@@ -3570,12 +3539,11 @@ const transOpts = () => [['', `padrão (${lastTransDefault === 'none' ? 'corte s
 function trSummary(){   // a linha da TRANSICAO recolhida: o que vale agora, sem abrir
   const q = { '': 'na hora', beat: 'na batida', bar: 'no compasso', phrase: 'na frase' }[tpCfg.quant || ''] || tpCfg.quant;
   const b = +(tpCfg.beats || 0), d = !b ? 'tempo do arquivo' : b === 1 ? '1 batida' : b < 4 ? b + ' batidas' : (b / 4) + (b === 4 ? ' compasso' : ' compassos');
-  const cur = allScenes.find(x => x.name === activeScene), t = cur && cur.transition ? (cur.transition === 'none' ? 'corte seco' : cur.transition.replace(/\.glsl$/, '')) : 'padrão';
+  const cur = lastScenes.find(x => x.name === activeScene), t = cur && cur.transition ? (cur.transition === 'none' ? 'corte seco' : cur.transition.replace(/\.glsl$/, '')) : 'padrão';
   const el = $('#tr-sum'); if (el) el.textContent = `${q} · ${d} · ${t}`;
 }
-$('#sc-lib').ontoggle = () => { if (libOpen !== $('#sc-lib').open){ libOpen = $('#sc-lib').open; } };
 function sceneMenuItems(sc){   // o MENU DA CENA (direito): o que era a engrenagem + PROXIMA/no ar + a transicao DELA
-  const air = sc.name === activeScene, cue = sc.name === lastCue, S_ = lastSets.find(s => s.name === activeSet) || {};
+  const air = sc.name === activeScene, cue = sc.name === lastCue;
   const tCur = (transOpts().find(([v]) => v === (sc.transition || '')) || [, 'padrão'])[1];
   return [
     air ? null : ['pôr no ar agora', 'corta pra ela já (com a transição dela)', () => goScene(sc.name)],
@@ -3586,49 +3554,14 @@ function sceneMenuItems(sc){   // o MENU DA CENA (direito): o que era a engrenag
       const k = (v || '').toLowerCase(); if (k && !/^[a-z]$/.test(k)) return toast('use UMA letra (os números selecionam fileiras)', 'err');
       scenePost('/scene-key', { name: sc.name, key: k }).catch(err => toast('tecla: ' + err, 'err')); } } }],
     ['transição de entrada', tCur, null, { sub: () => transOpts().map(([v, l]) => [l, '', () => scenePost('/scene-transition', { name: sc.name, transition: v }).catch(e => toast('transição: ' + e, 'err')), { on: v === (sc.transition || '') }]) }],
-    S_.all ? null : ['tirar do banco', `sai de “${activeSet}” (continua em “todas as cenas”)`, () => setPost({ op: 'remove', name: activeSet, scene: sc.name }).catch(e => toast('banco: ' + e, 'err'))],
     '-',
-    ['apagar cena', 'de TODOS os bancos (pede confirmação)', () => askConfirm(`Apagar a cena “${sc.name}” de TODOS os bancos? (os arquivos da biblioteca ficam)`,
+    ['apagar cena', 'pede confirmação', () => askConfirm(`Apagar a cena “${sc.name}”? (os arquivos da biblioteca ficam)`,
       () => scenePost('/scene-del', { name: sc.name }).catch(e => toast('não apagou: ' + e, 'err')), 'apagar'), { danger: 1 }],
   ];
 }
-// BANCOS = FICHAS (como as abas de banco de um sintetizador): clique = abre o banco (NAO corta: a 1a cena dele vira a PROXIMA);
-// direito = renomear / apagar; "+ banco" nasce com a cena no ar. "todas" = o banco com todas as cenas (sempre o 1o, nao se edita).
-function renderBanks(curSet){
-  const row = $('#bank-tabs'); row.innerHTML = '';
-  row.append(h('span', { class: 'lbl bank', text: 'Banco de cenas' }));
-  for (const s of lastSets){
-    const on = s.name === activeSet;
-    const b = h('button', { class: 'bk' + (on ? ' on' : '') + (s.all ? ' all' : ''), 'data-bank': s.name, text: s.all ? 'todas' : s.name,
-      title: (s.all ? 'todas as cenas' : 'banco “' + s.name + '”') + (on ? ' · é o banco ativo (◀ ▶, GO e REC ARM andam nele)' : ' · clique: abre (não corta: a 1ª cena dele vira a PRÓXIMA)')
-        + (s.all ? '' : ' · direito: renomear · apagar') + ' · MIDI: BANK ◀ ▶' });
-    b.onclick = () => { if (!on) setPost({ op: 'select', name: s.name }).then(() => toast(`banco · ${s.all ? 'todas as cenas' : s.name}` + (lastCue ? ` — PRÓXIMA: ${lastCue} (GO leva)` : ''))).catch(e => toast('banco: ' + e, 'err')); };
-    b.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); if (s.all) return toast('“todas” é a lista de todas as cenas — não se renomeia nem apaga');
-      ctxMenu(e, bankMenuItems(s.name), { t: 'banco · ' + s.name, d: `${s.scenes.length} cena${s.scenes.length === 1 ? '' : 's'}` }); };
-    row.append(b);
-  }
-  if (setAdding){
-    const inp = h('input', { class: 'inp sm', placeholder: 'nome do banco novo (Enter · Esc)' });
-    inp.onkeydown = e => { e.stopPropagation();
-      if (e.key === 'Enter'){ const n = inp.value.trim(); if (n) setPost({ op: 'new', name: n }).then(() => { setAdding = false; libOpen = true; sceneSig = ''; renderScenes(); toast(`banco “${n}” criado — ponha cenas nele em “todas as cenas”`); }).catch(er => toast('banco: ' + er, 'err')); }
-      else if (e.key === 'Escape'){ setAdding = false; sceneSig = ''; renderScenes(); } };
-    row.append(inp); setTimeout(() => inp.focus(), 0);
-  } else row.append(h('button', { class: 'bk add', text: '+ banco', title: 'novo banco de cenas (nasce com a cena no ar)', onclick: () => { setAdding = true; sceneSig = ''; renderScenes(); } }));
-}
-function bankMenuItems(name){
-  return [
-    name === activeSet ? null : ['abrir este banco', 'não corta: a 1ª cena dele vira a PRÓXIMA', () => setPost({ op: 'select', name }).catch(e => toast('banco: ' + e, 'err'))],
-    ['renomear', name, null, { input: { value: name, save: nn => { if (nn && nn !== name) setPost({ op: 'rename', name, newname: nn }).then(() => renameMidiSet(name, nn)).catch(e => toast('banco: ' + e, 'err')); } } }],
-    '-',
-    ['apagar banco', 'as cenas continuam existindo (em “todas”)', () => askConfirm(`Apagar o banco de cenas “${name}”? (as cenas continuam existindo)`,
-      () => setPost({ op: 'del', name }).then(() => { delete MIDI.sets[name]; saveMidi(); }).catch(e => toast('banco: ' + e, 'err')), 'apagar'), { danger: 1 }],
-  ];
-}
-reg('set:prev', { kind: 'trig', fire: () => setStep(-1), label: '« banco de cenas anterior' });
-reg('set:next', { kind: 'trig', fire: () => setStep(1), label: 'banco de cenas seguinte »' });
 // ARRASTA E SOLTA (2026-12-02, pedido: "ordem das cenas com arrasta e solta no lugar do ↑ ↓"; notebook com touchpad): so' vira arrasto
 // depois de CLICK_PX (8 px de tremido = ainda e' clique); passar da METADE da cena vizinha ja' troca (sem arrasto longo); a linha mostra
-// onde cai; soltar grava (/set-cmd move; em "todas" = a ordem das proprias cenas) e o clique que vem depois e' engolido (nunca poe no ar).
+// onde cai; soltar grava (/scene-move = a ordem das cenas) e o clique que vem depois e' engolido (nunca poe no ar).
 // Esc / botao direito cancela. Enquanto arrasta, a lista nao e' recriada (renderScenes espera).
 let scDrag = null;
 const SC_DRAG_PX = 8;   // = o CLICK_PX do canvas (tremido do touchpad)
@@ -3650,7 +3583,7 @@ function scDragStart(e, pad, name, cancelHold){
     const order = lastScenes.map(s => s.name), from = order.indexOf(name), dirty = d.dirty; scDrag = null;
     if (ok && d.to >= 0 && d.to !== from){
       const ref = ps[d.to]; ref ? ref.before(pad) : (ps.length ? ps[ps.length - 1].after(pad) : 0);   // ja' mostra no lugar novo
-      setPost({ op: 'move', name: activeSet, scene: name, to: d.to }).then(() => toast(`ordem: “${name}” é a ${d.to + 1}ª do banco`)).catch(er => { toast('banco: ' + er, 'err'); sceneSig = ''; renderScenes(); });
+      scenePost('/scene-move', { name, to: d.to }).then(() => toast(`ordem: “${name}” é a ${d.to + 1}ª`)).catch(er => { toast('cena: ' + er, 'err'); sceneSig = ''; renderScenes(); });
     } else if (dirty){ sceneSig = ''; renderScenes(); } };
   const mv = ev => { if (ev.pointerId !== d.pid) return;
     if (!d.on){ if (Math.hypot(ev.clientX - d.x0, ev.clientY - d.y0) < SC_DRAG_PX) return;
@@ -3669,7 +3602,7 @@ function scDragStart(e, pad, name, cancelHold){
 // PROXIMA + GO (logica da v3): as fontes dela ja' abrem no native; a previa e' a mistura dela
 const cueScene = name => post('/cue', { name }).then(r => { lastCue = r.cue; cenasMudaram(); }).catch(e => toast('próxima: ' + e, 'err'));
 const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — clique numa cena no “cena ▾”');
-  post('/cue', { take: 1 }).then(r => {   // GO AVANCA (servidor take_cue): a seguinte do banco ja' vira a PROXIMA; 2 GO em < 0,5 s = o 2o nao conta
+  post('/cue', { take: 1 }).then(r => {   // GO AVANCA (servidor take_cue): a seguinte da lista ja' vira a PROXIMA; 2 GO em < 0,5 s = o 2o nao conta
     toast(!r.went ? 'GO duplo ignorado (dois toques seguidos não pulam cena)' : 'GO → ' + r.went + (r.cue ? ' · PRÓXIMA: ' + r.cue : ''));
     lastCue = r.cue; cenasMudaram(); }).catch(e => toast(String(e), 'err')); };
 $('#go').onclick = cueGo;
@@ -3691,7 +3624,7 @@ reg('cue:step', { kind: 'rel', step: n => post('/cue', { step: n }).then(r => { 
 addPreview($('#next-pv'), '/frame?which=cue', 8).when = () => !!lastCue;
 function syncCue(c){ if (c === undefined || c === lastCue) return; lastCue = c; cenasMudaram(); }
 // o mesmo lugar mostra: PROXIMA (normal) | PREVIA fora do ar (arrasto) | VARIACOES (mutacao)
-function cenasMudaram(){ sceneSig = ''; renderScenes(); renderNext(); }   // (4b) as cenas/o banco mudaram: redesenha a lista e a PROXIMA
+function cenasMudaram(){ sceneSig = ''; renderScenes(); renderNext(); }   // (4b) as cenas mudaram: redesenha a lista e a PROXIMA
 function renderNext(){
   const v = varOpen(), t = !v && tryOn();
   $('#next-box').hidden = v || t; $('#try-box').hidden = !t; $('#var-box').hidden = !v;
