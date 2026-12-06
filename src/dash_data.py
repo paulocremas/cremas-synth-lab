@@ -853,8 +853,8 @@ def migrate_graph(overlays):
     da 'saida 1' (palco inteiro), na mesma ordem, levando o que era dela na SAIDA (LAYER_PROPS). v5 (caixas com xy):
     'off' = meio de corrente, nao entra. v3/v4: 'off' = mudo no programa, entra desligada (menos quem outra fileira le).
     Ja' tem saida = devolve a MESMA lista (o native guarda pela identidade)."""
-    if any(o.get('kind') == 'out' for o in overlays or ()):
-        return overlays
+    if any(o.get('kind') == 'out' or o.get('semsaida') for o in overlays or ()):
+        return overlays   # (2026-12-05) semsaida = a pessoa APAGOU a ultima saida: nada vai pro ar (nao e' cena antiga)
     rows = [dict(o) for o in overlays or () if o.get('kind') not in NODE_KINDS]
     v5 = any('xy' in o for o in rows)
     used = {o['id'] for o in rows if o.get('id')}
@@ -965,7 +965,7 @@ def graph_pull(overlays, bindings, extra=()):
 # no DESTINO: o 'acao' dele) e os verbos do menu do botão direito. O dash lê daqui pelo /vocab (VOCAB.modules, nada copiado à mão) e o
 # teste t6_contrato_dos_modulos confere que o canvas de verdade não tem NADA fora do contrato (porta, controle ou item de menu novo =
 # entra aqui primeiro). Portas = as chaves do G6 (a/b/m/out; L = as camadas da mistura/saída; cv = o jack de cada knob/fader).
-_MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras']
+_MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras', 'mandar pra uma saída']   # (12-05) saída nova lendo o módulo
 MODULES = {
     'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['cart', 'adv', 'addc'],
               'recebe': ['proximo'],
@@ -976,9 +976,9 @@ MODULES = {
                        'espelhar', 'variações', 'ler o fio A (cena antiga)', 'tirar “só na batida” (cena antiga)',
                        'só no assunto → máscara (cena antiga)', 'só no fundo → máscara (cena antiga)'] + _MENU_FONTE + ['duplicar', 'apagar']},
     'mistura': {'fam': ['mistura'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'}, 'controles': ['fader', 'eye', 'cvj'],
-                'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'duplicar', 'apagar']},
+                'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
     'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
-              'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'duplicar', 'apagar']},
+              'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
     'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': [], 'recebe': [],
                   'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
     'evento': {'fam': ['evento'], 'entra': {}, 'sai': {e: 'ev' for e in ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')},
@@ -1278,6 +1278,8 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert 'off' not in g[0] and 'opacity' not in g[1] and migrate_graph(g) is g and v5[1]['opacity'] == 0.5, 'migra sem mexer no original'
     v4 = migrate_graph([{'file': 'a.png', 'id': 'r1', 'off': 1}, {'file': '@r1', 'id': 'r2'}, {'file': 'b.png', 'id': 'r3', 'off': 1}])
     assert v4[3]['layers'] == [{'from': '@r2'}, {'from': '@r3', 'off': 1}], 'v4: mudo continua na saida (desligado); lido por outra nao'
+    so = [{'file': 'a.png', 'id': 'r1', 'semsaida': 1}]
+    assert migrate_graph(so) is so, 'semsaida (a ultima saida apagada) nao migra'
     assert migrate_graph([])[0]['layers'] == [] and stable_id('x') == stable_id('x') != stable_id('y')
     gb = {'@c1': {'shaders': [{'file': 'A.frag', 'id': 'a1', 'ins': ['@c9']}]}, '+m1': {'shaders': []}}
     gg = [{'file': 'v.mp4', 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@m1'}]},

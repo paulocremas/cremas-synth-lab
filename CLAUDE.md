@@ -5,7 +5,7 @@ Aprender síntese de sinal de baixo nível com o mesmo vocabulário em dois dom�
 **SuperCollider** (áudio: amplitude × tempo) e **GLSL puro** (imagem: cor × pixel, por frame).
 Cada ferramenta isolada, depois comparar, só então compor.
 
-## Ambiente (2026-12-05)
+## Ambiente (2026-12-06)
 - SuperCollider 3.13.0 cru. GLSL: VS Code `circledev.glsl-canvas` + `slevesque.shader`; `shaders/check.frag` = smoke-test.
 - PRISMA: `src/native_synth.py` (motor PyOpenGL; fontes via `ffmpeg` + áudio FFT → grafo de shaders → janela) com `dash_server.py`
   (HTTP+SSE stdlib, porta 8765) dentro; `dash_data.py` (puras); painel `dash5.html`. Partes explicadas: `docs/wiki.html`; arquivos:
@@ -20,14 +20,14 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Release**: tag `vX.Y.Z` → `.github/workflows/release.yml` (`.deb`, `.exe`, zip); tag com `-` = pré. `updater.py` compara `VERSION`
   com a última Release. Publicado: `v0.1.0-beta.18`.
 - Dash = Chromium `--app` próprio (`_open_dash_window`; Edge no Windows; `PRISMA_NO_BROWSER=1` nos testes). SEGURAR Esc 2 s fecha
-  TUDO (dash `POST /quit`; na saída o native conta, `output.esc`); Esc TOCADO sai da tela cheia ao SOLTAR (no aperto reabria a janela).
+  TUDO (dash `POST /quit`; na saída o native conta, `output.esc`); Esc TOCADO sai da tela cheia ao SOLTAR.
   Todo fim passa pelo `finally` (`grid_flush`); o atexit mata o perfil do dash (`plat.kill_by_arg`).
 - Hot-reload por mtime: `.frag`, `transitions/*.glsl`, `tuning.py`, `dash_server.py`, `dash_data.py`, `dash*.html`.
   **`native_synth.py`, `ritmo.py` e `telao_sim.py` só reabrindo** (dash novo + native velho não combinam).
 
 ## Armadilhas / convenções
-- `tuning.py` só pelo `_tx` (troca só o VALOR pelo AST, confere a releitura ANTES, grava atômico, patcha o módulo `tuning` na hora —
-  o reload do native roda no loop de áudio, que pode parar —, rev+1). `None` nunca vai pro `tuning.py` (`_scene_with` tira); flags = `1`,
+- `tuning.py` só pelo `_tx` (troca só o VALOR pelo AST, confere a releitura ANTES, grava atômico, patcha o módulo `tuning` na hora
+  (o reload do native mora no loop de áudio, que pode parar), rev+1). `None` nunca vai pro `tuning.py` (`_scene_with` tira); flags = `1`,
   não `True`. Bloco de lista/dict = `_linhas`/`_linhas_dict`. Rota POST nova = `@rota('/x')` (devolve a resposta; erro = 400 no `do_POST`).
 - **ESTADO**: mesa viva só por `_set_layers`/`set_bindings`; invariantes `dash_data.invariants` (= `invariants` no dash) com
   `PRISMA_CHECK=1`. Dash: TODO POST por `post`/`postForm`; a mesa de um gesto vai num pedido só (`mesaEnvia` → `/mesa` → `lote_da_mesa`).
@@ -39,16 +39,15 @@ Cada ferramenta isolada, depois comparar, só então compor.
   sobrevive ao hot-reload = `_fica(...)`. O app aberto recarrega o `dash_server` com o `plat.py` VELHO: função nova do `plat` chamada dali
   = `hasattr` (senão o servidor cai na entrega).
 - Dash: mexer num controle por QUALQUER caminho (arrasto, MIDI, roda, teclado) = `io.touch()`; o laço agenda o próximo quadro ANTES de
-  tudo. Elemento recriado a cada SSE perde clique/pointer capture — atualizar no lugar. Classe no `body` não pode colidir com classe de
-  componente (`body.blackout`). Cortar código = conferir o bloco INTEIRO (só a 1ª linha de uma regra CSS/função saindo engole a seguinte
-  calado; o self-check confere as chaves do CSS).
+  tudo. Elemento recriado a cada SSE perde clique/pointer capture — atualizar no lugar. Classe CSS nova = `grep` antes (colide calada:
+  `body.blackout`, `.sw`). Cortar código = conferir o bloco INTEIRO (só a 1ª linha de uma regra CSS/função saindo engole a seguinte; o
+  self-check confere as chaves do CSS); trocar "de A até B" = listar antes o que há entre A e B (já sumiram 8 testes assim).
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
 - Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth`; som e master/blackout NÃO.
 - **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM).
-  Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (o log
-  fazia chimbal virar caixa). Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem o piso, faixa vazia
-  amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
+  Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
+  Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
   CALIBRAR SILÊNCIO (`POST /silencio` → `tuning.SILENCIO`) só vale na `fonte` medida.
 - **Movimento** (`shaders/ATOMO.md` §10): `mod[knob]` → `_mod_value`/`_mod_total`; MESMO `id` = o mesmo movimento (estado em `_MV`,
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
@@ -56,40 +55,43 @@ Cada ferramenta isolada, depois comparar, só então compor.
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
-  `tests/escurece_motor.py`, `fechar_motor.py`; editar o `tuning.py` pelo AST (só a 1ª linha de um bloco = arquivo quebrado).
+  `tests/escurece_motor.py`, `fechar_motor.py`; editar o `tuning.py` pelo AST.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). Canal `file#N` = mesma fonte 2×; pilha por
-  canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado.
+  canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = prazo absoluto (`pace_t`); nada de análise no loop
   GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`.
 - Grafo (`render_mix`, nós/camadas: ver `migrate_graph`): CORRENTE = UM SOBRE O OUTRO (decisão do usuário: átomo lendo outro age só na
-  MARCA dele, `mark_tex`); laço = quadro anterior. Passes: mistura → `SCENE_GRADE` → transição → `OUTPUT_GRADE` → `OUTPUT_MAP_SRC`.
+  MARCA dele, `mark_tex`); laço = quadro anterior. Passes: mistura → `SCENE_GRADE` → transição → `OUTPUT_GRADE` →
+  `OUTPUT_MAP_SRC`. Sem saída = cena ANTIGA (`migrate_graph` cria uma com tudo), salvo `semsaida` nas fileiras (última saída apagada).
+  Item não-átomo nas pilhas sai ao abrir (`dropLegacy`).
 - Canvas = SEMPRE o palco (`SCREENS` + vãos; `_stage` = `stageOf`/`canvasOf`). Telão = `PIXEL_MAP` (`_out_blocks`); `isBlock`:
   redimensionar no palco não mexe em pw/ph. `telao_sim.py` captura a saída pelo WM_CLASS `prisma.prisma` (o título do dash também tem
   "Saída"). Unidades de textura ocupadas: 8 `u_poly`, 10/11/12 `in`/`ins`, 13 `u_subject`. `cv2` precisa estar no `.venv`.
 - **ÁTOMO** = `.frag` em `shaders/presets/atomos/` (regras: `shaders/ATOMO.md`; `parse_meta`/`atom_check`; `src/matriz.py` = todo par).
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
-  que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). Peles = `SKINS`, todas
-  ESCURAS, contraste por `skinContrast`. Arrasto: `follow()`+`rafMove`+`wiresFollow` (nunca `drawBoxWires` nem CSS `body.x *`); o stream
-  trava no APERTO (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Rolar a vista NÃO refaz fios;
-  escolher nó/fio não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada
-  quadro (custa rasterização que o `G6.stats.ms` não vê; a grade no canvas derrubou 60 → 44 fps) — medir o fps, não só o ms.
+  que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT = sempre cabo novo
+  (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI: LEDs = `LEDCFG`; REC ARM = cenas só com `recOn()`. Peles = `SKINS`, todas
+  ESCURAS, contraste por `skinContrast`. Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
+  (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Rolar a vista NÃO refaz fios; escolher nó/fio
+  não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização
+  que o `G6.stats.ms` não vê) — medir o fps, não só o ms.
 - SSE manda overlays/bindings/pool/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.
 
 ## Testes
-`tests/tudo.sh` = todos os self-checks (`--lento` = + motor com GL e gestos; `--stress` ≈ 15 min; os dois ≈ 25 min). STRESS
+`tests/tudo.sh` = os self-checks; os GESTOS só com `--lento` (+ motor com GL); `--stress` ≈ 15 min. STRESS
 (`tests/stress.py`, falha com NÚMERO; `hypothesis` no .venv, fora do requirements): os limites do `escala` = TRAVA CONTRA PIORA (não
 afrouxar sem dizer por quê). Self-checks avulsos: `.venv/bin/python src/dash_server.py`, `src/native_synth.py --selfcheck`, `src/plat.py`,
 `src/dash_data.py`, `src/ritmo.py`, `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda).
 GESTOS: `tests/dash_gestos.py [palavra]` (CDP, porta 8799) — todo bug de usabilidade vira teste; rodar antes de entregar mudança no dash5;
-recusa rodar se a 9333 tem navegador órfão; alguns falham só na suíte (rodar sozinho). Medir o dash: `tests/medir_dash.py`. Fotos:
+recusa rodar se a 9333 tem navegador órfão (matar pelo PID: `pkill -f prisma-gestos-` mata o próprio shell); alguns falham só na suíte. Medir o dash: `tests/medir_dash.py`. Fotos:
 `tests/estetica.py`, `tests/paineis_foto.py`, `tests/tela_foto.py`. Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`.
 Testes que gravam usam `tuning_path` temporário (e dão flush antes de devolver). Rodar o native do repo migra o `src/tuning.py` do repo;
 porta 8765 pode ser o prisma aberto; arrastar no dash do app aberto GRAVA no `tuning.py` vivo — backup antes.
 
 ## Docs
-- Leiga: <https://paulocremas.github.io/cremas-synth-lab/> (`docs/index.html`; `como-funciona.html` e `tecnico.html` = redirecionam) —
+- Leiga: <https://paulocremas.github.io/cremas-synth-lab/> (`docs/index.html`) —
   respeitar o glossário (`#gl` + `linkify`), cor = significado (imagem/sinal/evento), `<details>` retraído.
 - WIKI: `docs/wiki.html` = um `<article>` por parte (molde no comentário do topo; menu e busca saem dele). Comportamento mudou = conferir o verbete.
 - [MAPA.md](MAPA.md) = índice dos currículos. [BACKLOG.md](BACKLOG.md) = combinado e ainda não feito.

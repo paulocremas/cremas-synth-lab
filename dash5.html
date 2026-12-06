@@ -2,6 +2,7 @@
 <html lang="pt-BR" translate="no">
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
+<meta name="color-scheme" content="dark">   <!-- (2026-12-05) o painel JA e' escuro: o "forcar modo escuro" do Brave/Chrome nao pode inverter as cores -->
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PRISMA · v5</title>
 <link rel="icon" type="image/png" href="/favicon.png">
@@ -282,33 +283,40 @@
   .ctxm .ctx-sep { height: 1px; background: #ffffff14; margin: 3px 4px; } .ctxm .ctx-back b { color: var(--tx3); } .ctxm .inp { width: 100%; }
   #insp.pop { width: 300px; max-height: calc(100% - 72px); } #insp .pophead { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 34px 6px 10px; }
 
-  /* RODA DA BIBLIOTECA (2 cliques no vazio do canvas) */
-  .wheel { position: fixed; z-index: 96; width: 0; height: 0; }
-  .wheel::before { content: ''; position: absolute; left: calc(-1 * var(--wr)); top: calc(-1 * var(--wr)); width: calc(2 * var(--wr)); height: calc(2 * var(--wr)); border-radius: 50%;
-                   background: radial-gradient(closest-side, rgba(6,6,10,.82) 70%, rgba(6,6,10,0)); pointer-events: none; }
-  .wheel .wh-mid { position: absolute; left: -54px; top: -54px; width: 108px; height: 108px; border-radius: 50%; display: grid; place-items: center; text-align: center;
-                   background: rgba(10,10,14,.92); border: 1px solid var(--sel); color: var(--tx); font-weight: 600; font-size: 13px; padding: 8px; box-shadow: 0 18px 50px rgba(0,0,0,.65); }
-  .wheel .wh-s { position: absolute; width: 78px; height: 78px; margin: -39px 0 0 -39px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-                 background: rgba(22,22,28,.94); border: 1px solid var(--line2); color: var(--tx2); font-size: 11px; cursor: pointer; box-shadow: 0 10px 30px rgba(0,0,0,.5);
-                 animation: whin .14s ease-out; }
-  .wheel .wh-s:hover { background: var(--sel-d); border-color: var(--sel); color: var(--tx); transform: scale(1.08); }
-  .wheel .wh-s.on { background: var(--sel-d); border-color: var(--sel); color: var(--tx); }
-  .wheel .wh-s .ico { width: 20px; height: 20px; }
-  /* rodada 6: a fatia com o MATERIAL da familia (G6.swatch) + o nome em plaqueta, como nos gabinetes */
-  .wheel .wh-s.mat { background-size: cover; background-position: center; border: 2px solid #0009; color: #2f3235; box-shadow: 0 8px 22px #000a, inset 0 1px 0 #fff6; }
-  .wheel .wh-s.mat > span { background: #ffffffa6; border: 1px solid #0003; border-radius: 3px; padding: 0 5px; font: 600 10px system-ui, sans-serif; line-height: 15px; color: #2f3235; max-width: 74px; text-align: center; }
-  .wheel .wh-s.mat .ico { color: #2f3235; } .wheel .wh-s.mat.dk .ico { color: #d8d4de; }
-  .wheel .wh-s.mat.dk > span { background: #ffffff1a; border-color: #000a; color: #d8d4de; }
-  .wheel .wh-in { position: absolute; left: calc(-1 * var(--ri)); top: calc(-1 * var(--ri)); width: calc(2 * var(--ri)); height: calc(2 * var(--ri)); border-radius: 50%;
-    background: radial-gradient(circle, #0c1512 0 62%, #12201b 100%); border: 1px solid #2c4a3f; box-shadow: inset 0 0 18px #000c; }   /* anel dos ALTERADORES */
-  .wheel .wh-s.in { width: 70px; height: 70px; margin: -35px 0 0 -35px; background: #0b1310; border: 2px solid #2f6b55; color: #7fe0b4;
-    box-shadow: inset 0 0 12px #3fd08f33, 0 6px 16px #000a; }   /* = a tela de osciloscopio do controlador */
-  .wheel .wh-s.in > span { font: 600 9.5px system-ui, sans-serif; text-align: center; max-width: 64px; line-height: 11px; }
-  .wheel .wh-s.in:hover, .wheel .wh-s.in.on { border-color: var(--sel); color: #c8ffe6; }
-  .wheel .wh-s.mat:hover, .wheel .wh-s.mat.on { border-color: var(--sel); box-shadow: 0 0 0 3px var(--sel), 0 10px 26px #000c; }
-  .wheel .wh-mid { background: radial-gradient(circle at 35% 30%, #4a4e53, #1c1e21 70%); border: 2px solid #0009; }
-  @keyframes whin { from { opacity: 0; transform: scale(.6); } }
-  .wheel.ghosty, .wh-list.ghosty { opacity: .15; pointer-events: none; }
+  /* A RODA (2 cliques no vazio, Enter, cabo solto no vazio). 2026-12-05, pedido: "nao gosto de como ela e' e acho ela feia": os 16 circulos
+     em volta do ponteiro (cortados na borda, a lista por cima dos modulos) viraram UM PAINEL de duas colunas no lugar do clique (como o
+     module browser do VCV / o Shift+A do Blender): esquerda = as familias (amostra do MATERIAL do gabinete + nome + quantos; IMAGEM em
+     cima, SINAL embaixo), direita = a busca (ja' em foco) e a lista (nome + 2 linhas do que faz; ★ so' no hover ou marcada). */
+  .wh-dim { position: fixed; inset: 0; z-index: 95; background: #04050766; pointer-events: none; animation: whfade .12s ease-out; }
+  .wheel { position: fixed; z-index: 96; display: grid; grid-template-columns: 178px 1fr; overflow: hidden; color: var(--tx2);
+           background: var(--pnl, var(--s2)); border: 1px solid var(--pnl-edge, var(--line2)); border-radius: 12px; box-shadow: 0 24px 64px #000c; animation: whfade .12s ease-out; }
+  @keyframes whfade { from { opacity: 0; } }
+  .wheel .wh-side { display: flex; flex-direction: column; min-height: 0; background: #00000033; border-right: 1px solid #ffffff12; }
+  .wheel .wh-hd { padding: 11px 12px 9px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #ffffff10; }
+  .wheel .wh-hd small { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); font-weight: 700; }
+  .wheel .wh-mid { font-size: 13px; font-weight: 600; color: var(--tx); line-height: 1.25; overflow-wrap: anywhere; }
+  .wheel .wh-rail { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 6px 8px; display: flex; flex-direction: column; gap: 1px; scrollbar-width: thin; }
+  .wheel .wh-g { margin: 9px 8px 3px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); font-weight: 700; }
+  .wheel .wh-s, .wheel .wh-tudo { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 27px; padding: 2px 8px; border: none; border-radius: 6px;
+           background: none; color: var(--tx2); font-size: 12.5px; text-align: left; cursor: pointer; flex: none; }
+  .wheel .wh-s:hover, .wheel .wh-tudo:hover { background: #ffffff0d; color: var(--tx); }
+  .wheel .wh-s.on, .wheel .wh-tudo.on { background: #ff9d521c; box-shadow: inset 3px 0 0 var(--sel); color: var(--tx); }
+  .wheel .wh-s .wh-sw { flex: none; width: 16px; height: 16px; border-radius: 4px; background-size: 300%; background-position: center; box-shadow: inset 0 0 0 1px #0009, 0 1px 2px #0009; }
+  .wheel .wh-s .ico, .wheel .wh-tudo .ico { flex: none; width: 16px; height: 16px; color: var(--tx3); }
+  .wheel .wh-s.in .ico { color: var(--sig-cv, #f0a23a); }
+  .wheel .wh-s > span, .wheel .wh-tudo > span { flex: 1; min-width: 0; } .wheel .wh-s > small { color: var(--tx3); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .wheel .wh-s.alert > small { color: #ff8a8a; font-weight: 700; }
+  .wheel .wh-list { display: flex; flex-direction: column; min-height: 0; padding: 10px 8px 6px 10px; gap: 6px; }
+  .wheel .wh-list .nm-h { padding: 0 4px; min-height: 14px; } .wheel .wh-list .nm-h .lbl { font-size: 10.5px; color: var(--tx3); }
+  .wheel .nm-list { flex: 1; padding-right: 2px; scrollbar-width: thin; }
+  .wheel .nm-it { grid-template-columns: 28px 1fr auto; grid-template-rows: auto auto; column-gap: 10px; row-gap: 1px; padding: 6px 8px; min-height: 40px; flex: none; }
+  .wheel .nm-it .mchip { grid-column: 1; grid-row: 1 / span 2; width: 28px; height: 28px; justify-content: center; padding: 0; }
+  .wheel .nm-it .nm-t { grid-column: 2; grid-row: 1; line-height: 1.25; }
+  .wheel .nm-it .hint { grid-column: 2; grid-row: 2; white-space: normal; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--tx3); }
+  .wheel .nm-it.lib .star { grid-column: 3; grid-row: 1 / span 2; opacity: 0; }
+  .wheel .nm-it:hover .star, .wheel .nm-it.pick .star, .wheel .nm-it .star.on { opacity: 1; }
+  .wheel .pgt { margin: 8px 4px 3px; } .wheel .pgt.alert { color: #ff8a8a; }
+  .wheel.ghosty { opacity: .15; pointer-events: none; }
   /* a biblioteca fixa saiu da esquerda: 2 cliques no canvas = a roda */
   .at .port.aout { top: 50%; margin-top: -6px; right: -7px; width: 11px; height: 11px; display: none; }   /* saida do ATOMO (ramo) */
   body[data-mode="montar"] .at:hover .port.aout, #cv-in.zl-near .port.aout, .at .port.aout.used, body.wiring .at .port.aout.from { display: block; cursor: crosshair; }
@@ -426,6 +434,10 @@
   #pvw.bg .mon { height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
   #pvw.bg .mon .tag { display: none; }
   #pvw-back { position: absolute; right: 12px; top: 12px; z-index: 7; }
+  /* SEM SAIDA (2026-12-05, pedido: "depois de deletar a saida nao consegui adicionar de novo -> quero um jeito mais facil") */
+  #no-out { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 7; display: inline-flex; align-items: center; gap: 8px;
+            border-color: #ff6b6b; color: #ffd0d0; background: #2a0d12e6; box-shadow: 0 6px 22px #000a; }
+  #no-out[hidden] { display: none; } #no-out b { color: #fff; background: #ff6b6b33; border-radius: 5px; padding: 1px 7px; } #no-out:hover b { background: #ff6b6b66; }
   #insp { position: absolute; z-index: 8; width: 330px; max-height: calc(100% - 16px); overflow: auto; background: var(--s1); border: 1px solid var(--line2);
           border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.55); }
   #insp .panel { background: none; border: 0; }
@@ -1051,7 +1063,9 @@
   .pad[data-st="has"] .led:not(.apagado) { background: #c9ced5; box-shadow: 0 0 4px #ffffff55; }
   .pad[data-st="air"] .led:not(.apagado) { background: var(--live); box-shadow: 0 0 7px var(--live); }
   .pad[data-st="cue"] .led:not(.apagado) { background: var(--sel); box-shadow: 0 0 7px var(--sel); }
-  .pad .led.lento { animation: ledblink 1s steps(1) infinite; } .pad .led.rapido { animation: ledblink .32s steps(1) infinite; }
+  details.led-cfg { margin-top: 10px; } details.led-cfg summary { cursor: pointer; padding: 4px 0; } details.led-cfg .krow { align-items: center; gap: 8px; margin-top: 4px; }
+  details.led-cfg .lt { min-width: 118px; color: var(--tx); font-size: 12px; } details.led-cfg input[type=range] { width: 160px; }
+  .pad .led.lento { animation: ledblink var(--led-lento, 1s) steps(1) infinite; } .pad .led.rapido { animation: ledblink var(--led-rapido, .32s) steps(1) infinite; }
   @keyframes ledblink { 50% { opacity: .28; } }
   .pad .nm { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
   .pad .kc { flex: none; background: var(--plaque); color: var(--plaque-ink); border-radius: 3px; padding: 1px 5px; min-width: 18px; text-align: center; font: 700 11px var(--mono); box-shadow: inset 0 -1px 0 #0004; }
@@ -1177,8 +1191,6 @@
   .mvlive i, .steps button i, .rng-fill { background: var(--sig-cv); }
   .rng-h { border-color: var(--sig-cv); }
   .mvhl { outline-color: var(--sig-cv) !important; }
-  /* a RODA: o resto da tela escurece (foco), a lista dela fica por cima do escuro */
-  .wheel::after { content: ''; position: fixed; inset: 0; z-index: -1; background: #04050773; pointer-events: none; }
   .nmenu.wh-list { z-index: 97; }
 
   /* ================= REPAGINADA (2026-11-27, proposta B "cantos"; decisao no topo do arquivo) ================= */
@@ -1470,6 +1482,7 @@
           <div id="pvw-body"></div></div>
         <button class="btn sm" id="pvw-back" hidden title="o PROGRAMA volta a ser o monitor do canto">↗ monitor</button>
         <button id="pvw-tab" hidden title="PROGRAMA recolhido — clique: o monitor volta"><i></i>NO AR</button>
+        <button class="btn" id="no-out" hidden title="a cena está SEM SAÍDA: nada vai pro telão. Clique: uma saída nova lendo o módulo escolhido (ou a ponta da corrente)"><svg class="ico sm"><use href="#i-tela"/></svg><span>nada vai pro ar</span><b>+ saída</b></button>
         <div id="cv-nav" title="a VISTA do canvas">
           <button class="nb" id="undo-btn" title="desfazer a última mudança nesta cena (Ctrl+Z)"><svg class="ico sm"><use href="#i-desfazer"/></svg><span class="num">0</span></button><i class="sep"></i>
           <button class="nb" id="cvz-out" title="afastar (−, pinça, roda do mouse)">−</button><span class="num" id="cvz-n" title="o zoom · clique = 100%"></span><button class="nb" id="cvz-in" title="aproximar (+)">+</button><i class="sep"></i>
@@ -2465,11 +2478,14 @@ function midiLayerMap(layer, make){
 // Botoes EXTRAS (learn, global) pra uma cena fixa, pelo NOME (ex.: um MUTE). SOLO ficou livre (era o SHIFT da pagina).
 const REC_ARM = [3, 6, 9, 12, 15, 18, 21, 24].map(n => 'note/1/' + n), MIX_SOLO = 'note/1/27';
 const isMix = () => !!MIDI.access && [...MIDI.access.inputs.values()].some(i => /MIDI Mix/i.test(i.name));
+// REC ARM LIVRE (2026-12-05, pedido: "o rec arm ainda esta' interagindo com o prisma… quero usar como um pulse"): o automatico das cenas
+// virou OPCAO (Equipamento › Controle, LS v6recCenas), DESLIGADA: os 8 REC ARM ficam livres pro learn (ex.: um pad da MÃO = um pulso).
+const recOn = () => isMix() && !!LS.get('v6recCenas', false);
 MIDI.page = 0;
 const recPages = () => Math.max(1, Math.ceil(lastScenes.length / 8));
 const recPage = () => Math.min(MIDI.page, recPages() - 1);
 const recScene = i => lastScenes[recPage() * 8 + i];
-function recAuto(){ const o = {}; if (isMix()) REC_ARM.forEach((k, i) => { o[k] = 'rec:' + (i + 1); }); return o; }
+function recAuto(){ const o = {}; if (recOn()) REC_ARM.forEach((k, i) => { o[k] = 'rec:' + (i + 1); }); return o; }
 function recPress(i){
   const sc = recScene(i);
   if (!sc) return toast(`REC ARM ${i + 1}: nenhuma cena nessa posição da lista`, 'midi');
@@ -2523,11 +2539,12 @@ function midiLeds(force){
   for (const [k, id] of Object.entries(MM)){
     if (!k.startsWith('note/')) continue;
     const c = CTRL[id]; let on = true;
-    if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = activeScene === id.slice(6);
-    else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1), t = performance.now();   // REC ARM: vazio · tem · no ar · PROXIMA
-      on = !sc ? false : ledPat(sc.name === lastCue ? LEDCFG.cue : sc.name === activeScene ? LEDCFG.air : LEDCFG.has, t); }
-    else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = typeof v === 'number' ? v >= 0.5 : !!v; }
-    if (LED.flash[k] && performance.now() < LED.flash[k]) on = !on;
+    const t = performance.now(), scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
+    if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
+    else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
+    else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
+    else on = ledPat(LEDCFG.map, t);
+    if (LEDCFG.toque && LED.flash[k] && t < LED.flash[k]) on = !on;
     want[k] = on;
   }
   if (MIDI.learn && MIDI.armed) for (const k in want) want[k] = MM[k] === MIDI.armed ? true : want[k];
@@ -2557,7 +2574,7 @@ function midiInit(){
         if (!M['note/1/25'] && !midiKeyOf('page:prev')) MIDI.map['note/1/25'] = 'page:prev';
         if (!M['note/1/26'] && !midiKeyOf('page:next')) MIDI.map['note/1/26'] = 'page:next';
         saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = página dos REC ARM (8 cenas de cada vez)', 'midi'); }
-      if (!LS.get('v6midiMixRec', false) && isMix()) recMigrate();
+      if (!LS.get('v6midiMixRec', false) && recOn()) recMigrate();
       if (!LS.get('v6midiMixGo', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // SEND ALL = GO
         LS.set('v6midiMixGo', true);
         if (!midiMap()['sendall/0/0'] && !midiKeyOf('cue:go')) MIDI.map['sendall/0/0'] = 'cue:go';
@@ -2597,7 +2614,7 @@ function midiMsg(e){
     const fits = ak === 'trig' ? isNote || btnCC : ak === 'rel' ? true : !isNote;   // encoder (rel): knob OU botao (botao = +1)
     if (!fits){ MIDI.miss = ak === 'trig' ? 'isso foi um knob/fader — aqui vai um BOTÃO' : 'isso foi um botão — aqui vai um KNOB ou FADER'; midiBar(); return; }
     if (btnCC && !d2) return;   // CC de botao: aprende no aperto (127), nao na volta
-    if (REC_ARM.includes(key) && isMix()){ MIDI.miss = `REC ARM é automático (= a ${REC_ARM.indexOf(key) + 1}ª cena da página) — use outro botão`; midiBar(); return; }
+    if (REC_ARM.includes(key) && recOn()){ MIDI.miss = `REC ARM é automático (= a ${REC_ARM.indexOf(key) + 1}ª cena da página) — use outro botão`; midiBar(); return; }
     MIDI.miss = '';
     if (!isNote){ clearTimeout(MIDI.pendT); MIDI.pendT = setTimeout(() => midiAssign(key), 100); return; }   // CC: espera ver se nao e' a rajada do SEND ALL
     return midiAssign(key);
@@ -2712,10 +2729,20 @@ function hwTag(key){   // HTML: o selo + o nome da peca (sem MIDI Mix: "CC 19 ·
   if (!im._url) im._url = im.toDataURL();
   return h('span', { class: 'mk hw', title: msgName(key) }, h('img', { src: im._url, alt: '' }), hwName(key));
 }
-// LEDs DO REC ARM CONFIGURAVEIS (2026-12-03, pedido: "ele fica piscando, podemos configurar isso?"): cada estado escolhe o seu jeito
+// LEDs DO REC ARM CONFIGURAVEIS (2026-12-03, pedido: "ele fica piscando, podemos configurar isso?"): cada estado escolhe o seu jeito.
+// LEDs DE TODO BOTAO (2026-12-05, pedido: "podemos controlar o que significa a piscada dos botoes / velocidade da piscada?"): o mesmo
+// jeito (pisca lento | pisca rapido | aceso | apagado) pra CADA estado — cena no ar / proxima / na lista, chave ligada / desligada,
+// botao de acao — e as DUAS velocidades em ms (+ piscar ao apertar). LS v6recLed (a chave velha: o que ja' estava escolhido fica).
 const LED_MODOS = [['lento', 'pisca lento'], ['rapido', 'pisca rápido'], ['aceso', 'aceso'], ['apagado', 'apagado']];
-const LEDCFG = Object.assign({ air: 'lento', cue: 'rapido', has: 'aceso' }, LS.get('v6recLed', {}));
-const ledPat = (m, t) => m === 'rapido' ? t % 320 < 160 : m === 'lento' ? t % 1000 < 500 : m === 'aceso';
+const LED_ESTADOS = [['air', 'cena NO AR', 'a cena que está no ar (REC ARM ou botão de cena)'], ['cue', 'cena PRÓXIMA', 'a cena marcada como PRÓXIMA (o GO leva)'],
+  ['has', 'cena na lista', 'botão de uma cena que existe, fora do ar'], ['on', 'chave LIGADA', 'liga/desliga, olho, tecla de escolha: ligado'],
+  ['off', 'chave DESLIGADA', 'liga/desliga, olho, tecla de escolha: desligado'], ['map', 'botão de ação', 'GO, TAP, ◀ ▶, pad da MÃO, blackout… (sem estado)']];
+const LED_PADRAO = { air: 'lento', cue: 'rapido', has: 'aceso', on: 'aceso', off: 'apagado', map: 'aceso', lento: 1000, rapido: 320, toque: 1 };
+const LEDCFG = Object.assign({}, LED_PADRAO, LS.get('v6recLed', {}));
+const ledPat = (m, t) => m === 'rapido' ? t % LEDCFG.rapido < LEDCFG.rapido / 2 : m === 'lento' ? t % LEDCFG.lento < LEDCFG.lento / 2 : m === 'aceso';
+function ledCss(){ const r = document.documentElement.style; r.setProperty('--led-lento', LEDCFG.lento + 'ms'); r.setProperty('--led-rapido', LEDCFG.rapido + 'ms'); }
+ledCss();
+function ledSet(k, v){ LEDCFG[k] = v; LS.set('v6recLed', LEDCFG); ledCss(); sceneSig = ''; renderScenes(); midiLeds(true); renderMidi(); }
 const ledTxt = () => `LED: tem cena = ${(LED_MODOS.find(x => x[0] === LEDCFG.has) || [])[1]}, no ar = ${(LED_MODOS.find(x => x[0] === LEDCFG.air) || [])[1]}, PRÓXIMA = ${(LED_MODOS.find(x => x[0] === LEDCFG.cue) || [])[1]}`;
 function mixShort(id){
   if (!id) return '';
@@ -2787,15 +2814,30 @@ function renderMidi(){
   p.append(h('div', { class: 'hint', text: 'Knob/fader → CC. Botões (cena, GO, liga/desliga, blackout) → nota ou CC. dev:1…8 = os knobs do átomo escolhido (seguem a seleção).' }));
   if (isMix()) p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'O seu MIDI Mix agora' }),
     h('span', { class: 'hint', text: 'o que cada controle faz nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw(),
-    h('div', { class: 'krow led-cfg' }, h('span', { class: 'hint', text: 'LEDs do REC ARM:' }), ...[['has', 'tem cena'], ['air', 'no ar'], ['cue', 'PRÓXIMA']].map(([k, t]) => {
-      const sel = h('select', { class: 'inp sm', title: `como o LED do REC ARM mostra a cena ${t === 'tem cena' ? 'que só está na lista' : t === 'no ar' ? 'NO AR' : 'marcada como PRÓXIMA'}` });
-      for (const [v, l] of LED_MODOS) sel.append(h('option', { value: v, text: l, ...(LEDCFG[k] === v ? { selected: true } : {}) }));
-      sel.onchange = () => { LEDCFG[k] = sel.value; LS.set('v6recLed', { air: LEDCFG.air, cue: LEDCFG.cue, has: LEDCFG.has }); midiLeds(true); renderMidi(); };
-      return h('label', { class: 'chk' }, t, sel); })));
+    h('div', { class: 'krow' }, h('label', { class: 'chk', title: 'ligado: REC ARM n = a n-ésima cena da lista (aperte = PRÓXIMA, GO leva; BANK ◀ ▶ = página). Desligado: os 8 REC ARM ficam LIVRES pro MIDI learn (ex.: um pad da MÃO = um pulso)' },
+      h('input', { type: 'checkbox', ...(recOn() ? { checked: true } : {}), onchange: e => { LS.set('v6recCenas', e.target.checked); if (e.target.checked) recMigrate(); else saveMidi(); sceneSig = ''; renderScenes(); renderMidi(); } }),
+      'REC ARM 1–8 = as cenas 1–8 da lista (automático)'), h('span', { class: 'hint', text: recOn() ? '' : 'desligado: os REC ARM estão livres — clique num alvo e aperte um deles' })));
+  // LEDs (todo controlador com LED): o que cada estado faz + as velocidades
+  { const det = h('details', { class: 'led-cfg' }, h('summary', {}, h('b', { text: 'LEDs do controlador' }),
+      h('span', { class: 'hint', text: ` · lento ${LEDCFG.lento} ms · rápido ${LEDCFG.rapido} ms` })));
+    if (renderMidi._ledOpen) det.open = true; det.ontoggle = () => { renderMidi._ledOpen = det.open; };
+    det.append(h('div', { class: 'hint', text: 'como o LED de um botão MAPEADO mostra cada estado (o controlador só acende quando o PRISMA manda)' }),
+      ...LED_ESTADOS.map(([k, t, d]) => { const sel = h('select', { class: 'inp sm' });
+        for (const [v, l] of LED_MODOS) sel.append(h('option', { value: v, text: l, ...(LEDCFG[k] === v ? { selected: true } : {}) }));
+        sel.onchange = () => ledSet(k, sel.value);
+        return h('div', { class: 'krow', title: d }, h('span', { class: 'lt', text: t }), sel, h('span', { class: 'hint', text: d })); }),
+      ...[['lento', 'pisca lento', 300, 3000], ['rapido', 'pisca rápido', 80, 1000]].map(([k, t, a, b]) => {
+        const inp = h('input', { type: 'range', min: a, max: b, step: 10, value: LEDCFG[k] }), out = h('span', { class: 'hint num', text: LEDCFG[k] + ' ms' });
+        inp.oninput = () => { out.textContent = inp.value + ' ms'; LEDCFG[k] = +inp.value; ledCss(); };   // ao vivo (os LEDs ja' piscam no novo passo)
+        inp.onchange = () => ledSet(k, +inp.value);
+        return h('div', { class: 'krow', title: 'um ciclo inteiro (aceso + apagado), em milissegundos' }, h('span', { class: 'lt', text: t }), inp, out); }),
+      h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar (o LED inverte um instante a cada toque)'),
+        h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 1); } })));
+    p.append(det); }
   // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
   const keyOf = midiKeyOf;
   const scIds = [['page:prev', '‹ página'], ['page:next', 'página ›'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
-  const mix = isMix(), rp = recPage();
+  const mix = recOn(), rp = recPage();
   p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Cenas no MIDI' }),
     h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista, pela ORDEM (automático; aperte = PRÓXIMA, GO leva; BANK ◀ ▶ = página) · ' + ledTxt() + ' · ' : '')
       + 'botão EXTRA pra uma cena: clique nela e aperte o botão' })));
@@ -3132,8 +3174,18 @@ function stableId(key){   // = dash_data.stable_id (FNV-1a 32 bits, base 36)
   for (const b of new TextEncoder().encode(String(key))) h = Math.imul(h ^ b, 16777619) >>> 0;
   return 'k' + h.toString(36);
 }
+// SEM SAIDA DE PROPOSITO (2026-12-05, bug: "depois de deletar a saida nao consegui adicionar de novo"): apagar a ULTIMA saida deixava a
+// cena igual a uma cena ANTIGA (sem saida) e a migracao recriava na hora uma "saída 1" com TUDO num mixer em [0, 0], longe da vista — e a
+// roda dizia "já tem saída". Agora apagar a ultima marca as fileiras (`semsaida`, = dash_data.migrate_graph): nada migra, nada vai pro ar,
+// o aviso "+ saída" aparece. Saida nova = a marca sai (graphFix).
+function semSaida(){   // devolve true se mudou
+  let ch = false;
+  if (outRows().length){ for (const x of lastOverlays) if (x.semsaida){ delete x.semsaida; ch = true; } return ch; }
+  if (lastOverlays.some(x => x.semsaida)) for (const x of lastOverlays) if (!x.kind && !x.semsaida){ x.semsaida = 1; ch = true; }
+  return ch;
+}
 function migrateGraph(){   // cena sem SAIDA -> grafo novo, a mesma imagem (devolve true se mudou)
-  if (lastOverlays.some(o => o.kind === 'out')) return false;
+  if (lastOverlays.some(o => o.kind === 'out' || o.semsaida)) return false;
   const rows = lastOverlays.filter(o => !o.kind), v5 = rows.some(o => 'xy' in o), used = new Set(rows.map(o => o.id).filter(Boolean));
   for (const o of rows) if (!o.id){ const b = stableId(chKey(o)); let i = 1; o.id = b; while (used.has(o.id)) o.id = b + (++i); used.add(o.id); }
   const read = new Set(rows.filter(o => isTapKey(o.file)).map(o => o.file.slice(1))), layers = [];
@@ -3295,7 +3347,22 @@ function invariants(st){
 }
 // o estado VIVO da mesa no formato das invariantes
 const invState = () => ({ overlays: lastOverlays, bindings: lastBindings, scenes: lastScenes.map(s => s.name) });
-function graphFix(){ const g0 = migrateGraph(), g = outOneInput() || g0, a = normalizeNodes(), f = flattenPosts(), b = topoOrder(), c = syncCtls(true); if (g || a || f || b || c){ cvSig = ''; ctlSig = ''; } return g || a || f || b || c; }
+// EFEITOS ANTIGOS SAEM (2026-12-05, pedido: "abri uma fonte aleatoria e veio com isso conectado em nada, o que e' antigo de efeito pode
+// remover"): a pilha guardada pela FONTE (chave = o arquivo) ainda tinha os efeitos de antes dos atomos (image.frag, presets/default…);
+// ao abrir a fonte, normalizeNodes virava cada um num no' solto. Agora todo item que nao e' atomo SAI de toda pilha (as lembradas
+// tambem); o no' que ficou vazio por isso some e a corrente se fecha (healRemove). Vale pra toda cena, na 1a vez que ela abre.
+const isLegacyFx = f => typeof f === 'string' && (f === 'image.frag' || /^presets\/(?!atomos\/)/.test(f));
+function dropLegacy(){
+  let n = 0; const emptied = [];
+  for (const [k, b] of Object.entries(lastBindings)){ if (String(k).startsWith('~') || !b) continue;
+    const sh = b.shaders || [], keep = sh.filter(x => !isLegacyFx(x && x.file));
+    if (keep.length !== sh.length){ n += sh.length - keep.length; b.shaders = keep; if (!keep.length) emptied.push(k); }
+    if (b.matte && b.matte.items){ const mk = b.matte.items.filter(x => !isLegacyFx(x && x.file)); if (mk.length !== b.matte.items.length){ n += b.matte.items.length - mk.length; b.matte.items = mk; if (!mk.length) delete b.matte; } } }
+  for (const k of emptied){ const o = rowOf(k); if (o && !o.kind && isTapKey(o.file) && !stackOf(k).length && !stackOf(k + MK).length) healRemove(o); }
+  if (n) setTimeout(() => toast(`${n} efeito(s) antigo(s) (de antes dos átomos) saíram desta cena`), 0);
+  return n > 0;
+}
+function graphFix(){ const s0 = semSaida(), g0 = migrateGraph() || s0, l = dropLegacy(), g = outOneInput() || g0 || l, a = normalizeNodes(), f = flattenPosts(), b = topoOrder(), c = syncCtls(true); if (g || a || f || b || c){ cvSig = ''; ctlSig = ''; } return g || a || f || b || c; }
 function promoteMirrors(ids){   // o ORIGINAL sumiu: o 1o espelho vira o original (herda knobs/movimento), os outros seguem ele
   for (const id of ids){
     const orig = findModule(id), ms = [];
@@ -3310,6 +3377,7 @@ function healRemove(o){   // tira o no' e FECHA a corrente: quem lia ele le o qu
   promoteMirrors(stackOf(chKey(o)).map(s => s.id).filter(Boolean));
   spliceOut(o, true);
   lastOverlays = lastOverlays.filter(x => x !== o);
+  if (o.kind === 'out' && !outRows().length) for (const x of lastOverlays) if (!x.kind) x.semsaida = 1;   // apagou a ULTIMA saida: a cena nao "migra" (semSaida)
 }
 function spliceOut(o, gone){   // FECHA a corrente em volta do no' (quem lia ele passa a ler o que ELE lia). gone = ele vai sumir
   // (a mascara Luma que lia ele sai junto); sem gone = so' mudou de lugar (arrastado pra um fio): os fios laterais ficam
@@ -3471,7 +3539,7 @@ function ledMode(st){ return st === 'air' ? LEDCFG.air : st === 'cue' ? LEDCFG.c
 function renderScenes(){
   if (scDrag && scDrag.on) return void (scDrag.dirty = true);   // arrastando uma cena: nao recria a lista (perderia o ponteiro)
   $('#cn-name').textContent = activeScene || '—';
-  const mix = isMix(), rp = recPage();
+  const mix = recOn(), rp = recPage();
   const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), activeScene, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp, LEDCFG]);
   if (sig === sceneSig) return;
   sceneSig = sig;
@@ -4384,10 +4452,12 @@ function wheelSectors(){
       ...ctlItems().filter(c => c.g === fg).map(c => ({ t: c.name, d: c.desc, ic: c.icon,
       spec: { kind: 'ctl', spec: c.spec }, go: xy => newCtl(c.spec, xy) }))] });
   const mx = atoms.filter(f => catOf(f) === 'mistura');
-  S.push({ id: 'mix', l: 'mistura e saída', ic: 'mistura', fam: 'mistura', items: () => [...at(mx),
+  S.push({ id: 'mix', l: 'mistura', ic: 'mistura', fam: 'mistura', items: () => [...at(mx),
     ...MIXERS.map(n => ({ t: 'mixer ' + n, d: `${n} entradas de opacidade · jack de cima = na frente`, ic: 'mistura', go: xy => newMix('mix', wheelRef, xy, n) })),
-    ...outItems(null, wheelRef),
     ...(wheelRef ? [{ t: 'nó vazio', d: 'só passa a imagem (ponto de ramo; solte átomos nele depois)', ic: 'ramo', go: xy => newNode(wheelRef, xy, null) }, ...mirrorItems()] : [])] });
+  // SAIDA = familia propria (2026-12-05: escondida dentro de "mistura e saída", ninguem achava depois de apagar a saida)
+  S.push({ id: 'saida', l: 'saída', ic: 'tela', fam: 'saida', alert: !outRows().length, items: () => [...outItems(null, wheelRef),
+    ...(screenOuts().every(z => z.o) ? [{ t: 'saída extra', d: 'mais uma saída (as telas já têm a delas) · lugar em Equipamento › Telão › Saídas no palco', ic: 'tela', go: xy => newMix('out', wheelRef, xy) }] : [])] });
   if (lastRecipes.length) S.push({ id: 'receita', l: 'receitas', ic: 'grupo', fam: 'fonte', items: () => lastRecipes.map(r => ({ t: r.nome || r.name, d: r.items.map(x => fxName(x.file)).join(' → ') + (r.items.some(x => x.mod) ? ' + movimento' : ''), ic: 'grupo',
     spec: { kind: 'recipe', r }, go: (xy, w) => w ? insertOnWire(w, recipeItems(r), w.ev) : looseNode(xy, recipeItems(r), wheelRef) })) });
   const sem = atoms.filter(f => !catOf(f) || !(WHEEL_FAMS.includes(catOf(f)) || catOf(f) === 'mascara' || catOf(f) === 'mistura'));
@@ -4401,19 +4471,17 @@ const libKey = it => (it.spec ? it.spec.kind + ':' + (it.spec.file || (it.spec.r
 let libFav = LS.get('v6fav', []), libRec = LS.get('v6rec', []);
 function libTouch(it){ const k = libKey(it); libRec = [k, ...libRec.filter(x => x !== k)].slice(0, 8); LS.set('v6rec', libRec); }
 function libStar(it){ const k = libKey(it); libFav = libFav.includes(k) ? libFav.filter(x => x !== k) : [...libFav, k]; LS.set('v6fav', libFav); }
-function floatList(x, y, title, items, onPick, lib){
-  const list = h('div', { class: 'nmenu wh-list' }), q = h('input', { class: 'inp', placeholder: 'procurar…', autocomplete: 'off' }), box = h('div', { class: 'nm-list' });
-  list.append(h('div', { class: 'nm-h' }, h('span', { class: 'lbl', text: title })), q, box); document.body.append(list);
-  Object.assign(list.style, { left: Math.max(8, Math.min(innerWidth - 308, x)) + 'px', top: Math.max(8, Math.min(innerHeight - 388, y)) + 'px' });
+function listCtl(q, box, items, onPick, lib){   // a LISTA (busca + itens) da roda e do "trocar"; items = lista ou fn(busca) -> lista
   let pick = 0, shown = [];
   const n = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const draw = () => {
-    const s = n(q.value.trim()), rank = it => !s ? 0 : n(it.t).startsWith(s) ? 0 : n(it.t).includes(s) ? 1 : n(it.d).includes(s) ? 2 : 9;
-    shown = items.map((it, i) => [rank(it), i, it]).filter(z => z[0] < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(z => z[2]);
-    if (lib && !s){ const by = new Map(items.map(it => [libKey(it), it])), pin = (ks, g) => ks.map(k => by.get(k)).filter(Boolean).map(it => Object.assign(Object.create(it), { g }));
-      shown = [...pin(libFav, '★ favoritos'), ...pin(libRec.filter(k => !libFav.includes(k)), '↺ recentes'), ...shown]; }
+    const s = n(q.value.trim()), rank = it => !s ? 0 : n(it.t).startsWith(s) ? 0 : n(it.t).includes(s) ? 1 : n(it.d).includes(s) ? 2 : 9, all = typeof items === 'function' ? items(s) : items;
+    shown = all.map((it, i) => [rank(it), i, it]).filter(z => z[0] < 9).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(z => z[2]);
+    if (lib && !s){ const by = new Map(all.map(it => [libKey(it), it])), pin = (ks, g) => ks.map(k => by.get(k)).filter(Boolean).map(it => Object.assign(Object.create(it), { g }));
+      const top = shown.filter(it => it.top);   // (roda sem saida) o que precisa vir antes de tudo
+      shown = [...top, ...pin(libFav, '★ favoritos'), ...pin(libRec.filter(k => !libFav.includes(k)), '↺ recentes'), ...shown.filter(it => !it.top)]; }
     pick = Math.min(pick, Math.max(0, shown.length - 1)); box.innerHTML = '';
-    shown.forEach((it, i) => { if (it.g && !s && it.g !== (shown[i - 1] || {}).g) box.append(h('div', { class: 'pgt', text: it.g }));   // FAMILIA (sem busca)
+    shown.forEach((it, i) => { if (it.g && !s && it.g !== (shown[i - 1] || {}).g) box.append(h('div', { class: 'pgt' + (it.top ? ' alert' : ''), text: it.g }));   // FAMILIA (sem busca)
       const r = h('button', { class: 'nm-it' + (i === pick ? ' pick' : '') + (it.cur ? ' cur' : ''), title: it.d }, h('span', { class: 'mchip sm' }, icon(it.ic, 'sm')),
       h('span', { class: 'nm-t', text: it.t }), h('span', { class: 'hint', text: it.d }));
       if (lib){ const on = libFav.includes(libKey(it)), st = h('span', { class: 'star' + (on ? ' on' : ''), role: 'button', text: on ? '★' : '☆', title: on ? 'tirar dos favoritos' : 'favorito: fica no topo da lista' });
@@ -4427,9 +4495,17 @@ function floatList(x, y, title, items, onPick, lib){
   q.oninput = () => { pick = 0; draw(); };
   q.onkeydown = e => {
     if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); closeWheel(); }
-    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length){ e.preventDefault(); pick = Math.max(0, Math.min(shown.length - 1, pick + (e.key === 'ArrowDown' ? 1 : -1))); draw(); }
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && shown.length){ e.preventDefault(); pick = Math.max(0, Math.min(shown.length - 1, pick + (e.key === 'ArrowDown' ? 1 : -1))); draw();
+      const el = $$('.nm-it', box)[pick]; if (el) el.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter' && shown[pick]){ e.preventDefault(); onPick(shown[pick], null); } };
   draw();
+  return { draw: () => { pick = 0; draw(); } };
+}
+function floatList(x, y, title, items, onPick, lib){
+  const list = h('div', { class: 'nmenu wh-list' }), q = h('input', { class: 'inp', placeholder: 'procurar…', autocomplete: 'off' }), box = h('div', { class: 'nm-list' });
+  list.append(h('div', { class: 'nm-h' }, h('span', { class: 'lbl', text: title })), q, box); document.body.append(list);
+  Object.assign(list.style, { left: Math.max(8, Math.min(innerWidth - 308, x)) + 'px', top: Math.max(8, Math.min(innerHeight - 388, y)) + 'px' });
+  listCtl(q, box, items, onPick, lib);
   return { el: list, q };
 }
 let wheelOff = null;
@@ -4441,13 +4517,13 @@ function popup(els){   // fecha clicando fora / Esc; um aberto por vez (a roda, 
   return extra => { wheelOff = () => { els().forEach(el => el && el.remove()); window.removeEventListener('pointerdown', away, true); if (extra) extra(); }; };
 }
 function openWheel(ev, ctx){
-  let list = null, wh = null;
-  const arm = popup(() => [wh, list && list.el]);
+  let wh = null; const dim = h('div', { class: 'wh-dim' });
+  const arm = popup(() => [wh]);
   const p = canvasPt(ev), xy = ctx ? [p[0] - 8, p[1] - 16] : [p[0] - BOX_W / 2, p[1] - 18];   // cabo no vazio: a ENTRADA do novo onde o cabo caiu
   let w0 = wireNear(p, '');
   // DEPOIS DO ESCOLHIDO (revisao geral C2, 2026-11-27; Max Shift+N, Blender auto-insert): sem fio no ponto e com um modulo escolhido (ou que acabou
-  // de deixar de ser: o 1o clique do "2 cliques"), o atomo/receita da roda ENTRA DEPOIS DELE — no fio que sai dele (se for um so': fica no ar
-  // onde ele estava) ou lendo ele (ramo). Antes nascia SOLTO e pedia "puxe um fio" (2 cliques a mais por modulo). O meio da roda diz onde.
+  // de deixar de ser: o 1o clique do "2 cliques"), o atomo/receita ENTRA DEPOIS DELE — no fio que sai dele (se for um so': fica no ar
+  // onde ele estava) ou lendo ele (ramo). O cabecalho do painel diz onde.
   wheelRef = ctx && ctx.ref || null; let afterName = ctx && ctx.who || '';
   if (ctx) w0 = null;
   const sk0 = ctx ? '' : sel.key || (selGone && performance.now() - selGone.t < 900 ? selGone.key : '');
@@ -4455,42 +4531,45 @@ function openWheel(ev, ctx){
     if (o0 && o0.kind !== 'out' && n0 && n0.ports && n0.ports.out){ const ow = G6.outWires(k0); afterName = visName(k0);
       if (ow.length === 1) w0 = ow[0]; else wheelRef = '@' + ensureRowId(o0); } }
   const wire = w0 ? Object.assign(w0, { ev: { clientX: ev.clientX, clientY: ev.clientY } }) : null;
-  // DOIS ANEIS: dentro = os alteradores (sinal: mexem nos knobs), fora = o que a imagem atravessa (fontes, familias, mistura e saida...)
-  const S = wheelSectors().filter(s => !ctx || (s.id !== 'fonte' && s.ring !== 'in')), SO = S.filter(s => s.ring !== 'in'), SI = S.filter(s => s.ring === 'in'), RI = 96;   // cabo no vazio: so' o que LE o cabo
-  const R = Math.max(SI.length ? 196 : 118, Math.ceil(SO.length * 86 / (2 * Math.PI))), cx = Math.max(R + 50, Math.min(innerWidth - R - 50, ev.clientX)), cy = Math.max(R + 50, Math.min(innerHeight - R - 50, ev.clientY));
-  wh = h('div', { class: 'wheel', style: `left:${cx}px;top:${cy}px;--wr:${R + 52}px` });
-  const lbl = h('div', { class: 'wh-mid', text: afterName ? 'depois de ' + afterName : wire ? 'no fio' : 'novo' }); wh.append(lbl);
+  // IMAGEM em cima (fontes, familias, mascaras, mistura, saida, receitas) e SINAL embaixo (os alteradores: mexem nos knobs); cabo no vazio = so' o que LE o cabo
+  const S = wheelSectors().filter(s => !ctx || (s.id !== 'fonte' && s.ring !== 'in')), SO = S.filter(s => s.ring !== 'in'), SI = S.filter(s => s.ring === 'in');
+  const noOut = !outRows().length && !ctx;
+  const PW = 560, PH = Math.max(300, Math.min(620, innerHeight - 24));
+  const left = Math.max(12, Math.min(innerWidth - PW - 12, ev.clientX - 110)), top = Math.max(12, Math.min(innerHeight - PH - 12, ev.clientY - 130));
+  wh = h('div', { class: 'wheel', style: `left:${left}px;top:${top}px;width:${PW}px;height:${PH}px`, role: 'dialog', 'aria-label': 'módulo novo' });
+  const where = afterName ? 'depois de ' + afterName : wire ? 'no fio' : 'novo';
+  const lbl = h('div', { class: 'wh-mid', text: where }), rail = h('div', { class: 'wh-rail' });
+  const q = h('input', { class: 'inp', placeholder: 'procurar em tudo… (digite)', autocomplete: 'off' }), ttl = h('span', { class: 'lbl' }), box = h('div', { class: 'nm-list' });
+  wh.append(h('div', { class: 'wh-side' }, h('div', { class: 'wh-hd' }, h('small', { text: '+ módulo' }), lbl), rail),
+    h('div', { class: 'wh-list' }, q, h('div', { class: 'nm-h' }, ttl), box));
   let cur = null;
   const make = it => { libTouch(it); closeWheel(); it.go(xy, it.spec && (it.spec.kind === 'mod' || it.spec.kind === 'recipe') ? wire : null); };
   const pickIt = (it, e) => {
     if (!e) return make(it);
-    wh.classList.add('ghosty'); list.el.classList.add('ghosty');   // arrastando um item: a roda some ao soltar
+    wh.classList.add('ghosty');   // arrastando um item: o painel some ao soltar
     startDrag(e, Object.assign({ label: it.t, icon: it.ic, click: () => make(it) }, it.spec));
     window.addEventListener('pointerup', () => setTimeout(closeWheel, 0), { capture: true, once: true });
   };
-  const show = (s, typed) => {
-    if (list) list.el.remove();
-    const right = cx + R + 60 + 300 <= innerWidth;
-    list = floatList(right ? cx + R + 60 : cx - R - 60 - 300, cy - 190, s ? s.l : 'procurar em tudo', s ? s.items() : S.flatMap(x => x.items().map(it => Object.assign(it, { g: x.l }))), pickIt, true);
-    if (typed){ list.q.value = typed; list.q.oninput(); } list.q.focus();
-  };
-  if (SI.length) wh.prepend(h('div', { class: 'wh-in', style: `--ri:${RI + 42}px` }));   // o disco do anel de dentro (ATRAS do rotulo do meio)
-  S.forEach(s => {
-    const inn = s.ring === 'in', L = inn ? SI : SO, i = L.indexOf(s), r = inn ? RI : R;
-    const a = -Math.PI / 2 + (i + (inn ? 0.5 : 0)) * 2 * Math.PI / L.length, b = h('button', { class: 'wh-s' + (inn ? ' in' : ''), style: `left:${Math.cos(a) * r}px;top:${Math.sin(a) * r}px` }, icon(s.ic), h('span', { text: s.l }));
-    const sw = s.fam && G6 && G6.swatch ? G6.swatch(s.fam) : null;   // o MATERIAL do gabinete da familia (o mesmo body() do jogo)
-    if (sw){ b.classList.add('mat'); if (s.fam === 'textura' || s.fam === 'mascara') b.classList.add('dk'); b.style.backgroundImage = `url(${sw})`; }
-    b.onpointerenter = () => { lbl.textContent = s.l; }; b.onpointerleave = () => { lbl.textContent = cur ? cur.l : wire ? 'no fio' : 'novo'; };
-    b.onclick = e => { e.stopPropagation(); cur = s; $$('.wh-s', wh).forEach(x => x.classList.toggle('on', x === b)); show(s); };
-    wh.append(b); });
-  // digitar com a roda aberta (sem tipo escolhido) = procurar em TUDO
-  const kd = e => { if (list || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'Escape'){ e.preventDefault(); closeWheel(); return; }
-    if (e.key.length === 1){ e.preventDefault(); show(null, e.key); } };
-  window.addEventListener('keydown', kd, true);
-  document.body.append(wh);
-  arm(() => window.removeEventListener('keydown', kd, true));
-  show(null);   // BUSCA A' VISTA (revisao geral B1-A): a lista "procurar em tudo" ja' abre com o cursor no campo; vazio = ★ e ↺ no topo
+  const SAI = S.find(s => s.id === 'saida');
+  const all = () => [...(noOut && SAI ? SAI.items().map(it => Object.assign(it, { g: '⚠ sem saída: nada vai pro ar', top: 1 })) : []),
+    ...S.flatMap(x => x.items().map(it => Object.assign(it, { g: x.l })))];
+  // digitar procura SEMPRE em tudo (a familia escolhida e' so' pra passear)
+  const L = listCtl(q, box, typed => typed || !cur ? all() : cur.items().map(it => Object.assign(it, { g: cur.l })), pickIt, true);   // g = o titulo da familia depois de ★/↺
+  const btns = [];
+  const choose = s => { cur = s; btns.forEach(([b, x]) => b.classList.toggle('on', x === s)); q.value = ''; ttl.textContent = s ? s.l : 'tudo · ★ favoritos e ↺ recentes no topo'; L.draw(); box.scrollTop = 0; q.focus(); };
+  const tudo = h('button', { class: 'wh-tudo on' }, icon('livro', 'sm'), h('span', { text: 'tudo' })); tudo.onclick = e => { e.stopPropagation(); choose(null); }; btns.push([tudo, null]); rail.append(tudo);
+  const add = (title, list) => { if (!list.length) return; rail.append(h('div', { class: 'wh-g', text: title }));
+    for (const s of list){ const inn = s.ring === 'in', n = s.items().length, sw = !inn && s.fam && G6 && G6.swatch ? G6.swatch(s.fam) : null;
+      const b = h('button', { class: 'wh-s' + (inn ? ' in' : '') + (sw ? ' mat' : '') + (s.alert && !ctx ? ' alert' : ''), title: s.alert ? 'a cena está SEM SAÍDA: nada vai pro ar' : `${s.l}: ${n}` },
+        sw ? h('i', { class: 'wh-sw', style: `background-image:url(${sw})` }) : icon(s.ic, 'sm'), h('span', { text: s.l }), h('small', { text: s.alert && !ctx ? '!' : String(n) }));
+      b.onclick = e => { e.stopPropagation(); choose(s); }; btns.push([b, s]); rail.append(b); } };
+  add(ctx ? 'o que lê o cabo' : 'imagem', SO); add('sinal → knobs', SI);
+  ttl.textContent = 'tudo · ★ favoritos e ↺ recentes no topo';
+  const oi = q.oninput; q.oninput = () => { if (q.value.trim()){ ttl.textContent = 'procurando em tudo'; btns.forEach(([b, x]) => b.classList.toggle('on', !x)); }
+    else { ttl.textContent = cur ? cur.l : 'tudo · ★ favoritos e ↺ recentes no topo'; btns.forEach(([b, x]) => b.classList.toggle('on', x === cur)); } oi(); };
+  document.body.append(dim, wh);
+  arm(() => dim.remove());
+  q.focus();   // BUSCA A' VISTA (revisao geral B1-A): ja' abre com o cursor no campo; vazio = ★ e ↺ no topo
 }
 let cvMouse = null; CV.addEventListener('pointermove', e => { cvMouse = [e.clientX, e.clientY]; }, { passive: true });
 window.addEventListener('pointermove', e => { if (e.target && e.target.id === 'gcv') cvMouse = [e.clientX, e.clientY]; }, { passive: true });   // modo jogo: o mouse no canvas do jogo   // onde o ENTER abre a lista
@@ -4566,6 +4645,36 @@ function outForScreen(s, xy, ref){
   return o;
 }
 function freeXY(){ return G6.viewPt(0.6, 0.3); }
+// SAIDA FACIL (2026-12-05): "+ saída" (o aviso no canvas quando a cena nao tem saida; o menu do modulo: "mandar pra uma saída") =
+// uma saida nova LENDO o modulo (o escolhido, ou a PONTA da corrente: quem nao manda fio pra ninguem, mixer primeiro, o mais a' direita),
+// nascendo a' direita dele. Uma saida sem nada ligado e' reaproveitada (o fio entra nela).
+function outPonta(){
+  const S = G6 && G6.scene; if (!S) return '';
+  const k0 = mkBase(sel.key || ''), o0 = rowOf(k0); if (o0 && o0.kind !== 'out' && S.by[k0]) return k0;
+  const cand = S.nodes.filter(n => { const o = rowOf(n.key); return o && o.kind !== 'out' && n.ports && n.ports.out && !G6.outWires(n.key).length; });
+  cand.sort((a, b) => (rowOf(b.key).kind === 'mix') - (rowOf(a.key).kind === 'mix') || (b.x + b.w) - (a.x + a.w));
+  return cand.length ? cand[0].key : '';
+}
+function outFrom(key){
+  const o = key && rowOf(key); if (o && o.kind === 'out') return o;
+  const ref = o ? '@' + ensureRowId(o) : null, n = key && G6.scene && G6.scene.by[key], xy = n ? [n.x + n.w + 110, n.y] : freeXY();
+  const empty = ref && outRows().find(x => !(x.layers || []).some(L => nodeKeyOfRef(L.from)));
+  if (empty){ plug(ref, { key: chKey(empty), port: 'L', idx: 0 }); setSel(chKey(empty), -1, true); return empty; }
+  const s = screenOuts().find(z => !z.o);
+  return s ? outForScreen(s, xy, ref) : newMix('out', ref, xy);
+}
+function copyOut(key){   // COPIAR SAIDA (telao, pedido 2026-12-05): a MESMA imagem (o mesmo fio) noutra saida; cai numa tela livre (senao um pouco ao lado)
+  const o = rowOf(key); if (!o || o.kind !== 'out') return;
+  const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + rid(); c.n = Math.max(0, ...outRows().map(x => x.n || 0)) + 1; c.nome = mixName(o) + ' (cópia)';
+  const fr = freeScreenRect(), R = cvRect(o);
+  if (fr) c.rect = fr.map(r4); else setRect(c, [Math.min(1 - R[2], R[0] + 0.04), Math.min(1 - R[3], R[1] + 0.04), R[2], R[3]]);
+  c.xy = [(o.xy || [0, 0])[0], (o.xy || [0, 0])[1] + boxH(key) + 24];
+  lastOverlays.push(c); declutter([c]); sendOverlays(true); setSel(chKey(c), -1, true); renderCanvas();
+  toast(`${c.nome}: a mesma imagem de ${mixName(o)}${fr ? ' numa tela livre' : ' — arraste pro lugar dela no palco'}`);
+  return c;
+}
+$('#no-out').onclick = () => { const k = outPonta(), o = outFrom(k); if (o) revealSel(); if (!k) toast('saída nova — ligue nela o que vai pro telão'); };
+setInterval(() => { const b = $('#no-out'), want = !!G6 && !!G6.scene && lastOverlays.length > 0 && !outRows().length; if (b.hidden === want) b.hidden = !want; }, 400);
 function newMix(kind, ref, xy, jacks){   // MIXER (jacks = 2/4/8 entradas) ou SAIDA nova (uma entrada); ref = a 1a entrada
   if (kind === 'mix' && !jacks) jacks = 4;
   const o = { kind, id: (kind === 'out' ? 'o' : 'm') + rid(), xy: snapXY(xy), layers: ref ? [kind === 'mix' ? { from: ref, slot: 0 } : { from: ref }] : [] };
@@ -6453,6 +6562,7 @@ function renderObjList(on){   // SAIDAS de cima (frente) pra baixo: clique escol
       h('select', { class: 'inp sm', title: 'encaixar: o palco inteiro ou uma tela', onclick: e => e.stopPropagation(), onchange: e => { const x = rowOf(key), v = e.target.value; if (!x || v === '') return;
           if (v === 'p') delete x.rect; else setRect(x, st.rects[+v]); sendOverlays(true); renderCanvas(); mesa(''); } },
         h('option', { value: '', text: 'encaixar…' }), h('option', { value: 'p', text: 'palco inteiro' }), ...(st ? st.rects : []).map((q, k) => h('option', { value: String(k), text: (lastScreens[k] || {}).name || 'tela ' + (k + 1) }))),
+      h('button', { text: '⧉', title: 'copiar esta saída: outra com a MESMA imagem (cai numa tela livre)', onclick: e => { e.stopPropagation(); copyOut(key); } }),
       h('button', { text: '↑', title: 'pra frente', onclick: e => { e.stopPropagation(); moveOut(key, 1); } }),
       h('button', { text: '↓', title: 'pra trás', onclick: e => { e.stopPropagation(); moveOut(key, -1); } }));
     row.onclick = () => setSel(key, -1);
@@ -7602,8 +7712,10 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
     if (isOut){ const st = canvasOf(), r = o.rect, same = q => r && q.every((v, k) => Math.abs(v - r[k]) < 0.002);
       it.push(['no palco', !r ? 'palco inteiro' : 'numa tela', null, { sub: () => [['palco inteiro', '', () => setO(x => delete x.rect), { on: !r }],
         ...(st ? st.rects.map((q, i) => [(lastScreens[i] || {}).name || 'tela ' + (i + 1), 'encaixar a saída nesta tela', () => setO(x => { x.rect = q.map(v => Math.round(v * 10000) / 10000); }), { on: !!same(q) }]) : [])] }]);
-      it.push(['posição e tamanho no palco', 'abre o Equipamento › telão', () => { openDrawer('eq', 'telas'); setStgView('fontes'); }]); }
+      it.push(['posição e tamanho no palco', 'abre o Equipamento › telão', () => { openDrawer('eq', 'telas'); setStgView('fontes'); }]);
+      it.push(['copiar saída', 'outra saída com a MESMA imagem (outra tela do palco)', () => copyOut(key)]); }
   }
+  if (o.kind !== 'out' && !isMk(key)) it.push(['mandar pra uma saída', outRows().length ? 'saída nova lendo este módulo (outra tela)' : 'a cena está SEM SAÍDA: cria uma lendo este módulo', () => { outFrom(key); revealSel(); }]);
   if (s){   // ATOMO
     it.push(['mistura', (LAYER_BLENDS.find(([v]) => v === (s.blend || 'normal')) || [0, 'normal'])[1] + ' · como junta com o que vem antes', null, { sub: () =>
       LAYER_BLENDS.map(([v, t]) => [t, '', () => setS(x => { if (v === 'normal') delete x.blend; else x.blend = v; }), { on: (s.blend || 'normal') === v }]) }]);
@@ -8922,9 +9034,12 @@ G6 = (() => {
     cable = Object.assign(spec, { tmp: null, hot: null, ptr: world(e), hotT: null }); wireDrag = 'cable'; document.body.classList.add('wiring');
     act = { kind: 'cable', sx: e.clientX, sy: e.clientY, moved: false }; dirty = true;
   }
-  function outDown(e, n){   // SAIDA: clique PEGA o ultimo cabo dela (a ponta da saida); Shift = cabo novo; sem cabo = novo
+  // OUT = SEMPRE CABO NOVO (2026-12-05, pedido: "nao da pra arrastar do out pro in — quero que de"): apertar o OUT que ja' tinha cabo
+  // PEGAVA o ultimo cabo dele (arrastar ate' outra entrada MUDAVA o cabo de lugar em vez de criar outro). Agora como no VCV: uma saida
+  // alimenta varias entradas — OUT = cabo novo (arrastar ou clique-clique); mover um cabo = pegar pela ponta da ENTRADA; Shift no OUT = pega o ultimo.
+  function outDown(e, n){
     const o = rowOf(n.key); if (!o) return; const ref = '@' + ensureRowId(o);
-    if (!e.shiftKey){
+    if (e.shiftKey){
       let last = null; for (const r of rowsVisible()) for (const w of inputsOf(r)) if (w.ref === ref) last = [r, w];
       const tn = last && scene.by[chKey(last[0])];
       if (tn){ const [r, w] = last, idx = w.port === 'L' ? w.i : w.port === 'm' || w.port === 'b' ? (w.j || 0) : 0, anchorW = inAt(tn, w.port, idx), snap = snapMesa();

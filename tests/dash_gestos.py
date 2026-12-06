@@ -379,10 +379,10 @@ def t6_puxar_ponta_e_ligar(c):
     c.drag([a, ((a[0] + e[0]) / 2, (a[1] + e[1]) / 2), e])
     time.sleep(0.5)
     assert c.js(f"return !nodeKeyOfRef(rowById({json.dumps(mid)}).file)"), 'soltar a ponta no vazio nao tirou o fio'
-    assert c.js("return !document.querySelector('.nmenu')"), 'fio PEGO solto no vazio abriu o menu (devia so tirar)'
+    assert c.js("return !document.querySelector('.nmenu, .wheel')"), 'fio PEGO solto no vazio abriu o menu (devia so tirar)'
     o = scr(c, f"G6.outAt({SRC})")
     b = scr(c, f"G6.inAt(G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)), 'a', 0)")
-    c.mods = 8
+    c.mods = 0   # (12-05) OUT = cabo novo sem tecla
     c.drag([o, ((o[0] + b[0]) / 2, (o[1] + b[1]) / 2 + 40), b])
     c.mods = 0
     time.sleep(0.5)
@@ -392,21 +392,48 @@ def t6_puxar_ponta_e_ligar(c):
 
 @v6
 def t6_clique_pega_cabo(c):
-    """/v6 (VCV): CLIQUE numa saida com cabo PEGA o cabo (fica grudado); clicar no vazio = tira; Esc no meio = volta"""
+    """/v6 (VCV): SHIFT + clique numa saida com cabo PEGA o ultimo cabo (fica grudado); clicar no vazio = tira; Esc no meio = volta
+    (2026-12-05: sem Shift o OUT da' cabo NOVO — t6_out_sempre_novo)"""
     o = scr(c, f"G6.outAt({NK('Matiz')})")
     n0 = c.js("return outRows().filter(o => (o.layers || []).length).length")
+    c.mods = 8
     c.click(*o)
+    c.mods = 0
     time.sleep(0.3)
     assert c.js("return !!(cable && cable.sticky)"), 'o clique nao deixou o cabo grudado'
     c.key('Escape')
     time.sleep(0.3)
     assert not c.js("return !!cable") and c.js("return outRows().filter(o => (o.layers || []).length).length") == n0, 'Esc nao voltou o cabo'
+    c.mods = 8
     c.click(*o)
+    c.mods = 0
     time.sleep(0.3)
     e = scr(c, f"[{NK('Matiz')}.x + 120, {NK('Matiz')}.y + 640]")
     c.click(*e)
     time.sleep(0.5)
     assert c.js("return outRows().filter(o => (o.layers || []).length).length") == n0 - 1, 'clicar no vazio nao tirou o cabo pego'
+
+
+@v6
+def t6_out_sempre_novo(c):
+    """/v6 (2026-12-05, pedido: "nao da pra arrastar do out pro in — quero que de"): ARRASTAR do OUT que ja' tem cabo ate' uma entrada =
+    cabo NOVO (o antigo fica: uma saida alimenta varias entradas); clique no OUT = cabo novo na mao, clique na entrada liga"""
+    nw = lambda: c.js(f"return G6.scene.wires.filter(w => w.a.key === {SRC}.key).length")
+    w0 = nw()
+    assert w0 >= 1, 'a fonte do teste devia ja ter cabo'
+    o = scr(c, f"G6.outAt({SRC})")
+    b = scr(c, f"G6.inAt({NK('Matiz')}, 'm', 0)")
+    c.drag([o, ((o[0] + b[0]) / 2, (o[1] + b[1]) / 2 + 40), b])
+    time.sleep(0.6)
+    assert nw() == w0 + 1, f'arrastar do OUT ate a entrada devia CRIAR um cabo (o antigo fica): {w0} -> {nw()}'
+    o2 = scr(c, f"G6.outAt({NK('Matiz')})")
+    n1 = c.js(f"return G6.scene.wires.filter(w => w.a.key === {NK('Matiz')}.key).length")
+    c.click(*o2)
+    time.sleep(0.3)
+    assert c.js("return !!(cable && cable.sticky)"), 'clique no OUT devia deixar um cabo NOVO na mao'
+    c.key('Escape')
+    time.sleep(0.3)
+    assert c.js(f"return G6.scene.wires.filter(w => w.a.key === {NK('Matiz')}.key).length") == n1, 'Esc no cabo novo mexeu nos cabos que ja existiam'
 
 
 @v6
@@ -511,7 +538,7 @@ def t6_cabo_clique_clique(c):
     c.js("warpOK = false; return 1")
     mid, sk = c.js(f"return [rowOf({NK('Matiz')}.key).id, {SRC}.key]")
     o = scr(c, f"G6.outAt({SRC})")
-    c.mods = 8   # Shift = cabo NOVO da saida
+    c.mods = 0   # (12-05) OUT = cabo NOVO, sem tecla
     c.drag([o, (o[0] + 6, o[1] + 2)])
     c.mods = 0
     time.sleep(0.3)
@@ -861,15 +888,15 @@ def t6_vazio_abre_menu(c):
     o = scr(c, f"G6.outAt({SRC})")
     e = c.js(f"return {FREE}")
     assert e, 'sem vazio no canvas'
-    c.mods = 8
+    c.mods = 0   # (12-05) OUT = cabo novo sem tecla
     c.drag([o, ((o[0] + e[0]) / 2, (o[1] + e[1]) / 2 + 60), e])
     c.mods = 0
     time.sleep(0.4)
-    m = c.js("const m = document.querySelector('.nmenu'); if (!m) return null; const r = m.getBoundingClientRect(); return [r.left, r.top]")
+    m = c.js("const m = document.querySelector('.wheel'); if (!m) return null; const r = m.getBoundingClientRect(); return [r.left, r.top]")   # (12-05) a roda = painel
     assert m, 'soltar no vazio nao abriu o menu'
     w = c.js(f"return G6.world({{clientX: {e[0]}, clientY: {e[1]}}})")
     n0 = c.js("return lastOverlays.length")
-    b = c.js("const b = document.querySelector('.nmenu .nm-list .nm-it'); const r = b.getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]")   # a MESMA lista da roda (C11)
+    b = c.js("const b = document.querySelector('.wheel .nm-list .nm-it'); const r = b.getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]")   # a MESMA lista da roda (C11)
     c.click(*b)
     time.sleep(0.5)
     r = c.js("const o = lastOverlays[lastOverlays.length - 1]; return [lastOverlays.length, o.xy, (inputsOf(o).map(w => nodeKeyOfRef(w.ref)))[0] || null]")
@@ -1464,7 +1491,7 @@ def t6_lista_arrasta_pro_card(c):
     x, y = c.js("const r = document.querySelectorAll('.wh-list .nm-it')[0].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
     t = scr(c, f"(n => [n.x + n.w / 2, n.y + n.G.sy + 40])({NK('Matiz')})")
     n0 = c.js("return lastOverlays.length")
-    hot = c.drag([(x, y), ((x + t[0]) / 2, (y + t[1]) / 2), t], check=lambda i: c.js("return drag && drag.hot ? drag.hot.type : null"))
+    hot = c.drag([(x, y), ((x + t[0]) / 2, (y + t[1]) / 2), (t[0] - 24, t[1]), t], check=lambda i: c.js("return drag && drag.hot ? drag.hot.type : null"))   # (painel da roda, 12-05) o ultimo trecho = ja' em cima do card
     time.sleep(0.5)
     assert hot and hot[-1] == 'after', f'a zona do card nao acendeu: {hot}'
     r = c.js(f"const o = lastOverlays[lastOverlays.length - 1]; return [lastOverlays.length, o.file]")
@@ -1743,7 +1770,11 @@ def t6_rec_arm(c):
         c.js(f"scenePost('/scene-move', {{ name: {json.dumps(nm)}, to: {i} }}); return 1"); time.sleep(0.4)
     c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
          "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
-         "MIDI.map = { 'note/1/3': 'scene:st-a', 'note/1/4': 'scene:st-b' }; MIDI.scenes = {}; recMigrate(); return 1")
+         "MIDI.map = {}; MIDI.scenes = {}; LS.set('v6recCenas', false); return 1")
+    # (2026-12-05, pedido: "o rec arm ainda esta' interagindo… quero usar como um pulse") por PADRAO os REC ARM sao LIVRES: nada automatico, o learn aceita
+    r = c.js("setLearn(true); midiArm('cue:go'); midiMsg({ data: [0x90, 3, 127] }); setLearn(false); const r = [recAuto(), midiMap()['note/1/3'] || null]; MIDI.map = {}; saveMidi(); return r")
+    assert r == [{}, 'cue:go'], f'REC ARM devia estar livre por padrao (e o learn aceitar): {r}'
+    c.js("LS.set('v6recCenas', true); MIDI.map = { 'note/1/3': 'scene:st-a', 'note/1/4': 'scene:st-b' }; MIDI.scenes = {}; recMigrate(); return 1")
     assert c.js("return [MIDI.map['note/1/3'] || null, MIDI.map['note/1/4']]") == [None, 'scene:st-b'], 'o mapa velho no REC ARM devia sair (e o do MUTE ficar)'
     c.js("MIDI.map = {}; saveMidi(); goScene('st-a'); return 1"); time.sleep(0.9)
     assert c.js("return lastScenes.length") < 8, 'o teste conta com uma posicao vazia (REC ARM 8)'
@@ -1830,10 +1861,10 @@ def t6_rec_arm(c):
     assert r[0] >= 1 and r[1] and 'MUTE 2' in r[2], f'as listas de mapas deviam mostrar o selo + o nome da peca: {r}'
     # LED configuravel: PROXIMA = aceso (sem piscar)
     c.js("cueScene('st-a'); return 1"); time.sleep(0.5)
-    c.js("const s = [...document.querySelectorAll('.led-cfg select')][2]; window._sent = []; s.value = 'aceso'; s.onchange(); return 1"); time.sleep(0.8)
+    c.js("const s = [...document.querySelectorAll('.led-cfg select')][LED_ESTADOS.findIndex(e => e[0] === 'cue')]; window._sent = []; s.value = 'aceso'; s.onchange(); return 1"); time.sleep(0.8)
     r = c.js("return [...new Set(window._sent.filter(m => m[2] === 6).map(m => m[3]))]")
     assert r == [127], f'PROXIMA configurada como ACESO nao devia piscar: {r}'
-    c.js("LEDCFG.cue = 'rapido'; LS.set('v6recLed', {}); return 1")
+    c.js("Object.assign(LEDCFG, LED_PADRAO); LS.set('v6recLed', {}); return 1")
     # DE LONGE: os selos das pecas ligadas aparecem embaixo do modulo
     c.js(f"MIDI.scenes[activeScene] = {{ 'cc/1/47': {json.dumps(kid)} }}; saveMidi(); document.querySelector('#eq-x, #eq .x') && 0; openDrawer(''); window._hw = []; const o = hwImg; window._hwo = o; hwImg = k => (window._hw.push(k), o(k)); G6.fit(true); G6.zoom(0.3); return 1")
     time.sleep(0.8)
@@ -1851,7 +1882,7 @@ def t6_rec_arm(c):
       midiRun('note/1/26', 0, true); r.push(recScene(0).name, !!recScene(2), !!recScene(3)); midiRun('note/1/25', 0, true); r.push(recScene(0).name);
       lastScenes = keep; MIDI.page = 0; sceneSig = ''; renderScenes(); return r""")
     assert r == ['f0', 2, 'f0', 'f8', True, False, 'f0'], f'11 cenas: BANK ▶ = pagina 2 (cenas 9-11), BANK ◀ volta; SOLO sozinho nao mexe: {r}'
-    c.js("cueScene(''); MIDI.map = {}; MIDI.scenes = {}; saveMidi(); return 1")
+    c.js("cueScene(''); MIDI.map = {}; MIDI.scenes = {}; LS.set('v6recCenas', false); saveMidi(); return 1")
     time.sleep(0.4)
     c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
     for nm in NOMES:
@@ -2164,7 +2195,7 @@ def t6_ritmo_humano(c):
     mid = c.js(f"return rowOf({NK('Matiz')}.key).id")
     o = scr(c, f"G6.outAt({SRC})")
     b = scr(c, f"G6.inAt({NK('Matiz')}, 'm', 0)")
-    c.mods = 8
+    c.mods = 0   # (12-05) OUT = cabo novo sem tecla
     slow_drag(c, o, b)
     c.mods = 0
     time.sleep(0.7)
@@ -2450,29 +2481,31 @@ def t6_alterador_arrasta(c):
 
 @v6
 def t6_roda_categorias(c):
-    """/v6 (rodada 6, item 6): a RODA = as familias dos gabinetes — Fontes, cada familia com atomo (com o MATERIAL dela), mascaras,
-    Alteradores, mistura e saida; nenhuma duplicada, nenhuma vazia, todo atomo em UMA fatia"""
+    """/v6 (rodada 6, item 6; PAINEL em 2026-12-05): a RODA = as familias dos gabinetes — Fontes, cada familia com atomo (com a amostra do
+    MATERIAL dela), mascaras, mistura, SAIDA (familia propria), receitas; embaixo o SINAL (os alteradores por familia); nenhuma duplicada,
+    nenhuma vazia, todo atomo em UMA familia; o painel inteiro dentro da tela"""
     c.js("const r = document.getElementById('gcv').getBoundingClientRect(); openWheel({ clientX: r.left + r.width * 0.4, clientY: r.top + r.height * 0.5 }); return 1")
     time.sleep(0.5)
-    r = c.js("""const S = wheelSectors(), B = [...document.querySelectorAll('.wheel .wh-s:not(.in)')], BI = [...document.querySelectorAll('.wheel .wh-s.in')];
+    r = c.js("""const S = wheelSectors(), all_ = [...document.querySelectorAll('.wheel .wh-s')], B = all_.filter(b => !b.classList.contains('in')), BI = all_.filter(b => b.classList.contains('in'));
       const all = lastShaderList.filter(f => isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto), seen = {};   // // oculto: (B3) fica fora de proposito
       for (const s of S) for (const it of s.items()) if (it.spec && it.spec.kind === 'mod') seen[it.spec.file] = (seen[it.spec.file] || 0) + 1;
       for (const s of S) if (s.id === 'cat:mascara') for (const it of s.items()) seen[lastShaderList.find(f => fxName(f) === it.t && catOf(f) === 'mascara')] = 1;
-      const ctr = BI.map(b => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), mid = document.querySelector('.wheel .wh-mid').getBoundingClientRect();
-      const dist = ([x, y]) => Math.hypot(x - mid.left - mid.width / 2, y - mid.top - mid.height / 2), dOut = B.map(b => { const r = b.getBoundingClientRect(); return dist([r.left + r.width / 2, r.top + r.height / 2]); });
-      return { l: S.map(s => s.l), n: S.map(s => s.items().length), mat: B.map(b => b.classList.contains('mat')), bg: B.map(b => !!b.style.backgroundImage),
-        inn: BI.map(b => b.textContent), dIn: Math.max(...ctr.map(dist)), dOut: Math.min(...dOut),
+      const w = document.querySelector('.wheel').getBoundingClientRect();
+      return { l: S.map(s => s.l), n: S.map(s => s.items().length), bg: B.map(b => { const i = b.querySelector('.wh-sw'); return !!(i && i.style.backgroundImage); }),
+        inn: BI.map(b => b.querySelector('span').textContent), order: all_.indexOf(BI[0]) > all_.indexOf(B[B.length - 1]),
+        dentro: w.left >= 0 && w.top >= 0 && w.right <= innerWidth && w.bottom <= innerHeight,
         falta: all.filter(f => !seen[f]).map(fxName), dup: Object.entries(seen).filter(([f, n]) => n > 1).map(([f]) => f) }""")
     c.js("closeWheel(); return 1")
     L = r['l']
-    assert len(L) == len(set(L)), f'fatia duplicada: {L}'
-    assert all(n > 0 for n in r['n']), f'fatia vazia: {list(zip(L, r["n"]))}'
-    assert L[0] == 'Fontes' and 'mistura e saída' in L and 'máscaras' in L, f'fatias: {L}'
-    assert r['inn'] == ['Relógio', 'Som', 'Imagem e corpo', 'Mão'], f'anel de dentro (alteradores por familia): {r["inn"]}'
-    assert r['dIn'] + 70 <= r['dOut'], f'os aneis se encostam: dentro {r["dIn"]:.0f} px, fora {r["dOut"]:.0f} px'
-    assert not ({'Movimentos', 'Misturas', 'mistura', 'outros', 'alteradores'} & set(L)), f'categoria antiga na roda: {L}'
-    assert all(r['mat']) and all(r['bg']), f'fatia sem o material da familia: {list(zip(L, r["mat"]))}'
-    assert not r['falta'] and not r['dup'], f'atomo fora da roda {r["falta"]} ou em 2 fatias {r["dup"]}'
+    assert len(L) == len(set(L)), f'familia duplicada: {L}'
+    assert all(n > 0 for n in r['n']), f'familia vazia: {list(zip(L, r["n"]))}'
+    assert L[0] == 'Fontes' and 'mistura' in L and 'saída' in L and 'máscaras' in L, f'familias: {L}'
+    assert r['inn'] == ['Relógio', 'Som', 'Imagem e corpo', 'Mão'], f'sinal (alteradores por familia): {r["inn"]}'
+    assert r['order'], 'o SINAL devia vir depois da IMAGEM'
+    assert r['dentro'], 'o painel da roda passou da borda da tela'
+    assert not ({'Movimentos', 'Misturas', 'mistura e saída', 'outros', 'alteradores'} & set(L)), f'categoria antiga na roda: {L}'
+    assert all(r['bg']), f'familia sem a amostra do material: {list(zip(L, r["bg"]))}'
+    assert not r['falta'] and not r['dup'], f'atomo fora da roda {r["falta"]} ou em 2 familias {r["dup"]}'
 
 
 @v6
@@ -2678,6 +2711,73 @@ def t6_cena_segurar(c):
         assert c.js("return _went") == ['teste q'], 'segurar a letra nao pos a cena no ar'
     finally:
         c.js("goScene = _goScene0; lastScenes = lastScenes.filter(s => s.name !== 'teste q'); return 1")
+
+
+@v6
+def t6_sem_saida_mais_saida(c):
+    """/v6 (2026-12-05, pedido: "depois de deletar a saida nao consegui adicionar de novo"): sem saida, o aviso "nada vai pro ar · + saída"
+    aparece no canvas; o clique cria UMA saida ja' lendo a ponta da corrente; a roda abre com a saida no topo"""
+    c.js("for (const o of [...outRows()]) healRemove(o); sendOverlays(true); setSel('', -1, true); return 1")
+    time.sleep(0.8)
+    assert c.js("return outRows().length") == 0, 'as saidas nao sairam'
+    assert c.js("return !document.getElementById('no-out').hidden"), 'sem saida e sem o aviso "+ saída"'
+    e = c.js(f"return {FREE}")
+    c.mouse('mouseMoved', *e)
+    c.key('Enter')
+    time.sleep(0.4)
+    r = c.js("const g = document.querySelector('.wheel .pgt'), a = document.querySelector('.wheel .wh-s.alert'); return [g && g.textContent, a && a.textContent]")
+    assert r[0] and 'sem saída' in r[0] and r[1], f'a roda sem saida nao pos a saida no topo: {r}'
+    c.key('Escape')
+    c.js("closeWheel(); return 1")
+    c.click(*center(c, '#no-out'))
+    time.sleep(0.8)
+    r = c.js("const o = outRows(); return [o.length, o[0] ? (o[0].layers || []).map(L => nodeKeyOfRef(L.from)).filter(Boolean).length : -1, document.getElementById('no-out').hidden]")
+    assert r[0] == 1 and r[1] == 1, f'"+ saída" nao criou uma saida lendo a ponta: {r}'
+    time.sleep(0.5)
+    assert c.js("return document.getElementById('no-out').hidden"), 'o aviso ficou depois de criar a saida'
+
+
+@v6
+def t6_copiar_saida(c):
+    """/v6 (2026-12-05, pedido: "na edicao do telao quero poder copiar saidas"): copiar = outra saida com a MESMA imagem (o mesmo fio);
+    o botao ⧉ esta' na lista "Saídas no palco" e no menu da saida"""
+    k = c.js("return chKey(outRows()[0])")
+    n0, src = c.js(f"return [outRows().length, rowOf({json.dumps(k)}).layers.map(L => L.from)]")
+    c.js(f"copyOut({json.dumps(k)}); return 1")
+    time.sleep(0.5)
+    r = c.js("const o = outRows(); return [o.length, o[o.length - 1].layers.map(L => L.from), o[o.length - 1].id !== o[0].id]")
+    assert r[0] == n0 + 1 and r[1] == src and r[2], f'copiar saida: {r} (antes {n0}, {src})'
+    its = c.js(f"return nodeMenuItems({json.dumps(k)}, -1).map(i => i[0])")
+    assert 'copiar saída' in its, f'o menu da saida nao tem "copiar saída": {its}'
+    c.js("openDrawer('eq', 'telas'); setStgView('fontes'); return 1")
+    time.sleep(0.6)
+    assert c.js("return [...document.querySelectorAll('#objlist .orow button')].some(b => b.textContent === '⧉')"), 'a lista das saidas no palco sem o ⧉ (copiar)'
+    c.js("setStgView('palco'); openDrawer(''); return 1")
+
+
+@v6
+def t6_efeito_antigo_sai(c):
+    """/v6 (2026-12-05, pedido: "o que e' antigo de efeito pode remover"): a pilha lembrada de uma fonte com efeitos de antes dos atomos
+    (image.frag, presets/default) nao vira no' solto ao abrir: o efeito antigo sai; o no' que era so' efeito antigo some e a corrente fecha"""
+    r = c.js("""const s = """ + SRC + """, k = s.key, b = binding(k, true); b.shaders.push({ file: 'image.frag', opacity: 1, fx: { wave: 1 } });
+      const ov = { file: '@' + ensureRowId(rowOf(k)), opacity: 1, id: 'cvelho1', xy: [0, 0], n: 99 }, same = lastOverlays.filter(o => o.file === ov.file); if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1; lastOverlays.push(ov);
+      lastBindings[chKey(ov)] = { shaders: [{ file: 'presets/default/Aura.frag', opacity: 1, fx: {} }], fx: {} };
+      lastBindings['default/lembrada.mp4'] = { shaders: [{ file: 'presets/default/Pulso.frag', opacity: 1 }], fx: {} };
+      const n0 = lastOverlays.length; graphFix();
+      return [n0 - lastOverlays.length, stackOf(k).length, (lastBindings['default/lembrada.mp4'].shaders || []).length, !!rowById('cvelho1')]""")
+    assert r == [1, 0, 0, False], f'efeito antigo nao saiu (nos a menos, pilha da fonte, pilha lembrada, no velho ainda la): {r}'
+
+
+@v6
+def t6_leds_configuraveis(c):
+    """/v6 (2026-12-05, pedido: "podemos controlar o que significa a piscada dos botoes / velocidade da piscada?"): cada estado escolhe o
+    jeito do LED e as duas velocidades valem no pisca; REC ARM = cenas so' com a opcao ligada (livre por padrao)"""
+    r = c.js("""const old = JSON.stringify(LEDCFG); LEDCFG.rapido = 200; LEDCFG.lento = 2000;
+      const v = [ledPat('rapido', 50), ledPat('rapido', 150), ledPat('lento', 900), ledPat('lento', 1100), ledPat('aceso', 0), ledPat('apagado', 0)];
+      Object.assign(LEDCFG, JSON.parse(old)); return [v, LED_ESTADOS.map(e => e[0]), Object.keys(recAuto()).length, LS.get('v6recCenas', false)]""")
+    assert r[0] == [True, False, True, False, True, False], f'as velocidades do pisca nao valem: {r[0]}'
+    assert {'air', 'cue', 'has', 'on', 'off', 'map'} <= set(r[1]), f'estados de LED: {r[1]}'
+    assert r[2] == 0 and not r[3], f'REC ARM automatico ligado por padrao: {r}'
 
 
 def _wheel_pick(c, x, y, typed):

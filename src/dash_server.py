@@ -1422,6 +1422,8 @@ def _norm_overlays(items, dedupe=True):
                 o['filhos'] = fi
         if it.get('fold'):  # caixa dobrada (so' o cabecalho, dash v5)
             o['fold'] = 1
+        if it.get('semsaida'):   # (2026-12-05) a ULTIMA saida foi apagada: a cena nao migra (dash_data.migrate_graph); nada vai pro ar
+            o['semsaida'] = 1
         if isinstance(it.get('n'), int) and 1 <= it['n'] <= 999:   # numero ESTAVEL da caixa (dash v5; a ordem e' a da SAIDA)
             o['n'] = it['n']
         out.append(o)
@@ -3777,7 +3779,11 @@ def _open_dash_window(url):
             # o perfil lembra o monitor na proxima abertura. --class=prisma = mesmo WM_CLASS da janela
             # de saida (SDL_VIDEO_X11_WMCLASS no native) -> as duas empilham como UM app na barra
             p = subprocess.Popen([exe, '--app=' + url, '--user-data-dir=' + prof, '--start-maximized', '--class=prisma',
-                                  '--disable-features=Translate', '--no-first-run',
+                                  # (2026-12-05, "talvez o brave esteja forcando o prisma a ficar versao escura"): o painel ja' e'
+                                  # escuro e as cores SIGNIFICAM (imagem/sinal/evento, peles): o "forcar modo escuro" do navegador
+                                  # (WebContentsForceDark / forceDarkModeEnabled) nao entra nesta janela
+                                  '--disable-features=Translate,WebContentsForceDark', '--blink-settings=forceDarkModeEnabled=false',
+                                  '--no-first-run',
                                   '--no-default-browser-check'],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                  start_new_session=True)   # grupo proprio: mata o wrapper e os filhos

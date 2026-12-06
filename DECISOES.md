@@ -40,8 +40,15 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   do knob é a porca do jack), seletores (tecla / entalhes / rotativo). Família = material e cor do gabinete.
 - Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Mouse num cabo = o resto apaga DEVAGAR e ele ganha brilho (2026-12-04). Cor do cabo = o TIPO (imagem azul,
   sinal âmbar, evento verde), tom estável pela identidade. Módulo solto num fio entra no meio; sacudir tira da corrente.
-- Roda (2 cliques no vazio, Enter, ou cabo solto no vazio) = UMA lista: já abre com a BUSCA em foco, ★ favoritos e ↺ recentes no topo;
-  as fatias (famílias) em volta. Com um módulo escolhido, o novo entra DEPOIS dele. Cabo no vazio = "depois de X", só o que lê o cabo.
+- Roda (2 cliques no vazio, Enter, ou cabo solto no vazio) = UM PAINEL de duas colunas no lugar do clique (2026-12-05, pedido: "não gosto
+  de como ela é e acho ela feia"; os círculos em volta do ponteiro saíram): esquerda = "tudo" + as famílias com a amostra do material do
+  gabinete e quantos têm (IMAGEM em cima, SINAL embaixo; SAÍDA é família própria), direita = a BUSCA em foco (digitar procura em TUDO) e
+  a lista (nome + 2 linhas do que faz; ★ só no hover ou marcada; ★ favoritos e ↺ recentes no topo). Com um módulo escolhido, o novo entra
+  DEPOIS dele. Cabo no vazio = "depois de X", só o que lê o cabo. Cena sem saída = a saída no topo da lista.
+- SAÍDA FÁCIL (2026-12-05): cena sem saída = aviso "nada vai pro ar · + saída" em cima do canvas (cria uma lendo o escolhido ou a ponta);
+  direito num módulo › "mandar pra uma saída"; direito na saída › "copiar saída" (= o ⧉ em Telão › Saídas no palco: a mesma imagem
+  numa tela livre). Apagar a ÚLTIMA saída marca as fileiras `semsaida` (a cena não "migra" mais como antiga).
+- Efeitos de antes dos átomos (`image.frag`, `presets/default|sortidos`) SAEM de toda pilha ao abrir a cena (`dropLegacy`).
 - Navegar: touchpad rola, pinça = zoom, roda do mouse = zoom; knob só gira com Alt. H = caber tudo, G = enquadra o escolhido (de novo
   = volta), Ctrl+F = ir até um módulo. De longe (< 42%) o nome numa plaqueta de tamanho fixo. Alvos ≥ 24 px na tela.
 - **O MÓDULO SEM PAINEL** (revisão de design, fase 1, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o painel grande que
@@ -83,6 +90,8 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   Os mapas que eram POR BANCO viraram globais uma vez (`midiSemBancos`, sem tirar um global); `set:prev|next` virou `page:prev|next`.
   MIDI Mix: BANK ◀ ▶ = a PÁGINA dos REC ARM (`page:prev|next`, mapeados uma vez; o learn pode trocar). SOLO ficou LIVRE (era o SHIFT da página).
   SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
+  **REC ARM LIVRE (2026-12-05, pedido: "quero usar como um pulse"): o que segue agora é OPÇÃO, desligada por padrão
+  (Controle › "REC ARM 1–8 = as cenas 1–8", LS `v6recCenas`, `recOn()`); desligada = os REC ARM aceitam learn.**
   REC ARM 1–8 (notas 3, 6 … 24) = as cenas 1–8 da página POR POSIÇÃO (camada automática `recAuto`, ids `rec:N`; sem learn, o learn recusa
   essas notas; mapa velho nelas sai uma vez). Apertar = PRÓXIMA (de novo = desmarca; a que está no ar só avisa); GO / SEND ALL leva.
   LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
@@ -96,8 +105,10 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   PEÇA FÍSICA (`hwOf`/`hwName`/`hwImg`): toda mensagem do MIDI Mix vira o nome da peça ("fader 1", "knob 5 do meio", "REC ARM 3") e um
   SELO = número da coluna + a peça desenhada na cor da mesa (knob: 3 bolinhas com a da fileira acesa). Nas listas, na barra do learn,
   no learn do canvas e DE LONGE (< 42%): embaixo da plaqueta de cada módulo os selos do que está ligado nele nesta cena + anel azul
-  no controle (`farMidi`). LEDs do REC ARM CONFIGURÁVEIS (Controle, LS `v6recLed`): tem cena / no ar / PRÓXIMA = pisca lento, pisca
-  rápido, aceso ou apagado (padrão: aceso / lento / rápido).
+  no controle (`farMidi`). LEDs CONFIGURÁVEIS (Controle › "LEDs do controlador", LS `v6recLed`; 2026-12-05 valem pra TODO botão
+  mapeado): cena no ar / PRÓXIMA / na lista, chave ligada / desligada, botão de ação = pisca lento, pisca rápido, aceso ou apagado
+  (padrão: lento / rápido / aceso / aceso / apagado / aceso); velocidades em ms (lento 1000, rápido 320; a lista de cenas pisca igual);
+  piscar ao apertar (liga/desliga).
   DIGITAL = FÍSICO (2026-12-03): no desenho, ponteiro/tampa = a POSIÇÃO do aparelho (último valor que chegou, LS `v6midiPhys`;
   apagadinho = ainda não lido; SEND ALL lê todos); ponto azul = o VALOR DO APP no alvo; longe (soft takeover esperando) = anel
   laranja + "↻ pegar" / "↑ pegar" e o lado pra passar (`mixPhys`).
@@ -633,3 +644,20 @@ banco", o nome do banco na barra, a camada MIDI por banco, `set:prev|next`, o SO
 `page:prev|next` (BANK do MIDI Mix). Testes: `t6_sets_e_midi_por_set` → `t6_midi_cenas`, `t6_rec_arm_e_banco` → `t6_rec_arm`,
 `t6_cenas_bancos` → `t6_cenas_lista`; `stress.py` (estado: regra `move_cena`; concorrente: `ordem`; midi: a PÁGINA depois do BANK
 martelado; escala: o painel abre com as 200 cenas na lista, não com um banco de 4–20 — o limite de 500 ms ficou).
+
+### 2026-12-05 — roda em painel, saída fácil, REC ARM livre, LEDs, efeitos antigos (pedidos do usuário, via chat)
+Pedidos: "vamos otimizar a roda de escolhas, não gosto de como ela é e acho ela feia" · "depois de deletar a saída não consegui adicionar
+de novo → quero um jeito mais fácil" · "na edição do telão quero poder copiar saídas" · "o botão de rec arm ainda está interagindo com o
+prisma… quero usar como um pulse" · "podemos controlar o que significa a piscada dos botões / velocidade?" · "abri uma fonte e veio com
+isso conectado em nada; o que é antigo de efeito pode remover" · "talvez o brave esteja forçando o prisma a ficar versão escura".
+- RODA → PAINEL (padrão de module browser: VCV, Shift+A do Blender, OP Create do TouchDesigner — categorias à esquerda, busca + lista
+  à direita). Os 16 círculos cortavam na borda, a lista cobria os módulos e a ★ quebrava linha. Mesma API (`openWheel`, `.wheel`,
+  `.wh-s`, `.wh-mid`, `.wh-list`), a lista é o `listCtl` (o mesmo do "trocar fonte"). Família = clique (touchpad: nada no hover).
+- BUG da saída: apagar a última saída deixava a cena igual a uma cena antiga; `migrateGraph` (e o `migrate_graph` do motor) criava na
+  hora uma "saída 1" com TODAS as fileiras num mixer em [0, 0], fora da vista — e a roda dizia "já tem saída". Conserto: marca `semsaida`
+  nas fileiras (aceita pelo `_norm_overlays`; some quando há saída); + o aviso "+ saída", o "mandar pra uma saída" e a família saída.
+- Efeitos antigos: a pilha lembrada pela FONTE (chave = arquivo) ainda tinha `image.frag`/`presets/default`; ao abrir a fonte,
+  `normalizeNodes` virava cada um num nó solto. `dropLegacy` (no `graphFix`) tira todo item não-átomo; nó que ficou vazio some (`healRemove`).
+- Brave: `<meta name="color-scheme" content="dark">` + a janela do dash com `WebContentsForceDark` desligado e `forceDarkModeEnabled=false`.
+Testes: `t6_roda_categorias` (reescrito: grupos em vez de anéis), `t6_sem_saida_mais_saida`, `t6_copiar_saida`, `t6_efeito_antigo_sai`,
+`t6_leds_configuraveis`; `t6_rec_arm` liga a opção; `t6_lista_arrasta_pro_card` confere já em cima do card (o meio do arrasto cruzava um cabo).

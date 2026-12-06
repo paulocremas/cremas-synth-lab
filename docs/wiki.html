@@ -230,8 +230,11 @@
   <h2>O canvas (o meio)</h2>
   <ul>
     <li>Os <a href="#modulos">módulos</a> com telinha, knobs e jacks, ligados por <a href="#cabos">cabos</a>.</li>
-    <li><b>Criar algo</b> = abrir a <b>roda</b>: 2 cliques no vazio (ou <kbd>Enter</kbd>). Já abre com a busca; ★ favoritos e ↺ recentes no topo.
+    <li><b>Criar algo</b> = abrir a <b>roda</b>: 2 cliques no vazio (ou <kbd>Enter</kbd>). É um painel de duas colunas: à esquerda as
+      famílias (imagem em cima, sinal embaixo), à direita a busca — já com o cursor — e a lista; ★ favoritos e ↺ recentes no topo.
       Com um módulo escolhido, o novo entra <b>depois</b> dele.</li>
+    <li>Cena <b>sem saída</b> = aviso vermelho em cima do canvas, "nada vai pro ar · <b>+ saída</b>": o clique cria uma saída já lendo o
+      módulo escolhido (ou a ponta da corrente). Também: clique direito num módulo › <b>mandar pra uma saída</b>; na roda, família <b>saída</b>.</li>
     <li><b>2 cliques num módulo</b> = enquadrar ele (de novo = volta). <b>Clique direito</b> = o menu do módulo.</li>
     <li><b>Clique direito num knob</b> = o popover de movimento (pulsa, respira, segue…).</li>
   </ul>
@@ -563,7 +566,7 @@
   que são eventos. Um controlador MIDI físico pode tocar tudo isso.</p>
   <h2>Como funciona</h2>
   <ol class="passos">
-    <li>Crie a MÃO pela roda (anel de dentro, família Mão). Uma por cena.</li>
+    <li>Crie a MÃO pela roda (grupo "sinal", família Mão). Uma por cena.</li>
     <li>Ligue o jack <span class="t sig">âmbar</span> de um fader em vários knobs; cada ligação tem a sua faixa.</li>
     <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou ▶▶.</li>
     <li>Em <b>Equipamento › Controle</b>, faça o "learn": clique no alvo e mexa no controle físico.</li>
@@ -573,8 +576,10 @@
   <ul>
     <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
     <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
-    <li>MIDI Mix: os <b>REC ARM 1–8</b> = as cenas 1–8 da página (apertar = PRÓXIMA); <b>SEND ALL</b> = GO; <b>BANK ◀ ▶</b> = página (mais de 8 cenas). <b>SOLO</b> fica livre.</li>
-    <li>LED do REC ARM: aceso = tem cena · pisca lento = no ar · pisca rápido = PRÓXIMA.</li>
+    <li>MIDI Mix: <b>SEND ALL</b> = GO; os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).
+      Opcional (Equipamento › Controle): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; <b>BANK ◀ ▶</b> = página).</li>
+    <li><b>LEDs do controlador</b> (Equipamento › Controle): cada estado escolhe o jeito do LED — cena no ar, PRÓXIMA, na lista, chave
+      ligada, desligada, botão de ação — entre aceso, apagado, pisca lento e pisca rápido; as duas velocidades em ms; piscar ao apertar.</li>
     <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>
   </ul>
   <details><summary>O navegador não vê meu controlador.</summary><p>O painel abre com a permissão de MIDI já dada. Se abriu num navegador
@@ -667,7 +672,7 @@
   <a href="#grade">grade</a> e durar um número de batidas. Tipos: crossfade, dip_black, wipe.</p>
   <h2>Na lista de cenas</h2>
   <ul>
-    <li>O <b>número</b> da cena = a posição na lista = o REC ARM do MIDI (de 8 em 8: as páginas). LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
+    <li>O <b>número</b> da cena = a posição na lista (com a opção "REC ARM = cenas", o REC ARM dela, de 8 em 8). LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
     <li><b>Clique direito</b> numa cena: no ar agora, renomear, tecla, transição dela, apagar.</li>
     <li><b>Arrastar</b> = mudar a ordem.</li>
   </ul>
@@ -730,10 +735,15 @@
   </ol>
   <h2>Na tela</h2>
   <p><b>Equipamento › Telão</b>, em 3 passos: 1 palco · 2 raster · 3 saídas no palco. Tem teste por bloco na saída real, identificar,
-  exportar PNG, setas de 1 px e <b>⚡ detectar telão</b> (relê os monitores).</p>
+  exportar PNG, setas de 1 px e <b>⚡ detectar telão</b> (relê os monitores). Em "3 · saídas no palco", <b>⧉</b> copia uma saída: outra
+  com a mesma imagem, numa tela livre (também no clique direito da saída › copiar saída).</p>
   <details><summary>Como testo sem telão de verdade?</summary><p><code>src/telao_sim.py</code> é uma processadora de mentira (Linux): monta
   um telão, anuncia uma saída <code>SIM-1</code> e mostra se o mapa do PRISMA bate com o dela. Com o módulo de teste, uma linha com degrau =
-  mapeamento errado.</p></details>
+  mapeamento errado.</p>
+  <p>Roteiro do teste: (1) <code>.venv/bin/python src/telao_sim.py --prisma</code> e monte nele o telão igual ao de verdade (formato,
+  blocos); (2) no PRISMA, <b>⚡ mapear agora</b> e copie o mapa (Tab no simulador = raster com x, y e tamanho de cada bloco); (3) ligue
+  <b>teste por bloco</b>: cada bloco com borda de 1 px, número e uma diagonal andando — borda cortada, número no bloco errado ou degrau na
+  diagonal = mapa errado. No dia, o mesmo <b>teste por bloco</b> na processadora de verdade, antes do público, e <b>identificar</b> pra achar cada tela.</p></details>
   <details><summary>Redimensionei a tela no palco e o bloco não mudou.</summary><p>De propósito: o tamanho no palco e o tamanho no sinal são
   coisas diferentes (um telão pode ser esticado no palco sem mudar os pixels dele).</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>PIXEL_MAP</code> e <code>SCREENS</code> no <code>tuning.py</code>; mistura no
