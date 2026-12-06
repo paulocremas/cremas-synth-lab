@@ -255,7 +255,7 @@
 </article>
 
 <!-- ===================================================== IMAGEM -->
-<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto tela janela leitor bandeja ffmpeg captura media biblioteca">
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor bandeja ffmpeg captura media biblioteca velocidade slow câmera lenta">
   <div class="crumb">Imagem</div>
   <h1>Fontes</h1>
   <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas é um
@@ -270,19 +270,25 @@
   <ul>
     <li>O módulo de fonte mostra a imagem crua. A bandeja embaixo guarda as outras; <b>▶▶</b> = a próxima.</li>
     <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
+    <li><b>Velocidade</b> (só vídeo e GIF animado): o knob ao lado da tela. Pra cima = mais rápido (até 4×), pra baixo = câmera lenta
+      (até 0,1×); o meio prende em 1×; 2 cliques = 1×. Aceita MIDI. O vídeo que é a fonte do som (🔊) toca sempre em 1×.</li>
     <li>Arquivos novos: <b>Equipamento › Arquivos</b> (enviar, renomear, apagar; o que não roda aparece com o motivo).</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>A câmera diz que está ocupada.</summary><p>Câmera no Linux é exclusiva: só um programa por vez. O PRISMA mata os
   ffmpeg que ficaram órfãos ao abrir, e reabre um leitor travado sozinho. Se continuar, outro programa (OBS, Zoom, navegador) está com ela.</p></details>
   <details><summary>Dá para usar a mesma fonte duas vezes?</summary><p>Sim: a segunda aparece como uma cópia (<code>file#2</code>) com
-  efeitos próprios, mas lendo a mesma fonte.</p></details>
+  efeitos próprios, mas lendo a mesma fonte. A <b>velocidade</b> é do arquivo: as duas tocam na da primeira.</p></details>
+  <details><summary>O GIF não mexia.</summary><p>Até 12/2026 o GIF entrava como foto (só o 1º quadro). Agora o GIF <b>animado</b> entra como
+  vídeo: toca em laço e tem velocidade. (Ele perde a transparência; o GIF parado continua foto, com transparência.)</p></details>
   <details><summary>Tirei uma fonte e os efeitos dela sumiram?</summary><p>Não: "fora some mas fica lembrado". Pondo a fonte de volta, a
   pilha dela volta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>ffmpeg nasce por <code>plat.child_cmd</code> (morre junto com o PRISMA); órfãos: <code>plat.reap_orphans</code>; leitor travado:
       <code>_pool_reader</code> reabre (<code>READER_STALL_S</code>).</li>
-    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>), <code>fps=30</code> antes do <code>scale</code>.</li>
+    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>; GIF na CPU), <code>fps=30</code> antes do <code>scale</code>.</li>
+    <li>Velocidade: <code>OVERLAYS[].vel</code>; o ffmpeg roda sem <code>-re</code> e o <code>_pool_reader</code> marca o ritmo (30 × vel
+      quadros/s; o pipe cheio segura o ffmpeg). GIF animado = <code>dash_server._gif_animado</code>.</li>
     <li>A textura só é refeita se o quadro é OUTRO objeto (<code>is</code>) — é isso que segura os 60 fps.</li>
     <li>Bandeja: <code>o.tray</code>, <code>srcGo</code>/<code>srcStep</code>; servidor <code>/grid</code> <code>src_set|src_next</code> → <code>src_swap</code>.</li>
   </ul></details>
@@ -592,8 +598,9 @@
   <ul>
     <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
     <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
-    <li>MIDI Mix: <b>SEND ALL</b> = GO; os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).
-      Opcional (Equipamento › Controle): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; <b>BANK ◀ ▶</b> = página).</li>
+    <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista, pula a que está no ar, nada vai pro ar) e <b>SEND ALL</b> = leva
+      pro ar. Os <b>REC ARM</b> e o <b>SOLO</b> ficam <b>livres</b> pro learn (ex.: um pad da MÃO = um pulso).
+      Opcional (Equipamento › Controle): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
     <li><b>LEDs do controlador</b> (Equipamento › Controle): cada estado escolhe o jeito do LED — cena no ar, PRÓXIMA, na lista, chave
       ligada, desligada, botão de ação — entre aceso, apagado, pisca lento e pisca rápido; as duas velocidades em ms; piscar ao apertar.</li>
     <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>

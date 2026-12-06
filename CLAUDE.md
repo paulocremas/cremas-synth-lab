@@ -61,7 +61,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). Canal `file#N` = mesma fonte 2×; pilha por
   canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = prazo absoluto (`pace_t`); nada de análise no loop
-  GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`.
+  GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
+  é do `_pool_reader` (sem `-re`; `OVERLAYS[].vel`), só o vídeo com 🔊 usa `-re`. GIF animado = vídeo (`_gif_animado`).
 - Grafo (`render_mix`, nós/camadas: ver `migrate_graph`): CORRENTE = UM SOBRE O OUTRO (decisão do usuário: átomo lendo outro age só na
   MARCA dele, `mark_tex`); laço = quadro anterior. Passes: mistura → `SCENE_GRADE` → transição → `OUTPUT_GRADE` →
   `OUTPUT_MAP_SRC`. Sem saída = cena ANTIGA (`migrate_graph` cria uma com tudo), salvo `semsaida` nas fileiras (última saída apagada).

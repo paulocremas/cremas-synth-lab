@@ -4,7 +4,7 @@ Antes ficavam num comentário de 330 linhas no topo do `dash5.html`, em ordem de
 **o que vale hoje** aqui em cima (curto, sem histórico) e o **histórico inteiro** embaixo, sem cortes (de onde veio cada escolha, com as fontes).
 Decisão nova: acrescente no fim do histórico **e** ajuste "o que vale hoje". O topo do `dash5.html` só aponta pra cá.
 
-## O que vale hoje (2026-12-05)
+## O que vale hoje (2026-12-06)
 
 **Decididas PELO PADRÃO na revisão de design (fases 0B–5, 2026-12-03…05) — reverter se pedido.** Uma linha cada; o detalhe está
 onde a linha aponta (o histórico, embaixo, tem a pesquisa e o porquê). Book com fotos antes/depois: `design/revisao-design/index.html`.
@@ -88,14 +88,15 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   `SCENES` (`/scene-move`). `tuning.py` velho com `SHOW_SETS`: as cenas ficam na ordem dos bancos e `SHOW_SETS` vira `[]` (`_migrate_banks`).
   MIDI em 2 camadas (localStorage): global (inclui os botões EXTRAS de cena, pelo nome) · POR CENA (knobs dos módulos); cena > global.
   Os mapas que eram POR BANCO viraram globais uma vez (`midiSemBancos`, sem tirar um global); `set:prev|next` virou `page:prev|next`.
-  MIDI Mix: BANK ◀ ▶ = a PÁGINA dos REC ARM (`page:prev|next`, mapeados uma vez; o learn pode trocar). SOLO ficou LIVRE (era o SHIFT da página).
+  **MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA (`cue:prev|next`, pula a no ar; 2026-12-06, migra uma vez `bankCena`); SEND ALL leva.** A página
+  dos REC ARM ficou em `page:prev|next` (learn) e no ‹ › da lista. SOLO ficou LIVRE (era o SHIFT da página).
   SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
   **REC ARM LIVRE (2026-12-05, pedido: "quero usar como um pulse"): o que segue agora é OPÇÃO, desligada por padrão
   (Controle › "REC ARM 1–8 = as cenas 1–8", LS `v6recCenas`, `recOn()`); desligada = os REC ARM aceitam learn.**
   REC ARM 1–8 (notas 3, 6 … 24) = as cenas 1–8 da página POR POSIÇÃO (camada automática `recAuto`, ids `rec:N`; sem learn, o learn recusa
   essas notas; mapa velho nelas sai uma vez). Apertar = PRÓXIMA (de novo = desmarca; a que está no ar só avisa); GO / SEND ALL leva.
   LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
-  de 8 que seguem a cena no ar; BANK ◀ ▶ (ou ‹ › na faixa da página) troca a página. Na lista, o NÚMERO azul = o REC ARM da cena (fase 2).
+  de 8 que seguem a cena no ar; o ‹ › na faixa da página troca a página. Na lista, o NÚMERO azul = o REC ARM da cena (fase 2).
   GO AVANÇA (`take_cue`): depois do GO a seguinte da lista vira PRÓXIMA (dá a volta no fim; uma cena só = sem PRÓXIMA); o visor diz
   "GO → X · PRÓXIMA: Y". GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
   DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
@@ -678,3 +679,17 @@ aplicados incorretamente como slow e embaçamento… coisas que não estão na c
   limpo). (2) o ANTI-ESTROBO (decisão 1 acima, pelo padrão): com > 3 piscadas/s mistura cada quadro com os anteriores e segura 1 s =
   rastro. Não mudei o padrão (é proteção de saúde); o wiki (Segurança) explica e a barra já diz "ANTI-ESTROBO suavizando".
 - Gatilho / ½: o wiki (Alteradores › O envelope de perto) ganhou o QUANDO e um exemplo de encadear pelo ½.
+
+### 2026-12-06 — velocidade nas fontes de vídeo/GIF; BANK escolhe a cena (pedidos do usuário, via chat)
+Pedidos: "quero knob de slow e speed nas fontes de gifs e videos (menos camera ao vivo)" · "o que eu quero é simples, apenas bank left
+e right muda a cena e send all envia cena selecionada" (o print: o aviso "as cenas cabem nos 8 REC ARM (só uma página)").
+- VELOCIDADE = o knob `vel` no módulo de fonte (só vídeo/GIF animado; câmera/tela/foto não têm). `OVERLAYS[].vel` 0,1×–4× (1× =
+  ausente). Curva: metade de baixo 0,1–1×, de cima 1–4× (log), o meio prende em 1×. O ffmpeg do leitor roda SEM `-re` e o
+  `_pool_reader` marca o ritmo (medido: 0,25× = 7,5 q/s, 3× = 90 q/s). É por ARQUIVO (o leitor é um só): `file#2` toca na do 1º
+  canal. Sem jack de alterador (não pega cabo; MIDI `vel:<id>`). O vídeo com 🔊 trava em 1× (o som não estica). Teste
+  `t6_velocidade_da_fonte`.
+- GIF ANIMADO passa a ser VÍDEO (`dash_server._gif_animado`: 2+ quadros; antes só o 1º quadro aparecia). Perde a transparência; o GIF
+  parado segue foto. Decodifica na CPU.
+- BANK ◀ ▶ do MIDI Mix = `cue:prev`/`cue:next`: a PRÓXIMA anda na lista, PULANDO a que está no ar (`set_cue` com step); nada vai pro
+  ar. SEND ALL = GO (já era). O mapa velho (BANK = página dos REC ARM) migra UMA vez (`bankCena`, LS `v6midiBankCena`). A página dos REC
+  ARM continua em `page:prev/next` (learn) e no ‹ › da lista. Teste `t6_bank_escolhe_cena`.

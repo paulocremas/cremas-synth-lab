@@ -1436,7 +1436,7 @@
   <button class="btn" id="tap" title="TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI">TAP</button>
   <span id="scene-bar">
     <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
-    <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: REC ARM 1–8 (BANK ◀ ▶ = página)"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
+    <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶ escolhe a PRÓXIMA, SEND ALL leva"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
     <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
     <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
@@ -2496,6 +2496,18 @@ function recPress(i){
 function recPageStep(d){ const n = recPages(); if (n < 2) return toast('as cenas cabem nos 8 REC ARM (só uma página)', 'midi');
   MIDI.page = (recPage() + d + n) % n; sceneSig = ''; renderScenes(); midiLeds(true);
   toast(`REC ARM = cenas ${MIDI.page * 8 + 1}–${Math.min(lastScenes.length, MIDI.page * 8 + 8)} (página ${MIDI.page + 1}/${n})`, 'midi'); }
+// BANK = ESCOLHER A CENA (2026-12-06, pedido: "o que eu quero é simples, apenas bank left e right muda a cena e send all envia cena
+// selecionada"): BANK ◀ ▶ = a PRÓXIMA anda na lista (pula a que esta' NO AR; da' a volta) e SEND ALL = GO leva. A pagina dos REC ARM
+// (page:prev/next) segue existindo pro learn. Mapas velhos de BANK -> pagina migram UMA vez (LS v6midiBankCena).
+function bankCena(){ if (LS.get('v6midiBankCena', false) || !isMix()) return;   // AKAI MIDI Mix: BANK LEFT/RIGHT (notas 25/26) = escolhe a PRÓXIMA (uma vez; learn troca)
+  LS.set('v6midiBankCena', true); LS.set('v6midiMixPage', true); const M = midiMap();
+  for (const [k, was, id] of [['note/1/25', 'page:prev', 'cue:prev'], ['note/1/26', 'page:next', 'cue:next']])
+    if ((!M[k] || MIDI.map[k] === was) && !midiKeyOf(id)) MIDI.map[k] = id;
+  saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA cena · SEND ALL = leva pro ar', 'midi'); }
+function cueStep(d){ if (!lastScenes.length) return toast('nenhuma cena ainda — crie no “cena ▾”', 'midi');
+  post('/cue', { step: d }).then(r => { lastCue = r.cue; cenasMudaram(); toast(r.cue ? `PRÓXIMA: ${r.cue} — SEND ALL / GO leva pro ar` : 'só há a cena NO AR', 'midi'); }).catch(() => {}); }
+reg('cue:prev', { kind: 'trig', fire: () => cueStep(-1), label: '◀ PRÓXIMA (a cena de antes na lista)' });
+reg('cue:next', { kind: 'trig', fire: () => cueStep(1), label: 'PRÓXIMA ▶ (a cena seguinte na lista)' });
 reg('page:prev', { kind: 'trig', fire: () => recPageStep(-1), label: '‹ página dos REC ARM (8 cenas antes)' });
 reg('page:next', { kind: 'trig', fire: () => recPageStep(1), label: 'página dos REC ARM › (8 cenas depois)' });
 function recFollow(){ const i = lastScenes.findIndex(x => x.name === activeScene); if (i >= 0) MIDI.page = Math.floor(i / 8); }
@@ -2569,11 +2581,7 @@ function midiInit(){
   navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess()).then(acc => {
     MIDI.access = acc; MIDI.err = '';
     const hook = () => { for (const i of acc.inputs.values()) i.onmidimessage = midiMsg;
-      if (!LS.get('v6midiMixPage', false) && isMix()){   // AKAI MIDI Mix: BANK LEFT/RIGHT (notas 25/26) = a pagina dos REC ARM (uma vez; learn troca)
-        LS.set('v6midiMixPage', true); const M = midiMap();
-        if (!M['note/1/25'] && !midiKeyOf('page:prev')) MIDI.map['note/1/25'] = 'page:prev';
-        if (!M['note/1/26'] && !midiKeyOf('page:next')) MIDI.map['note/1/26'] = 'page:next';
-        saveMidi(); toast('MIDI Mix: BANK ◀ ▶ = página dos REC ARM (8 cenas de cada vez)', 'midi'); }
+      bankCena();
       if (!LS.get('v6midiMixRec', false) && recOn()) recMigrate();
       if (!LS.get('v6midiMixGo', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // SEND ALL = GO
         LS.set('v6midiMixGo', true);
@@ -2748,7 +2756,7 @@ function mixShort(id){
   if (!id) return '';
   if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); return sc ? sc.name : '—'; }
   if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') return id.slice(6);
-  return ({ 'page:prev': '‹ página', 'page:next': 'página ›', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
+  return ({ 'page:prev': '‹ página', 'page:next': 'página ›', 'cue:prev': '◀ próxima', 'cue:next': 'próxima ▶', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
 }
 function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colunas; knobs x3 | SEND ALL, BANK LEFT, BANK RIGHT; MUTE | SOLO; REC ARM; 1–8 | MASTER; faders
   const M = midiMap(), MX = { cells: {} };
@@ -2814,7 +2822,7 @@ function renderMidi(){
   p.append(h('div', { class: 'hint', text: 'Knob/fader → CC. Botões (cena, GO, liga/desliga, blackout) → nota ou CC. dev:1…8 = os knobs do átomo escolhido (seguem a seleção).' }));
   if (isMix()) p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'O seu MIDI Mix agora' }),
     h('span', { class: 'hint', text: 'o que cada controle faz nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw(),
-    h('div', { class: 'krow' }, h('label', { class: 'chk', title: 'ligado: REC ARM n = a n-ésima cena da lista (aperte = PRÓXIMA, GO leva; BANK ◀ ▶ = página). Desligado: os 8 REC ARM ficam LIVRES pro MIDI learn (ex.: um pad da MÃO = um pulso)' },
+    h('div', { class: 'krow' }, h('label', { class: 'chk', title: 'ligado: REC ARM n = a n-ésima cena da lista (aperte = PRÓXIMA, GO leva; ‹ › na lista = página). Desligado: os 8 REC ARM ficam LIVRES pro MIDI learn (ex.: um pad da MÃO = um pulso)' },
       h('input', { type: 'checkbox', ...(recOn() ? { checked: true } : {}), onchange: e => { LS.set('v6recCenas', e.target.checked); if (e.target.checked) recMigrate(); else saveMidi(); sceneSig = ''; renderScenes(); renderMidi(); } }),
       'REC ARM 1–8 = as cenas 1–8 da lista (automático)'), h('span', { class: 'hint', text: recOn() ? '' : 'desligado: os REC ARM estão livres — clique num alvo e aperte um deles' })));
   // LEDs (todo controlador com LED): o que cada estado faz + as velocidades
@@ -2836,10 +2844,10 @@ function renderMidi(){
     p.append(det); }
   // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
   const keyOf = midiKeyOf;
-  const scIds = [['page:prev', '‹ página'], ['page:next', 'página ›'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
+  const scIds = [['cue:prev', '◀ próxima'], ['cue:next', 'próxima ▶'], ['page:prev', '‹ página'], ['page:next', 'página ›'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
   const mix = recOn(), rp = recPage();
   p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Cenas no MIDI' }),
-    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista, pela ORDEM (automático; aperte = PRÓXIMA, GO leva; BANK ◀ ▶ = página) · ' + ledTxt() + ' · ' : '')
+    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista, pela ORDEM (automático; aperte = PRÓXIMA, GO leva; ‹ › na lista = página) · ' + ledTxt() + ' · ' : (isMix() ? 'MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA · SEND ALL = leva pro ar · ' : ''))
       + 'botão EXTRA pra uma cena: clique nela e aperte o botão' })));
   p.append(h('div', { class: 'mscenes' }, ...scIds.map(([id, t]) => { const k = keyOf(id), armed = MIDI.learn && MIDI.armed === id;
     const ix = id.startsWith('scene:') ? lastScenes.findIndex(x => 'scene:' + x.name === id) : -1, ra = mix && ix >= 0 && Math.floor(ix / 8) === rp ? ix % 8 + 1 : 0;
@@ -3552,7 +3560,7 @@ function renderScenes(){
     const pg = Math.floor(idx / 8), onRec = mix && pg === rp;
     if (pages > 1 && idx % 8 === 0){   // a faixa da PAGINA (8 por pagina = os 8 REC ARM); a dos REC ARM ganha ‹ › e a cor do MIDI
       const last = Math.min(lastScenes.length, idx + 8);
-      bar.append(h('div', { class: 'sc-pg' + (onRec ? ' rec' : ''), title: onRec ? 'os 8 REC ARM do MIDI Mix = estas 8 cenas · a página segue a cena NO AR · no controlador: BANK ◀ ▶' : '' },
+      bar.append(h('div', { class: 'sc-pg' + (onRec ? ' rec' : ''), title: onRec ? 'os 8 REC ARM do MIDI Mix = estas 8 cenas · a página segue a cena NO AR · troque a página no ‹ ›' : '' },
         h('span', { text: `${idx + 1}–${last}` + (onRec ? ' · nos REC ARM' : '') }), h('span', { class: 'grow' }),
         onRec ? h('button', { class: 'ib', text: '‹', title: 'página anterior dos REC ARM', onclick: () => recPageStep(-1) }) : null,
         onRec ? h('button', { class: 'ib', text: '›', title: 'página seguinte dos REC ARM', onclick: () => recPageStep(1) }) : null));
@@ -3860,7 +3868,7 @@ const boxW = key => { { const L = hzLayout(key); if (L) return L.W; } return mir
 // AREA UTIL = o gabinete menos o bisel da familia (forma: o sulco duplo) e 8 px de folga (regra do VCV: um polegar entre pecas); todo
 // controle e jack, com a sombra e o rotulo, cabe nela (teste t6_dentro_do_relevo). Altura = a coluna mais alta; largura = a soma das
 // colunas (sem sobra). Grade de 4 px. Texto >= 10 px, sempre em plaqueta.
-const HZ = { PAD: 8, TRAY_H: 36, BEV: { forma: 18 }, BEV0: 2, RAD: { forma: 24, geometria: 8, distorcao: 22 }, RAD0: 18,
+const HZ = { PAD: 8, TRAY_H: 36, VEL_W: 60, BEV: { forma: 18 }, BEV0: 2, RAD: { forma: 24, geometria: 8, distorcao: 22 }, RAD0: 18,
   JR: 11, LBL: 15, JCELL: 44, FW: 22, FJ: 30, RAIL_W: 36, SCR_W: 184, MIX_SCR_W: 168, OUT_W: 36, GAP: 12, KW: 72, KR: 24, KJ: 12, KRING: 30, NAME_H: 22, ROW_H: 44,
   NAME_FONT: '700 12px system-ui, sans-serif', LBL_FONT: '600 10px system-ui, sans-serif' };
 const g4 = v => Math.round(v / 4) * 4, g4u = v => Math.ceil(v / 4) * 4, f4 = v => Math.floor(v / 4) * 4;   // f4 = deslocamento DENTRO da area util (nunca passa)
@@ -3890,11 +3898,13 @@ function hzLayout(key){
   }
   const s = stackOf(key)[0], sw = HZ.SCR_W, sh = scrH(sw), sx = I + HZ.RAIL_W + 8;
   const jackCell = (p, cx, top) => ({ p, x: cx, y: top + HZ.LBL + 3 + HZ.JR });   // rotulo EM CIMA, o jack embaixo
-  if (src){   // [másc] [nome em cima da tela + a BANDEJA de cartuchos embaixo dela] [OUT] — nome comprido de video nao estica o modulo
-    const TR = HZ.TRAY_H, ch = HZ.NAME_H + 4 + sh + 8 + TR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP, H);
-    const W = g4u(sx + sw + HZ.GAP + HZ.OUT_W + I);
+  if (src){   // [másc] [nome em cima da tela + a BANDEJA de cartuchos embaixo dela] ([VELOCIDADE]) [OUT] — nome comprido de video nao estica o modulo
+    const VW = ((lastMedia.find(m => m.file === o.file) || {}).kind === 'video') ? HZ.VEL_W : 0;   // VELOCIDADE: so' video/GIF animado
+    const TR = HZ.TRAY_H, ch = HZ.NAME_H + 4 + sh + 8 + TR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP + VW, H);
+    const W = g4u(sx + sw + HZ.GAP + VW + HZ.OUT_W + I);
     return { kind: 'src', fam, I, W, H, scr: { x: sx, y: ty + HZ.NAME_H + 4, w: sw, h: sh }, name: { x: sx, y: ty, w: sw - 20 - numW }, num: [sx + sw - 16, ty + 11], r1: null,
       tray: { x: sx, y: ty + HZ.NAME_H + 4 + sh + 8, w: sw, h: TR },   // o LEITOR (fase 2): os cartuchos + a tecla de avancar
+      vel: VW ? [sx + sw + HZ.GAP + VW / 2 - 4, g4(ty + HZ.NAME_H + 4 + sh / 2)] : null,
       rail: [jackCell('m', I + HZ.RAIL_W / 2, g4(H / 2) - (HZ.LBL + 3 + HZ.JR))], rows: [], out: oc.out, tab: oc.tab, knobs: [], wide: null, liveLed: [sx + sw - 6, ty + 11] };
   }
   // ATOMO: [LIGA + entradas] [tela] [nome / teclas / knobs + fader] [OUT]
@@ -5205,6 +5215,15 @@ function trayDrop(key, f){
   o.tray = t.filter(x => x !== f); mesa('o'); toast(`${srcLabel(f)} saiu da bandeja (Ctrl+Z volta)`);
 }
 const srcKindOf = f => /^webcam:/.test(f) ? 'camera' : /^screen:/.test(f) ? 'tela' : ((lastMedia.find(m => m.file === f) || {}).kind === 'video' ? 'video' : 'imagem');
+// VELOCIDADE (2026-12-06, pedido: "knob de slow e speed nas fontes de gifs e videos (menos camera ao vivo)"): o knob da fonte de VIDEO/GIF
+// animado (camera/tela/imagem nao tem). o.vel em OVERLAYS (0,1x..4x; 1x = ausente); o motor marca o ritmo do leitor (_pool_reader).
+// Curva: metade de baixo 0,1x..1x, de cima 1x..4x (log); o meio PRENDE em 1x; 2 cliques = 1x. O video com 🔊 toca em 1x (o som nao estica).
+const VEL_MIN = 0.1, VEL_MAX = 4;
+const velK = v => v < 1 ? (Math.log10(Math.max(VEL_MIN, v)) + 1) / 2 : (Math.log(Math.min(VEL_MAX, v)) / Math.log(VEL_MAX) + 1) / 2;
+const velOf = k => Math.abs(k - 0.5) < 0.02 ? 1 : k < 0.5 ? Math.pow(10, 2 * k - 1) : Math.pow(VEL_MAX, 2 * k - 1);
+const velFmt = v => String(+(+v).toFixed(2)).replace('.', ',') + '×';
+function setVel(key, v){ const o = rowOf(key); if (!o) return; v = Math.round(Math.max(VEL_MIN, Math.min(VEL_MAX, v)) * 1000) / 1000;
+  if (Math.abs(v - 1) < 0.005) delete o.vel; else o.vel = v; }
 const srcLabel = f => ((lastVideoInputs.find(x => x.id === f) || lastMedia.find(m => m.file === f) || {}).name) || String(f).split('/').pop();
 function renameRowKey(o, newFile){   // a caixa passa a ler outra coisa (a pilha, a mascara e o lugar vao juntos)
   const oldKey = chKey(o), same = lastOverlays.filter(x => x !== o && x.file === newFile);
@@ -8211,6 +8230,10 @@ G6 = (() => {
         for (const r_ of HL.rail) n.ports[r_.p] = [r_.x, r_.y];
         if (HL.out) n.ports.out = HL.out;
         if (n.kind === 'src' && HL.tray) trayCtrls(n, key, o, HL.tray);   // o LEITOR (fase 2)
+        if (n.kind === 'src' && HL.vel){ const id = 'vel:' + (o.id || key), lock = () => !!(rowOf(key) || {}).audio;   // VELOCIDADE (o knob sem jack)
+          const c = { kind: 'vel', x: HL.vel[0], y: HL.vel[1], r: 17, id, label: nodeTitle(key) + ' · velocidade', dflt: 0.5, io: IO_OVL, lock,
+            fmt: k => velFmt(velOf(k)), get: () => velK((rowOf(key) || {}).vel || 1), set: k => { if (!lock()) setVel(key, velOf(k)); } };
+          n.ctrls.push(c); reg(id, { kind: 'cont', get: c.get, set: k => { c.set(k); IO_OVL.live(); }, commit: () => IO_OVL.commit(), label: c.label }); }
         if (n.kind === 'atom'){
           n.knobs = HL.knobs;
           n.ctrls.push({ kind: 'led', x: HL.led[0], y: HL.led[1], r: 12, fire: () => toggleAtom(key, 0) });   // LIGA (o vidro vermelho), no canto
@@ -8701,6 +8724,17 @@ G6 = (() => {
       if (!on){ g.strokeStyle = '#9aa0a8'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y + 6); g.lineTo(x + 6, y - 6); g.stroke(); } }
     else if (c.kind === 'cart') drawCart(c, x, y, z);
     else if (c.kind === 'adv') drawAdv(c, x, y);
+    else if (c.kind === 'vel'){ const k = clamp01(c.get()), lk = c.lock(), a0 = Math.PI * 0.75, a1 = a0 + Math.PI * 1.5 * k, R = 13, am = a0 + Math.PI * 0.75;   // VELOCIDADE: o anel sai do MEIO (1x)
+      g.globalAlpha = lk ? 0.45 : 1; g.lineCap = 'round';
+      g.strokeStyle = '#00000066'; g.lineWidth = 3.5; g.beginPath(); g.arc(x, y, R + 4, a0, a0 + Math.PI * 1.5); g.stroke();
+      if (Math.abs(a1 - am) > 0.02){ g.strokeStyle = k < 0.5 ? '#5aa9e6' : '#f0a23a'; g.beginPath(); g.arc(x, y, R + 4, Math.min(am, a1), Math.max(am, a1)); g.stroke(); }
+      g.fillStyle = '#ffffff55'; g.beginPath(); g.arc(x + Math.cos(am) * (R + 9), y + Math.sin(am) * (R + 9), 1.6, 0, 7); g.fill(); g.lineCap = 'butt';   // a marca do 1x
+      const kg = g.createRadialGradient(x - 4, y - 5, 2, x, y, R); kg.addColorStop(0, turning ? '#ffffff' : '#eef0f2'); kg.addColorStop(1, '#7d848c');
+      g.fillStyle = kg; g.beginPath(); g.arc(x, y, R, 0, 7); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
+      g.strokeStyle = '#1b1d20'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + Math.cos(a1) * 4, y + Math.sin(a1) * 4); g.lineTo(x + Math.cos(a1) * (R - 2), y + Math.sin(a1) * (R - 2)); g.stroke(); g.lineCap = 'butt';
+      g.font = '600 10px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = skDark('fonte') ? '#d8dce0' : '#2f3235';
+      g.fillText('velocidade', x, y - R - 14); g.font = '700 11px system-ui, sans-serif'; g.fillText(lk ? '🔊 1×' : c.fmt(k), x, y + R + 14);
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.globalAlpha = 1; }
     else if (c.kind === 'addc'){ const down = act && act.kind === 'press' && act.c === c, x0 = x - c.bw / 2, y0 = y - c.bh / 2 + (down ? 1 : 0);   // o ENCAIXE vazio: trocar/por outra fonte
       g.setLineDash([3, 3]); g.strokeStyle = '#8a929b'; g.lineWidth = 1.2; rr(g, x0 + 1, y0 + 1, c.bw - 2, c.bh - 4, 4); g.stroke(); g.setLineDash([]);
       g.strokeStyle = '#d6dade'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 5, y0 + c.bh / 2 - 1); g.lineTo(x + 5, y0 + c.bh / 2 - 1); g.moveTo(x, y0 + c.bh / 2 - 6); g.lineTo(x, y0 + c.bh / 2 + 4); g.stroke(); g.lineCap = 'butt'; }
@@ -9304,7 +9338,7 @@ G6 = (() => {
     const t = performance.now(); if (lastTap.c && lastTap.c.id === c.id && t - lastTap.t < 350){ lastTap = { c: null, t: 0 }; c.set(c.dflt); c.io.commit(); return; }   // 2 cliques = padrao
     lastTap = { c, t };
     act = { kind: 'turn', n, c, cur: clamp01(c.get()), lx: e.clientX, ly: e.clientY, cx: e.clientX, cy: e.clientY, sx: e.screenX, sy: e.screenY, sx0: e.clientX, sy0: e.clientY,
-      moved: 0, warping: 0, home: null, span: c.kind === 'knob' ? 200 : c.vert ? 160 : Math.max(160, (c.x1 - c.x0) * cam.z) };
+      moved: 0, warping: 0, home: null, span: c.kind === 'knob' || c.kind === 'vel' ? 200 : c.vert ? 160 : Math.max(160, (c.x1 - c.x0) * cam.z) };
     if (warpOK) post('/warp', { get: 1 }).then(j => { if (j && j.ok && act && act.kind === 'turn') act.home = [j.x, j.y]; }).catch(() => {});
     activeDrag = c.id || '?'; c.io.touch(); knobGrab();
   }
@@ -9316,7 +9350,7 @@ G6 = (() => {
     if (a.moved > DRAG_LOCK_PX && warpOK) document.documentElement.classList.add('kdrag');   // some o cursor
     if (!a.warping && warpOK && a.moved > DRAG_LOCK_PX && Math.hypot(e.clientX - a.cx, e.clientY - a.cy) > WRAP_PX){
       a.warping = now(); warpTo(a.sx, a.sy, a.home).then(ok => { if (!ok) a.warping = 0; }); }
-    const d = a.c.kind === 'knob' || a.c.vert ? -dy : dx; if (!d) return;
+    const d = a.c.kind === 'knob' || a.c.kind === 'vel' || a.c.vert ? -dy : dx; if (!d) return;
     a.cur = clamp01(a.cur + d / (e.shiftKey ? 1000 : a.span)); a.c.set(a.cur); a.c.io.touch(); a.c.io.live();
   }
   function turnEnd(a){
@@ -9366,7 +9400,7 @@ G6 = (() => {
     if (p && p.kind === 'ctrl' && (p.c.kind === 'rot' || p.c.kind === 'notch' || (p.c.kind === 'btn' && p.c.sty !== 'S3'))){   // a roda na ESCOLHA = proxima / anterior (com folga: um passo por gesto)
       const t = performance.now(); if (t - (G6.optWheelT || 0) < 160) return; G6.optWheelT = t; const c = p.c.kind === 'btn' ? p.n.ctrls.find(q => (q.kind === 'rot' || q.kind === 'notch') && q.kn === p.c.kn) : p.c;
       if (c && !c.md) c.step((e.deltaY || e.deltaX) > 0 ? 1 : -1); return; }
-    if (p && p.kind === 'ctrl' && (p.c.kind === 'knob' || p.c.kind === 'fader')){   // Alt + roda no knob mexe o knob
+    if (p && p.kind === 'ctrl' && (p.c.kind === 'knob' || p.c.kind === 'fader' || p.c.kind === 'vel')){   // Alt + roda no knob mexe o knob
       const d = (e.deltaY || e.deltaX) * (e.deltaMode ? 33 : 1); return nudge(p.c, p.c.get() - Math.max(-0.03, Math.min(0.03, d * 0.0003)) / (e.shiftKey ? 5 : 1)); }
     if (wheelDev.pad && !e.ctrlKey){ cam.x += e.deltaX / cam.z; cam.y += e.deltaY / cam.z; fitPrev = null; camT = tn; saveCam(); return; }   // DOIS DEDOS: rola
     const r = cv.getBoundingClientRect(), k = e.ctrlKey && Math.abs(e.deltaY) < 40 ? 0.01 : 0.0016;   // pinca: passos pequenos, mais forca
@@ -9403,7 +9437,8 @@ G6 = (() => {
         const v_ = scene.cvs.find(v => v.n.key === from.key && v.kn.n === from.n && (v.kn.layer ?? null) === (from.i ?? null) && v.c.id === from.mid);   // a cor DESTE cabo
         cvHand = { c: k, a: [k.x + k.out[0], k.y + k.out[1]], ptr: world(e), picked: new Map(), hot: null, from, col: handCol(v_ ? v_.col : k.col, 'cv') };
         wireDrag = 'cv'; act = { kind: 'cv', sx, sy, moved: false }; return; }
-      if (p.c.kind === 'knob' || p.c.kind === 'fader') return turnStart(e, p.n, p.c);
+      if (p.c.kind === 'vel' && p.c.lock()){ toast('este vídeo é a fonte do SOM (🔊): toca na velocidade normal — o som não estica'); return void (act = { kind: 'none' }); }
+      if (p.c.kind === 'knob' || p.c.kind === 'fader' || p.c.kind === 'vel') return turnStart(e, p.n, p.c);
       if (p.c.kind === 'btn' && p.c.md && p.c.sty !== 'S3'){ pointAt(p.c.md.id, `segue um alterador: a opção muda por ele (o jack pega o cabo)`); return void (act = { kind: 'none' }); }
       return void (act = { kind: 'press', c: p.c, sx, sy, moved: false });   // tecla / liga / olho: no soltar
     }

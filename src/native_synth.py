@@ -1215,11 +1215,13 @@ def _fit_vf(fit, src_w=0, src_h=0, pad='black'):
 _FAST_IN = list(plat.FFMPEG_SIG)   # tambem a assinatura que plat.reap_orphans reconhece
 
 
-def _spawn_ffmpeg(v):
+def _spawn_ffmpeg(v, paced=False):
     """v = state['video'] = {'mode':'webcam'|'screen'|'media', ...}. Sempre escala pra WIDTH x
     HEIGHT fixos (nao mexe nos globais ao vivo — trocar de fonte pelo dash mantem a resolucao
     de saida; pra aspect certo de tela, reinicie com --screen). stderr descartado: 'fonte
-    morta' a gente detecta por poll/timeout, e o teardown do pool cospe broken-pipe a toa."""
+    morta' a gente detecta por poll/timeout, e o teardown do pool cospe broken-pipe a toa.
+    paced=True (video SEM audio no _pool_reader): sem -re — quem marca o ritmo e' o leitor, na VELOCIDADE
+    da fonte (e['vel']); o ffmpeg espera no pipe cheio."""
     if v['mode'] == 'screen':
         r = v['region']
         cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.screen_input_args(r),
@@ -1228,12 +1230,12 @@ def _spawn_ffmpeg(v):
         vf = _fit_vf(v.get('fit', 'fill'), *(_probe_dims(v['path']) or (0, 0)))
         if v.get('media_kind') == 'video':  # loop infinito, em tempo real
             src = _bounce_source(v['path']) if v.get('bounce') else v['path']
-            hw, vf = plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da
+            hw, vf = ([], vf) if src.lower().endswith('.gif') else plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da (GIF: CPU)
             if vf.startswith('scale='):        # escala na CPU: 'area' = media de caixa (reduz sem serrilhar, mais barata que o bicubico)
                 head, _, rest = vf.partition(',')
                 vf = head + ':flags=area' + (',' + rest if rest else '')
             vf = 'fps=30,' + vf                # 30 fps ANTES de escalar: video de 60 escalava o dobro e o -r jogava metade fora
-            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, '-stream_loop', '-1', '-re', *hw,
+            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, '-stream_loop', '-1', *([] if paced and not v.get('audio') else ['-re']), *hw,
                    '-i', src, '-map', '0:v:0', '-vf', vf, '-r', '30', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
             if v.get('audio') and plat.IS_WIN:   # sem pass_fds no Windows: 2o ffmpeg so' pro audio
                 p = subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -1375,10 +1377,28 @@ def _reader_backoff(e):
         time.sleep(0.1)
 
 
+VEL_FPS = 30.0   # o -r dos videos: 1x = 30 quadros por segundo de relogio
+
+
+def _paced(v):
+    """o leitor marca o ritmo (velocidade): video de arquivo sem audio"""
+    return v.get('mode') == 'media' and v.get('media_kind') == 'video' and not v.get('audio')
+
+
 def _pool_reader(e):
     last = time.monotonic()
+    pos, tp = 1.0, last   # VELOCIDADE (2026-12-06): pos = quadros devidos (anda 30 x vel por segundo); 1 quadro lido = 1 a menos
     while e['run'] and running:
         p = e['proc']
+        if _paced(e['v']):
+            t = time.monotonic()
+            vel = max(0.05, float(e.get('vel') or 1.0))
+            pos = min(pos + (t - tp) * VEL_FPS * vel, 4.0)   # atrasou (troca, travada): nao corre pra alcancar
+            tp = t
+            if pos < 1.0:
+                time.sleep(min(0.05, (1.0 - pos) / (VEL_FPS * vel)))
+                last = time.monotonic()   # esperar de proposito nao e' travar
+                continue
         try:
             ready = plat.readable(p.stdout, 0.2)
         except (ValueError, OSError):
@@ -1390,11 +1410,12 @@ def _pool_reader(e):
                     _kill(p)                      # travado: sem isso segura o device pra sempre
                 _reader_backoff(e)
                 if e['run'] and running:
-                    e['proc'] = _spawn_ffmpeg(e['v'])
+                    e['proc'] = _spawn_ffmpeg(e['v'], paced=True)
                 last = time.monotonic()
             continue
         f = read_exact(p.stdout, FRAME_SIZE)
         if f is not None:
+            pos -= 1.0
             e['frame'] = np.frombuffer(f, dtype=np.uint8)
             e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho
             e['fails'] = 0
@@ -1403,7 +1424,7 @@ def _pool_reader(e):
             _kill(p)
             _reader_backoff(e)
             if e['run'] and running:
-                e['proc'] = _spawn_ffmpeg(e['v'])
+                e['proc'] = _spawn_ffmpeg(e['v'], paced=True)
             last = time.monotonic()
     _kill(e['proc'])
 
@@ -1433,6 +1454,25 @@ def _desired_pool():
     return out
 
 
+def _vel_of(path):
+    """VELOCIDADE do video `path` (o knob da fonte: OVERLAYS[].vel; 1 = normal). O leitor e' por ARQUIVO: a mesma fonte
+    2x (file#N) toca na velocidade do 1o canal dela."""
+    for o in state.get('overlays') or ():
+        if isinstance(o, dict) and o.get('vel') and os.path.join(MEDIA_DIR, str(o.get('file', ''))) == path:
+            try:
+                return float(o['vel'])
+            except (TypeError, ValueError):
+                return 1.0
+    return 1.0
+
+
+def _apply_vel():
+    """passa a velocidade de cada fonte pros leitores (barato: roda no laco do video_thread)"""
+    for d in (_pool, _ovl):
+        for path, e in list(d.items()):
+            e['vel'] = _vel_of(path)
+
+
 def _sync_pool():
     """Alinha _pool com _desired_pool() no tamanho de janela atual. Idempotente."""
     win = (FIT_W, FIT_H)
@@ -1444,7 +1484,7 @@ def _sync_pool():
             _pool.pop(path, None)
     for path, v in want:
         if path not in _pool:
-            e = {'v': v, 'proc': _spawn_ffmpeg(v), 'frame': None, 'win': win, 'run': True, 't': time.monotonic()}
+            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic(), 'vel': _vel_of(path)}
             e['thr'] = threading.Thread(target=_pool_reader, args=(e,), daemon=True)
             e['thr'].start()
             _pool[path] = e
@@ -1660,7 +1700,7 @@ def _sync_overlays():
             _ovl.pop(path, None)
     for path, v in want.items():
         if path not in _ovl:
-            e = {'v': v, 'proc': _spawn_ffmpeg(v), 'frame': None, 'win': win, 'run': True, 't': time.monotonic()}
+            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic(), 'vel': _vel_of(path)}
             e['thr'] = threading.Thread(target=_pool_reader, args=(e,), daemon=True)
             e['thr'].start()
             _ovl[path] = e
@@ -1897,6 +1937,7 @@ def video_thread(mode, region=None, device=None):
             osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
                     tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
                     tuple((state.get('pool') or {}).get('sources') or ()))
+            _apply_vel()
             if osig != ovl_sig:
                 ovl_sig = osig
                 # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)

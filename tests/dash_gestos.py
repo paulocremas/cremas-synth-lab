@@ -1640,8 +1640,8 @@ def t6_cena_vai_volta(c):
     c.js("cueScene(''); openDrawer('eq', 'controle'); return 1")
     time.sleep(0.6)
     n = c.js("return document.querySelectorAll('#midi-box .mscenes button').length")
-    assert n == 5 + len(names), f'um botao de MIDI por cena + « » (set) ◀ ▶ GO: {n}'
-    c.click(*center(c, '#midi-box .mscenes button', 2))
+    assert n == 7 + len(names), f'um botao de MIDI por cena + ◀▶ PROXIMA (o BANK, 12-06) + ‹ › pagina + ◀ ▶ + GO: {n}'
+    c.click(*center(c, '#midi-box .mscenes button', 4))
     time.sleep(0.3)
     r = c.js("return [MIDI.learn, MIDI.armed, drawer]")
     assert r == [True, 'scene:prev', 'eq'], f'o botao devia armar o learn pra ◀ sem fechar a gaveta: {r}'
@@ -2750,6 +2750,75 @@ def t6_envelope_de_botao(c):
              "midiRun('note/1/40', 0, false); s.push(btnHeld(id).on); MIDI.map = {}; return s")
     assert r == [True, False], f'MIDI: nota = aperta, nota off = solta: {r}'
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+
+
+@v6
+def t6_velocidade_da_fonte(c):
+    """/v6 (2026-12-06, pedido: "knob de slow e speed nas fontes de gifs e videos (menos camera ao vivo)"): a fonte de VIDEO tem o knob
+    VELOCIDADE (sem jack: nao pega cabo); arrastar pra cima = mais rapido, pra baixo = mais lento; o meio prende em 1x; 2 cliques = 1x;
+    vai pro servidor (OVERLAYS[].vel); o video com 🔊 trava em 1x; MIDI learn pelo id vel:"""
+    vf = c.js("const m = lastMedia.find(m => m.kind === 'video'); return m ? m.file : null")
+    assert vf, 'o teste precisa de um video na galeria (media/)'
+    c.js("const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox(" + json.dumps(vf) + ", [40, n + 120]); return 1")
+    time.sleep(0.8)
+    key = c.js("return chKey(lastOverlays[lastOverlays.length - 1])")
+    K = json.dumps(key)
+    r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); return n ? [n.kind, n.ctrls.filter(q => q.kind === 'vel').length] : null")
+    assert r == ['src', 1], f'a fonte de video devia ter UM knob de velocidade: {r}'
+    assert c.js("return G6.scene.nodes.filter(n => n.kind === 'src' && /^(webcam|screen):/.test(rowOf(n.key).file)).every(n => !n.ctrls.some(q => q.kind === 'vel'))"), 'camera/tela nao tem velocidade'
+    c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); G6.frameBox(n.x - 40, n.y - 40, n.x + n.w + 40, n.y + n.h + 40); return 1")
+    time.sleep(1.0)
+    q = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === 'vel'); return G6.scr(n.x + v.x, n.y + v.y)")
+    assert c.js(f"const k = G6.pick({{ clientX: {q[0]}, clientY: {q[1]} }}); return k && k.kind === 'ctrl' && k.c.kind === 'vel'"), 'o knob nao e\' o que esta\' embaixo do ponteiro'
+    c.drag([q, (q[0], q[1] - 40), (q[0], q[1] - 90)])
+    time.sleep(0.8)
+    v1 = c.js(f"return rowOf({K}).vel")
+    assert v1 and v1 > 1.5, f'arrastar pra CIMA devia acelerar: {v1}'
+    import dash_server as _ds
+    srv = [o.get('vel') for o in _ds._current_overlays() if (o.get('id') or '') == c.js(f"return rowOf({K}).id")]
+    assert srv == [v1], f'a velocidade devia chegar no servidor: {srv} != {v1}'
+    c.drag([q, (q[0], q[1] + 60), (q[0], q[1] + 180)])
+    time.sleep(0.6)
+    v2 = c.js(f"return rowOf({K}).vel")
+    assert v2 and v2 < 1, f'arrastar pra BAIXO devia ficar lento: {v2}'
+    c.click(*q); time.sleep(0.12); c.click(*q)
+    time.sleep(0.6)
+    assert c.js(f"return rowOf({K}).vel ?? null") is None, '2 cliques = volta pra 1x (sem o campo)'
+    id_ = c.js(f"return 'vel:' + rowOf({K}).id")
+    r = c.js(f"const C = CTRL[{json.dumps(id_)}]; if (!C) return null; C.set(0); const a = rowOf({K}).vel; C.set(1); const b = rowOf({K}).vel; C.set(0.5); C.commit(); return [a, b, rowOf({K}).vel ?? null]")
+    assert r == [0.1, 4, None], f'MIDI (vel:<id>): 0 = 0,1x, 127 = 4x, meio = 1x: {r}'
+    r = c.js(f"rowOf({K}).audio = 1; const C = CTRL[{json.dumps(id_)}]; C.set(1); const v = rowOf({K}).vel ?? null; delete rowOf({K}).audio; return v")
+    assert r is None, f'o video com 🔊 toca em 1x (o som nao estica): {r}'
+    c.js(f"removeRow({K}); sendOverlays(true); return 1")
+    time.sleep(0.5)
+
+
+@v6
+def t6_bank_escolhe_cena(c):
+    """/v6 (2026-12-06, pedido: "apenas bank left e right muda a cena e send all envia cena selecionada"): no MIDI Mix, BANK ◀ ▶ = a
+    PROXIMA anda na lista (pula a que esta' NO AR; nada vai pro ar) e SEND ALL = GO leva; o mapa velho (BANK = pagina) migra uma vez"""
+    a0 = c.js("return activeScene")
+    for nm in ('bk-a', 'bk-b', 'bk-c'):
+        if not c.js(f"return lastScenes.some(s => s.name === {json.dumps(nm)})"):
+            c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
+            time.sleep(0.8)
+    for i, nm in enumerate(('bk-a', 'bk-b', 'bk-c')):
+        c.js(f"scenePost('/scene-move', {{ name: {json.dumps(nm)}, to: {i} }}); return 1"); time.sleep(0.4)
+    c.js("goScene('bk-a'); return 1"); time.sleep(1.0)
+    c.js("cueScene(''); MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null };"
+         "MIDI.map = { 'note/1/25': 'page:prev', 'note/1/26': 'page:next', 'sendall/0/0': 'cue:go' }; MIDI.scenes = {}; LS.set('v6midiBankCena', false); bankCena(); return 1")
+    assert c.js("return [MIDI.map['note/1/25'], MIDI.map['note/1/26']]") == ['cue:prev', 'cue:next'], 'o BANK velho (pagina) devia migrar pra escolher a PROXIMA'
+    time.sleep(0.4)
+    seq = []
+    for note in (26, 26, 26, 25):
+        c.js(f"midiMsg({{ data: [0x90, {note}, 127] }}); midiMsg({{ data: [0x80, {note}, 0] }}); return 1"); time.sleep(0.5)
+        seq.append(c.js("return lastCue"))
+    assert seq[:2] == ['bk-b', 'bk-c'] and 'bk-a' not in seq and seq[3] == seq[1], f'BANK ▶ ▶ ▶ ◀ = a PROXIMA anda pulando a NO AR: {seq}'
+    assert c.js("return activeScene") == 'bk-a', 'BANK so\' escolhe: nada vai pro ar'
+    c.js("cueScene('bk-c'); return 1"); time.sleep(0.6)
+    c.js("midiRun('sendall/0/0', 1, true); return 1"); time.sleep(1.2)
+    assert c.js("return activeScene") == 'bk-c', 'SEND ALL devia levar a PROXIMA pro ar'
+    c.js(f"MIDI.map = {{}}; MIDI.access = null; saveMidi(); goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
 
 
 @v6

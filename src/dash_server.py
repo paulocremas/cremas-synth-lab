@@ -952,6 +952,51 @@ def _media_dir(override=None):
     return override or _MEDIA
 
 
+_gif_cache = {}
+
+
+def _gif_animado(path):
+    """GIF com 2+ quadros? (cache por mtime) — o animado entra como VIDEO (toca em laco, com o knob de velocidade);
+    o parado segue imagem (com a transparencia). Le so' a estrutura de blocos, sem decodificar."""
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return False
+    hit = _gif_cache.get(path)
+    if hit and hit[0] == mt:
+        return hit[1]
+    n = 0
+    try:
+        with open(path, 'rb') as f:
+            b = f.read(8 << 20)
+        if b[:3] == b'GIF' and len(b) > 13:
+            i = 13 + (3 * 2 ** ((b[10] & 7) + 1) if b[10] & 0x80 else 0)
+            while i < len(b) and n < 2:
+                t = b[i]
+                if t == 0x21:                    # extensao: rotulo + sub-blocos
+                    i += 2
+                elif t == 0x2C:                  # quadro: descritor (+ tabela local) + LZW min + sub-blocos
+                    n += 1
+                    fl = b[i + 9] if i + 9 < len(b) else 0
+                    i += 10 + (3 * 2 ** ((fl & 7) + 1) if fl & 0x80 else 0) + 1
+                else:
+                    break
+                while i < len(b) and b[i]:
+                    i += b[i] + 1
+                i += 1
+    except OSError:
+        pass
+    _gif_cache[path] = (mt, n >= 2)
+    return n >= 2
+
+
+def _kind_of(d, file, kind):
+    """o kind de verdade de um item: GIF animado = video (mesmo gravado como imagem)."""
+    if kind != 'video' and str(file).lower().endswith('.gif') and _gif_animado(os.path.join(d, file)):
+        return 'video'
+    return 'video' if kind == 'video' else 'image'
+
+
 def _media_kind_for(ext):
     """extensao (.png, .mp4, ...) -> 'image' | 'video' | None. Um botao de upload so: o kind
     sai daqui, nao de qual botao o usuario clicou."""
@@ -1003,7 +1048,7 @@ def _read_media(setname=None, media_dir=None):
         if setname is not None and mset != setname:
             continue
         out.append({'name': name, 'file': file, 'set': mset,
-                    'kind': 'video' if m.get('kind') == 'video' else 'image',
+                    'kind': _kind_of(d, file, m.get('kind')),
                     'fit': 'fit' if m.get('fit') == 'fit' else 'fill',
                     'transition': str(m.get('transition', '') or ''),
                     **_bounce_field(m)})
@@ -1017,7 +1062,8 @@ def _read_media(setname=None, media_dir=None):
             stem, ext = os.path.splitext(fname)
             kind = _media_kind_for(ext.lower())
             if kind and _media_rel(s, fname) not in have and (s, stem) not in names and os.path.isfile(p):
-                out.append({'name': stem, 'file': _media_rel(s, fname), 'set': s, 'kind': kind, 'fit': 'fill', 'transition': ''})
+                out.append({'name': stem, 'file': _media_rel(s, fname), 'set': s, 'kind': _kind_of(d, _media_rel(s, fname), kind),
+                            'fit': 'fill', 'transition': ''})
     return out
 
 
@@ -1335,6 +1381,9 @@ def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
     return k in ('liga', 'desliga', 'alterna', 'proximo') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
 
 
+VEL_MIN, VEL_MAX = 0.1, 4.0   # velocidade de video/GIF (o knob VELOCIDADE da fonte)
+
+
 def _norm_overlays(items, dedupe=True):
     """dedupe=False na pilha de shaders: o mesmo .frag pode entrar 2x na mesma fonte (cada entrada
     com as suas forcas em 'fx')."""
@@ -1392,6 +1441,12 @@ def _norm_overlays(items, dedupe=True):
                 o['tray'] = list(dict.fromkeys(tr))
         if it.get('audio') and not aud:   # 🔊 video = fonte de audio no lugar do PulseAudio (so' 1)
             o['audio'], aud = 1, True
+        try:                # VELOCIDADE do video/GIF (2026-12-06): 0.1x..4x; ausente = 1x (o native marca o ritmo; 🔊 toca em 1x)
+            vel = round(max(VEL_MIN, min(VEL_MAX, float(it['vel']))), 3)
+            if abs(vel - 1.0) > 0.005:
+                o['vel'] = vel
+        except (KeyError, TypeError, ValueError):
+            pass
         if isinstance(it.get('fx'), dict):   # forcas desta entrada da pilha (ausente = fx[shader] da fonte)
             o['fx'] = _norm_fx(it['fx'])
         if isinstance(it.get('mod'), dict):  # ♪ knob -> {b: faixas, lo, hi}: o som anda de lo a hi (native set_uniforms)
@@ -2003,6 +2058,10 @@ def set_cue(name=None, step=0):
         cur = _state.get('scene_cue') or _active_scene_name()
         i = names.index(cur) if cur in names else -1
         name = names[(i + (1 if step > 0 else -1)) % len(names)]
+        if name == _active_scene_name() and len(names) > 1:   # a que esta' NO AR nao vira PROXIMA: pula (BANK do MIDI, 2026-12-06)
+            name = names[(names.index(name) + (1 if step > 0 else -1)) % len(names)]
+        elif name == _active_scene_name():
+            name = ''
     if not name:
         _state.pop('scene_cue', None)
         _state.pop('scene_cue_sc', None)
@@ -4516,6 +4575,9 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         pass
     assert _active_scene_name() == 'default'
     assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem da lista (parte da no ar, da a volta)'
+    assert set_cue(step=1) == 'B' and set_cue(step=-1) == 'prn', 'a NO AR (default) nao vira PROXIMA: o passo pula ela'
+    assert _norm_overlays([{'file': 'a.mp4', 'vel': 9}, {'file': 'b.mp4', 'vel': 1.001}, {'file': 'c.mp4', 'vel': 'x'}])[0]['vel'] == VEL_MAX \
+        and all('vel' not in o for o in _norm_overlays([{'file': 'b.mp4', 'vel': 1.001}, {'file': 'c.mp4', 'vel': 'x'}])), 'velocidade: teto e 1x some'
     set_cue('B'); _state.pop('go_t', None)
     assert take_cue() == 'B' and _state.get('scene_cue') == 'prn', 'GO: a seguinte da lista vira a PROXIMA'
     assert take_cue() == '' and _state.get('scene_cue') == 'prn', 'GO duplo (< GO_GUARD_S) nao pula cena'
