@@ -142,7 +142,7 @@
       <a class="bx sig" href="#mao"><b>MÃO · MIDI</b><span>a sua mão</span></a>
     </div>
     <div class="linha"><div class="lb" style="color:var(--sel)">o show</div>
-      <a class="bx out" href="#cenas"><b>Cenas e bancos</b><span>próxima · GO</span></a>
+      <a class="bx out" href="#cenas"><b>Cenas</b><span>próxima · GO</span></a>
       <a class="bx out" href="#seguranca"><b>Segurança</b><span>blackout · socorro</span></a>
       <a class="bx out" href="#tela"><b>A tela</b><span>peça por peça</span></a>
       <a class="bx out" href="#programas"><b>Por dentro</b><span>os 3 programas</span></a>
@@ -222,7 +222,7 @@
   <h2>A barra de cima (o que se toca)</h2>
   <ul>
     <li><b>Visor da música</b> — BPM, batida, seção, tom; <b>TAP</b> ao lado. → <a href="#tempo">Andamento</a></li>
-    <li><b>◀ banco/cena ▶ · PRÓXIMA · GO</b> — que cena está no ar e qual vem. → <a href="#cenas">Cenas</a></li>
+    <li><b>◀ cena ▶ · PRÓXIMA · GO</b> — que cena está no ar e qual vem. → <a href="#cenas">Cenas</a></li>
     <li><b>EQUIPAMENTO</b> — uma gaveta: Entrada, Saída, Telão, Luzes, Arquivos, Controle (MIDI, teclas).</li>
     <li><b>EFEITOS</b> e <b>MASTER</b> — quanto dos módulos aparece; o brilho final. → <a href="#saida">Saída</a></li>
     <li><b>Boia do SOCORRO</b> e <b>BLACKOUT</b>. → <a href="#seguranca">Segurança</a></li>
@@ -572,8 +572,8 @@
   <h2>MIDI: o que é bom saber</h2>
   <ul>
     <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
-    <li>O mapa tem 3 camadas: <b>global</b>, <b>por banco</b> e <b>por cena</b> (a cena vence).</li>
-    <li>MIDI Mix: os <b>REC ARM 1–8</b> = as cenas 1–8 do banco (apertar = PRÓXIMA); <b>SEND ALL</b> = GO; <b>BANK ◀ ▶</b> = banco.</li>
+    <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
+    <li>MIDI Mix: os <b>REC ARM 1–8</b> = as cenas 1–8 da página (apertar = PRÓXIMA); <b>SEND ALL</b> = GO; <b>BANK ◀ ▶</b> = página (mais de 8 cenas). <b>SOLO</b> fica livre.</li>
     <li>LED do REC ARM: aceso = tem cena · pisca lento = no ar · pisca rápido = PRÓXIMA.</li>
     <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>
   </ul>
@@ -649,15 +649,15 @@
 </article>
 
 <!-- ===================================================== SHOW -->
-<article id="cenas" data-g="Show" data-t="Cenas e bancos" data-k="cena set banco próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta playlist">
+<article id="cenas" data-g="Show" data-t="Cenas" data-k="cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist">
   <div class="crumb">Show</div>
-  <h1>Cenas e bancos</h1>
-  <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). Um <b>banco</b> é uma playlist de cenas.
+  <h1>Cenas</h1>
+  <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). As cenas ficam numa <b>lista só</b>, na ordem da noite.
   A cena no ar <b>se salva sozinha</b> a cada mudança.</p>
   <h2>Escolher ≠ disparar</h2>
   <ol class="passos">
     <li><b>Clique</b> numa cena da lista = ela vira a <b>PRÓXIMA</b> (nada corta ainda).</li>
-    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e a seguinte do banco vira a nova PRÓXIMA.</li>
+    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e a seguinte da lista vira a nova PRÓXIMA.</li>
     <li><b>2 cliques</b> numa cena = no ar direto. <b>◀ ▶</b> na barra = anterior/seguinte.</li>
   </ol>
   <div class="pq"><p>No meio do show, um clique errado não pode cortar a imagem. Por isso o clique só "deixa engatilhado" e o GO é o
@@ -667,9 +667,8 @@
   <a href="#grade">grade</a> e durar um número de batidas. Tipos: crossfade, dip_black, wipe.</p>
   <h2>Na lista de cenas</h2>
   <ul>
-    <li><b>Bancos</b> = fichas no topo; a acesa é o ativo. Trocar de banco não corta.</li>
-    <li>O <b>número</b> da cena = a posição no banco = o REC ARM do MIDI. LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
-    <li><b>Clique direito</b> numa cena: no ar agora, renomear, tecla, transição dela, tirar do banco, apagar.</li>
+    <li>O <b>número</b> da cena = a posição na lista = o REC ARM do MIDI (de 8 em 8: as páginas). LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
+    <li><b>Clique direito</b> numa cena: no ar agora, renomear, tecla, transição dela, apagar.</li>
     <li><b>Arrastar</b> = mudar a ordem.</li>
   </ul>
   <h2>Dúvidas</h2>
@@ -679,8 +678,10 @@
   refazer <kbd>Ctrl+Shift+Z</kbd>.</p></details>
   <details><summary>Cena por tecla?</summary><p>Cada cena pode ter uma letra: <b>segure</b> a letra para ir (tocar só avisa, para não cortar
   sem querer).</p></details>
+  <details><summary>Cadê os bancos (sets)?</summary><p>Saíram (dez/2026): como num sintetizador, o "banco" é só a <b>página</b> de 8
+  da lista. Várias bandas na noite = cenas com o nome da banda, na ordem em que tocam.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
-    <li>Cenas = <code>SCENES</code> no <code>tuning.py</code>; bancos = <code>SHOW_SETS</code>/<code>SHOW_SET</code>.</li>
+    <li>Cenas = <code>SCENES</code> no <code>tuning.py</code>, na ordem; arrastar = <code>/scene-move</code>.</li>
     <li>Auto-save: <code>save_active_scene</code>. Troca: <code>request_scene</code> → <code>apply_scene(defer=True)</code> no fim do quadro GL;
       disco numa thread (<code>_persist_scene</code>); transição viva em <code>render_mix</code> (<code>lt['old']</code>).</li>
     <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Transições: <code>transitions/*.glsl</code>.</li>
@@ -877,7 +878,7 @@
   navegador do painel.</p>
   <div class="tw"><table>
     <tr><th>o quê</th><th>onde</th></tr>
-    <tr><td>cenas, bancos, mesa, saída, telão, proteção, luzes, calibrações</td><td><code>tuning.py</code></td></tr>
+    <tr><td>cenas, mesa, saída, telão, proteção, luzes, calibrações</td><td><code>tuning.py</code></td></tr>
     <tr><td>zoom, pele, mapa MIDI, favoritos, LEDs</td><td><code>localStorage</code> do perfil do painel</td></tr>
     <tr><td>vídeos e fotos</td><td><code>media/</code></td></tr>
     <tr><td>módulos e transições</td><td><code>shaders/</code>, <code>transitions/</code></td></tr>
@@ -1044,7 +1045,7 @@ void main() {
     <dt>saída</dt><dd>ponta final, uma por tela (<code>{kind: 'out'}</code>).</dd>
     <dt>mesa</dt><dd>o canvas vivo: camadas (<code>overlays</code>) + pilhas de módulos (<code>bindings</code>).</dd>
     <dt>cena</dt><dd>foto de tudo. Já se chamou "set" na tela; no código, <code>SCENES</code>.</dd>
-    <dt>banco</dt><dd>playlist de cenas (<code>SHOW_SETS</code>).</dd>
+    <dt>banco</dt><dd>a página de 8 cenas dos REC ARM (as playlists de cenas saíram em dez/2026).</dd>
     <dt>PRÓXIMA / GO</dt><dd>a cena engatilhada / o botão que põe ela no ar (<code>cue</code>).</dd>
     <dt>grade</dt><dd>espera pela próxima batida, compasso ou frase antes de uma troca.</dd>
     <dt>feedback</dt><dd>a imagem que volta para a entrada: rastros, espirais.</dd>

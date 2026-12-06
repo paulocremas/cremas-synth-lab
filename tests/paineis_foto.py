@@ -1,5 +1,5 @@
 """REVISAO DE DESIGN (2026-12-03): fotografa o MENU DO MODULO de cada TIPO (o direito; ate' a fase 1 era o PAINEL do duplo clique) e o painel "cena ▾" com
-bancos de verdade (varias cenas, um banco com mais de 8, PROXIMA marcada). Sobe o dash isolado (= tests/dash_gestos.py: porta 8799,
+cenas de verdade (mais de 8 = 2 paginas, PROXIMA marcada; os bancos sairam em 2026-12-05). Sobe o dash isolado (= tests/dash_gestos.py: porta 8799,
 tuning temporario). Uso: .venv/bin/python tests/paineis_foto.py design/revisao-design/antes [palavra...]
 """
 import os
@@ -51,14 +51,10 @@ def main(out, only):
             shot(c, out, nome, None)
             esc(c)
             time.sleep(0.2)
-        # CENAS E BANCOS: 11 cenas, 2 bancos (um com 10), PROXIMA marcada
+        # CENAS: 11 cenas (2 paginas de REC ARM), PROXIMA marcada
         if not only or any('cena' in w for w in only):
             c.js("""(async () => {
               for (let i = 1; i <= 10; i++) await post('/scene-new', { name: 'música ' + i });
-              await post('/set-cmd', { op: 'new', name: 'show sexta' });
-              for (let i = 1; i <= 10; i++) await post('/set-cmd', { op: 'add', name: 'show sexta', scene: 'música ' + i });
-              await post('/set-cmd', { op: 'new', name: 'ensaio' });
-              await post('/set-cmd', { op: 'select', name: 'show sexta' });
               await post('/scene', { name: 'música 3' });
               await post('/cue', { name: 'música 4' }).catch(() => 0);
             })(); return 1""")
@@ -67,13 +63,13 @@ def main(out, only):
             time.sleep(0.8)
             c.click(*T.center(c, '#cn-btn'))
             time.sleep(0.6)
-            shot(c, out, 'p8-cenas-banco', None)
+            shot(c, out, 'p8-cenas', None)
             c.js("const p = document.querySelector('#scenes .pad[data-sc=\"música 6\"]'), r = p.getBoundingClientRect();"
                  " p.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 60, clientY: r.top + 20 })); return 1")   # (fase 2) o MENU DA CENA no lugar da engrenagem
             time.sleep(0.4)
             shot(c, out, 'p9-cena-menu', None)
             esc(c)
-            c.js("document.getElementById('sc-lib').open = true; document.getElementById('sc-tr').open = true; document.body.classList.remove('cn-open'); return 1")
+            c.js("document.getElementById('sc-tr').open = true; document.body.classList.remove('cn-open'); return 1")
             c.click(*T.center(c, '#cn-btn'))
             time.sleep(0.3)
             shot(c, out, 'p9b-cenas-recolhidos-abertos', None)

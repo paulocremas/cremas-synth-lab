@@ -1194,11 +1194,10 @@ try {
   const out = G6.scene.nodes.find(q => (rowOf(q.key) || {}).kind === 'out' && (rowOf(q.key).layers || []).length);
   const ctl = [kn && [{ key: an.key, j: 0, n: kn.n }, 'x', 'knob'], out && [{ layer: 1, key: out.key, i: 0 }, 'x', 'entrada']].filter(Boolean);
   for (const [kt, mid, w] of ctl){ const it = ctrlMenuItems(kt, mid); look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: w, d: '' }), w); subs(it, w); }
-  for (const sc of allScenes.slice(0, 3)) for (const [d, x] of [['NO AR', { activeScene: sc.name }], ['PRÓXIMA', {}], ['3ª do banco', {}]]){
+  for (const sc of lastScenes.slice(0, 3)) for (const [d, x] of [['NO AR', { activeScene: sc.name }], ['PRÓXIMA', {}], ['3ª da lista', {}]]){
     const a0 = activeScene; if (x.activeScene) activeScene = x.activeScene; else if (activeScene === sc.name) activeScene = '';
     const it = sceneMenuItems(sc); activeScene = a0;
     look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: sc.name, d }), 'cena ' + sc.name + ' (' + d + ')'); subs(it, 'cena ' + sc.name); }
-  for (const s of lastSets.filter(s => !s.all)) look(ctxMenu({ clientX: 300, clientY: 60 }, bankMenuItems(s.name), { t: 'banco · ' + s.name, d: '2 cenas' }), 'banco ' + s.name);
   for (const f of Object.keys(lastMeta)) look(ctxMenu({ clientX: 300, clientY: 60 }, [], { t: fxName(f), d: atomHead(f) }), 'título do átomo ' + fxName(f));
 } finally { window.setTimeout = st; document.querySelectorAll('.nmenu').forEach(x => x.remove()); }
 return { n, bad };"""
@@ -1207,7 +1206,7 @@ return { n, bad };"""
 @v6
 def t6_menus_sem_corte(c):
     """(revisão de design 2b, 2026-12-05, pedido: legibilidade 1º — os menus cortavam a explicação com "…"): TODO menu do botão
-    direito — cada tipo de módulo, cada submenu ▸, o direito num knob e numa entrada, cena (no ar / próxima / outra), banco e o título
+    direito — cada tipo de módulo, cada submenu ▸, o direito num knob e numa entrada, cena (no ar / próxima / outra) e o título
     de CADA átomo — mostra rótulo e explicação INTEIROS na largura do menu (o que não cabe em 2 linhas é encurtado no texto)."""
     if not c.js("return ctlStore().length"):
         c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
@@ -1677,31 +1676,32 @@ def t6_midi_learn_claro(c):
 
 
 @v6
-def t6_sets_e_midi_por_set(c):
-    """/v6 (2026-12-02, pedido: "alem de cenas quero sets com varias cenas · BANK LEFT/RIGHT = set anterior/seguinte · escolher quais
-    botoes representam cada cena, lembrados por set · knobs lembrados por cena"): set = playlist; ◀ ▶ andam dentro dele; trocar de set nao
-    corta (a 1a dele vira a PROXIMA); o botao de cena mapeado num set nao vale no outro; o knob mapeado numa cena nao vale na outra"""
+def t6_midi_cenas(c):
+    """/v6 (2026-12-02, pedido: "botoes que representam cada cena · knobs lembrados por cena"; 2026-12-05, pedido: "esquecer a ideia de
+    sets e usar so' cenas"): ◀ ▶ andam na lista INTEIRA (da' a volta); o botao de uma cena (learn) vale em TODAS as cenas; o knob mapeado
+    numa cena nao vale na outra; os mapas guardados POR BANCO viram globais UMA vez (sem tirar um global) e « banco » vira a pagina"""
     a0 = c.js("return activeScene")
-    for nm in ('st-a', 'st-b', 'st-c'):
-        if not c.js(f"return allScenes.some(s => s.name === {json.dumps(nm)})"):
+    NOMES = ('st-a', 'st-b')
+    for nm in NOMES:
+        if not c.js(f"return lastScenes.some(s => s.name === {json.dumps(nm)})"):
             c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
             time.sleep(0.8)
+    for i, nm in enumerate(NOMES):   # as do teste no topo da lista (o ambiente pode ter outras cenas depois)
+        c.js(f"scenePost('/scene-move', {{ name: {json.dumps(nm)}, to: {i} }}); return 1"); time.sleep(0.4)
     c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null };"
-         "MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
-    c.js("setPost({ op: 'new', name: 'show1' }); return 1"); time.sleep(0.5)
-    for nm in ('st-a', 'st-b'):
-        c.js(f"setPost({{ op: 'add', name: 'show1', scene: {json.dumps(nm)} }}); return 1"); time.sleep(0.4)
-    c.js("setPost({ op: 'remove', name: 'show1', scene: activeScene }); return 1"); time.sleep(0.4)
-    r = c.js("return [activeSet, lastScenes.map(s => s.name)]")
-    assert r == ['show1', ['st-a', 'st-b']], f'o set devia ter so as cenas postas, na ordem: {r}'
+         "MIDI.map = {}; MIDI.scenes = {}; saveMidi(); return 1")
+    assert c.js("return lastScenes.slice(0, 2).map(s => s.name)") == ['st-a', 'st-b'], 'arrastar (/scene-move) devia por as do teste no topo'
     c.js("goScene('st-a'); return 1"); time.sleep(0.8)
     c.js("sceneStep(1); return 1"); time.sleep(0.8)
-    assert c.js("return activeScene") == 'st-b', '▶ devia andar dentro do set'
-    c.js("sceneStep(1); return 1"); time.sleep(0.8)
-    assert c.js("return activeScene") == 'st-a', '▶ no fim do set devia voltar ao 1o DO SET (nao ir pra st-c)'
-    # botao EXTRA de cena mapeado NESTE set (MUTE 2 = nota 4; REC ARM = nota 3 e' automatico)
+    assert c.js("return activeScene") == 'st-b', '▶ devia ir pra seguinte da lista'
+    c.js("goScene('st-a'); return 1"); time.sleep(0.8)
+    c.js("sceneStep(-1); return 1"); time.sleep(0.8)
+    r = c.js("return [activeScene, lastScenes[lastScenes.length - 1].name]")
+    assert r[0] == r[1], f'◀ na 1a devia dar a volta pra ULTIMA da lista: {r}'
+    # botao EXTRA de cena (MUTE 2 = nota 4; REC ARM = nota 3 e' automatico): global, vale em qualquer cena
+    c.js("goScene('st-a'); return 1"); time.sleep(0.8)
     c.js("setLearn(true); midiArm('scene:st-b'); midiMsg({ data: [0x90, 4, 127] }); setLearn(false); return 1"); time.sleep(0.3)
-    assert c.js("return [MIDI.sets.show1 && MIDI.sets.show1['note/1/4'], MIDI.map['note/1/4'] || null]") == ['scene:st-b', None], 'o botao de cena devia ficar guardado NO SET'
+    assert c.js("return MIDI.map['note/1/4'] || null") == 'scene:st-b', 'o botao de cena devia ficar no mapa GLOBAL'
     c.js("midiMsg({ data: [0x90, 4, 127] }); return 1"); time.sleep(0.9)
     assert c.js("return activeScene") == 'st-b', 'o botao mapeado devia tocar a cena'
     # knob mapeado NESTA cena
@@ -1709,81 +1709,70 @@ def t6_sets_e_midi_por_set(c):
     c.js(f"setLearn(true); midiArm({json.dumps(kid)}); midiMsg({{ data: [0xB0, 19, 30] }}); return 1"); time.sleep(0.3)
     c.js("setLearn(false); return 1")
     assert c.js("return (MIDI.scenes['st-b'] || {})['cc/1/19']") == kid, 'o knob do modulo devia ficar guardado NA CENA'
-    # BANK (MIDI Mix) = set anterior/seguinte, ja' mapeado
-    c.js("LS.set('v6midiMixBank', false); MIDI.access.onstatechange = null; midiInit.call(null); return 1")
-    c.js("const i_ = [...MIDI.access.inputs.values()]; LS.set('v6midiMixBank', false);"
-         "if (!midiMap()['note/1/25']) MIDI.map['note/1/25'] = 'set:prev'; if (!midiMap()['note/1/26']) MIDI.map['note/1/26'] = 'set:next'; saveMidi(); return 1")
-    c.js("midiMsg({ data: [0x90, 25, 127] }); return 1"); time.sleep(0.8)
-    r = c.js("return [activeSet, lastCue, midiMap()['note/1/4'] || null, midiMap()['cc/1/19'] || null]")
-    assert r[0] == 'todas' and r[2] is None, f'BANK ◀ devia ir pro set anterior e o botao do show1 deixar de valer: {r}'
-    c.js("midiMsg({ data: [0x90, 26, 127] }); return 1"); time.sleep(0.8)
-    r = c.js("return [activeSet, lastCue, activeScene, midiMap()['note/1/4']]")
-    assert r[0] == 'show1' and r[1] == 'st-a' and r[2] == 'st-b' and r[3] == 'scene:st-b', f'BANK ▶ volta pro show1 sem cortar (1a vira PROXIMA) e o botao volta: {r}'
-    r = c.js("const b = document.getElementById('blk').getBoundingClientRect(); return [document.getElementById('set-name').textContent, Math.round(b.right) <= innerWidth, document.documentElement.scrollWidth <= innerWidth]")
-    assert r == ['show1', True, True], f'o set aparece no botao da cena e a barra de cima continua cabendo: {r}'
-    c.js("document.getElementById('cn-btn').click(); return 1"); time.sleep(0.4)
-    c.send('Page.captureScreenshot', format='png')
-    shot = c.send('Page.captureScreenshot', format='png')['data']
-    if os.environ.get('SHOT'):
-        open(os.environ['SHOT'], 'wb').write(base64.b64decode(shot))
-    c.js("document.body.classList.remove('cn-open'); return 1")
     c.js("goScene('st-a'); return 1"); time.sleep(0.9)
-    assert c.js("return midiMap()['cc/1/19'] || null") is None, 'o knob mapeado na st-b nao devia valer na st-a'
-    c.js("cueScene(''); setPost({ op: 'del', name: 'show1' }); MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
+    r = c.js("return [midiMap()['cc/1/19'] || null, midiMap()['note/1/4'] || null]")
+    assert r == [None, 'scene:st-b'], f'o knob mapeado na st-b nao vale na st-a; o botao de cena vale: {r}'
+    # MIGRACAO (uma vez): mapas POR BANCO -> globais (sem tirar um global); « banco » -> a pagina dos REC ARM
+    r = c.js("""MIDI.map = { 'note/1/4': 'scene:st-b', 'note/1/25': 'set:prev', 'note/1/26': 'set:next' }; MIDI.scenes = { 'st-a': { 'note/1/10': 'set:next' } };
+      LS.set('v6midiSet', { velho: { 'note/1/7': 'scene:st-a', 'note/1/4': 'scene:st-a' } }); LS.set('v6semBancos', false); midiSemBancos();
+      const r = [MIDI.map['note/1/7'], MIDI.map['note/1/4'], MIDI.map['note/1/25'], MIDI.map['note/1/26'], MIDI.scenes['st-a']['note/1/10'], JSON.stringify(LS.get('v6midiSet', null))];
+      MIDI.map['note/1/7'] = 'x'; midiSemBancos(); r.push(MIDI.map['note/1/7']); return r""")
+    assert r == ['scene:st-a', 'scene:st-b', 'page:prev', 'page:next', 'page:next', '{}', 'x'], f'migracao dos mapas por banco: {r}'
+    r = c.js("const b = document.getElementById('blk').getBoundingClientRect(); return [!!document.getElementById('set-name'), Math.round(b.right) <= innerWidth, document.documentElement.scrollWidth <= innerWidth]")
+    assert r == [False, True, True], f'sem o nome do banco no botao da cena e a barra de cima continua cabendo: {r}'
+    c.js("cueScene(''); MIDI.map = {}; MIDI.scenes = {}; saveMidi(); return 1")
     time.sleep(0.4)
     c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)   # devolve a cena de antes (os testes seguintes contam com os nos dela)
-    for nm in ('st-a', 'st-b', 'st-c'):
+    for nm in NOMES:
         c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
 
 
 @v6
-def t6_rec_arm_e_banco(c):
+def t6_rec_arm(c):
     """/v6 (2026-12-02, pedido: "os 8 REC ARM escolhem as cenas 1..8 do banco, na ordem, automatico · ordem com arrasta e solta · sem o
-    (N) · set vira BANCO DE CENAS"): REC ARM n = a n-esima cena do banco (sem learn) e apertar = PROXIMA (nunca no ar); LED vazio/tem/
-    no ar (pisca lento)/PROXIMA (pisca rapido); arrastar reordena (o clique de depois e' engolido) e os REC ARM seguem; tremido de 5 px
-    ainda e' clique; o learn recusa REC ARM; banco com mais de 8 = paginas (SOLO + BANK)"""
+    (N)"; 2026-12-05: os bancos sairam, e' a LISTA): REC ARM n = a n-esima cena da lista (sem learn) e apertar = PROXIMA (nunca no ar);
+    LED vazio/tem/no ar (pisca lento)/PROXIMA (pisca rapido); arrastar reordena (o clique de depois e' engolido) e os REC ARM seguem;
+    tremido de 5 px ainda e' clique; o learn recusa REC ARM; mais de 8 cenas = paginas (BANK ◀ ▶ = page:prev/next; o SOLO ficou livre)"""
     a0 = c.js("return activeScene")
-    for nm in ('st-a', 'st-b', 'st-c'):
-        if not c.js(f"return allScenes.some(s => s.name === {json.dumps(nm)})"):
+    NOMES = ('st-a', 'st-b', 'st-c')
+    for nm in NOMES:
+        if not c.js(f"return lastScenes.some(s => s.name === {json.dumps(nm)})"):
             c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
             time.sleep(0.8)
+    for i, nm in enumerate(NOMES):   # as do teste no topo da lista (o ambiente pode ter outras cenas depois)
+        c.js(f"scenePost('/scene-move', {{ name: {json.dumps(nm)}, to: {i} }}); return 1"); time.sleep(0.4)
     c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
          "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
-         "MIDI.map = {}; MIDI.sets = { velho: { 'note/1/3': 'scene:st-a', 'note/1/4': 'scene:st-b' } }; MIDI.scenes = {}; recMigrate(); return 1")
-    assert c.js("return [MIDI.sets.velho['note/1/3'] || null, MIDI.sets.velho['note/1/4']]") == [None, 'scene:st-b'], 'o mapa velho no REC ARM devia sair (e o do MUTE ficar)'
-    c.js("setPost({ op: 'new', name: 'show1' }); return 1"); time.sleep(0.5)
-    for nm in ('st-a', 'st-b'):
-        c.js(f"setPost({{ op: 'add', name: 'show1', scene: {json.dumps(nm)} }}); return 1"); time.sleep(0.4)
-    c.js("setPost({ op: 'remove', name: 'show1', scene: activeScene }); return 1"); time.sleep(0.4)
-    c.js("goScene('st-a'); return 1"); time.sleep(0.9)
-    r = c.js("return [lastScenes.map(s => s.name), midiMap()['note/1/3'], midiMap()['note/1/6'], midiMap()['note/1/24']]")
-    assert r == [['st-a', 'st-b'], 'rec:1', 'rec:2', 'rec:8'], f'REC ARM 1..8 = as cenas do banco pela posicao: {r}'
+         "MIDI.map = { 'note/1/3': 'scene:st-a', 'note/1/4': 'scene:st-b' }; MIDI.scenes = {}; recMigrate(); return 1")
+    assert c.js("return [MIDI.map['note/1/3'] || null, MIDI.map['note/1/4']]") == [None, 'scene:st-b'], 'o mapa velho no REC ARM devia sair (e o do MUTE ficar)'
+    c.js("MIDI.map = {}; saveMidi(); goScene('st-a'); return 1"); time.sleep(0.9)
+    assert c.js("return lastScenes.length") < 8, 'o teste conta com uma posicao vazia (REC ARM 8)'
+    r = c.js("return [lastScenes.slice(0, 3).map(s => s.name), midiMap()['note/1/3'], midiMap()['note/1/6'], midiMap()['note/1/24']]")
+    assert r == [['st-a', 'st-b', 'st-c'], 'rec:1', 'rec:2', 'rec:8'], f'REC ARM 1..8 = as cenas da lista pela posicao: {r}'
     c.js("midiMsg({ data: [0x90, 6, 127] }); midiMsg({ data: [0x80, 6, 0] }); return 1"); time.sleep(0.6)
     assert c.js("return [lastCue, activeScene]") == ['st-b', 'st-a'], 'REC ARM 2 devia marcar a 2a cena como PROXIMA (sem por no ar)'
     c.js("window._sent = []; return 1"); time.sleep(1.3)
     led = c.js("const o = {}; for (const m of window._sent) (o[m[2]] = o[m[2]] || []).push(m[3]); return o")
-    on_air, cue, empty = led.get('3', []), led.get('6', []), led.get('9', [])
+    on_air, cue, empty = led.get('3', []), led.get('6', []), led.get('24', [])
     assert 127 in on_air and 0 in on_air and 127 in cue and 0 in cue and len(cue) > len(on_air), f'LED: no ar pisca lento, PROXIMA pisca rapido: {led}'
     assert 127 not in empty, f'LED de posicao vazia devia ficar apagado: {led}'
-    c.js("setPost({ op: 'add', name: 'show1', scene: 'st-c' }); return 1"); time.sleep(0.6)
-    assert c.js("const s = window._sent.filter(m => m[2] === 9); return s.length ? s[s.length - 1][3] : null") == 127, 'cena nova no banco: o REC ARM 3 acende sozinho'
-    # sem o (N), com o nome BANCO DE CENAS
+    c.js("window._sent = []; midiLeds(true); return 1")
+    assert c.js("const s = window._sent.filter(m => m[2] === 9); return s.length ? s[s.length - 1][3] : null") == 127, 'a 3a cena da lista: o REC ARM 3 aceso'
     c.js("document.getElementById('cn-btn').click(); return 1"); time.sleep(0.4)
-    r = c.js("return [[...document.querySelectorAll('#bank-tabs .bk:not(.add)')].map(o => o.textContent), document.querySelector('#bank-tabs').textContent.toUpperCase().includes('BANCO DE CENAS'), document.querySelector('#bank-tabs .bk.on').dataset.bank]")
-    assert 'show1' in r[0] and not any('(' in t for t in r[0]) and r[1] and r[2] == 'show1', f'fichas dos bancos sem a contagem, com o nome BANCO DE CENAS e a do banco ativo acesa: {r}'
+    assert c.js("return [!!document.getElementById('bank-tabs'), !!document.getElementById('sc-lib')]") == [False, False], 'as fichas de banco e o "todas as cenas" sairam'
     # arrastar st-c pro topo: reordena, nao poe nada no ar, os REC ARM seguem
     pc = c.js("const p = document.querySelector('.pad[data-sc=\"st-c\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
     pa = c.js("const p = document.querySelector('.pad[data-sc=\"st-a\"]').getBoundingClientRect(); return [p.left + 40, p.top + 4]")
     c.drag([pc, pa])
     time.sleep(0.9)
-    r = c.js("return [lastScenes.map(s => s.name), activeScene, recScene(0).name, document.querySelectorAll('#sc-ins').length]")
+    r = c.js("return [lastScenes.slice(0, 3).map(s => s.name), activeScene, recScene(0).name, document.querySelectorAll('#sc-ins').length]")
     assert r == [['st-c', 'st-a', 'st-b'], 'st-a', 'st-c', 0], f'arrastar devia reordenar sem por no ar e o REC ARM 1 seguir: {r}'
     # tremido de 5 px = ainda e' clique (fase 2: o clique marca a PROXIMA, nao poe no ar)
     c.js("cueScene(''); return 1"); time.sleep(0.5)
     pb = c.js("const p = document.querySelector('.pad[data-sc=\"st-b\"]').getBoundingClientRect(); return [p.left + 40, p.top + p.height / 2]")
     c.drag([pb, [pb[0] + 3, pb[1] + 4]])
     time.sleep(0.9)
-    r = c.js("return [activeScene, lastCue, lastScenes.map(s => s.name)]")
+    r = c.js("return [activeScene, lastCue, lastScenes.slice(0, 3).map(s => s.name)]")
     assert r == ['st-a', 'st-b', ['st-c', 'st-a', 'st-b']], f'tremido pequeno devia ser clique (PROXIMA, sem por no ar e sem arrastar): {r}'
     # 2 cliques = no ar (a lista e' recriada no 1o: o duplo e' por tempo)
     time.sleep(0.6)
@@ -1792,20 +1781,20 @@ def t6_rec_arm_e_banco(c):
     time.sleep(1.0)
     assert c.js("return activeScene") == 'st-b', '2 cliques numa cena deviam por no ar'
     c.js("document.body.classList.remove('cn-open'); return 1")
-    # o learn recusa REC ARM; outro botao vira botao EXTRA do banco
+    # o learn recusa REC ARM; outro botao vira botao EXTRA (global)
     c.js("setLearn(true); midiArm('scene:st-a'); midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.2)
     r = c.js("return [midiMap()['note/1/3'], MIDI.miss, MIDI.armed]")
     assert r[0] == 'rec:1' and 'REC ARM' in r[1] and r[2] == 'scene:st-a', f'o learn devia recusar o REC ARM: {r}'
     c.js("midiMsg({ data: [0x90, 4, 127] }); setLearn(false); return 1"); time.sleep(0.2)
-    assert c.js("return MIDI.sets.show1['note/1/4']") == 'scene:st-a', 'o MUTE 2 devia virar o botao extra da st-a neste banco'
+    assert c.js("return MIDI.map['note/1/4']") == 'scene:st-a', 'o MUTE 2 devia virar o botao extra da st-a'
     # DESENHO DO MIDI MIX (Equipamento › Controle): o alvo de cada controle agora, LEDs iguais ao aparelho, o controle mexido pisca
     c.js("openDrawer('eq', 'controle'); cueScene('st-a'); return 1"); time.sleep(0.8)
     r = c.js("""const d = document.querySelector('#midi-box .mixdraw'); if (!d) return null; const C = MXD.cells;
       const T = k => C[k].querySelector('span').textContent;
       return [T('note/1/3'), T('note/1/6'), T('note/1/9'), T('note/1/12'), T('note/1/4'),
-        T('note/1/25'), C['sendall/0/0'].classList.contains('on'), d.getBoundingClientRect().width <= document.getElementById('eq').getBoundingClientRect().width,
+        (recScene(3) || { name: '—' }).name, C['sendall/0/0'].classList.contains('on'), d.getBoundingClientRect().width <= document.getElementById('eq').getBoundingClientRect().width,
         document.querySelector('#eq').scrollWidth <= document.querySelector('#eq').clientWidth + 1]""")
-    assert r and r[:4] == ['st-c', 'st-a', 'st-b', '—'] and r[4] == 'st-a' and r[6:] == [False, True, True], f'o desenho devia mostrar o alvo de cada botao (REC ARM = a cena da posicao): {r}'
+    assert r and r[:3] == ['st-c', 'st-a', 'st-b'] and r[3] == r[5] and r[4] == 'st-a' and r[6:] == [False, True, True], f'o desenho devia mostrar o alvo de cada botao (REC ARM = a cena da posicao): {r}'
     time.sleep(1.1)
     seen = c.js("""return new Promise(ok => { const el = MXD.cells['note/1/6'], v = new Set(); const t = setInterval(() => v.add(el.classList.contains('lit')), 30);
       setTimeout(() => { clearInterval(t); ok([...v].sort()); }, 700); })""")
@@ -1855,15 +1844,17 @@ def t6_rec_arm_e_banco(c):
     assert 'cc/1/47' in r, f'de longe o selo do knob 5 do meio devia aparecer no modulo: {r}'
     c.js("G6.zoom(1); return 1")
     c.js("cueScene(''); openDrawer(''); return 1"); time.sleep(0.3)
-    # mais de 8: paginas (SOLO + BANK troca a pagina, sem trocar de banco)
+    # mais de 8: paginas (BANK ▶ = page:next troca a pagina; o SOLO nao faz nada sozinho)
     r = c.js("""const keep = lastScenes; lastScenes = Array.from({ length: 11 }, (_, i) => ({ name: 'f' + i })); MIDI.page = 0;
-      const r = [recScene(0).name, recPages()]; midiRun('note/1/27', 0, true); midiRun('note/1/26', 0, true); midiRun('note/1/27', 0, false);
-      r.push(recScene(0).name, !!recScene(2), !!recScene(3), activeSet); lastScenes = keep; MIDI.page = 0; sceneSig = ''; renderScenes(); return r""")
-    assert r == ['f0', 2, 'f8', True, False, 'show1'], f'banco com 11 cenas: SOLO + BANK ▶ = pagina 2 (cenas 9-11), mesmo banco: {r}'
-    c.js("cueScene(''); setPost({ op: 'del', name: 'show1' }); MIDI.map = {}; MIDI.sets = {}; MIDI.scenes = {}; saveMidi(); return 1")
+      MIDI.map = { 'note/1/25': 'page:prev', 'note/1/26': 'page:next' };
+      const r = [recScene(0).name, recPages()]; midiRun('note/1/27', 0, true); r.push(recScene(0).name); midiRun('note/1/27', 0, false);
+      midiRun('note/1/26', 0, true); r.push(recScene(0).name, !!recScene(2), !!recScene(3)); midiRun('note/1/25', 0, true); r.push(recScene(0).name);
+      lastScenes = keep; MIDI.page = 0; sceneSig = ''; renderScenes(); return r""")
+    assert r == ['f0', 2, 'f0', 'f8', True, False, 'f0'], f'11 cenas: BANK ▶ = pagina 2 (cenas 9-11), BANK ◀ volta; SOLO sozinho nao mexe: {r}'
+    c.js("cueScene(''); MIDI.map = {}; MIDI.scenes = {}; saveMidi(); return 1")
     time.sleep(0.4)
     c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
-    for nm in ('st-a', 'st-b', 'st-c'):
+    for nm in NOMES:
         c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
 
 
@@ -2802,68 +2793,57 @@ def t6_menu_direito(c):
 
 
 @v6
-def t6_cenas_bancos(c):
-    """/v6 (revisao de design, fase 2, 2026-12-04, pedido: "cenas e bancos confuso de visualizar"): BANCOS = fichas (a acesa = o ativo;
-    clique abre sem cortar; direito = renomear/apagar); CENAS numeradas pela POSICAO com o LED do aparelho (data-st = vazio/tem/no ar/
-    PROXIMA); CLIQUE = PROXIMA (nunca no ar) e a PROXIMA ganha o GO na propria linha; DIREITO = o menu da cena (o que era a engrenagem);
-    TODAS AS CENAS e TRANSICAO recolhidas embaixo; a barra de cima mostra BANCO e CENA inteiros (1366 px)"""
+def t6_cenas_lista(c):
+    """/v6 (revisao de design, fase 2, 2026-12-04, pedido: "cenas e bancos confuso de visualizar"; 2026-12-05: os bancos sairam): UMA
+    lista; CENAS numeradas pela POSICAO com o LED do aparelho (data-st = vazio/tem/no ar/PROXIMA); CLIQUE = PROXIMA (nunca no ar) e a
+    PROXIMA ganha o GO na propria linha; DIREITO = o menu da cena (sem "tirar do banco"); TRANSICAO recolhida embaixo; sem fichas de
+    banco nem "todas as cenas"; a barra de cima mostra a CENA inteira (1366 px)"""
     a0 = c.js("return activeScene")
-    for nm in ('cb-a', 'cb-b', 'cb-c'):
-        if not c.js(f"return allScenes.some(s => s.name === {json.dumps(nm)})"):
+    NOMES = ('cb-a', 'cb-b', 'cb-c')
+    for nm in NOMES:
+        if not c.js(f"return lastScenes.some(s => s.name === {json.dumps(nm)})"):
             c.js(f"scenePost('/scene-new', {{ name: {json.dumps(nm)} }}); return 1")
             time.sleep(0.8)
-    c.js("setPost({ op: 'new', name: 'banco longo de sexta' }); return 1"); time.sleep(0.5)
-    for nm in ('cb-a', 'cb-b'):
-        c.js(f"setPost({{ op: 'add', name: 'banco longo de sexta', scene: {json.dumps(nm)} }}); return 1"); time.sleep(0.4)
-    c.js("setPost({ op: 'remove', name: 'banco longo de sexta', scene: activeScene }); return 1"); time.sleep(0.4)
+    for i, nm in enumerate(NOMES):
+        c.js(f"scenePost('/scene-move', {{ name: {json.dumps(nm)}, to: {i} }}); return 1"); time.sleep(0.4)
     c.js("goScene('cb-a'); cueScene(''); return 1"); time.sleep(1.0)
     try:
-        # a barra de cima: banco em cima, cena embaixo, INTEIROS
-        r = c.js("""const n = document.getElementById('cn-name'), s = document.getElementById('set-name'), b = document.getElementById('blk').getBoundingClientRect();
-          return [s.textContent, n.textContent, s.scrollWidth <= s.clientWidth + 1, n.scrollWidth <= n.clientWidth + 1, Math.round(b.right) <= innerWidth, innerWidth]""")
-        assert r[:5] == ['banco longo de sexta', 'cb-a', True, True, True], f'a barra devia mostrar banco e cena inteiros sem empurrar o BLACKOUT: {r}'
+        # a barra de cima: a cena INTEIRA, sem o nome do banco
+        r = c.js("""const n = document.getElementById('cn-name'), b = document.getElementById('blk').getBoundingClientRect();
+          return [!!document.getElementById('set-name'), n.textContent, n.scrollWidth <= n.clientWidth + 1, Math.round(b.right) <= innerWidth, innerWidth]""")
+        assert r[:4] == [False, 'cb-a', True, True], f'a barra devia mostrar a cena inteira sem empurrar o BLACKOUT: {r}'
         c.click(*center(c, '#cn-btn')); time.sleep(0.4)
-        r = c.js("""return [[...document.querySelectorAll('#bank-tabs .bk:not(.add)')].map(b => [b.textContent, b.classList.contains('on')]),
-          [...document.querySelectorAll('#scenes .pad')].map(p => [p.dataset.sc, p.dataset.st, p.querySelector('.slot b').textContent, !!p.querySelector('.go')])]""")
-        assert ['banco longo de sexta', True] in r[0] and ['todas', False] in r[0], f'fichas: o banco ativo aceso: {r[0]}'
-        assert r[1] == [['cb-a', 'air', '1', False], ['cb-b', 'has', '2', False]], f'cenas numeradas pela posicao com o estado do LED: {r[1]}'
+        r = c.js("""return [!!document.getElementById('bank-tabs'), !!document.getElementById('sc-lib'),
+          [...document.querySelectorAll('#scenes .pad')].slice(0, 3).map(p => [p.dataset.sc, p.dataset.st, p.querySelector('.slot b').textContent, !!p.querySelector('.go')])]""")
+        assert r[:2] == [False, False], f'sem fichas de banco e sem "todas as cenas": {r}'
+        assert r[2] == [['cb-a', 'air', '1', False], ['cb-b', 'has', '2', False], ['cb-c', 'has', '3', False]], f'cenas numeradas pela posicao com o estado do LED: {r[2]}'
         # CLIQUE = PROXIMA (nunca no ar); a PROXIMA tem o GO na linha
         c.click(*center(c, '.pad[data-sc="cb-b"]')); time.sleep(0.8)
         r = c.js("const p = document.querySelector('.pad[data-sc=\"cb-b\"]'), g = p.querySelector('.go'); return [activeScene, lastCue, p.dataset.st, g ? Math.round(g.getBoundingClientRect().height) : 0, document.getElementById('cue-name').textContent]")
         assert r == ['cb-a', 'cb-b', 'cue', r[3], 'cb-b'] and r[3] >= 22, f'clique devia marcar a PROXIMA (com GO na linha), sem por no ar: {r}'
         c.click(*center(c, '.pad[data-sc="cb-b"] .go')); time.sleep(1.0)
-        assert c.js("return activeScene") == 'cb-b', 'o GO da linha devia levar a PROXIMA pro ar'
+        r = c.js("return [activeScene, lastCue]")
+        assert r == ['cb-b', 'cb-c'], f'o GO da linha devia levar a PROXIMA pro ar e a seguinte DA LISTA virar a PROXIMA: {r}'
+        c.js("cueScene(''); return 1"); time.sleep(0.4)
         # DIREITO = o menu da cena (o que era a engrenagem) — cada verbo tem uma linha do que faz
         c.js("const p = document.querySelector('.pad[data-sc=\"cb-a\"]'), r = p.getBoundingClientRect(); p.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 50, clientY: r.top + 10 })); return 1")
         time.sleep(0.3)
         its = c.js("return [...document.querySelectorAll('.ctxm .nm-it')].map(b => [b.querySelector('b').textContent.replace(/[ ▸…]+$/, ''), !!b.querySelector('small').textContent])")
         names = [x[0] for x in its]
         assert any(n.endswith('PRÓXIMA') for n in names), f'o menu da cena devia marcar/desmarcar a PROXIMA: {names}'
-        for want in ('pôr no ar agora', 'renomear', 'tecla', 'transição de entrada', 'tirar do banco', 'apagar cena'):
+        for want in ('pôr no ar agora', 'renomear', 'tecla', 'transição de entrada', 'apagar cena'):
             assert want in names, f'o menu da cena devia ter "{want}": {names}'
+        assert 'tirar do banco' not in names, f'"tirar do banco" saiu com os bancos: {names}'
         assert all(x[1] for x in its), f'todo item do menu tem a linha do que faz: {its}'
         c.js(f"[...document.querySelectorAll('.ctxm .nm-it')][{names.index('tecla')}].click(); return 1"); time.sleep(0.2)
         c.send('Input.insertText', text='k'); c.key('Enter'); time.sleep(0.7)
-        assert c.js("return (allScenes.find(s => s.name === 'cb-a') || {}).key") == 'k', 'tecla pelo menu da cena nao gravou'
-        # TODAS AS CENAS (recolhido): pôr uma cena de fora no banco
-        r = c.js("const l = document.getElementById('sc-lib'); l.open = true; return [l.hidden, [...l.querySelectorAll('button')].map(b => b.textContent)]")
-        assert not r[0] and '+ cb-c' in r[1], f'"todas as cenas" devia oferecer as de fora do banco: {r}'
-        c.js("[...document.querySelectorAll('#sc-lib button')].find(b => b.textContent === '+ cb-c').click(); return 1"); time.sleep(0.7)
-        assert c.js("return lastScenes.map(s => s.name)") == ['cb-a', 'cb-b', 'cb-c'], 'o "+" de todas as cenas devia por no fim do banco'
+        assert c.js("return (lastScenes.find(s => s.name === 'cb-a') || {}).key") == 'k', 'tecla pelo menu da cena nao gravou'
         # TRANSICAO recolhida com o resumo
         assert ' · ' in c.js("return document.getElementById('tr-sum').textContent"), 'a transicao recolhida devia resumir grade · dura · entra com'
-        # ficha de outro banco: clique abre SEM cortar; direito = renomear/apagar
-        c.click(*center(c, '#bank-tabs .bk[data-bank="todas"]')); time.sleep(0.8)
-        assert c.js("return [activeSet, activeScene]") == ['todas', 'cb-b'], 'trocar de banco pela ficha nao pode cortar a imagem'
-        c.js("const b = document.querySelector('#bank-tabs .bk[data-bank=\"banco longo de sexta\"]'), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 5, clientY: r.top + 5 })); return 1")
-        time.sleep(0.3)
-        names = c.js("return [...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent.replace(/[ ▸…]+$/, ''))")
-        assert names == ['abrir este banco', 'renomear', 'apagar banco'], f'o menu da ficha do banco: {names}'
-        c.key('Escape')
     finally:
-        c.js("document.body.classList.remove('cn-open'); cueScene(''); setPost({ op: 'del', name: 'banco longo de sexta' }).catch(() => 0); return 1"); time.sleep(0.5)
+        c.js("document.body.classList.remove('cn-open'); cueScene(''); return 1"); time.sleep(0.5)
         c.js(f"goScene({json.dumps(a0)}); return 1"); time.sleep(1.0)
-        for nm in ('cb-a', 'cb-b', 'cb-c'):
+        for nm in NOMES:
             c.js(f"scenePost('/scene-del', {{ name: {json.dumps(nm)} }}).catch(() => 0); return 1"); time.sleep(0.4)
 
 
