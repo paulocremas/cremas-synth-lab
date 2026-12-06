@@ -7,7 +7,7 @@ imagem, na GPU) e **SuperCollider** (síntese de áudio).
 - **[Como instalar o PRISMA! (Linux e Windows)](INSTALAR.md)**
 - **[Como o PRISMA funciona](https://paulocremas.github.io/cremas-synth-lab/como-funciona.html)** — a síntese e os módulos explicados de forma simples, com o porquê de cada decisão
 - **[Como o PRISMA funciona](https://paulocremas.github.io/cremas-synth-lab/)** — explicado sem jargão
-- **[Fluxo técnico navegável](https://paulocremas.github.io/cremas-synth-lab/tecnico.html)** — diagrama clicável (cada bloco pula pra explicação)
+- **[Wiki do PRISMA](https://paulocremas.github.io/cremas-synth-lab/wiki.html)** — um verbete curto por parte, com busca ([docs/wiki.html](docs/wiki.html))
 - Plano de estudo e estado do ambiente: [CLAUDE.md](CLAUDE.md)
 - Índice das fontes (Book of Shaders + tutoriais Fieldsteel): [MAPA.md](MAPA.md)
 
@@ -24,8 +24,7 @@ Este README documenta os dois fluxos do lado prático:
 passa cada fonte de imagem pela sua pilha de shaders GLSL em tempo real — tudo nativo. A janela OpenGL é a única saída de imagem; um **dashboard HTML**
 (servido pelo próprio processo) mostra os medidores e regula tudo ao vivo.
 
-Diagrama clicável + descrição de cada bloco (em ordem de execução) + tabela de uniforms:
-**[fluxo técnico navegável](https://paulocremas.github.io/cremas-synth-lab/)**.
+Cada parte explicada (com o "por dentro" do código): **[wiki do PRISMA](https://paulocremas.github.io/cremas-synth-lab/wiki.html)**.
 
 ### Layout
 

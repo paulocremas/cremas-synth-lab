@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRISMA · wiki</title>
+<link rel="icon" href="../favicon.png">
+<style>
+  /* PRISMA · wiki (2026-12-05): um verbete curto por parte, pra tirar dúvida rápido. Cada verbete = um <article> com o mesmo
+     molde (em uma frase · como funciona · na tela · dúvidas · por dentro · ver também); o menu, a busca e o "anterior/próximo" saem
+     dos próprios <article> (data-g = grupo, data-t = título, data-k = palavras extras pra busca). Verbete novo = só um <article>.
+     Cores = as do app (imagem azul, sinal âmbar, evento verde). Fontes da verdade: CLAUDE.md, DECISOES.md, ARQUITETURA.md. */
+  :root { color-scheme: dark;
+    --bg: #0d0f12; --side: #101318; --card: #14171c; --card2: #191d23; --line: #262b33; --tx: #e8ebef; --tx2: #b3bac4; --tx3: #808894;
+    --img: #5b9cf0; --sig: #f0a83a; --ev: #4fd08a; --sel: #ff9d52; --bad: #ff6b6b; --pq: #b3a2ee; --lk: #7cb4ff; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 16.5px/1.65 -apple-system, "Segoe UI", Inter, Roboto, Ubuntu, Helvetica, Arial, sans-serif; }
+  a { color: var(--lk); text-decoration: none; } a:hover { text-decoration: underline; }
+  code, kbd { background: #1b2027; border: 1px solid #2d333c; border-radius: 5px; padding: 0 5px; font: 600 .84em ui-monospace, "DejaVu Sans Mono", monospace; color: var(--tx); }
+  kbd { border-bottom-width: 2px; }
+  .app { display: grid; grid-template-columns: 280px 1fr; min-height: 100vh; }
+  /* lado */
+  aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--side); border-right: 1px solid var(--line); padding: 18px 14px 40px; }
+  .brand { display: block; font: 800 13px/1 ui-monospace, monospace; letter-spacing: .16em; color: var(--tx3); text-transform: uppercase; padding: 4px 8px 14px; }
+  .brand b { color: var(--tx); }
+  #q { width: 100%; height: 40px; border-radius: 9px; border: 1px solid #333a44; background: #0b0d10; color: var(--tx); padding: 0 12px; font: inherit; font-size: 15px; }
+  #q:focus { outline: 2px solid var(--lk); outline-offset: 1px; }
+  .qhint { font-size: 12.5px; color: var(--tx3); padding: 6px 4px 4px; }
+  nav h6 { margin: 18px 8px 4px; font: 700 11.5px/1.3 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+  nav a { display: block; padding: 5px 10px; border-radius: 7px; color: var(--tx2); font-size: 15px; }
+  nav a:hover { background: #181c22; color: #fff; text-decoration: none; }
+  nav a.on { background: #1d2530; color: #fff; box-shadow: inset 3px 0 0 var(--sel); }
+  /* conteúdo */
+  main { padding: 34px 40px 90px; }
+  .col { max-width: 760px; margin: 0 auto; }
+  article { display: none; } article.on { display: block; }
+  .crumb { font: 700 12px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
+  h1 { font-size: clamp(30px, 4.6vw, 42px); line-height: 1.08; margin: 8px 0 14px; letter-spacing: -.01em; text-wrap: balance; }
+  h2 { font-size: 19px; margin: 34px 0 8px; color: var(--tx); }
+  p { margin: 9px 0; color: var(--tx2); } p b, li b, td b, dd b { color: var(--tx); }
+  ul, ol { margin: 8px 0; padding-left: 22px; color: var(--tx2); } li { margin: 5px 0; }
+  .um { font-size: 19px; line-height: 1.55; color: var(--tx); background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--sel); border-radius: 4px 12px 12px 4px; padding: 14px 18px; margin: 0 0 8px; }
+  ol.passos { list-style: none; padding: 0; counter-reset: p; }
+  ol.passos > li { counter-increment: p; position: relative; padding: 2px 0 2px 42px; margin: 10px 0; }
+  ol.passos > li::before { content: counter(p); position: absolute; left: 0; top: 2px; width: 28px; height: 28px; border-radius: 50%; background: #1d2530; border: 1px solid #34404e; color: var(--tx); font: 800 13px/27px ui-monospace, monospace; text-align: center; }
+  .pq, .dica, .som { border-radius: 0 10px 10px 0; padding: 8px 16px; margin: 14px 0; }
+  .pq { border-left: 3px solid var(--pq); background: #17151f; } .dica { border-left: 3px solid var(--ev); background: #111a15; } .som { border-left: 3px solid #e3b341; background: #18160f; }
+  .pq::before, .dica::before, .som::before { display: block; font: 700 11.5px/1.4 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 2px; }
+  .pq::before { content: "por quê?"; color: var(--pq); } .dica::before { content: "na prática"; color: var(--ev); } .som::before { content: "no som seria…"; color: #e3b341; }
+  .pq p, .dica p, .som p { margin: 3px 0; }
+  details { border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 2px 16px; margin: 8px 0; }
+  details > summary { cursor: pointer; color: var(--tx); padding: 9px 0; list-style: none; font-weight: 600; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: "▸"; color: var(--tx3); margin-right: 9px; } details[open] > summary::before { content: "▾"; }
+  details[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  details.dentro { background: #111418; border-style: dashed; }
+  details.dentro > summary { color: var(--tx3); font-weight: 600; }
+  details.dentro > summary::after { content: " — para quando for mexer no código"; font-weight: 400; color: #5f6773; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  .tw { overflow-x: auto; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; color: var(--tx2); }
+  th { color: var(--tx3); font-weight: 700; font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+  .ver { margin-top: 30px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--tx3); font-size: 14px; }
+  .ver a, .chip { display: inline-block; padding: 4px 11px; border-radius: 999px; border: 1px solid #333c48; background: #151a21; color: #cfe3ff; font-size: 14px; }
+  .ver a:hover { border-color: var(--lk); text-decoration: none; }
+  .pn { display: flex; justify-content: space-between; gap: 12px; margin-top: 44px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .pn a { display: block; max-width: 48%; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--tx); }
+  .pn a small { display: block; color: var(--tx3); font-size: 12.5px; }
+  .pn a:hover { border-color: #3c4757; text-decoration: none; } .pn .nx { margin-left: auto; text-align: right; }
+  /* cor = significado */
+  .t { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; white-space: nowrap; }
+  .t::before { content: ""; width: 18px; height: 5px; border-radius: 3px; background: currentColor; }
+  .t.img { color: var(--img); } .t.sig { color: var(--sig); } .t.ev { color: var(--ev); }
+  /* mapa da página inicial */
+  .mapa { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin: 20px 0; }
+  .linha { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+  .linha + .linha { margin-top: 10px; }
+  .linha .lb { width: 100%; font: 700 11.5px/1 ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; margin: 6px 0 2px; }
+  .bx { flex: 1 1 110px; display: block; border-radius: 10px; padding: 10px 12px; background: #10151c; border: 1px solid #2c3644; color: var(--tx); }
+  .bx b { display: block; font-size: 15px; } .bx span { display: block; font-size: 12.5px; color: var(--tx3); line-height: 1.35; margin-top: 2px; }
+  .bx:hover { text-decoration: none; border-color: currentColor; }
+  .bx.img { box-shadow: inset 0 3px 0 var(--img); } .bx.sig { box-shadow: inset 0 3px 0 var(--sig); } .bx.ev { box-shadow: inset 0 3px 0 var(--ev); } .bx.out { box-shadow: inset 0 3px 0 var(--sel); }
+  .seta { align-self: center; color: var(--tx3); font-size: 18px; }
+  .sobe { text-align: center; color: var(--sig); font-size: 13.5px; margin: 8px 0 0; }
+  .qs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin: 12px 0; }
+  .qs a { display: block; padding: 10px 14px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); color: var(--tx2); font-size: 15px; }
+  .qs a:hover { border-color: #3c4757; color: #fff; text-decoration: none; }
+  /* busca */
+  #res { display: none; } #res.on { display: block; }
+  .r { display: block; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin: 8px 0; color: var(--tx2); }
+  .r:hover { border-color: #3c4757; text-decoration: none; }
+  .r b { display: block; color: var(--tx); font-size: 16px; } .r small { color: var(--tx3); font: 700 11px/1 ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
+  .r p { margin: 4px 0 0; font-size: 14.5px; }
+  mark { background: #4a3a14; color: #ffe2a6; border-radius: 3px; padding: 0 2px; }
+  dl.gl { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 8px 18px; }
+  dl.gl dt { font-weight: 700; color: var(--tx); } dl.gl dd { margin: 0; color: var(--tx2); }
+  .menu { display: none; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    aside nav { display: none; } aside.aberto nav { display: block; }
+    .menu { display: inline-block; margin-top: 8px; background: none; border: 1px solid #333a44; color: var(--tx2); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; }
+    main { padding: 24px 18px 80px; }
+    dl.gl { grid-template-columns: 1fr; gap: 2px; } dl.gl dd { margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+<aside id="lado">
+  <a class="brand" href="#inicio"><b>PRISMA</b> · wiki</a>
+  <input id="q" type="search" placeholder="Buscar: bpm, máscara, cabo…" autocomplete="off" aria-label="buscar na wiki">
+  <div class="qhint">tecla <kbd>/</kbd> = buscar · <kbd>Enter</kbd> abre o 1º</div>
+  <button class="menu" id="menu-btn">☰ todos os verbetes</button>
+  <nav id="nav"></nav>
+</aside>
+<main><div class="col">
+<section id="res"></section>
+
+<!-- ===================================================== COMEÇO -->
+<article id="inicio" data-g="Começo" data-t="Início" data-k="mapa começo">
+  <div class="crumb">PRISMA · wiki</div>
+  <h1>Como o PRISMA funciona — uma peça de cada vez</h1>
+  <p class="um">Cada página aqui responde a uma parte do PRISMA: <b>o que é</b> em uma frase, <b>como funciona</b> em
+  poucos passos, <b>onde fica na tela</b> e as <b>dúvidas comuns</b>. O código fica escondido num quadro no fim, para quando
+  for mexer nele.</p>
+  <p>Clique numa peça do mapa ou use a busca do lado (tecla <kbd>/</kbd>).</p>
+
+  <div class="mapa">
+    <div class="linha"><div class="lb" style="color:var(--img)">o caminho da imagem</div>
+      <a class="bx img" href="#fontes"><b>Fontes</b><span>câmera · vídeo · tela</span></a><span class="seta">→</span>
+      <a class="bx img" href="#modulos"><b>Módulos</b><span>cada um faz uma coisa</span></a><span class="seta">→</span>
+      <a class="bx img" href="#mixer"><b>Mixer</b><span>junta em camadas</span></a><span class="seta">→</span>
+      <a class="bx out" href="#saida"><b>Saída</b><span>efeitos · master · proteção</span></a><span class="seta">→</span>
+      <a class="bx out" href="#palco"><b>Telas</b><span>projetor · telão · webcam</span></a>
+    </div>
+    <p class="sobe">↑ sinais e eventos sobem pelos cabos e giram os knobs dos módulos ↑</p>
+    <div class="linha"><div class="lb" style="color:var(--sig)">o caminho do movimento</div>
+      <a class="bx sig" href="#ouvir"><b>Música</b><span>o som do computador</span></a><span class="seta">→</span>
+      <a class="bx ev" href="#eventos"><b>Relógio e som</b><span>kick · batida · drop</span></a><span class="seta">→</span>
+      <a class="bx sig" href="#alteradores"><b>Alteradores</b><span>knob que anda sozinho</span></a><span class="seta">+</span>
+      <a class="bx sig" href="#mao"><b>MÃO · MIDI</b><span>a sua mão</span></a>
+    </div>
+    <div class="linha"><div class="lb" style="color:var(--sel)">o show</div>
+      <a class="bx out" href="#cenas"><b>Cenas e bancos</b><span>próxima · GO</span></a>
+      <a class="bx out" href="#seguranca"><b>Segurança</b><span>blackout · socorro</span></a>
+      <a class="bx out" href="#tela"><b>A tela</b><span>peça por peça</span></a>
+      <a class="bx out" href="#programas"><b>Por dentro</b><span>os 3 programas</span></a>
+    </div>
+  </div>
+
+  <h2>Perguntas rápidas</h2>
+  <div class="qs">
+    <a href="#tres">Que diferença tem cabo azul, âmbar e verde?</a>
+    <a href="#alteradores">Como faço um knob pulsar no bumbo?</a>
+    <a href="#eventos">Como ligo/desligo um módulo na batida?</a>
+    <a href="#cabos">Por que o efeito só pega no contorno e não na imagem toda?</a>
+    <a href="#cenas">Qual a diferença entre PRÓXIMA e GO?</a>
+    <a href="#tempo">O BPM está errado, e agora?</a>
+    <a href="#problemas">A tela escureceu sozinha!</a>
+    <a href="#salvar">Onde fica salvo o meu show?</a>
+    <a href="#grade">Por que a troca demora um pouco?</a>
+    <a href="#quadro">O que acontece em cada quadro?</a>
+    <a href="#abas">Abri o painel duas vezes — dá conflito?</a>
+    <a href="#app">Mudei o código; por que o app não mudou?</a>
+  </div>
+</article>
+
+<article id="ideia" data-g="Começo" data-t="A ideia em 1 minuto" data-k="sintetizador modular vcv eurorack">
+  <div class="crumb">Começo</div>
+  <h1>A ideia em 1 minuto</h1>
+  <p class="um">O PRISMA é um <b>sintetizador modular de imagem</b>: módulos pequenos, cada um faz uma coisa só, ligados por
+  cabos. A imagem entra de um lado, sai do outro, e a música faz os knobs se mexerem.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>A imagem chega de uma <a href="#fontes">fonte</a> (câmera, vídeo, a tela do computador).</li>
+    <li>Passa por <a href="#modulos">módulos</a> ligados por <a href="#cabos">cabos</a>: girar, desfocar, mudar a cor, desenhar listras…</li>
+    <li>Um <a href="#mixer">mixer</a> junta várias imagens em camadas e entrega para a <a href="#saida">saída</a>.</li>
+    <li>A saída vai para as <a href="#palco">telas do palco</a> (projetor, telão de LED, webcam virtual).</li>
+    <li>Enquanto isso, o PRISMA <a href="#ouvir">ouve a música</a> e transforma em <a href="#eventos">eventos</a> e
+      <a href="#tres">sinais</a>, que <a href="#alteradores">alteradores</a> usam para girar os knobs sozinhos.</li>
+  </ol>
+  <div class="pq"><p>A decisão mais importante: <b>quem transforma a imagem não sabe nada de música</b>. Um módulo de giro gira o
+  quanto o knob mandar; quem liga o giro ao bumbo é o alterador. Assim qualquer movimento serve em qualquer knob, e não existe um
+  "giro que pulsa" separado de um "giro que segue o grave" — é um giro só.</p></div>
+  <div class="som"><p>É um rack modular (VCV, Eurorack): oscilador → filtro → saída, com LFOs e envelopes mexendo nos knobs.
+  No PRISMA o "som" que corre nos cabos é uma imagem.</p></div>
+  <div class="ver">Ver também: <a href="#tres">Imagem, sinal e evento</a><a href="#tela">A tela</a></div>
+</article>
+
+<article id="tres" data-g="Começo" data-t="Imagem, sinal e evento" data-k="cabo azul ambar laranja verde cor jack redondo quadrado tipos">
+  <div class="crumb">Começo</div>
+  <h1>Imagem, sinal e evento</h1>
+  <p class="um">Tudo que corre num cabo é uma destas três coisas. A <b>cor do cabo</b> diz qual — em qualquer pele.</p>
+  <div class="tw"><table>
+    <tr><th>o quê</th><th>é…</th><th>exemplo</th><th>jack</th></tr>
+    <tr><td><span class="t img">imagem</span></td><td>uma foto colorida com transparência, ~60 vezes por segundo</td><td>a câmera depois do Desfocar</td><td>redondo</td></tr>
+    <tr><td><span class="t sig">sinal</span></td><td>um número de 0 a 1 que muda com o tempo</td><td>o grave da música, uma onda lenta, a altura da mão</td><td>redondo</td></tr>
+    <tr><td><span class="t ev">evento</span></td><td>um "agora!"</td><td>bateu o bumbo, começou o compasso, chegou o drop</td><td>quadrado</td></tr>
+  </table></div>
+  <h2>Quem liga em quem</h2>
+  <ul>
+    <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro.</li>
+    <li><span class="t sig">sinal</span> entra no <b>centro de um knob</b> (o knob passa a andar sozinho).</li>
+    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶▶ de uma fonte, no gatilho de um envelope…</li>
+  </ul>
+  <div class="pq"><p>Um sinal muda as coisas <b>aos poucos</b>; um evento muda <b>de uma vez</b>. Se fosse tudo igual, um bumbo ligado
+  num knob viraria um tremelique sem forma.</p></div>
+  <details><summary>Tem outras cores na tela?</summary><p>Sim, mas não são cabos: <b>verde</b> também é "no ar", <b>laranja</b> é
+  "escolhido" (o que você clicou) e <b>vermelho</b> é perigo.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>No contrato dos módulos (<code>dash_data.MODULES</code>) cada porta tem o tipo:
+  <code>img</code>, <code>cv</code> (sinal) ou <code>ev</code>. As cores no dash: <code>CABLE_IMG</code>, <code>CABLE_CV</code>,
+  <code>EVCOL</code>; o tom de cada cabo vem da identidade dele (<code>cableColor</code>), então religado mantém a cor.</p></details>
+  <div class="ver">Ver também: <a href="#cabos">Cabos</a><a href="#alteradores">Alteradores</a><a href="#eventos">Eventos</a></div>
+</article>
+
+<article id="tela" data-g="Começo" data-t="A tela, peça por peça" data-k="barra canvas pílula roda programa monitor equipamento interface dash painel">
+  <div class="crumb">Começo</div>
+  <h1>A tela, peça por peça</h1>
+  <p class="um">Uma tela só, como um rack: <b>em cima</b> o que você toca no show, <b>no meio</b> o canvas com os módulos,
+  <b>nos cantos</b> a vista e o programa.</p>
+  <h2>A barra de cima (o que se toca)</h2>
+  <ul>
+    <li><b>Visor da música</b> — BPM, batida, seção, tom; <b>TAP</b> ao lado. → <a href="#tempo">Andamento</a></li>
+    <li><b>◀ banco/cena ▶ · PRÓXIMA · GO</b> — que cena está no ar e qual vem. → <a href="#cenas">Cenas</a></li>
+    <li><b>EQUIPAMENTO</b> — uma gaveta: Entrada, Saída, Telão, Luzes, Arquivos, Controle (MIDI, teclas).</li>
+    <li><b>EFEITOS</b> e <b>MASTER</b> — quanto dos módulos aparece; o brilho final. → <a href="#saida">Saída</a></li>
+    <li><b>Boia do SOCORRO</b> e <b>BLACKOUT</b>. → <a href="#seguranca">Segurança</a></li>
+  </ul>
+  <h2>O canvas (o meio)</h2>
+  <ul>
+    <li>Os <a href="#modulos">módulos</a> com telinha, knobs e jacks, ligados por <a href="#cabos">cabos</a>.</li>
+    <li><b>Criar algo</b> = abrir a <b>roda</b>: 2 cliques no vazio (ou <kbd>Enter</kbd>). Já abre com a busca; ★ favoritos e ↺ recentes no topo.
+      Com um módulo escolhido, o novo entra <b>depois</b> dele.</li>
+    <li><b>2 cliques num módulo</b> = enquadrar ele (de novo = volta). <b>Clique direito</b> = o menu do módulo.</li>
+    <li><b>Clique direito num knob</b> = o popover de movimento (pulsa, respira, segue…).</li>
+  </ul>
+  <h2>Os cantos</h2>
+  <ul>
+    <li><b>Pílula da vista</b> (embaixo): desfazer · zoom · caber tudo · <b>⋯</b> (arrumar, cabos, programa, pele).</li>
+    <li><b>Programa</b>: monitor pequeno com o que o público está vendo. Dá pra recolher numa aba "NO AR".</li>
+    <li><b>Visor de avisos</b>: frases curtas sobre o que acabou de acontecer.</li>
+  </ul>
+  <details><summary>Cadê o painel grande que abria do lado do módulo?</summary><p>Saiu (revisão de design, dez/2026). Tudo que ele
+  tinha foi para o menu do clique direito, para o popover do knob ou já está no próprio módulo. Está no DECISOES.md como
+  "decidido pelo padrão — reverter se pedido".</p></details>
+  <details><summary>Existe "modo montar" e "modo tocar"?</summary><p>Não. Um modo só: monta-se e toca-se no mesmo lugar, como no VCV.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>O painel inteiro é <code>dash5.html</code> (JS puro). O canvas é desenhado num
+  <code>&lt;canvas&gt;</code> como um jogo: bloco <code>G6</code> no fim do arquivo, geometria em <code>hzLayout</code>, o que está
+  sob o mouse em <code>G6.pick</code>. As decisões de cada peça moram no <code>DECISOES.md</code>.</p></details>
+  <div class="ver">Ver também: <a href="#teclas">Gestos e teclas</a><a href="#peles">Peles</a></div>
+</article>
+
+<!-- ===================================================== IMAGEM -->
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto tela janela leitor bandeja ffmpeg captura media biblioteca">
+  <div class="crumb">Imagem</div>
+  <h1>Fontes</h1>
+  <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas é um
+  <b>leitor com bandeja</b> — guarda outras fontes para trocar num clique.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Para cada fonte, o PRISMA abre um <b>ffmpeg</b> (um programa à parte) que lê a câmera/vídeo/tela e entrega quadros.</li>
+    <li>Cada quadro novo vira uma textura na placa de vídeo — e só então os módulos trabalham nele.</li>
+    <li>Fontes da <b>bandeja</b> e da PRÓXIMA cena ficam "quentes" (já abertas), para a troca não engasgar.</li>
+  </ol>
+  <h2>Na tela</h2>
+  <ul>
+    <li>O módulo de fonte mostra a imagem crua. A bandeja embaixo guarda as outras; <b>▶▶</b> = a próxima.</li>
+    <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
+    <li>Arquivos novos: <b>Equipamento › Arquivos</b> (enviar, renomear, apagar; o que não roda aparece com o motivo).</li>
+  </ul>
+  <h2>Dúvidas</h2>
+  <details><summary>A câmera diz que está ocupada.</summary><p>Câmera no Linux é exclusiva: só um programa por vez. O PRISMA mata os
+  ffmpeg que ficaram órfãos ao abrir, e reabre um leitor travado sozinho. Se continuar, outro programa (OBS, Zoom, navegador) está com ela.</p></details>
+  <details><summary>Dá para usar a mesma fonte duas vezes?</summary><p>Sim: a segunda aparece como uma cópia (<code>file#2</code>) com
+  efeitos próprios, mas lendo a mesma fonte.</p></details>
+  <details><summary>Tirei uma fonte e os efeitos dela sumiram?</summary><p>Não: "fora some mas fica lembrado". Pondo a fonte de volta, a
+  pilha dela volta.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>ffmpeg nasce por <code>plat.child_cmd</code> (morre junto com o PRISMA); órfãos: <code>plat.reap_orphans</code>; leitor travado:
+      <code>_pool_reader</code> reabre (<code>READER_STALL_S</code>).</li>
+    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>), <code>fps=30</code> antes do <code>scale</code>.</li>
+    <li>A textura só é refeita se o quadro é OUTRO objeto (<code>is</code>) — é isso que segura os 60 fps.</li>
+    <li>Bandeja: <code>o.tray</code>, <code>srcGo</code>/<code>srcStep</code>; servidor <code>/grid</code> <code>src_set|src_next</code> → <code>src_swap</code>.</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#modulos">Módulos</a><a href="#problemas">Deu problema</a></div>
+</article>
+
+<article id="modulos" data-g="Imagem" data-t="Módulos" data-k="átomo atomo shader frag família knob cor luz geometria distorção textura gerador tempo memória receita filtro">
+  <div class="crumb">Imagem</div>
+  <h1>Módulos</h1>
+  <p class="um">Um módulo é um <b>programa pequeno que roda na placa de vídeo</b> e responde uma pergunta só: "qual a cor deste
+  ponto?". A placa faz essa pergunta para milhões de pontos ao mesmo tempo, a cada quadro.</p>
+  <h2>As famílias</h2>
+  <div class="tw"><table>
+    <tr><th>família</th><th>o que faz</th><th>exemplos</th></tr>
+    <tr><td><b>cor</b></td><td>muda as cores</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
+    <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Vinheta</td></tr>
+    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Fatias, Polar, Lente</td></tr>
+    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Gota, Separar</td></tr>
+    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão</td></tr>
+    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar</td></tr>
+    <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
+    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback</td></tr>
+    <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
+    <tr><td><b>máscara</b></td><td>decide onde o efeito vale</td><td>Assunto, Fundo, Rosto, Mãos, Brilho, Cor</td></tr>
+  </table></div>
+  <h2>Regras que valem para todos</h2>
+  <ul>
+    <li><b>No máximo 3 knobs</b>, todos de 0 a 1. O 1º é o principal ("o quanto").</li>
+    <li><b>Knob principal em 0 = não faz nada</b>: a imagem passa intacta. Knob de dois lados tem o "nada" no meio (0,5).</li>
+    <li>Cada módulo tem a luz <b>LIGA</b> e um fader de opacidade.</li>
+    <li><b>Filtro</b> (Desfocar, Matiz) <b>troca</b> a imagem que entra; <b>desenho</b> (Listras, Contornar) desenha <b>por cima</b>.</li>
+    <li>Alguns têm <b>memória</b> (Fluido, Reação, Feedback): lembram do quadro anterior. Um evento pode limpar ou semear essa memória.</li>
+  </ul>
+  <div class="pq"><p>O "nada previsível" é o que faz o movimento parecer musical: se o knob pulsa de 0 a 0,8 no bumbo, o efeito
+  <b>aparece e some</b> na batida. Se 0 não fosse "nada", o efeito nunca sumiria e o pulso viraria tremedeira.</p></div>
+  <h2>Dúvidas</h2>
+  <details><summary>O que é uma "receita"?</summary><p>Uma corrente pronta de módulos, às vezes já com movimento (ex.: <b>Pulso</b> = Luz
+  com o brilho pulsando no kick). Fica na roda, grupo "receitas". Ao entrar, vira módulos comuns — dá pra mexer em tudo.</p></details>
+  <details><summary>O que significam o ♪ e o olho num módulo?</summary><p>♪ = o módulo lê o som direto; olho = ele usa o que a câmera
+  "enxerga" (rosto, corpo, assunto). É declarado para você saber de onde vem o movimento.</p></details>
+  <details><summary>Um módulo aparece com "!" na biblioteca.</summary><p>Ele roda, mas está fora do padrão (ex.: mais de 3 knobs). Se
+  não compilasse, nem entraria. O motivo aparece ao lado.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>Cada módulo é um <code>.frag</code> em <code>shaders/presets/atomos/</code> (no código: "átomo"). O cabeçalho declara knobs
+      (<code>// fx:</code>), família (<code>// cat:</code>) etc. → <code>parse_meta</code>/<code>atom_check</code>.</li>
+    <li>O motor põe um prelúdio antes de todo átomo (<code>dash_data.ATOM_PRELUDE</code>: <code>uv()</code>, <code>A()</code>, <code>luma()</code>…).</li>
+    <li>Troca vs. por cima: <code>atom_replaces</code>. Memória: <code>// estado:</code> → <code>run_state</code>.</li>
+    <li>Receitas: <code>shaders/receitas/*.json</code>, servidas em <code>/receitas</code>.</li>
+    <li>Regras completas: <code>shaders/ATOMO.md</code>. → <a href="#atomo">Escrever um módulo</a></li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#cabos">Cabos</a><a href="#mascaras">Máscaras</a><a href="#atomo">Escrever um módulo</a></div>
+</article>
+
+<article id="cabos" data-g="Imagem" data-t="Cabos e corrente" data-k="ligar fio jack in B másc corrente um sobre o outro laço feedback sacudir soltar no fio marca">
+  <div class="crumb">Imagem</div>
+  <h1>Cabos e corrente</h1>
+  <p class="um">Qualquer saída liga em qualquer entrada. <b>Clique pega, clique solta</b>. Uma entrada aceita um cabo; uma saída
+  alimenta quantos quiser.</p>
+  <h2>As entradas de imagem</h2>
+  <ul>
+    <li><b>in</b> — a imagem que o módulo transforma.</li>
+    <li><b>B</b> — uma segunda imagem, para quem precisa de duas (Misturar, Deslocar).</li>
+    <li><b>másc</b> — a <a href="#mascaras">máscara</a>: onde o efeito vale.</li>
+  </ul>
+  <h2>Três comportamentos que confundem</h2>
+  <ol class="passos">
+    <li><b>Corrente = um sobre o outro.</b> Em Fonte → Contornar → Vinheta, a Vinheta escurece só <b>as linhas do contorno</b>, não a
+      câmera por trás. Quer o efeito na imagem inteira? Puxe um cabo paralelo direto da fonte.</li>
+    <li><b>Laço = feedback.</b> Se a saída volta para um módulo anterior, nada trava: o cabo que fecha o laço entrega o <b>quadro
+      anterior</b>. Com Rodar no laço sai espiral; com Desfocar, fumaça.</li>
+    <li><b>Soltar um módulo em cima de um cabo</b> põe ele no meio; <b>sacudir</b> um módulo tira ele da corrente.</li>
+  </ol>
+  <div class="pq"><p>"Um sobre o outro" foi decisão sua: numa corrente, cada módulo age no que o anterior <b>fez</b>, como camadas de
+  tinta. É o que deixa "contorno com vinheta" diferente de "câmera com vinheta".</p></div>
+  <div class="som"><p>O laço é o eco: o som de agora volta um pouco atrasado, misturado ao novo, cada vez mais fraco.</p></div>
+  <h2>Dúvidas</h2>
+  <details><summary>Como cancelo um cabo que peguei?</summary><p>Clique direito ou <kbd>Esc</kbd>. Arrastar também funciona.</p></details>
+  <details><summary>Como tiro um cabo?</summary><p>Clique direito no fio › tirar, ou escolha o fio e <kbd>Delete</kbd>.</p></details>
+  <details><summary>Soltei um cabo no vazio e abriu uma lista.</summary><p>É a roda, filtrada para "o que vem depois disso": escolha um
+  módulo e ele nasce já ligado.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>Ligar/desligar no dash: <code>plug</code>/<code>unplug</code>/<code>cableEnd</code> (atenção: <code>connect()</code> é o SSE, não cabo).</li>
+    <li>Um átomo lendo outro age só na <b>marca</b> dele (<code>mark_tex</code>); fonte crua no meio da corrente = a raiz (<code>_track_root</code>).</li>
+    <li>Laço: <code>graph_order</code> detecta e usa o quadro anterior. Entrar no fio: <code>dropOnWire</code>; sacudir: <code>shakeTrack</code>.</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#tres">Imagem, sinal e evento</a><a href="#mixer">Mixer</a><a href="#quadro">Um quadro</a></div>
+</article>
+
+<article id="mixer" data-g="Imagem" data-t="Mixer" data-k="camada opacidade blend modo normal soma tela multiplicar diferença olho">
+  <div class="crumb">Imagem</div>
+  <h1>Mixer</h1>
+  <p class="um">Junta 2, 4 ou 8 imagens em <b>camadas</b>. Cada entrada tem um fader de opacidade e um olho (entra/sai); a de cima
+  fica na frente.</p>
+  <h2>Os modos de mistura</h2>
+  <div class="tw"><table>
+    <tr><th>modo</th><th>o que faz</th><th>quando usar</th></tr>
+    <tr><td><b>normal</b></td><td>a de cima cobre a de baixo</td><td>o padrão</td></tr>
+    <tr><td><b>soma</b></td><td>soma as luzes: tudo clareia</td><td>brilho, fogo</td></tr>
+    <tr><td><b>tela</b></td><td>clareia sem estourar</td><td>dupla exposição suave</td></tr>
+    <tr><td><b>multiplicar</b></td><td>escurece: só passa o claro nas duas</td><td>sombra, textura</td></tr>
+    <tr><td><b>diferença</b></td><td>mostra onde as duas diferem</td><td>psicodélico</td></tr>
+  </table></div>
+  <h2>Dúvidas</h2>
+  <details><summary>Como faço uma camada entrar e sair na batida?</summary><p>Ligue um <a href="#eventos">evento</a> (cabo verde) no
+  <b>olho</b> da camada. Clique direito no fader da entrada também oferece "movimento e eventos" (abaixa, pulsa, respira, entra em, sai em).</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>No motor, um mixer é um nó <code>{kind: 'mix'}</code>; cada camada é
+  <code>{from, opacity, blend, off, mod, acao, rect}</code>. A mistura acontece em <code>mix_node</code>, em RGBA pré-multiplicado.</p></details>
+  <div class="ver">Ver também: <a href="#saida">Saída</a><a href="#eventos">Eventos</a></div>
+</article>
+
+<article id="saida" data-g="Imagem" data-t="Saída: o fim do caminho" data-k="output master efeitos fxamt cor da cena cor geral transição grade imagem crua">
+  <div class="crumb">Imagem</div>
+  <h1>Saída: o fim do caminho</h1>
+  <p class="um">A saída é a ponta final do canvas, <b>uma por tela do palco</b>. Depois dela a imagem ainda passa por algumas etapas
+  fixas, sempre na mesma ordem.</p>
+  <h2>A ordem depois da saída</h2>
+  <ol class="passos">
+    <li><b>Cor da cena</b> — o ajuste de cor só desta cena.</li>
+    <li><b>Transição</b> — só durante uma troca de cena (as duas vivas). → <a href="#cenas">Cenas</a></li>
+    <li><b>Cor geral</b> — o ajuste de cor do show inteiro.</li>
+    <li><b>EFEITOS</b> — quanto dos módulos aparece. 0 = imagem crua.</li>
+    <li><b>MASTER</b> — o brilho final; o freio de mão.</li>
+    <li><b>Proteção</b> — anti-estrobo e teto de brilho. → <a href="#seguranca">Segurança</a></li>
+    <li>Com telão: cada tela recebe o <b>seu pedaço</b>. → <a href="#palco">Palco e telão</a></li>
+  </ol>
+  <div class="pq"><p><b>EFEITOS</b> existe para "voltar à imagem limpa" de uma vez, sem desligar módulo por módulo — e para descobrir
+  se um problema é de um módulo (puxe para 0: se melhorou, é módulo). <b>MASTER</b> fica por último porque manda em tudo antes dele.</p></div>
+  <h2>Dúvidas</h2>
+  <details><summary>Mexi no MASTER e ele foi suave/seco?</summary><p>Seco, de propósito: MASTER e BLACKOUT obedecem na hora. Knobs,
+  opacidades e EFEITOS deslizam um pouquinho (80 ms) para não dar degrau.</p></details>
+  <details><summary>Onde escolho monitor, tela cheia e fps?</summary><p><b>Equipamento › Saída</b>. Mudar o lugar da janela não
+  reabre a imagem.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>Passes no <code>render_mix</code>: mistura → <code>SCENE_GRADE</code> →
+  transição → <code>OUTPUT_GRADE</code> (o EFEITOS é <code>OUTPUT_GRADE.fxamt</code>) → com telão, <code>OUTPUT_MAP_SRC</code>. As grades usam
+  <code>shaders/calibrar.frag</code>. Suavização: <code>_smooth</code> com <code>PARAM_SMOOTH_MS</code>. Proteção: <code>Limiter</code>.</p></details>
+  <div class="ver">Ver também: <a href="#quadro">Um quadro do começo ao fim</a><a href="#seguranca">Segurança</a></div>
+</article>
+
+<article id="mascaras" data-g="Imagem" data-t="Máscaras e o que o PRISMA enxerga" data-k="máscara assunto fundo rosto mãos corpo olhos objeto rastreio rede neural u2net retrato">
+  <div class="crumb">Imagem</div>
+  <h1>Máscaras e o que o PRISMA enxerga</h1>
+  <p class="um">Uma máscara é uma imagem em preto e branco que diz <b>"aqui sim, aqui não"</b>. Redes neurais pequenas, rodando no
+  seu computador (sem internet), acham pessoa, rosto, mãos e objetos e viram máscaras e sinais.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Você liga um módulo de máscara (Assunto, Fundo, Rosto, Mãos…) na entrada <b>másc</b> de outro módulo.</li>
+    <li>Só então a rede neural correspondente começa a rodar — <b>sob demanda</b>.</li>
+    <li>Ela roda <b>fora do desenho</b>: se demora, a imagem continua lisa e só a máscara atualiza menos vezes.</li>
+  </ol>
+  <div class="dica"><p>Fonte → Desfocar com máscara <b>Fundo</b> = desfoca o cenário e deixa a pessoa nítida (o modo retrato do celular).</p></div>
+  <h2>Além de máscara, vira sinal e evento</h2>
+  <ul>
+    <li>A altura da mão pode girar um knob (um alterador da família "imagem e corpo").</li>
+    <li>Um rosto que aparece pode ser um evento.</li>
+  </ul>
+  <h2>Dúvidas</h2>
+  <details><summary>Ficou mais lento quando liguei uma máscara.</summary><p>As redes são pesadas. Use só onde precisa; tirando o
+  módulo de máscara, a rede para.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>Modelos em <code>models/</code>: U²-Net-p (assunto), YuNet (rosto), MediaPipe (pontos do rosto, corpo), NanoDet (objetos).</li>
+    <li>Assunto: <code>subject_thread</code> (liga com <code>subject_want</code>), textura na unidade 13. Rastreio: <code>src/rastreio.py</code>
+      (cv2.dnn), <code>track_thread</code> com <code>track_want</code>.</li>
+    <li>Precisa do <code>cv2</code> no <code>.venv</code>.</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#modulos">Módulos</a><a href="#alteradores">Alteradores</a></div>
+</article>
+
+<!-- ===================================================== MOVIMENTO -->
+<article id="alteradores" data-g="Movimento" data-t="Alteradores: knob que anda sozinho" data-k="alterador lfo loop envelope segue faixa de até inverter comparador pulsa respira movimento modulação osciloscópio">
+  <div class="crumb">Movimento</div>
+  <h1>Alteradores: knob que anda sozinho</h1>
+  <p class="um">Um alterador é um módulo prateado com um osciloscópio que <b>produz um <span class="t sig">sinal</span> de 0 a 1</b>.
+  Ligado no centro de um knob, faz esse knob andar sozinho.</p>
+  <h2>Os três jeitos de andar</h2>
+  <div class="tw"><table>
+    <tr><th>jeito</th><th>como anda</th><th>exemplo</th></tr>
+    <tr><td><b>loop</b></td><td>repete uma forma (onda, serra, degraus, acaso) no tempo da música</td><td><i>respira</i>: sobe e desce a cada 4 batidas</td></tr>
+    <tr><td><b>envelope</b></td><td>um evento dispara um "soco": sobe rápido, cai devagar</td><td><i>pulsa</i>: a cada bumbo, salta e volta</td></tr>
+    <tr><td><b>segue</b></td><td>acompanha um sinal, suavizado</td><td><i>segue o grave</i>: o zoom acompanha o baixo</td></tr>
+  </table></div>
+  <div class="som"><p>LFO (loop), envelope disparado (envelope) e seguidor de envoltória (segue).</p></div>
+  <h2>Como ligar</h2>
+  <ol class="passos">
+    <li>Clique no jack <b>∿</b> do alterador: o cabo fica na sua mão.</li>
+    <li>Clique num knob: ligou. Com <kbd>Shift</kbd>, junta vários knobs antes de soltar.</li>
+    <li>Ajuste a <b>faixa de/até</b> de cada knob na linha dele, dentro do alterador.</li>
+  </ol>
+  <div class="dica"><p>Atalho: <b>clique direito num knob</b> abre o popover com presets (pulsa, respira…) — cria o alterador e liga num gesto.</p></div>
+  <h2>A faixa "de / até"</h2>
+  <p>O alterador anda de 0 a 1; cada knob ligado escolhe <b>o tamanho</b> desse movimento. Pulsar de 0,5 a 0,8 é sutil; de 0 a 1,
+  violento. "De" maior que "até" = invertido (o bumbo abaixa em vez de subir).</p>
+  <div class="pq"><p>Separar a <b>forma</b> (o alterador) do <b>tamanho</b> (a faixa de cada knob) deixa usar um único "pulso no bumbo" em
+  cinco lugares, cada um na medida, e trocar a forma de todos de uma vez.</p></div>
+  <h2>O envelope de perto</h2>
+  <ul>
+    <li><b>Gatilho</b> (jack quadrado à esquerda): o <a href="#eventos">evento</a> que dispara.</li>
+    <li><b>OUT ∿</b> = o sinal para os knobs. <b>OUT ½</b> = o <b>comparador</b>: um evento toda vez que o sinal passa da metade.</li>
+    <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
+  </ul>
+  <h2>Dúvidas</h2>
+  <details><summary>O knob não gira mais com o mouse!</summary><p>Knob ligado a um alterador obedece a ele. Mexer à mão faz o
+  alterador dono <b>piscar</b>, mostrando quem manda. Tire o cabo para voltar a girar.</p></details>
+  <details><summary>O pulso chega atrasado?</summary><p>Não: movimentos da música <b>não</b> passam pela suavização (só o que você
+  mexe à mão). E o loop segue o <a href="#tempo">relógio</a>, não os picos crus — continua no tempo até num trecho sem bumbo.</p></details>
+  <details><summary>Os movimentos enlouqueceram no show.</summary><p>Boia do <b>SOCORRO › CONGELAR MOVIMENTOS</b>: todo knob para onde
+  está. De novo, solta.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue, lfo, ev, env, lo, hi, id, …}</code>.</li>
+    <li><b>Mesmo <code>id</code> = o mesmo movimento</b>: o alterador é só o lugar no canvas (pilha <code>~ctl</code>, receita em
+      <code>mod.sinal</code>); cada knob guarda a receita + a própria faixa.</li>
+    <li>Motor: <code>_mod_value</code>/<code>_mod_total</code>, estado por id em <code>_MV</code>; o sinal vai pro dash em <code>MV_OUT</code>
+      (SSE <code>mv</code> + <code>mv_t</code>: o osciloscópio usa a hora do servidor).</li>
+    <li>Presets e vocabulário: <code>dash_data.MOV_PRESETS</code>, servidos em <code>/vocab</code>. Congelar: <code>/mv-freeze</code>.</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#eventos">Eventos</a><a href="#mao">MÃO</a><a href="#grade">Grade</a></div>
+</article>
+
+<article id="eventos" data-g="Movimento" data-t="Eventos: relógio e som" data-k="evento kick caixa chimbal golpe batida compasso frase drop seção gatilho liga desliga condição relógio sem som">
+  <div class="crumb">Movimento</div>
+  <h1>Eventos: relógio e som</h1>
+  <p class="um">O módulo <b>Relógio e som</b> mostra os momentos da música como jacks quadrados: <b>kick, caixa, chimbal, golpe,
+  batida, compasso, frase</b>. Um cabo <span class="t ev">verde</span> leva o "agora!" até quem vai reagir.</p>
+  <h2>Ligue o evento em… e acontece</h2>
+  <div class="tw"><table>
+    <tr><th>destino</th><th>acontece</th></tr>
+    <tr><td>a luz <b>LIGA</b> de um módulo</td><td>liga/desliga a cada evento</td></tr>
+    <tr><td>um <b>seletor</b> (tecla, régua, giratório)</td><td>passa para a próxima opção</td></tr>
+    <tr><td>o <b>▶▶</b> de uma fonte</td><td>troca para a próxima da bandeja</td></tr>
+    <tr><td>o <b>olho</b> de uma camada do mixer</td><td>a camada entra e sai</td></tr>
+    <tr><td>o <b>gatilho</b> de um envelope</td><td>dispara o envelope</td></tr>
+    <tr><td>um <b>knob</b> livre</td><td>nasce um envelope "pulsa" ligado nele</td></tr>
+  </table></div>
+  <div class="pq"><p>O cabo de evento <b>mora no destino</b>: quem recebe decide o que fazer. Por isso o mesmo kick pode ligar um módulo,
+  trocar a fonte e disparar três envelopes, sem nenhuma peça saber das outras.</p></div>
+  <h2>Dois tipos de evento</h2>
+  <ul>
+    <li><b>Do relógio</b> (batida, compasso, frase): seguem o <a href="#tempo">BPM</a>, vêm sempre.</li>
+    <li><b>Do som</b> (kick, caixa, chimbal, golpe): só vêm quando o som tem aquilo. <b>Param quando a música para.</b></li>
+  </ul>
+  <h2>Dúvidas</h2>
+  <details><summary>Quero que o envelope continue mesmo sem som.</summary><p>Marque nele <b>"sem som: ⏱ relógio"</b>: depois de 2
+  compassos sem som, cada batida do relógio conta como um bumbo.</p></details>
+  <details><summary>Dá para disparar só às vezes?</summary><p>Sim: <b>condições</b> no evento, como "só no 1º bumbo de cada 4" ou "50% das
+  vezes". Quebra a repetição sem perder o ritmo.</p></details>
+  <details><summary>A caixa dispara quando toca o chimbal.</summary><p>Cada ataque é medido na sua faixa (caixa no médio, chimbal no agudo).
+  Se a entrada tem chiado, faça <a href="#ouvir">calibrar silêncio</a>.</p></details>
+  <details><summary>E o "drop"?</summary><p>Seções (intro, sobe, drop, pausa) também são eventos; o nome aparece no próprio gatilho do envelope.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>Eventos são <b>contadores</b> que sobem: <code>_music_events</code> → <code>state['ev']</code>; o movimento dispara quando o seu contador muda.</li>
+    <li>Os do som (<code>dash_data.SOUND_EVENTS</code>) são só do som; o substituto do relógio (<code>kick~</code>) só com <code>ev.rel = 1</code>.</li>
+    <li>Kick: <code>amp ≥ SILENCE_AMP</code> e grave ≥ <code>KICK_FLOOR</code> × pico longo. Caixa/chimbal/golpe: <code>ritmo.Ataque</code>.</li>
+    <li>No dash: módulo <code>EV_KEY '~ev'</code>; no destino, <code>acao</code> (<code>alterna</code>, <code>opcao:&lt;knob&gt;</code>, <code>proximo</code>).
+      Comparador = <code>cmp:&lt;id&gt;</code> (histerese 0,4/0,6).</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#alteradores">Alteradores</a><a href="#grade">Grade</a><a href="#tempo">Andamento</a></div>
+</article>
+
+<article id="grade" data-g="Movimento" data-t="Grade: esperar a batida" data-k="quantizar quantização grade batida compasso frase shift na hora atraso">
+  <div class="crumb">Movimento</div>
+  <h1>Grade: esperar a batida</h1>
+  <p class="um">O que <b>troca</b> algo (ligar um módulo, mudar de cena, trocar a fonte) espera a <b>grade</b>: a próxima batida,
+  compasso ou frase. Com <kbd>Shift</kbd>, acontece na hora.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Você aperta (ou o MIDI manda) a ação.</li>
+    <li>Ela entra numa fila.</li>
+    <li>Quando o <a href="#tempo">relógio</a> cruza a próxima fronteira, a ação é aplicada — no fim do quadro, de uma vez.</li>
+  </ol>
+  <div class="pq"><p>Uma troca no meio do compasso parece erro; na cabeça do compasso, parece intenção. É o "launch quantization" do Ableton.</p></div>
+  <details><summary>Cliquei e demorou para acontecer.</summary><p>É a grade esperando. Segure <kbd>Shift</kbd> para ser na hora,
+  ou mude a grade da transição da cena (lista de cenas › TRANSIÇÃO).</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>POST <code>/grid</code> → <code>grid_q</code> → <code>grid_apply</code> na
+  fronteira (<code>ritmo.next_boundary</code>). Troca de cena: <code>SCENE_QUANT</code>, duração <code>TRANS_BEATS</code>.</p></details>
+  <div class="ver">Ver também: <a href="#cenas">Cenas</a><a href="#tempo">Andamento</a></div>
+</article>
+
+<article id="mao" data-g="Movimento" data-t="MÃO e MIDI" data-k="mão macro m1 m2 m3 m4 pad midi controlador akai midi mix learn rec arm cc soft takeover encoder">
+  <div class="crumb">Movimento</div>
+  <h1>MÃO e MIDI</h1>
+  <p class="um">A <b>MÃO</b> é o módulo da sua mão: <b>4 faders</b> (M1–M4) que mexem em vários knobs ao mesmo tempo e <b>4 pads</b>
+  que são eventos. Um controlador MIDI físico pode tocar tudo isso.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Crie a MÃO pela roda (anel de dentro, família Mão). Uma por cena.</li>
+    <li>Ligue o jack <span class="t sig">âmbar</span> de um fader em vários knobs; cada ligação tem a sua faixa.</li>
+    <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou ▶▶.</li>
+    <li>Em <b>Equipamento › Controle</b>, faça o "learn": clique no alvo e mexa no controle físico.</li>
+  </ol>
+  <div class="pq"><p>A macro é o gesto do VJ: uma mão, vários parâmetros, cada um na medida certa.</p></div>
+  <h2>MIDI: o que é bom saber</h2>
+  <ul>
+    <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
+    <li>O mapa tem 3 camadas: <b>global</b>, <b>por banco</b> e <b>por cena</b> (a cena vence).</li>
+    <li>MIDI Mix: os <b>REC ARM 1–8</b> = as cenas 1–8 do banco (apertar = PRÓXIMA); <b>SEND ALL</b> = GO; <b>BANK ◀ ▶</b> = banco.</li>
+    <li>LED do REC ARM: aceso = tem cena · pisca lento = no ar · pisca rápido = PRÓXIMA.</li>
+    <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>
+  </ul>
+  <details><summary>O navegador não vê meu controlador.</summary><p>O painel abre com a permissão de MIDI já dada. Se abriu num navegador
+  comum (sem o perfil do PRISMA), ele pode recusar calado.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>MÃO = <code>MAO_KEY '~mao'</code>; faders = controladores <code>MAO_IDS</code>
+  (macros <code>m1..m4</code>); pads = eventos <code>pad:N</code>. O mapa MIDI mora no <code>localStorage</code> do dash. Encoder =
+  <code>kind: 'rel'</code>. Mexer por MIDI conta como toque (<code>io.touch</code>).</p></details>
+  <div class="ver">Ver também: <a href="#alteradores">Alteradores</a><a href="#cenas">Cenas</a><a href="#teclas">Teclas</a></div>
+</article>
+
+<!-- ===================================================== MÚSICA -->
+<article id="ouvir" data-g="Música" data-t="Como o PRISMA ouve" data-k="áudio entrada fft faixas grave médio agudo sub-bass air calibrar silêncio chiado parec wasapi volume auto-ganho">
+  <div class="crumb">Música</div>
+  <h1>Como o PRISMA ouve</h1>
+  <p class="um">Escuta o som que toca no computador (ou uma entrada de áudio) e transforma em <b>números de 0 a 1</b>: o volume,
+  8 faixas do grave ao agudo e os ataques.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Pega o som em pedacinhos (no Linux pelo PulseAudio; no Windows pelo "loopback" do sistema).</li>
+    <li>Cada pedaço passa pela <b>FFT</b> — a conta que separa o som nas frequências, como um prisma separa a luz (daí o nome).</li>
+    <li>Sai em <b>8 faixas</b> (Sub-bass, Low-mid, Midrange, High-mid, Presence, Treble, Brilliance, Air) e 3 grupos: <b>grave, médio, agudo</b>.</li>
+    <li>Cada faixa é medida contra <b>o próprio máximo recente</b>.</li>
+  </ol>
+  <div class="pq"><p>O grave é sempre muito mais forte que o agudo. Medindo cada faixa contra o total, uma estaria sempre no talo e a
+  outra no zero. Contra o próprio máximo, todas andam de 0 a 1.</p></div>
+  <h2>Calibrar silêncio</h2>
+  <p>Com a música <b>parada</b>, o botão mede o chiado da sua entrada por alguns segundos. Depois disso o chiado não acende nada
+  (kick, ataques e faixas descontam ele).</p>
+  <h2>Dúvidas</h2>
+  <details><summary>Nada reage ao som.</summary><p>Confira em <b>Equipamento › Entrada</b> qual entrada está escolhida e se os
+  medidores mexem. O modo SIMPLES mostra volume, kick, grave, médio e agudo — o que entra e o que o alterador recebe.</p></details>
+  <details><summary>Calibrei e parou de funcionar quando troquei de entrada.</summary><p>A calibragem vale só para a entrada medida.
+  Calibre de novo na nova.</p></details>
+  <details><summary>Por que o grave tem uma FFT própria?</summary><p>Com a FFT curta, o Sub-bass era quase uma fatia só e o baixo vazava
+  nele. O grave usa uma FFT longa (mais precisa); kick e ataques continuam na curta porque precisam do instante.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec | WASAPI loopback).</li>
+    <li>Faixas: <code>named_band_levels</code>, teto ≥ <code>BAND_FLOOR</code> × pico longo; limiar por faixa <code>BAND_GATE</code>. Grave: <code>GraveLongo</code> (<code>GRAVE_N</code>, abaixo de <code>GRAVE_HZ</code>).</li>
+    <li>Calibrar: <code>POST /silencio</code> → <code>state['cal_req']</code> → mede <code>SIL_SEGUNDOS</code> → <code>tuning.SILENCIO</code> (× <code>SIL_MARGEM</code>).</li>
+    <li>Hz de cada faixa: <code>FREQ_BAND_HZ</code> no <code>tuning.py</code>.</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#tempo">Andamento</a><a href="#eventos">Eventos</a></div>
+</article>
+
+<article id="tempo" data-g="Música" data-t="Andamento, seções e tom" data-k="bpm tempo tap pll relógio fase batida compasso frase dobrar dividir marcar o 1 seção intro sobe drop pausa tom key">
+  <div class="crumb">Música</div>
+  <h1>Andamento, seções e tom</h1>
+  <p class="um">O PRISMA acha o <b>BPM</b> e mantém um <b>relógio interno</b> que diz, a todo momento, em que ponto da batida, do
+  compasso e da frase estamos.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Procura de quanto em quanto tempo os ataques se repetem → o BPM.</li>
+    <li>Um relógio que <b>se corrige sozinho</b> (como um metrônomo que escuta a banda) acompanha esse BPM.</li>
+    <li>Todo movimento em loop e todo evento de relógio seguem esse relógio, não os picos crus.</li>
+  </ol>
+  <div class="pq"><p>Seguindo o relógio, "respira a cada 4 batidas" continua no tempo num trecho sem bumbo — como um baterista que não
+  para quando a banda faz uma pausa.</p></div>
+  <h2>Corrigir na mão (visor da música)</h2>
+  <ul>
+    <li><b>TAP</b>: bata no ritmo para ensinar o andamento.</li>
+    <li><b>Dobrar / dividir</b>: quando ele achou o dobro ou a metade.</li>
+    <li><b>Marcar o "1"</b>: quando o compasso está deslocado.</li>
+  </ul>
+  <h2>Seções e tom</h2>
+  <p>Comparando a energia recente com a do último minuto, classifica o momento em <b>intro, sobe, drop ou pausa</b> (sempre no começo
+  de uma frase — 8 compassos por padrão). Também estima o <b>tom</b> da música, que pode virar cor.</p>
+  <details class="dentro"><summary>Por dentro</summary><p><code>src/ritmo.py</code>: <code>Tempo</code> (BPM, PLL, TAP), <code>Key</code>,
+  <code>Secao</code>, <code>Ataque</code>. O <code>audio_thread</code> alimenta o <code>Tempo</code> com <b>todo</b> pedaço (pular distorce o BPM);
+  a fase (<code>u_beat</code>/<code>u_bar</code>/<code>u_phrase</code>) é calculada no render. Comandos: <code>/tempo-cmd</code>.
+  Frase: <code>PHRASE_BARS</code>.</p></details>
+  <div class="ver">Ver também: <a href="#ouvir">Como ouve</a><a href="#grade">Grade</a><a href="#eventos">Eventos</a></div>
+</article>
+
+<!-- ===================================================== SHOW -->
+<article id="cenas" data-g="Show" data-t="Cenas e bancos" data-k="cena set banco próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta playlist">
+  <div class="crumb">Show</div>
+  <h1>Cenas e bancos</h1>
+  <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). Um <b>banco</b> é uma playlist de cenas.
+  A cena no ar <b>se salva sozinha</b> a cada mudança.</p>
+  <h2>Escolher ≠ disparar</h2>
+  <ol class="passos">
+    <li><b>Clique</b> numa cena da lista = ela vira a <b>PRÓXIMA</b> (nada corta ainda).</li>
+    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e a seguinte do banco vira a nova PRÓXIMA.</li>
+    <li><b>2 cliques</b> numa cena = no ar direto. <b>◀ ▶</b> na barra = anterior/seguinte.</li>
+  </ol>
+  <div class="pq"><p>No meio do show, um clique errado não pode cortar a imagem. Por isso o clique só "deixa engatilhado" e o GO é o
+  gesto de propósito (como no QLab e no Ableton). Dois GO em menos de meio segundo contam como um.</p></div>
+  <h2>Transição viva</h2>
+  <p>Na troca, <b>as duas cenas continuam rodando</b> com a música enquanto uma dá lugar à outra. A troca pode esperar a
+  <a href="#grade">grade</a> e durar um número de batidas. Tipos: crossfade, dip_black, wipe.</p>
+  <h2>Na lista de cenas</h2>
+  <ul>
+    <li><b>Bancos</b> = fichas no topo; a acesa é o ativo. Trocar de banco não corta.</li>
+    <li>O <b>número</b> da cena = a posição no banco = o REC ARM do MIDI. LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
+    <li><b>Clique direito</b> numa cena: no ar agora, renomear, tecla, transição dela, tirar do banco, apagar.</li>
+    <li><b>Arrastar</b> = mudar a ordem.</li>
+  </ul>
+  <h2>Dúvidas</h2>
+  <details><summary>Preciso salvar?</summary><p>Não. A cena no ar <b>é</b> o estado vivo e se grava sozinha (em segundo plano, para não
+  perder quadro).</p></details>
+  <details><summary>Desfazer volta o quê?</summary><p>O canvas <b>desta cena</b>: o desfazer é guardado por cena. <kbd>Ctrl+Z</kbd>;
+  refazer <kbd>Ctrl+Shift+Z</kbd>.</p></details>
+  <details><summary>Cena por tecla?</summary><p>Cada cena pode ter uma letra: <b>segure</b> a letra para ir (tocar só avisa, para não cortar
+  sem querer).</p></details>
+  <details class="dentro"><summary>Por dentro</summary><ul>
+    <li>Cenas = <code>SCENES</code> no <code>tuning.py</code>; bancos = <code>SHOW_SETS</code>/<code>SHOW_SET</code>.</li>
+    <li>Auto-save: <code>save_active_scene</code>. Troca: <code>request_scene</code> → <code>apply_scene(defer=True)</code> no fim do quadro GL;
+      disco numa thread (<code>_persist_scene</code>); transição viva em <code>render_mix</code> (<code>lt['old']</code>).</li>
+    <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Transições: <code>transitions/*.glsl</code>.</li>
+  </ul></details>
+  <div class="ver">Ver também: <a href="#grade">Grade</a><a href="#mao">MIDI</a><a href="#salvar">Onde fica salvo</a></div>
+</article>
+
+<article id="seguranca" data-g="Show" data-t="Segurança no show" data-k="blackout master socorro boia proteção anti-estrobo epilepsia flash teto brilho caixa-preta escureceu esc fechar imagem crua congelar">
+  <div class="crumb">Show</div>
+  <h1>Segurança no show</h1>
+  <p class="um">A segurança fica <b>depois de tudo</b> e funciona <b>sozinha</b>: não importa o que os módulos façam, o que sai já
+  passou pelo limite.</p>
+  <h2>As peças</h2>
+  <ul>
+    <li><b>Anti-estrobo</b> — luz piscando forte mais de 3 vezes por segundo pode causar crise em quem tem epilepsia fotossensível.
+      O PRISMA mede a própria saída e, passou do limite, <b>suaviza</b> o pisca-pisca no tempo (o brilho médio fica).</li>
+    <li><b>Teto de brilho</b> — a imagem não passa de um limite; é a única proteção que baixa o master.</li>
+    <li><b>BLACKOUT</b> — tela preta na hora, sob uma tampa (1º clique levanta, 2º aperta). Tecla <kbd>.</kbd> direta.</li>
+    <li><b>Boia do SOCORRO</b> — acende amarela/vermelha quando algo vai mal. Dentro: BLACKOUT, IMAGEM CRUA, voltar para a cena
+      anterior, desfazer, CONGELAR MOVIMENTOS e "o que fazer" em cada problema.</li>
+    <li><b>Caixa-preta</b> — se a saída caiu à metade e <b>ficou</b> escura 2 s, a boia diz "a saída escureceu por: …" com os culpados em
+      ordem. O pulso normal do show (kick, estrobo) não conta.</li>
+    <li><b>Segurar <kbd>Esc</kbd> 2 s</b> fecha tudo (um anel enche; soltar antes cancela). Esc tocado na saída só sai da tela cheia.</li>
+  </ul>
+  <h2>Dúvidas</h2>
+  <details><summary>Apareceu "PROTEÇÃO" na barra.</summary><p>A proteção está agindo: anti-estrobo (a imagem piscou demais e virou um
+  pulso lento) ou teto (brilho alto, master baixou). Ajustes em <b>Equipamento › Saída › Proteção</b>.</p></details>
+  <details><summary>A tela escureceu "do nada".</summary><p>Veja a boia: a caixa-preta lista o motivo. Depois veja <a href="#problemas">Deu problema</a>.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>Proteção: <code>Limiter</code> (<code>LIMITS</code>; flash medido em luminância
+  linear, como no WCAG; suavização <code>ANTIFLASH_SRC</code>). Caixa-preta: <code>src/caixa_preta.py</code> (<code>DURA_S</code>,
+  <code>MEDIA_N</code>) → SSE <code>escureceu</code>, GET <code>/escureceu</code>. Fechar: dash <code>POST /quit</code>; todo fim passa pelo
+  <code>finally</code> do native.</p></details>
+  <div class="ver">Ver também: <a href="#saida">Saída</a><a href="#problemas">Deu problema</a></div>
+</article>
+
+<article id="palco" data-g="Show" data-t="Palco e telão" data-k="palco tela telão led pixel map raster bloco processadora canvas forma livre giro telao_sim virtual detectar projetor monitor">
+  <div class="crumb">Show</div>
+  <h1>Palco e telão</h1>
+  <p class="um">O <b>palco</b> é o desenho de todas as telas do show, na posição real, com os vãos. A imagem é montada sobre o palco
+  inteiro e <b>cada tela recebe o seu pedaço</b>.</p>
+  <h2>Dois mapas</h2>
+  <ol class="passos">
+    <li><b>Palco</b> — como o público vê: onde cada tela está, tamanho, giro, até forma livre.</li>
+    <li><b>Sinal (raster)</b> — onde cada bloco está dentro do cabo de vídeo que vai para a processadora do telão.</li>
+    <li>O PRISMA copia cada pedaço do palco para o bloco dele no sinal. Mudou o palco? O sinal se ajusta.</li>
+  </ol>
+  <h2>Na tela</h2>
+  <p><b>Equipamento › Telão</b>, em 3 passos: 1 palco · 2 raster · 3 saídas no palco. Tem teste por bloco na saída real, identificar,
+  exportar PNG, setas de 1 px e <b>⚡ detectar telão</b> (relê os monitores).</p>
+  <details><summary>Como testo sem telão de verdade?</summary><p><code>src/telao_sim.py</code> é uma processadora de mentira (Linux): monta
+  um telão, anuncia uma saída <code>SIM-1</code> e mostra se o mapa do PRISMA bate com o dela. Com o módulo de teste, uma linha com degrau =
+  mapeamento errado.</p></details>
+  <details><summary>Redimensionei a tela no palco e o bloco não mudou.</summary><p>De propósito: o tamanho no palco e o tamanho no sinal são
+  coisas diferentes (um telão pode ser esticado no palco sem mudar os pixels dele).</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p><code>PIXEL_MAP</code> e <code>SCREENS</code> no <code>tuning.py</code>; mistura no
+  canvas do palco (<code>CMP_W/H</code>, <code>MAX_CANVAS_PX</code>); <code>OUTPUT_MAP_SRC</code> copia cada tela pro bloco
+  (<code>_out_blocks</code>: <code>ox/oy</code>, <code>pw/ph</code>, <code>orot</code>). Forma livre: <code>rot</code> + <code>poly</code>,
+  geometria em <code>dash_data.screen_axes</code>, shader <code>inShape</code>.</p></details>
+  <div class="ver">Ver também: <a href="#saida">Saída</a><a href="#vcam">Webcam e luzes</a></div>
+</article>
+
+<article id="vcam" data-g="Show" data-t="Webcam virtual e luzes" data-k="webcam virtual obs zoom transmissão v4l2loopback pyvirtualcam luzes art-net dmx refletor fita led wled por cima topo">
+  <div class="crumb">Show</div>
+  <h1>Webcam virtual e luzes</h1>
+  <p class="um">A saída do PRISMA também pode virar <b>uma câmera</b> no computador (para OBS, Zoom, lives) e <b>a cor das luzes</b>
+  do palco.</p>
+  <h2>Webcam virtual</h2>
+  <p>Aparece como uma câmera chamada <b>PRISMA</b>. No Linux precisa do <code>v4l2loopback</code>; no Windows usa <code>pyvirtualcam</code>.
+  Ela não aparece na lista de fontes do próprio PRISMA (para não fazer laço sem querer).</p>
+  <h2>Luzes</h2>
+  <p>Refletores e fitas de LED pela rede (<b>Art-Net</b>) pegam a cor da imagem <b>no ponto onde estão</b> no palco, e podem seguir o som.
+  Em <b>Equipamento › Luzes</b>.</p>
+  <h2>Saída "por cima do PRISMA"</h2>
+  <p>A janela de saída pode ficar fixa em cima do próprio painel (útil com uma tela só). Mudar só o lugar dela não reabre a imagem.</p>
+  <details class="dentro"><summary>Por dentro</summary><p>Webcam: <code>tuning.VCAM</code>, <code>/vcam</code>; <code>read_canvas</code> →
+  <code>vcam_q</code> → <code>vcam_thread</code> → <code>plat.VCam</code>. Luzes: <code>src/luzes.py</code>, <code>LIGHTS</code>. Por cima:
+  <code>PIN_MON '@topo'</code>, <code>plat.keep_on_top</code>.</p></details>
+  <div class="ver">Ver também: <a href="#palco">Palco</a><a href="#saida">Saída</a></div>
+</article>
+
+<article id="peles" data-g="Show" data-t="Peles" data-k="pele aparência tema skin vaporwave néon braun terminal nanquim escuro contraste">
+  <div class="crumb">Show</div>
+  <h1>Peles</h1>
+  <p class="um">Pele = a <b>aparência inteira</b> do PRISMA, trocada na hora no menu <b>⋯ › pele</b>. São 10, todas escuras (para não
+  ofuscar no show).</p>
+  <p>Hoje, Nanquim, Grafite sóbrio, Braun preto, Brinquedo noturno, Aero noturno, Vaporwave, Brutalista escuro, Néon e Terminal.</p>
+  <h2>O que nunca muda</h2>
+  <ul>
+    <li>A cor dos cabos (<span class="t img">imagem</span> <span class="t sig">sinal</span> <span class="t ev">evento</span>), do escolhido e do perigo.</li>
+    <li>A família de cada módulo continua visível.</li>
+    <li>Todo texto fica numa plaqueta sólida, com contraste mínimo medido (4,5:1).</li>
+    <li>A imagem nas telinhas é sempre a de verdade.</li>
+  </ul>
+  <details class="dentro"><summary>Por dentro</summary><p>Uma pele = tokens em <code>SKINS</code> (canvas) + variáveis <code>--k-*</code> (HTML).
+  Contraste cobrado por <code>skinContrast</code> (teste <code>t6_peles</code>). Preferência no <code>localStorage</code> (<code>v6skin</code>).</p></details>
+</article>
+
+<article id="teclas" data-g="Show" data-t="Gestos e teclas" data-k="atalho tecla teclado gesto touchpad mouse zoom pinça alt roda h g enter espaço delete ctrl z esc">
+  <div class="crumb">Show</div>
+  <h1>Gestos e teclas</h1>
+  <p class="um">Tudo funciona no touchpad: <b>nenhum gesto exige arrastar</b>, e um clique que treme até 8 pixels ainda é clique.</p>
+  <div class="tw"><table>
+    <tr><th>gesto / tecla</th><th>faz</th></tr>
+    <tr><td>2 cliques no vazio · <kbd>Enter</kbd></td><td>abre a roda (já com a busca)</td></tr>
+    <tr><td>clique num jack, clique no destino</td><td>liga um cabo (<kbd>Esc</kbd>/direito cancela)</td></tr>
+    <tr><td>2 cliques num módulo · <kbd>G</kbd></td><td>enquadra ele (de novo = volta)</td></tr>
+    <tr><td>clique direito num módulo / knob / fio</td><td>menu do módulo / movimento do knob / ir à origem, tirar</td></tr>
+    <tr><td>pinça · roda do mouse · <kbd>+</kbd> <kbd>−</kbd></td><td>zoom</td></tr>
+    <tr><td>dois dedos · botão do meio</td><td>anda pela mesa</td></tr>
+    <tr><td><kbd>Alt</kbd> + roda num knob</td><td>gira o knob (sem Alt, a roda nunca mexe no show)</td></tr>
+    <tr><td><kbd>H</kbd></td><td>caber tudo</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>ir até um módulo</td></tr>
+    <tr><td>soltar módulo num cabo · sacudir</td><td>entra no cabo · sai da corrente</td></tr>
+    <tr><td><kbd>Espaço</kbd></td><td>GO</td></tr>
+    <tr><td>segurar a letra da cena</td><td>vai para ela</td></tr>
+    <tr><td><kbd>.</kbd></td><td>blackout</td></tr>
+    <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>desfazer · refazer (desta cena)</td></tr>
+    <tr><td><kbd>Delete</kbd></td><td>tira o escolhido</td></tr>
+    <tr><td>segurar <kbd>Esc</kbd> 2 s</td><td>fecha o PRISMA</td></tr>
+  </table></div>
+  <div class="ver">Ver também: <a href="#tela">A tela</a><a href="#mao">MIDI</a></div>
+</article>
+
+<!-- ===================================================== BASTIDORES -->
+<article id="programas" data-g="Bastidores" data-t="Os 3 programas por dentro" data-k="native_synth dash_server dash5 navegador chromium sse http porta 8765 processo thread hot-reload recarregar">
+  <div class="crumb">Bastidores</div>
+  <h1>Os 3 programas por dentro</h1>
+  <p class="um">O PRISMA são <b>três peças</b>: o <b>motor</b> (desenha a imagem), o <b>servidor</b> (dentro do motor, guarda o show) e
+  o <b>painel</b> (a tela que você mexe, num navegador).</p>
+  <div class="tw"><table>
+    <tr><th>peça</th><th>arquivo</th><th>faz</th></tr>
+    <tr><td><b>motor</b></td><td><code>src/native_synth.py</code></td><td>janela de saída (OpenGL), lê fontes e som, roda os módulos ~60×/s</td></tr>
+    <tr><td><b>servidor</b></td><td><code>src/dash_server.py</code></td><td>roda dentro do motor; recebe pedidos do painel, grava o show, manda o estado de volta</td></tr>
+    <tr><td><b>painel</b></td><td><code>dash5.html</code></td><td>o canvas, a barra, as cenas — num Chromium próprio (Edge no Windows)</td></tr>
+  </table></div>
+  <h2>Como conversam</h2>
+  <ol class="passos">
+    <li>Você mexe no painel → ele manda um <b>pedido</b> (POST) ao servidor, na porta 8765.</li>
+    <li>O servidor muda o estado vivo (o motor vê no próximo quadro) e grava no <code>tuning.py</code>.</li>
+    <li>O servidor manda de volta um <b>fluxo contínuo</b> (SSE) com medidores, BPM, sinais e o estado — é o que faz os ponteiros andarem.</li>
+  </ol>
+  <h2>Recarregar sem fechar</h2>
+  <p>Mudou o arquivo, vale na hora: módulos (<code>.frag</code>), transições, <code>tuning.py</code>, <code>dash_server.py</code>,
+  <code>dash_data.py</code> e o painel. <b>Só reabrindo</b>: <code>native_synth.py</code>, <code>ritmo.py</code>, <code>telao_sim.py</code>.</p>
+  <h2>Os outros arquivos de <code>src/</code></h2>
+  <div class="tw"><table>
+    <tr><td><code>dash_data.py</code></td><td>funções puras e o vocabulário (módulos, eventos, presets, invariantes)</td></tr>
+    <tr><td><code>plat.py</code></td><td>tudo que é diferente entre Linux e Windows (monitores, câmera, som, janelas)</td></tr>
+    <tr><td><code>ritmo.py</code></td><td>BPM, relógio, tom, seções, ataques</td></tr>
+    <tr><td><code>tuning.py</code></td><td>o show salvo + calibrações</td></tr>
+    <tr><td><code>caixa_preta.py</code></td><td>descobre por que a saída escureceu</td></tr>
+    <tr><td><code>rastreio.py</code></td><td>rosto, corpo, mãos, objetos</td></tr>
+    <tr><td><code>luzes.py</code></td><td>Art-Net</td></tr>
+    <tr><td><code>matriz.py</code></td><td>testa todo par de módulos e gera uma imagem</td></tr>
+    <tr><td><code>telao_sim.py</code></td><td>o telão de mentira</td></tr>
+  </table></div>
+  <details><summary>Por que o painel é um navegador e não parte da janela?</summary><p>Assim a janela de saída só desenha imagem (nada de
+  botões no projetor) e o painel pode ficar em outra tela. O navegador também já traz MIDI, fontes e desenho de interface prontos.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>Rotas POST = funções com <code>@rota('/x')</code> (tabela <code>_POST</code>). O
+  SSE manda camadas/pilhas/fontes só quando mudam (+1 s de refresco, <code>_SSE_DIFF</code>). Tudo que toca o sistema passa por
+  <code>plat.py</code>. Mapa do estado: <code>design/revisao-design/ARQUITETURA.md</code>.</p></details>
+  <div class="ver">Ver também: <a href="#quadro">Um quadro</a><a href="#salvar">Onde fica salvo</a><a href="#abas">Duas abas</a></div>
+</article>
+
+<article id="quadro" data-g="Bastidores" data-t="Um quadro, do começo ao fim" data-k="render loop frame fps 60 grafo render_mix fbo textura ordem gpu ritmo pace">
+  <div class="crumb">Bastidores</div>
+  <h1>Um quadro, do começo ao fim</h1>
+  <p class="um">~60 vezes por segundo o motor tira uma <b>fotografia</b> da mesa (módulos e cabos) e desenha a partir dela. Nada muda
+  no meio do desenho; mudanças entram no fim do quadro.</p>
+  <ol class="passos">
+    <li><b>Fontes</b>: se chegou quadro novo de alguma fonte, ele sobe para a placa de vídeo.</li>
+    <li><b>Música</b>: calcula a fase do relógio, os eventos deste quadro e o valor de cada movimento → os knobs do quadro.</li>
+    <li><b>Ordem</b>: a partir da saída, descobre quem depende de quem (um laço usa o quadro anterior).</li>
+    <li><b>Módulos</b>: cada módulo desenha numa imagem própria; mixers juntam camadas.</li>
+    <li><b>Final</b>: cor da cena → transição → cor geral → efeitos → master → proteção → telão.</li>
+    <li><b>Janela</b>: mostra. Se pediram, copia para webcam virtual, luzes e prévias do painel.</li>
+    <li><b>Fim do quadro</b>: aplica troca de cena e ações da grade que estavam esperando.</li>
+  </ol>
+  <div class="pq"><p>Análises pesadas (redes neurais, medir a imagem para o painel, gravar no disco) rodam <b>fora</b> desse laço, em
+  threads. No laço, um engasgo = um quadro perdido na tela.</p></div>
+  <details><summary>As prévias do painel custam?</summary><p>Só enquanto alguém pede. A análise completa da imagem só roda com o painel
+  Imagem aberto; senão, uma versão leve.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p><code>render_mix</code>: <code>graph_pull</code>/<code>graph_order</code> →
+  <code>run_row</code> → <code>mix_node</code>; texturas de cima para baixo (<code>copy_flip</code>). Ritmo por prazo absoluto
+  (<code>pace_t</code>). Fim do quadro: <code>scene_pending</code>, <code>grid_q</code>. Análise: <code>out_analysis_thread</code>,
+  <code>comp_want</code>/<code>out_want</code>. Prévias: <code>/frame?which=out|cv|sel|…</code>.</p></details>
+  <div class="ver">Ver também: <a href="#programas">Os 3 programas</a><a href="#saida">Saída</a></div>
+</article>
+
+<article id="salvar" data-g="Bastidores" data-t="Onde as coisas ficam salvas" data-k="tuning.py salvar arquivo localstorage pasta de dados backup gravar atômico disco preferências">
+  <div class="crumb">Bastidores</div>
+  <h1>Onde as coisas ficam salvas</h1>
+  <p class="um">O show inteiro mora num arquivo só, o <b><code>tuning.py</code></b>. As preferências da tela (zoom, pele, MIDI) moram no
+  navegador do painel.</p>
+  <div class="tw"><table>
+    <tr><th>o quê</th><th>onde</th></tr>
+    <tr><td>cenas, bancos, mesa, saída, telão, proteção, luzes, calibrações</td><td><code>tuning.py</code></td></tr>
+    <tr><td>zoom, pele, mapa MIDI, favoritos, LEDs</td><td><code>localStorage</code> do perfil do painel</td></tr>
+    <tr><td>vídeos e fotos</td><td><code>media/</code></td></tr>
+    <tr><td>módulos e transições</td><td><code>shaders/</code>, <code>transitions/</code></td></tr>
+    <tr><td>o telão de mentira</td><td><code>~/.config/prisma/telao_sim.json</code></td></tr>
+  </table></div>
+  <p>No <b>app instalado</b>, tudo isso fica na pasta de dados: <code>~/.local/share/prisma/</code> (Linux),
+  <code>%LOCALAPPDATA%\prisma</code> (Windows) ou <code>&lt;pasta&gt;/dados</code> (portátil). No repositório, <code>src/tuning.py</code>.</p>
+  <h2>Como grava sem estragar</h2>
+  <ol class="passos">
+    <li>Troca <b>só o valor</b> que mudou, deixando o resto do arquivo (comentários, formatação) intacto.</li>
+    <li><b>Confere antes</b>: se o valor novo não relê igual, não grava nada.</li>
+    <li>Grava num temporário e troca de uma vez — se a luz cair no meio, fica o arquivo velho inteiro, nunca meio arquivo.</li>
+  </ol>
+  <details><summary>Posso editar o tuning.py na mão?</summary><p>Pode, com o app fechado (ou ele recarrega sozinho ao salvar). Flags são
+  <code>1</code>/<code>0</code>, não <code>True</code>. Faça backup antes: arrastar coisas no painel do app aberto grava nele.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p>Um caminho só: <code>dash_server._tx</code> (AST, confere, grava atômico, corrige o
+  módulo <code>tuning</code> na hora, revisão +1). Travas na ordem <code>_SHOW_LOCK</code> → <code>_GRID_LOCK</code> → <code>_knob_lock</code>.
+  <code>.tmp</code> de gravação morta: <code>_limpa_tmp</code>. Detalhes: <code>ARQUITETURA.md</code> §2.</p></details>
+  <div class="ver">Ver também: <a href="#abas">Duas abas</a><a href="#app">O app instalado</a></div>
+</article>
+
+<article id="abas" data-g="Bastidores" data-t="Duas abas ao mesmo tempo" data-k="aba conflito mescla merge revisão rev 409 midi concorrência sse inflight">
+  <div class="crumb">Bastidores</div>
+  <h1>Duas abas ao mesmo tempo</h1>
+  <p class="um">Se duas abas do painel (ou uma aba e o MIDI) mexem na mesma coisa, o servidor <b>mescla</b>: cada uma fica com o que
+  mudou. Mesmo campo mudado pelas duas = <b>vence o pedido mais novo</b>.</p>
+  <h2>Como funciona</h2>
+  <ol class="passos">
+    <li>Todo pedido leva a <b>revisão</b> em que a aba se baseou (um número que só sobe).</li>
+    <li>Se alguém mudou depois, o servidor aplica <b>só a diferença</b> desta aba por cima do que está lá agora.</li>
+    <li>Depois conserta o que nenhuma das duas tinha (ex.: um cabo para um módulo que a outra apagou some).</li>
+  </ol>
+  <h2>Uma exceção: troca de cena</h2>
+  <p>Um gesto feito na cena <b>anterior</b> não vaza para a nova: o servidor recusa e a aba avisa "a mesa mudou em outro lugar".</p>
+  <details><summary>Mexi num knob e ele "voltou" sozinho.</summary><p>O painel não aceita o valor do servidor no meio do seu gesto. Se
+  voltou, outra aba, o MIDI ou um alterador ligado nele mudou depois.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p><code>dash_data.merge3</code>, histórico de 256 revisões + a foto da base de cada aba
+  (<code>_mesa['fotos']</code>); depois <code>solta_fios</code>/<code>chaves_unicas</code>. Um gesto = um pedido <code>/mesa</code>
+  (<code>mesaEnvia</code>). O SSE só troca a mesa da aba sem pedido pendente (<code>inflight</code>, <code>revMine</code>) e fora de gesto
+  (<code>TOUCH_MS</code>). <code>ARQUITETURA.md</code> §4.</p></details>
+  <div class="ver">Ver também: <a href="#salvar">Onde fica salvo</a><a href="#programas">Os 3 programas</a></div>
+</article>
+
+<article id="app" data-g="Bastidores" data-t="O app instalado e as atualizações" data-k="app instalado binário pyinstaller release tag deb exe zip portátil atualização updater dist launcher pasta de dados versão beta">
+  <div class="crumb">Bastidores</div>
+  <h1>O app instalado e as atualizações</h1>
+  <p class="um">O app <b>prisma</b> não roda o código direto da instalação: ele roda uma <b>cópia</b> na pasta de dados, e recopia o código
+  novo a cada abertura.</p>
+  <h2>Ao abrir</h2>
+  <ol class="passos">
+    <li>Pergunta ao GitHub se há versão nova (espera 2 s no máximo; sem internet, segue).</li>
+    <li>Copia <code>src/*.py</code> (menos o <code>tuning.py</code>) e o painel para a pasta de dados.</li>
+    <li>Módulos, transições e modelos: o que você <b>não mexeu</b> é atualizado; o que você <b>editou</b> fica; o que você <b>apagou</b> não volta.</li>
+    <li>Roda o motor de lá.</li>
+  </ol>
+  <details><summary>Mudei o código; por que o app não mudou?</summary><p>O app lê da pasta de dados. Copie para <code>dist/prisma/</code>
+  <b>e</b> para a pasta de dados (ou gere o binário de novo). Arquivo com recarregar sozinho vale na hora; <code>native_synth.py</code> só reabrindo.</p></details>
+  <details><summary>Como sai uma versão nova?</summary><p>Uma tag <code>vX.Y.Z</code> no git → o GitHub gera <code>.deb</code>, <code>.exe</code> e
+  o zip portátil e publica a Release. Tag com <code>-</code> (ex.: <code>v0.1.0-beta.17</code>) = pré-lançamento.</p></details>
+  <details><summary>Import novo em <code>src/</code> quebrou o binário.</summary><p>O binário só leva o que o <code>if False:</code> do
+  <code>packaging/launcher.py</code> lista. <code>packaging/check_imports.py</code> acusa.</p></details>
+  <details class="dentro"><summary>Por dentro</summary><p><code>packaging/launcher.py</code> (entrada), <code>updater.py</code> (compara
+  <code>VERSION</code> com a última Release; <code>sync_data</code> + <code>.entregue.json</code>), <code>build.sh</code>, <code>deb.sh</code>,
+  <code>prisma.iss</code>; CI em <code>.github/workflows/release.yml</code>. <code>PRISMA_NO_UPDATE=1</code> desliga a checagem.</p></details>
+  <div class="ver">Ver também: <a href="#salvar">Onde fica salvo</a><a href="#testes">Testes</a></div>
+</article>
+
+<article id="atomo" data-g="Bastidores" data-t="Escrever um módulo" data-k="átomo frag glsl shader escrever criar novo cabeçalho fx cat knob uniform prelúdio">
+  <div class="crumb">Bastidores</div>
+  <h1>Escrever um módulo</h1>
+  <p class="um">Um módulo é um arquivo <code>.frag</code> em <code>shaders/presets/atomos/</code>. Salvou, ele aparece na biblioteca —
+  sem reabrir nada.</p>
+  <h2>O mínimo</h2>
+<pre style="background:#0b0d10;border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow-x:auto;font:13.5px/1.5 ui-monospace,monospace;color:#cfd6df">// fx: giro=0.5, zoom=0.5
+// cat: geometria
+// bipolar: giro, zoom
+// ATOMOS · Rodar. Aproxima e gira a imagem em volta do centro.
+
+uniform float u_fx_giro, u_fx_zoom;
+
+void main() {
+    vec2 p = asp(uv());                       // o ponto, com a proporção certa
+    p = rot((u_fx_giro - 0.5) * 6.28) * p / pow(4.0, u_fx_zoom - 0.5);
+    gl_FragColor = A(fract(desasp(p)));       // A() = a cor da imagem que entra
+}</pre>
+  <ol class="passos">
+    <li><code>// fx:</code> = os knobs (até 3) e o valor inicial; cada um vira <code>u_fx_&lt;nome&gt;</code>, de 0 a 1.</li>
+    <li><code>// cat:</code> = a família. <code>// ATOMOS ·</code> = o nome e a descrição que aparecem no menu.</li>
+    <li>Não declare <code>uv()</code>, <code>A()</code>, <code>luma()</code>…: o motor põe esse "prelúdio" antes.</li>
+    <li>Knob principal em 0 (ou 0,5 se de dois lados) = não faz nada.</li>
+    <li>Desenhe o pictograma dele no painel (<code>atomIcon</code>) — o teste <code>cards</code> cobra.</li>
+  </ol>
+  <details class="dentro"><summary>Por dentro</summary><p>Regras completas: <code>shaders/ATOMO.md</code>. Conferência: <code>dash_data.atom_check</code>
+  (QUEBRA = não entra; FORA DO PADRÃO = entra com "!"). <code>src/matriz.py</code> desenha todo par de módulos e acusa combinação ruim.</p></details>
+  <div class="ver">Ver também: <a href="#modulos">Módulos</a><a href="#testes">Testes</a></div>
+</article>
+
+<article id="testes" data-g="Bastidores" data-t="Testes" data-k="teste tudo.sh selfcheck gestos stress hypothesis medir estética foto ci">
+  <div class="crumb">Bastidores</div>
+  <h1>Testes</h1>
+  <p class="um">Um comando roda tudo: <code>tests/tudo.sh</code>. Cada bug de usabilidade vira um teste de gesto.</p>
+  <div class="tw"><table>
+    <tr><th>comando</th><th>o quê</th><th>tempo</th></tr>
+    <tr><td><code>tests/tudo.sh</code></td><td>todos os self-checks + stress rápido</td><td>rápido</td></tr>
+    <tr><td><code>tests/tudo.sh --lento</code></td><td>+ o motor com GL e os gestos no Chromium</td><td>~10 min</td></tr>
+    <tr><td><code>tests/tudo.sh --lento --stress</code></td><td>+ macaco, 5 abas, MIDI, escala, motor 10 min</td><td>~25 min</td></tr>
+    <tr><td><code>tests/dash_gestos.py [palavra]</code></td><td>gestos no painel (Chromium sem tela)</td><td>—</td></tr>
+    <tr><td><code>tests/medir_dash.py</code></td><td>fps, ms, memória do painel (antes/depois)</td><td>—</td></tr>
+    <tr><td><code>tests/estetica.py &lt;pasta&gt;</code></td><td>fotos de todas as superfícies</td><td>—</td></tr>
+  </table></div>
+  <details><summary>Um gesto falhou só na suíte.</summary><p>Acontece com alguns; rode ele sozinho (<code>tests/dash_gestos.py nome</code>).
+  Os gestos recusam rodar se a porta 9333 tem navegador órfão.</p></details>
+  <details><summary>Posso testar com o app aberto?</summary><p>Sim, numa cópia com porta e HOME próprios (modelos em
+  <code>tests/escurece_motor.py</code>, <code>fechar_motor.py</code>). Cuidado: a 8765 pode ser o app de verdade.</p></details>
+  <div class="ver">Ver também: <a href="#app">O app instalado</a></div>
+</article>
+
+<article id="problemas" data-g="Bastidores" data-t="Deu problema — e agora?" data-k="problema erro escureceu preto lento travou câmera ocupada sem som bpm errado knob voltou não abre fechar">
+  <div class="crumb">Bastidores</div>
+  <h1>Deu problema — e agora?</h1>
+  <p class="um">Primeiro lugar para olhar: a <b>boia do SOCORRO</b>. Ela lista o que está mal agora, por que pode ser e o que fazer.</p>
+  <details open><summary>A tela escureceu.</summary><ol>
+    <li>Boia: a caixa-preta diz "a saída escureceu por: …".</li>
+    <li>BLACKOUT ligado? MASTER no zero? "PROTEÇÃO" aparecendo na barra?</li>
+    <li>Puxe <b>EFEITOS</b> para 0 (imagem crua): se voltou, é um módulo. Ligue um por um.</li>
+  </ol></details>
+  <details><summary>Ficou lento / engasgando.</summary><ol>
+    <li>EFEITOS a 0: se melhorou, o peso é dos módulos.</li>
+    <li>Máscaras de rosto/corpo/assunto pesam; tire as que não precisa.</li>
+    <li>Veja o fps em Equipamento › Saída; telão muito grande também pesa.</li>
+  </ol></details>
+  <details><summary>Câmera ocupada / sem imagem.</summary><p>Feche OBS/Zoom/navegador que possa estar com ela. Reabrir o PRISMA mata os ffmpeg
+  órfãos. → <a href="#fontes">Fontes</a></p></details>
+  <details><summary>Nada reage à música.</summary><p>Equipamento › Entrada: a entrada certa? Medidores andam? Calibrou o silêncio em outra entrada?
+  → <a href="#ouvir">Como ouve</a></p></details>
+  <details><summary>O BPM está errado.</summary><p>TAP, dobrar/dividir, marcar o "1" no visor da música. → <a href="#tempo">Andamento</a></p></details>
+  <details><summary>Os movimentos estão malucos.</summary><p>SOCORRO › CONGELAR MOVIMENTOS. Depois ache o alterador culpado com calma.</p></details>
+  <details><summary>Um knob não obedece / volta sozinho.</summary><p>Está ligado a um alterador (ele pisca quando você mexe), ou outra aba/MIDI mexeu.
+  → <a href="#abas">Duas abas</a></p></details>
+  <details><summary>Mexi errado e quero voltar.</summary><p><kbd>Ctrl+Z</kbd> (por cena) ou SOCORRO › cena anterior.</p></details>
+  <details><summary>Preciso fechar tudo agora.</summary><p>Segure <kbd>Esc</kbd> 2 s (no painel ou na saída).</p></details>
+  <div class="ver">Ver também: <a href="#seguranca">Segurança</a></div>
+</article>
+
+<article id="glossario" data-g="Bastidores" data-t="Glossário" data-k="glossário palavras termos definição">
+  <div class="crumb">Referência</div>
+  <h1>Glossário</h1>
+  <p class="um">As palavras do PRISMA, e o nome que cada uma tem no código.</p>
+  <dl class="gl">
+    <dt>módulo</dt><dd>peça que faz uma coisa só com a imagem. No código: <b>átomo</b>. → <a href="#modulos">Módulos</a></dd>
+    <dt>fonte</dt><dd>de onde vem a imagem. No motor, item de <code>OVERLAYS</code>/<code>pool</code>. → <a href="#fontes">Fontes</a></dd>
+    <dt>cabo</dt><dd>ligação entre duas peças; a cor diz o que passa.</dd>
+    <dt>jack</dt><dd>onde o cabo encaixa. Redondo = imagem ou sinal; quadrado = evento.</dd>
+    <dt>sinal</dt><dd>número de 0 a 1 que muda com o tempo. No código: <b>cv</b>.</dd>
+    <dt>evento</dt><dd>um instante: bateu o bumbo, começou o compasso. No código: <b>ev</b>, um contador.</dd>
+    <dt>alterador</dt><dd>módulo que faz knobs andarem sozinhos. No código: <b>controlador</b> (<code>~ctl</code>), e o que ele faz é o <b>movimento</b> (<code>mod</code>).</dd>
+    <dt>envelope</dt><dd>alterador que, a cada evento, sobe rápido e cai devagar (<code>modo: disparo</code>).</dd>
+    <dt>LFO / loop</dt><dd>alterador que repete uma forma no tempo da música.</dd>
+    <dt>comparador</dt><dd>a saída ½ de um envelope: um evento quando o sinal passa da metade.</dd>
+    <dt>faixa</dt><dd>o "de/até" de cada knob ligado (<code>lo</code>/<code>hi</code>). Também: cada uma das 8 faixas de frequência do som.</dd>
+    <dt>macro</dt><dd>fader da MÃO que mexe em vários knobs.</dd>
+    <dt>máscara</dt><dd>imagem preto e branco que diz onde o efeito vale.</dd>
+    <dt>mixer</dt><dd>junta imagens em camadas (<code>{kind: 'mix'}</code>).</dd>
+    <dt>saída</dt><dd>ponta final, uma por tela (<code>{kind: 'out'}</code>).</dd>
+    <dt>mesa</dt><dd>o canvas vivo: camadas (<code>overlays</code>) + pilhas de módulos (<code>bindings</code>).</dd>
+    <dt>cena</dt><dd>foto de tudo. Já se chamou "set" na tela; no código, <code>SCENES</code>.</dd>
+    <dt>banco</dt><dd>playlist de cenas (<code>SHOW_SETS</code>).</dd>
+    <dt>PRÓXIMA / GO</dt><dd>a cena engatilhada / o botão que põe ela no ar (<code>cue</code>).</dd>
+    <dt>grade</dt><dd>espera pela próxima batida, compasso ou frase antes de uma troca.</dd>
+    <dt>feedback</dt><dd>a imagem que volta para a entrada: rastros, espirais.</dd>
+    <dt>receita</dt><dd>corrente pronta de módulos com movimento (<code>shaders/receitas/</code>).</dd>
+    <dt>palco</dt><dd>o desenho de todas as telas na posição real (<code>SCREENS</code>).</dd>
+    <dt>raster / pixel map</dt><dd>onde cada bloco do telão está no cabo de vídeo (<code>PIXEL_MAP</code>).</dd>
+    <dt>BPM</dt><dd>batidas por minuto.</dd>
+    <dt>FFT</dt><dd>a conta que separa o som em frequências.</dd>
+    <dt>SSE</dt><dd>o fluxo contínuo que o servidor manda ao painel.</dd>
+    <dt>pele</dt><dd>a aparência do PRISMA.</dd>
+    <dt>native</dt><dd>o motor (<code>native_synth.py</code>).</dd>
+    <dt>dash</dt><dd>o painel (<code>dash5.html</code>).</dd>
+  </dl>
+</article>
+
+<div class="pn" id="pn"></div>
+<p style="margin-top:40px;font-size:14px;color:var(--tx3)">Mais longo e narrado: <a href="index.html">Como o PRISMA funciona</a> ·
+regras de cada decisão: <code>DECISOES.md</code> · mapa do estado: <code>design/revisao-design/ARQUITETURA.md</code></p>
+</div></main>
+</div>
+<script>
+{
+  const arts = [...document.querySelectorAll('article')];
+  const nav = document.getElementById('nav'), res = document.getElementById('res'), q = document.getElementById('q'), pn = document.getElementById('pn');
+  // MENU: um grupo por data-g, na ordem em que aparecem
+  let g = null;
+  for (const a of arts){
+    if (a.dataset.g !== g){ g = a.dataset.g; const h = document.createElement('h6'); h.textContent = g; nav.append(h); }
+    const l = document.createElement('a'); l.href = '#' + a.id; l.textContent = a.dataset.t; l.dataset.id = a.id; nav.append(l);
+  }
+  // ROTA: #id mostra um verbete; sem busca ativa
+  const show = () => {
+    const id = location.hash.slice(1) || 'inicio';
+    const art = document.getElementById(id) || arts[0];
+    if (q.value) { q.value = ''; res.classList.remove('on'); }
+    arts.forEach(a => a.classList.toggle('on', a === art));
+    nav.querySelectorAll('a').forEach(l => l.classList.toggle('on', l.dataset.id === art.id));
+    document.title = (art.id === 'inicio' ? '' : art.dataset.t + ' · ') + 'PRISMA · wiki';
+    const i = arts.indexOf(art), pv = arts[i - 1], nx = arts[i + 1];
+    pn.innerHTML = (pv ? `<a href="#${pv.id}"><small>← anterior</small>${pv.dataset.t}</a>` : '') + (nx ? `<a class="nx" href="#${nx.id}"><small>próximo →</small>${nx.dataset.t}</a>` : '');
+    pn.style.display = '';
+    document.getElementById('lado').classList.remove('aberto');
+    window.scrollTo(0, 0);
+  };
+  addEventListener('hashchange', show); show();
+  // BUSCA: sem acento, sem caixa; título vale mais que palavra-chave, que vale mais que o texto
+  const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const idx = arts.map(a => ({ a, t: norm(a.dataset.t), k: norm(a.dataset.k || ''), raw: a.textContent.replace(/\s+/g, ' '), x: norm(a.textContent.replace(/\s+/g, ' ')) }));
+  const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let hits = [];
+  const search = () => {
+    const w = norm(q.value.trim()).split(/\s+/).filter(Boolean);
+    if (!w.length){ res.classList.remove('on'); show(); return; }
+    hits = idx.map(e => {
+      let s = 0;
+      for (const p of w){ const v = (e.t.includes(p) ? 10 : 0) + (e.k.includes(p) ? 5 : 0) + (e.x.includes(p) ? 1 + Math.min(4, e.x.split(p).length - 2) * .2 : 0); if (!v) return null; s += v; }
+      return { e, s };
+    }).filter(Boolean).sort((a, b) => b.s - a.s);
+    arts.forEach(a => a.classList.remove('on')); pn.style.display = 'none';
+    nav.querySelectorAll('a.on').forEach(l => l.classList.remove('on'));
+    res.innerHTML = `<div class="crumb">busca</div><h1>${hits.length ? hits.length + ' verbete' + (hits.length > 1 ? 's' : '') : 'Nada encontrado'}</h1>` +
+      (hits.length ? '' : '<p>Tente outra palavra (sem acento também funciona) ou veja o <a href="#glossario">glossário</a>.</p>') +
+      hits.map(({ e }) => {
+        const at = e.x.indexOf(w[0]), from = Math.max(0, at - 70);
+        let snip = at < 0 ? e.raw.slice(0, 150) : (from ? '…' : '') + e.raw.slice(from, at + 110) + '…';
+        snip = esc(snip);
+        for (const p of w){ const re = new RegExp(p.split('').map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\u0300-\\u036f]?').join(''), 'gi');
+          snip = snip.normalize('NFD').replace(re, m => '<mark>' + m + '</mark>').normalize('NFC'); }
+        return `<a class="r" href="#${e.a.id}"><small>${e.a.dataset.g}</small><b>${e.a.dataset.t}</b><p>${snip}</p></a>`;
+      }).join('');
+    res.classList.add('on');
+  };
+  q.addEventListener('input', search);
+  q.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && hits[0]){ const id = hits[0].e.a.id; q.value = ''; location.hash === '#' + id ? show() : (location.hash = id); }
+    if (e.key === 'Escape'){ q.value = ''; search(); }
+  });
+  addEventListener('keydown', e => { if (e.key === '/' && document.activeElement !== q){ e.preventDefault(); q.focus(); } });
+  document.getElementById('menu-btn').onclick = () => document.getElementById('lado').classList.toggle('aberto');
+  // link direto (#id): o navegador pula até o <article> DEPOIS do show() — volta pro topo; ?q=palavra = abre já buscando
+  addEventListener('load', () => setTimeout(() => window.scrollTo(0, 0)));
+  const pq = new URLSearchParams(location.search).get('q');
+  if (pq){ q.value = pq; search(); }
+}
+</script>
+</body>
+</html>
