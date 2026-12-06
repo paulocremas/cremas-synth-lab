@@ -4778,4 +4778,16 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
             fundo += (ch == '{') - (ch == '}')
             assert fundo >= 0, f'CSS do dash5.html: chave }} sobrando (regra cortada pela metade?) perto de: {sem[max(0, k - 120):k + 1]!r}'
         assert fundo == 0, 'CSS do dash5.html: chave aberta sem fechar'
+    # despedida das luzes (12-06: "a animacao de fechar nao funciona"): o que o dash registra chega INTEIRO ao plat no fechar, uma vez so'
+    _pd, _pp, _vistos = plat.midi_despedida, plat.midi_porta, []
+    plat.midi_despedida = lambda n, ns, qs: _vistos.append((n, ns, qs)) or True
+    plat.midi_porta = lambda n: '/dev/snd/midiC9D0'
+    try:
+        r = _r_luzes_fim(json.dumps({'nome': 'MIDI Mix', 'notas': [1, 4], 'quadros': [[[1, 0], 100], [[0, 1], 9999]]}).encode(), '', '')
+        assert r == {'ok': True}, r
+        assert luzes_fim() and not luzes_fim(), 'luzes_fim: toca UMA vez'
+        assert _vistos == [('MIDI Mix', [1, 4], [[[True, False], 100], [[False, True], 5000]])], _vistos
+        _r_luzes_fim(b'{}', '', ''); assert not luzes_fim(), 'registro vazio = sem despedida'
+    finally:
+        plat.midi_despedida, plat.midi_porta = _pd, _pp
     print('dash_server self-check ok')

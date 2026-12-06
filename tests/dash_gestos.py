@@ -382,7 +382,7 @@ def t6_puxar_ponta_e_ligar(c):
     assert c.js("return !document.querySelector('.nmenu, .wheel')"), 'fio PEGO solto no vazio abriu o menu (devia so tirar)'
     o = scr(c, f"G6.outAt({SRC})")
     b = scr(c, f"G6.inAt(G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)), 'a', 0)")
-    c.mods = 0   # (12-05) OUT = cabo novo sem tecla
+    c.mods = 8   # (12-06, 3a) OUT com cabo: Shift = cabo NOVO
     c.drag([o, ((o[0] + b[0]) / 2, (o[1] + b[1]) / 2 + 40), b])
     c.mods = 0
     time.sleep(0.5)
@@ -392,21 +392,17 @@ def t6_puxar_ponta_e_ligar(c):
 
 @v6
 def t6_clique_pega_cabo(c):
-    """/v6 (VCV): SHIFT + clique numa saida com cabo PEGA o ultimo cabo (fica grudado); clicar no vazio = tira; Esc no meio = volta
-    (2026-12-05: sem Shift o OUT da' cabo NOVO — t6_out_sempre_novo)"""
+    """/v6 (VCV): clique numa saida com cabo PEGA o ultimo cabo (fica grudado); clicar no vazio = tira; Esc no meio = volta
+    (2026-12-06, 3a: sem tecla = pega; Shift/Ctrl = cabo NOVO — t6_out_pega_cabo)"""
     o = scr(c, f"G6.outAt({NK('Matiz')})")
     n0 = c.js("return outRows().filter(o => (o.layers || []).length).length")
-    c.mods = 8
     c.click(*o)
-    c.mods = 0
     time.sleep(0.3)
     assert c.js("return !!(cable && cable.sticky)"), 'o clique nao deixou o cabo grudado'
     c.key('Escape')
     time.sleep(0.3)
     assert not c.js("return !!cable") and c.js("return outRows().filter(o => (o.layers || []).length).length") == n0, 'Esc nao voltou o cabo'
-    c.mods = 8
     c.click(*o)
-    c.mods = 0
     time.sleep(0.3)
     e = scr(c, f"[{NK('Matiz')}.x + 120, {NK('Matiz')}.y + 640]")
     c.click(*e)
@@ -415,22 +411,39 @@ def t6_clique_pega_cabo(c):
 
 
 @v6
-def t6_out_sempre_novo(c):
-    """/v6 (2026-12-05, pedido: "nao da pra arrastar do out pro in — quero que de"): ARRASTAR do OUT que ja' tem cabo ate' uma entrada =
-    cabo NOVO (o antigo fica: uma saida alimenta varias entradas); clique no OUT = cabo novo na mao, clique na entrada liga"""
-    nw = lambda: c.js(f"return G6.scene.wires.filter(w => w.a.key === {SRC}.key).length")
-    w0 = nw()
+def t6_out_pega_cabo(c):
+    """/v6 (2026-12-06, 3a, pedido: "puxar um cabo que ja' sai de um OUT pega esse cabo; cabo novo = com Shift ou Ctrl"): ARRASTAR do OUT
+    com cabo = pega a PONTA desse cabo (a do OUT, como no VCV) e leva pra OUTRO OUT; Shift ou Ctrl = cabo NOVO (o antigo fica);
+    Ctrl+clique = cabo novo na mao"""
+    sk = json.dumps(c.js(f"return {SRC}.key"))   # (congelada: pegar o cabo muda quem alimenta o Contornar)
+    S = f"G6.scene.by[{sk}]"
+    nw = lambda: c.js(f"return G6.scene.wires.filter(w => w.a.key === {sk}).length")
+    nm = lambda: c.js(f"return G6.scene.wires.filter(w => w.a.key === {NK('Matiz')}.key).length")
+    w0, m0 = nw(), nm()
     assert w0 >= 1, 'a fonte do teste devia ja ter cabo'
-    o = scr(c, f"G6.outAt({SRC})")
-    b = scr(c, f"G6.inAt({NK('Matiz')}, 'm', 0)")
+    o = scr(c, f"G6.outAt({S})")
+    b = scr(c, f"G6.outAt({NK('Matiz')})")
     c.drag([o, ((o[0] + b[0]) / 2, (o[1] + b[1]) / 2 + 40), b])
     time.sleep(0.6)
-    assert nw() == w0 + 1, f'arrastar do OUT ate a entrada devia CRIAR um cabo (o antigo fica): {w0} -> {nw()}'
+    assert (nw(), nm()) == (w0 - 1, m0 + 1), f'arrastar do OUT com cabo PEGA o cabo e leva a ponta pro outro OUT: {(w0, m0)} -> {(nw(), nm())}'
+    c.js("undo(); return 1"); time.sleep(0.6)
+    assert (nw(), nm()) == (w0, m0), 'Ctrl+Z desfaz'
+    for mods, port in ((8, 'a'), (2, 'm')):
+        o = scr(c, f"G6.outAt({S})")
+        b = scr(c, f"G6.inAt({NK('Matiz')}, '{port}', 0)")
+        n0 = nw()
+        c.mods = mods
+        c.drag([o, ((o[0] + b[0]) / 2, (o[1] + b[1]) / 2 + 40), b])
+        c.mods = 0
+        time.sleep(0.6)
+        assert nw() == n0 + 1, f'{"Shift" if mods == 8 else "Ctrl"}+arrastar do OUT = cabo NOVO (o antigo fica): {n0} -> {nw()}'
     o2 = scr(c, f"G6.outAt({NK('Matiz')})")
     n1 = c.js(f"return G6.scene.wires.filter(w => w.a.key === {NK('Matiz')}.key).length")
+    c.mods = 2
     c.click(*o2)
+    c.mods = 0
     time.sleep(0.3)
-    assert c.js("return !!(cable && cable.sticky)"), 'clique no OUT devia deixar um cabo NOVO na mao'
+    assert c.js("return !!(cable && cable.sticky && !cable.pickedOut)"), 'Ctrl+clique no OUT devia deixar um cabo NOVO na mao'
     c.key('Escape')
     time.sleep(0.3)
     assert c.js(f"return G6.scene.wires.filter(w => w.a.key === {NK('Matiz')}.key).length") == n1, 'Esc no cabo novo mexeu nos cabos que ja existiam'
@@ -538,7 +551,7 @@ def t6_cabo_clique_clique(c):
     c.js("warpOK = false; return 1")
     mid, sk = c.js(f"return [rowOf({NK('Matiz')}.key).id, {SRC}.key]")
     o = scr(c, f"G6.outAt({SRC})")
-    c.mods = 0   # (12-05) OUT = cabo NOVO, sem tecla
+    c.mods = 8   # (12-06, 3a) OUT com cabo: Shift = cabo NOVO
     c.drag([o, (o[0] + 6, o[1] + 2)])
     c.mods = 0
     time.sleep(0.3)
@@ -888,7 +901,7 @@ def t6_vazio_abre_menu(c):
     o = scr(c, f"G6.outAt({SRC})")
     e = c.js(f"return {FREE}")
     assert e, 'sem vazio no canvas'
-    c.mods = 0   # (12-05) OUT = cabo novo sem tecla
+    c.mods = 8   # (12-06, 3a) OUT com cabo: Shift = cabo NOVO
     c.drag([o, ((o[0] + e[0]) / 2, (o[1] + e[1]) / 2 + 60), e])
     c.mods = 0
     time.sleep(0.4)
@@ -2196,7 +2209,7 @@ def t6_ritmo_humano(c):
     mid = c.js(f"return rowOf({NK('Matiz')}.key).id")
     o = scr(c, f"G6.outAt({SRC})")
     b = scr(c, f"G6.inAt({NK('Matiz')}, 'm', 0)")
-    c.mods = 0   # (12-05) OUT = cabo novo sem tecla
+    c.mods = 8   # (12-06, 3a) OUT com cabo: Shift = cabo NOVO
     slow_drag(c, o, b)
     c.mods = 0
     time.sleep(0.7)
@@ -2306,14 +2319,14 @@ def t6_dentro_do_relevo(c):
 
 @v6
 def t6_fader_ao_lado_da_tela(c):
-    """/v6 (2026-11-18): o fader de opacidade e' HORIZONTAL, embaixo da tela (a largura dela), e o JACK do alterador fica na COLUNA das
-    entradas (in/másc), na altura do fader, abaixo da másc; o cabo do alterador solto no JACK liga a opacidade (o cabo chega NO jack); ligado,
+    """/v6 (2026-11-18): o fader de opacidade e' HORIZONTAL, embaixo da tela (a largura dela), e o JACK do alterador fica (12-06, 3a) na
+    PONTA DIREITA do fader, embaixo da tela; o cabo do alterador solto no JACK liga a opacidade (o cabo chega NO jack); ligado,
     o fader NAO arrasta (mostra a faixa); mixer: o jack da camada fica na ponta do fader, antes do olho; MIDI: o id bar:...:opacity continua"""
     c.js("warpOK = false; return 1")
     g = c.js(f"""const n = {NK('Matiz')}, f = n.ctrls.find(c => c.kind === 'fader'), j = n.ctrls.find(c => c.kind === 'cvj'), S = n.L.scr;
-      return {{ vert: !!f.vert, l: f.x0 - S.x, r: S.x + S.w - f.x1, dy: f.y - (S.y + S.h), jx: j && j.x - n.ports.a[0], jy: j && j.y - f.y, jm: j && j.y - n.ports.m[1], id: f.id, midi: !!CTRL[f.id] }}""")
-    assert not g['vert'] and 0 <= g['l'] <= 16 and 0 <= g['r'] <= 16 and 0 < g['dy'] <= 20, f'o fader nao esta embaixo da tela, na largura dela: {g}'
-    assert g['jx'] == 0 and g['jy'] == 0 and g['jm'] >= 40, f'o jack nao esta na coluna do in/másc, na altura do fader: {g}'
+      return {{ vert: !!f.vert, l: f.x0 - S.x, r: S.x + S.w - f.x1, dy: f.y - (S.y + S.h), jx: j && S.x + S.w - j.x, jgap: j && j.x - f.x1, jy: j && j.y - f.y, id: f.id, midi: !!CTRL[f.id] }}""")
+    assert not g['vert'] and 0 <= g['l'] <= 16 and 0 <= g['r'] <= 40 and 0 < g['dy'] <= 20, f'o fader nao esta embaixo da tela, na largura dela: {g}'
+    assert g['jy'] == 0 and 0 <= g['jx'] <= 16 and g['jgap'] >= 12, f'o jack nao esta na ponta direita do fader, embaixo da tela: {g}'
     assert g['id'].endswith(':opacity') and g['midi'], f'o id do fader mudou ou saiu do MIDI: {g}'
     c.js(f"const n = {NK('Contornar')}; applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return 1")
     time.sleep(0.6)
@@ -2852,7 +2865,8 @@ def t6_leds_mapeado_e_learn(c):
     for n in ('7', '10'):
         v = seen.get(n, [])
         assert 127 in v and 0 in v, f'learn aberto: o MUTE {n} (livre) devia piscar: {seen}'
-    assert 127 not in seen.get('3', []), f'(12-06) REC ARM = mutador fixo: nao pisca no learn: {seen}'
+    v = seen.get('3', [])   # (12-06, 3a) REC ARM no learn = o FADER da coluna: livre (aqui) = pisca, como o MUTE livre
+    assert 127 in v and 0 in v, f'learn aberto: o REC ARM 1 (fader 1 livre) devia piscar: {seen}'
     assert 0 not in seen.get('1', []) and 0 not in seen.get('4', []), f'learn aberto: o MAPEADO fica aceso sem piscar: {seen}'
     assert all(127 not in seen.get(n, []) for n in ('25', '26')), f'BANK (fixo) nao pisca: {seen}'
     c.js("window._sent = []; midiLeds(true); return 1"); time.sleep(0.3)
@@ -2966,6 +2980,14 @@ def t6_rec_arm_quem_manda(c):
     c.js("midiMsg({ data: [0x90, 3, 127] }); return 1"); time.sleep(0.7)
     c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
     assert c.js(f"return [faderLim(0), stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].pausa ?? null]") == ['lo', None], 'segurar e soltar: o fader vai pro MINIMO (sem trocar quem manda)'
+    # (12-06, 3a: "soft takeover ao trocar") trocou o limite: o fader so' pega o MINIMO quando passa pelo valor dele
+    M = f"stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}]"
+    lo0 = c.js(f"const m = {M}; return m.lo ?? CTRL[{json.dumps(bid)}].get()")
+    far = 127 if lo0 < 0.5 else 0
+    c.js(f"MIDI.takeover = true; midiMsg({{ data: [0xB0, 19, {far}] }}); return 1"); time.sleep(0.5)
+    assert abs(c.js(f"const m = {M}; return m.lo ?? CTRL[{json.dumps(bid)}].get()") - lo0) < 1e-6, 'trocou pro MINIMO: o fader longe NAO salta o valor (takeover)'
+    c.js(f"midiMsg({{ data: [0xB0, 19, {round(lo0 * 127)}] }}); return 1"); time.sleep(0.3)
+    assert c.js("return !MIDI.pega['cc/1/19']"), 'passou pelo valor: pegou'
     c.js("midiMsg({ data: [0xB0, 19, 20] }); return 1"); time.sleep(0.8)
     r = c.js(f"const m = stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}]; return [m.lo, m.hi]")
     assert abs(r[0] - 20 / 127) < 0.002 and abs(r[1] - 5 / 127) < 0.002, f'no MINIMO: o fader mexe no lo (o hi fica): {r}'
@@ -3013,6 +3035,64 @@ def t6_rec_arm_quem_manda(c):
     c.js("scenePost('/scene-del', { name: 'rq-b' }).catch(() => 0); return 1"); time.sleep(0.4)
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
     c.js("MIDI.map = {}; MIDI.scenes = {}; saveMidi(); MIDI.access = null; return 1")
+
+
+@v6
+def t6_rec_arm_learn(c):
+    """/v6 (2026-12-06, 3a, pedidos no aparelho): fader com alvo = REC ARM ACESO mesmo sem alterador; segurar o REC ARM = pisca RAPIDO
+    depois do REC_SEGURA (ja' trocou); no learn: REC ARM de fader ligado = aceso fixo, livre = pisca; alvo BOTAO = todos acesos;
+    REC ARM com alvo continuo escolhido = liga o fader nele; clicar no VAZIO desfaz a escolha; o alvo sob o mouse acende"""
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
+         "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
+         f"LS.set('v6recCenas', false); MIDI.map = {{}}; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/19': {json.dumps(kid)} }} }}; saveMidi(); midiLeds(true); return 1")
+    time.sleep(0.4)
+    leds = lambda n, ms=1500: c.js(f"window._sent = []; midiLeds(true); return new Promise(ok => setTimeout(() => ok([...new Set(window._sent.filter(m => m[2] === {n}).map(m => m[3]))].sort()), {ms}))")
+    assert c.js("return recModOf(0)") is None and leds(3) == [127], 'fader 1 com alvo e SEM alterador: REC ARM 1 ACESO'
+    assert leds(6) == [0], 'fader 2 sem alvo: REC ARM 2 apagado'
+    c.js("midiMsg({ data: [0x90, 3, 127] }); return 1")
+    r = leds(3, 450 + 400)
+    assert r == [0, 127], f'segurando o REC ARM: pisca RAPIDO depois do REC_SEGURA (ja trocou, pode soltar): {r}'
+    c.js("midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.2)
+    assert leds(3) == [127], 'soltou: volta ao normal (aceso)'
+    c.js("MIDI.lim = {}; return 1")
+    # learn
+    c.js("setLearn(true); return 1"); time.sleep(0.2)
+    assert leds(3, 2300) == [127] and leds(6, 2300) == [0, 127], 'learn: REC ARM do fader ligado = aceso fixo; do livre = PISCA'
+    c.js("midiArm('cue:go'); return 1")
+    assert leds(6, 2300) == [127], 'alvo escolhido e BOTAO (nao serve pra fader): REC ARM acesos sem piscar'
+    c.js(f"midiArm({json.dumps(kid)}); midiMsg({{ data: [0x90, 6, 127] }}); midiMsg({{ data: [0x80, 6, 0] }}); return 1"); time.sleep(0.2)
+    r = c.js("return [(MIDI.scenes[activeScene] || {})['cc/1/23'] || MIDI.map['cc/1/23'] || null, MIDI.armed, MIDI.learn]")
+    assert r == [kid, '', True], f'alvo KNOB escolhido + REC ARM 2 = o fader 2 passa a mexer nele: {r}'
+    c.js(f"midiArm({json.dumps(kid)}); return 1"); time.sleep(0.1)
+    free = c.js("return " + FREE)
+    c.click(*free); time.sleep(0.3)
+    assert c.js("return [MIDI.armed, MIDI.learn]") == ['', True], 'clicar no VAZIO do canvas desfaz a escolha (o learn segue aberto)'
+    c.js("midiMsg({ data: [0x90, 9, 127] }); midiMsg({ data: [0x80, 9, 0] }); return 1"); time.sleep(0.2)
+    assert c.js("return MIDI.pickFor") == 'cc/1/27', 'REC ARM 3 (fader livre) no learn = escolher o alvo do fader 3'
+    c.click(*free); time.sleep(0.3)
+    assert c.js("return [MIDI.pickFor, MIDI.learn]") == ['', False], 'clicar no VAZIO cancela o "escolha o alvo" do REC ARM'
+    c.js("setLearn(true); return 1"); time.sleep(0.2)
+    xy = scr(c, CTXY(NK('Matiz'), 'knob'))
+    c.mouse('mouseMoved', *xy); time.sleep(0.3)
+    assert c.js("return learnHov") == kid, 'learn: o alvo sob o mouse acende (learnHov)'
+    c.js("setLearn(false); MIDI.map = {}; MIDI.scenes = {}; saveMidi(); MIDI.access = null; return 1")
+
+
+@v6
+def t6_lfo_rapido_formula(c):
+    """/v6 (2026-12-06, 3a: print "LFO seno · 0.125 batidas" serrilhado): o SSE manda o sinal a 30 Hz — LFO puro acima de LFO_FORMULA_HZ
+    desenha pela formula; acima de LFO_LED_HZ o REC ARM pisca rapido (nao amostra o sinal)"""
+    r = c.js("""const m = { b: ['lfo'], lfo: { f: 'sin', r: 0.125 }, id: 'tz9' }, bpm0 = lastBpm; lastBpm = 120;
+      const out = [lfoPuro(m) === m.lfo, lfoHz(m.lfo), !!lfoPuro({ b: ['lfo', 'kick'] }), !!lfoPuro({ b: ['lfo'], q: 'energia' }), !!lfoPuro({ modo: 'disparo', b: ['lfo'] })];
+      const seen = new Set(); for (let t = 0; t < 1000; t += 20) seen.add(recBlink('note/1/98', m, t)); out.push([...seen].sort());
+      lastBpm = bpm0; return out""")
+    assert r == [True, 16, False, False, False, [False, True]], f'LFO puro: formula (16 Hz a 120 BPM em 1/8 de batida); REC ARM pisca: {r}'
+    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 60]")
+    c.js(f"newCtl({{kind: 'preset', name: 'respira'}}, {json.dumps(xy)}); return 1"); time.sleep(0.6)
+    c.js("const s = ctlStore()[ctlStore().length - 1]; s.mod.sinal = { b: ['lfo'], lfo: { f: 'sin', r: 0.125 }, id: s.mod.sinal.id }; lastBpm = 120; G6.dirty(); return 1")
+    time.sleep(0.5)
+    assert not errors(c), f'desenhar o LFO pela formula deu erro: {errors(c)}'
 
 
 @v6

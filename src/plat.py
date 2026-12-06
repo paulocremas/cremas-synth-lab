@@ -796,9 +796,10 @@ def midi_porta(nome):
 
 def _despedida_sh(dev, notas, quadros, espera=6.0):
     """o script sh da despedida: espera a porta ABRIR (o navegador do dash a solta ao morrer), manda cada quadro (so' o que mudou:
-    nota on 127 / off 0, canal 1) e o tempo dele, e termina com tudo apagado. quadros = [[16 bools, ms], ...]."""
+    nota on 127 / off 0, canal 1) e o tempo dele, e termina com tudo apagado. quadros = [[16 bools, ms], ...].
+    '>' e nunca '>>': o rawmidi recusa O_APPEND bloqueante (EINVAL — 12-06: por isso a despedida nunca tocava); abre UMA vez (fd 3)."""
     oct_ = lambda bs: ''.join('\\%03o' % b for b in bs)
-    out = [f'd={dev}', 'i=0', f'until printf "" 2>/dev/null >>"$d"; do i=$((i+1)); [ $i -gt {int(espera / 0.05)} ] && exit 0; sleep 0.05; done']
+    out = [f'd={dev}', 'i=0', f'until printf "" 2>/dev/null >"$d"; do i=$((i+1)); [ $i -gt {int(espera / 0.05)} ] && exit 0; sleep 0.05; done', 'exec 3>"$d"']
     last = {}
     for q, ms in list(quadros) + [[[False] * len(notas), 0]]:
         bs = []
@@ -807,7 +808,7 @@ def _despedida_sh(dev, notas, quadros, espera=6.0):
                 last[n] = bool(on)
                 bs += [0x90, int(n) & 127, 127 if on else 0]
         if bs:
-            out.append(f"printf '{oct_(bs)}' 2>/dev/null >>\"$d\"")
+            out.append(f"printf '{oct_(bs)}' >&3")
         if ms:
             out.append(f'sleep {ms / 1000:.3f}')
     return '\n'.join(out) + '\n'
@@ -820,7 +821,9 @@ def midi_despedida(nome, notas, quadros):
     if not dev:
         return False
     try:
-        subprocess.Popen(['sh', '-c', _despedida_sh(dev, notas, quadros)], start_new_session=True, close_fds=True,
+        dur = 8 + sum(ms for _, ms in quadros) / 1000   # a porta ocupada faz o open BLOQUEAR (nao EBUSY): o timeout poe um fim
+        pre = ['timeout', f'{dur:.0f}'] if shutil.which('timeout') else []
+        subprocess.Popen(pre + ['sh', '-c', _despedida_sh(dev, notas, quadros)], start_new_session=True, close_fds=True,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return True
     except OSError:
@@ -878,6 +881,7 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
         assert kill_by_arg(_tok) == 1, 'kill_by_arg: devia achar SO o processo com o argumento exato'
         assert _a.wait(5) is not None and _b.poll() is None, 'kill_by_arg matou o errado'
         _b.kill(); _b.wait()
+    assert '>>' not in _despedida_sh('/dev/null', [1], [[[True], 10]]), 'despedida: a porta crua SEM O_APPEND (o rawmidi da EINVAL)'
     if not IS_WIN:   # despedida das luzes: o script manda so' o que muda e termina apagado (aqui num arquivo no lugar da porta)
         import tempfile
         _f = tempfile.NamedTemporaryFile(delete=False); _f.close()

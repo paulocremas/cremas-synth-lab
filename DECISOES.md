@@ -811,3 +811,51 @@ reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP conti
   SOLTAR); segurou ≥ `REC_SEGURA` (500 ms) e soltou = `MIDI.lim[i]` alterna `hi`/`lo` (lembrado no navegador; aviso ao passar dos
   500 ms e ao trocar). Sem sinal no LED de qual dos dois está valendo (só o aviso).
 
+
+### Rodada 2026-12-06 (3ª) — handoff aplicado sem perguntar (decisões pelo recomendado)
+- BUG "a animação de fechar não funciona": a causa era o `sh` abrir a porta crua com `>>` — o rawmidi do ALSA recusa `O_APPEND`
+  bloqueante (EINVAL), então o laço de espera nunca abria e saía em 6 s calado. Agora abre com `>` UMA vez (`exec 3>`) e escreve no fd
+  3. A porta ocupada (navegador vivo) não dá EBUSY: o `open` BLOQUEIA até soltar — o `timeout` (8 s + a animação) põe um fim. O
+  self-check do `dash_server` cobre registro → `luzes_fim` → `plat.midi_despedida`; o do `plat` proíbe `>>`.
+- Learn × REC ARM: no learn o REC ARM = o FADER da coluna — fader ligado = aceso fixo, livre = pisca (como todo livre). Alvo BOTÃO
+  escolhido na tela = os 8 acesos sem piscar (nenhum serve). Apertar um REC ARM no learn: com alvo CONTÍNUO escolhido = liga o fader
+  da coluna nele (`recLearnPress` → `midiAssign`); sem alvo = "escolha o alvo do fader" (`recPick`, também pra TROCAR o alvo de um
+  fader já ligado). Clicar no VAZIO (canvas ou fora de controle) = desfaz a escolha (`learnSolta`: o alvo armado sai e o learn segue;
+  o "escolha o alvo" do REC ARM fecha o learn). Hover no learn = anel branco + fundo azul no alvo sob o mouse (`learnHov`) e mãozinha.
+- REC ARM fora do learn: fader COM alvo = aceso mesmo sem alterador (antes: apagado); o alterador mandando = o sinal dele; sem alvo =
+  apagado. SEGURANDO: passou do `REC_SEGURA` = pisca RÁPIDO (já trocou o limite, pode soltar); soltou = volta. O toast de "solte" saiu.
+- Soft takeover na troca: trocar quem manda (toque no REC ARM) ou o limite (segurar) arma `MIDI.pega` no fader; ele só volta a mexer
+  quando chega a 4% do valor atual ou o CRUZA (o valor atual = o knob, o `hi` ou o `lo` da ligação). Segue a chave "soft takeover" do
+  Controle (desligada = salta como antes). Sem troca nenhuma, o fader no teto/piso segue mexendo direto (aprovado: "ficou perfeito").
+- Mensagens do MIDI ("tudo mais intuitivo e simples"): cada toast = UMA ideia curta, sem parênteses explicativos (`PRÓXIMA: x`,
+  `fader 1 manda`, `alterador manda · fader 1 = máximo`, `passe por 40% pra pegar …`); o "solte" do segurar virou luz. A barra do learn
+  ficou menor (12,5 px, 1 linha, até 640 px) e diz UMA frase — o problema (⚠) SUBSTITUI a frase em vez de somar; saíram "onde ficou
+  guardado" e a lista de aparelhos; "chegou: …" fica (diagnóstico).
+- LFO rápido serrilhado: "⅛ bat" É o período (1 ciclo a cada ⅛ de batida = 16 Hz a 120 BPM — já é estrobo; o motor a 60 fps tem ~4
+  quadros por ciclo). As paradas ficam (estrobo é escolha válida). O que mudou é o DESENHO: LFO puro (`lfoPuro`: só o relógio, sem
+  disparo/botão/segue/quantidade) acima de 3 Hz desenha a onda pela FÓRMULA (`lfoNow` no `beatPos`), com a base de tempo encolhendo pra
+  ~6 ciclos na telinha; abaixo disso segue o traço das amostras do motor. REC ARM com LFO acima de 6 Hz = pisca rápido fixo (o LED e o
+  SSE não acompanham).
+- Cabo do OUT: DESFEITO o "OUT = sempre cabo novo" (12-05). Puxar um OUT com cabo = pega a PONTA do último cabo dele (a do OUT, como no
+  VCV: leva pra outro OUT; solta no vazio = tira; Ctrl+Z volta); OUT sem cabo = cabo novo. **Shift ou Ctrl** = cabo novo sempre — o
+  Shift era o "pegar" e trocou de papel; Ctrl no OUT deixou de iniciar a cópia (Ctrl+arrastar o CORPO segue copiando).
+- Jack de opacidade do átomo ("debaixo da telinha compartilhando o espaço com o fader"): entendido = o jack do ALTERADOR da opacidade
+  (o `cvj` do `hfader`), que ficava na coluna das entradas. Agora fica na PONTA DIREITA do fader, embaixo da tela (o mesmo lugar do
+  `cj` nas linhas do mixer: imagem entra à esquerda, alterador na ponta do fader). O fader encurta 26 px; o rótulo "opac" saiu.
+- Módulo ADSR (decidido, NÃO feito nesta rodada — grande: contrato + motor + card + migração; vai pro BACKLOG com esta especificação):
+  um módulo da família alterador com ENTRADA de sinal (∿) e SAÍDA de sinal, que se põe NO FIO entre o alterador e o alvo. Dispara pela
+  BORDA do sinal de entrada (cruzou 0,5 subindo = aperto; descendo = soltar — o mesmo comparador do OUT ½), então serve pra QUALQUER
+  sinal (botão, LFO, faixa de som, envelope). Knobs: sobe · assenta · nível · cai (os do `btn_step`, reaproveitado: o gate vem da
+  borda em vez do `/btn`). O fader × sinal não muda (o `lo`/`hi` seguem na LIGAÇÃO, depois do ADSR). Com ele, o BOTÃO fica só com o
+  botão, segurar/disparar e "quanto"; cena antiga com ADSR no botão (`btn.a/d/s/r` fora do padrão) migra pra um ADSR no fio com esses
+  valores (o botão vira gate puro: sobe/cai instantâneos).
+- Textos dos módulos ("às vezes é melhor evitar a informação do que entregar algo enigmático"): regra = cada texto no card responde
+  "o que isto faz / o que eu mexo"; se não responde ou repete o que já está à vista, sai. A plaqueta-resumo virou UMA palavra
+  (`modWord`): BOTÃO = nada (botão, segurar/disparar e "quanto" já estão à vista); LFO = a forma ("seno"); envelope = o que dispara
+  ("kick"); som = a fonte; se a palavra já está no título, nada. Número cru só no knob/fader onde se mexe; frações como músico (⅛, ¹⁄₁₆,
+  1 comp — o "1/16 bat" do SEGURA virou ¹⁄₁₆). "arraste o jack até um knob" fica só com o módulo SOLTO (como já era). O inspetor/lista
+  segue com o texto longo (`modShort`): lá é a descrição, não o card.
+- Estilo dos rótulos: SERIGRAFIA — o texto impresso direto no painel, sem plaqueta (como em módulo de hardware), 10,5 px, sombra de 1 px;
+  a cor = a tinta da pele com MAIOR contraste sobre o painel (`labelInk`; o `skinContrast` agora confere "rótulo no painel" ≥ 4,5). A
+  plaqueta fica SÓ no título (o nome do módulo). Na pele padrão (Hoje) idem: texto em relevo sem a caixinha. Antes/depois fotografado
+  (vapor, padrão, grafite): `design/rotulos-12-06/`.

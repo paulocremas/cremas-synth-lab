@@ -200,7 +200,8 @@
   </table></div>
   <h2>Quem liga em quem</h2>
   <ul>
-    <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro.</li>
+    <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro. Puxar um OUT
+      que já tem cabo <b>pega esse cabo</b> (leve a ponta pra outro OUT); <b>Shift</b> ou <b>Ctrl</b> = um cabo <b>novo</b>.</li>
     <li><span class="t sig">sinal</span> entra no <b>centro de um knob</b> (o knob passa a andar sozinho).</li>
     <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶▶ de uma fonte, no gatilho de um envelope…</li>
   </ul>
@@ -612,13 +613,16 @@
     <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global. Apagar um módulo tira os
       atalhos dele; Ctrl+Z traz de volta (se a tecla não foi usada pra outra coisa no meio).</li>
     <li><b>REC ARM = quem manda no fader</b> (MIDI Mix, com o "REC ARM = cenas" desligado): se o alvo do fader da mesma coluna tem um
-      alterador ligado, o REC ARM alterna quem manda. <b>Aceso fixo</b> = o fader manda (sincronizado); <b>piscando</b> = o
+      alterador ligado, o REC ARM alterna quem manda. <b>Aceso fixo</b> = o fader tem alvo e manda (com ou sem alterador); <b>piscando</b> = o
       alterador manda, e a luz <b>pisca junto com o sinal dele</b> (LFO mais rápido = pisca mais rápido; envelope = pisca a cada disparo;
-      sinal apagado há 3 s = uma piscada curtinha a cada 3 s, só pra mostrar que está ativo). Enquanto o alterador manda, o
+      sinal apagado há 3 s = uma piscada curtinha a cada 3 s, só pra mostrar que está ativo; LFO acima de ~6 Hz = pisca rápido fixo). Enquanto o alterador manda, o
       <b>fader ajusta o teto da variação</b> (o “até” da faixa, no alcance do próprio controle) — <b>segurar o REC ARM
-      um pouco e soltar</b> troca entre o teto e o piso (o “de”); <b>apagado</b> = nada ligado. Vale só naquela ligação; o alterador continua andando (e desenhando a onda) enquanto o fader manda.
-      O REC ARM é <b>sempre</b> esse mutador (o learn não aceita REC ARM). O mapa do fader é <b>por cena</b>: se o fader não tem alvo nesta
-      cena, apertar o REC ARM abre "escolha o alvo" — clique no knob/fader da tela que o fader vai controlar (Esc cancela).</li>
+      um pouco e soltar</b> troca entre o teto e o piso (o “de”) — passou do tempo, o REC ARM <b>pisca rápido</b>: já pode soltar; <b>apagado</b> = o fader sem alvo.
+      Trocar quem manda (ou o teto/piso) arma a <b>pegada</b>: o fader só volta a mexer quando passa pelo valor de agora (a chave "soft takeover"). Vale só naquela ligação; o alterador continua andando (e desenhando a onda) enquanto o fader manda.
+      O REC ARM é <b>sempre</b> esse mutador. O mapa do fader é <b>por cena</b>: se o fader não tem alvo nesta
+      cena, apertar o REC ARM abre "escolha o alvo" — clique no knob/fader da tela que o fader vai controlar (Esc ou clique no vazio cancela).
+      No <b>MIDI learn</b> o REC ARM é o fader da coluna: ligado = aceso, livre = pisca; com um knob escolhido na tela, apertar o REC ARM
+      liga o fader nele; sem nada escolhido, abre o "escolha o alvo" (também pra trocar). Alvo botão escolhido = os REC ARM acesos sem piscar.</li>
     <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
       PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
       PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). O <b>SOLO</b> fica <b>livre</b> pro learn (ex.: um pad da MÃO = um pulso).
@@ -630,7 +634,7 @@
       centro às bordas, depois as luzes enchem até todas acesas), piscam todas 2 vezes (mais devagar) e na 3ª mostram o PRISMA (~5,6 s); mexer no controlador interrompe. Ao fechar
       (Esc segurado), o PRISMA fecha na hora e as luzes seguem sozinhas: a mesma animação de trás pra frente, e apagam (Linux; no Windows só apagam). "ver" toca uma agora.
       Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶ / SEND ALL são
-      <b>fixos</b> (o learn recusa).</li>
+      <b>fixos</b> (o learn recusa). Clicar no vazio desfaz a escolha; o alvo sob o mouse acende (anel branco).</li>
     <li><b>Testar luzes</b> (Controle › LEDs): acende as notas 0–47 uma por vez e diz qual. Se um botão sem nota própria (ex.: o SEND
       ALL) acender em alguma, ponha essa nota em "luz do GO" e ela pisca enquanto há PRÓXIMA.</li>
     <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>
