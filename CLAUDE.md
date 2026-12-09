@@ -5,7 +5,7 @@ Aprender síntese de sinal de baixo nível com o mesmo vocabulário em dois dom�
 **SuperCollider** (áudio: amplitude × tempo) e **GLSL puro** (imagem: cor × pixel, por frame).
 Cada ferramenta isolada, depois comparar, só então compor.
 
-## Ambiente (2026-12-06)
+## Ambiente (2026-12-09)
 - SuperCollider 3.13.0 cru. GLSL: VS Code `circledev.glsl-canvas` + `slevesque.shader`; `shaders/check.frag` = smoke-test.
 - PRISMA: `src/native_synth.py` (motor PyOpenGL; fontes via `ffmpeg` + áudio FFT → grafo de shaders → janela) com `dash_server.py`
   (HTTP+SSE stdlib, porta 8765) dentro; `dash_data.py` (puras); painel `dash5.html`. Partes explicadas: `docs/wiki.html`; arquivos:
@@ -15,7 +15,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **App `prisma`** (PyInstaller, `packaging/launcher.py`) roda uma CÓPIA na pasta de dados (`~/.local/share/prisma/` |
   `%LOCALAPPDATA%\prisma` | `<pasta>/dados` com `portable.txt`), recopiando `src/*.py` (menos `tuning.py`) e `dash*.html` a cada
   abertura; `shaders/`, `transitions/`, `models/` via `updater.sync_data` + `.entregue.json` (intocado atualiza, editado fica, apagado
-  não volta). Código novo no app já → copiar pra `dist/prisma/` **e** a pasta de dados. Import novo em `src/` → listar no `if False:`
+  não volta). Código novo no app já → `src/*.py` pra `<pasta>/src/` e `dash5.html` pra raiz, em `dist/prisma/` **e** na pasta de dados. Import novo em `src/` → listar no `if False:`
   do `launcher.py` (`packaging/check_imports.py` acusa).
 - **Release**: tag `vX.Y.Z` → `.github/workflows/release.yml` (`.deb`, `.exe`, zip); tag com `-` = pré. `updater.py` compara `VERSION`
   com a última Release. Publicado: `v0.1.0-beta.18`.
@@ -31,7 +31,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   não `True`. Bloco de lista/dict = `_linhas`/`_linhas_dict`. Rota POST nova = `@rota('/x')` (devolve a resposta; erro = 400 no `do_POST`).
 - **ESTADO**: mesa viva só por `_set_layers`/`set_bindings`; invariantes `dash_data.invariants` (= `invariants` no dash) com
   `PRISMA_CHECK=1`. Dash: TODO POST por `post`/`postForm`; a mesa de um gesto vai num pedido só (`mesaEnvia` → `/mesa` → `lote_da_mesa`).
-  Duas abas = MESCLA (`merge3`, depois `solta_fios`/`chaves_unicas`); troca de cena = barreira (409); o SSE só adota a mesa sem pedido
+  Duas abas = MESCLA (`merge3`, depois `chaves_unicas`/`solta_fios`/`um_movimento`); troca de cena = barreira (409); o SSE só adota a mesa sem pedido
   próprio pendente (`inflight`, `revMine`) e fora de gesto (`TOUCH_MS`). Porta, controle ou item de menu novo entra PRIMEIRO no contrato
   `dash_data.MODULES` (`t6_contrato_dos_modulos`).
 - TRAVAS sempre na ordem `_SHOW_LOCK` (disco de cenas/mesa: `_no_show`, `_write_show`, `_grava_mesa`) → `_GRID_LOCK` (só a mesa

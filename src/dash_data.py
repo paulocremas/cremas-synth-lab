@@ -1238,6 +1238,9 @@ def merge3(base, mine, theirs):
         return theirs
     if theirs == base or theirs is _NADA:
         return mine
+    if isinstance(mine, dict) and isinstance(theirs, dict) and ('id' in mine or 'id' in theirs) and mine.get('id') != theirs.get('id'):
+        # OUTRO objeto no mesmo lugar (o knob trocou de movimento numa aba): inteiro, nunca o id de um com a receita do outro
+        return mine if mine.get('id') != (base.get('id') if isinstance(base, dict) else None) else theirs
     if isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict):
         out = {}
         g = lambda d: tuple(d.get(k, _NADA) for k in _JUNTOS)
@@ -1253,6 +1256,9 @@ def merge3(base, mine, theirs):
                 if b is _NADA:
                     out[k] = t
                 continue
+            if b is _NADA and str(k).startswith('~') and isinstance(m, dict) and isinstance(t, dict):
+                b = {}   # as duas abas criaram a MESMA pilha GLOBAL (o 1o alterador das duas = '~ctl'): mescla item a item. (A pilha
+                #          de um NÓ não: a mesma chave nas duas = nós diferentes, quem separa é o chaves_unicas — 2026-12-08, stress)
             r = m if b is _NADA and t is _NADA else merge3(b, m, t)
             if r is not _NADA:
                 out[k] = r
@@ -1268,6 +1274,40 @@ def merge3(base, mine, theirs):
         out += [t for i, t in tt.items() if i not in mm and i not in bb]   # o que SO' o outro criou
         return out
     return mine
+
+
+def _receitas(ov, bd):
+    """{id: a receita (o movimento sem o que é do knob: _MOV_FAIXA)} — a 1ª ocorrência de cada id"""
+    out = {}
+    for m, _w in _mods(ov, bd):
+        if isinstance(m, dict) and m.get('id'):
+            out.setdefault(m['id'], {k: v for k, v in m.items() if k not in _MOV_FAIXA})
+    return out
+
+
+def um_movimento(overlays, bindings, base, mine, theirs):
+    """Depois da MESCLA (2026-12-08, stress `estado`): o MESMO id = a MESMA receita (ATOMO.md §10), mas cada lugar mescla sozinho —
+    esta aba religou a entrada do nó (a pilha mudou de chave, sem base) e a outra mudou a receita: o knob ficava com a velha e o
+    alterador com a nova. Aqui a receita de cada id divergente = merge3(base, mine, theirs) das receitas, posta em TODO lugar (o
+    lo/hi/mais/pausa de cada knob ficam). base/mine/theirs = (overlays, bindings). -> (overlays, bindings, quantos ids); nada = os MESMOS."""
+    ver = {}
+    for m, _w in _mods(overlays, bindings):
+        if isinstance(m, dict) and m.get('id'):
+            ver.setdefault(m['id'], set()).add(json.dumps({k: v for k, v in m.items() if k not in _MOV_FAIXA}, sort_keys=True))
+    bad = {i for i, s in ver.items() if len(s) > 1}
+    if not bad:
+        return overlays, bindings, 0
+    rb, rm, rt = _receitas(*base), _receitas(*mine), _receitas(*theirs)
+    ov, bd = json.loads(json.dumps(overlays)), json.loads(json.dumps(bindings or {}))
+    for i in bad:
+        m_, t_ = rm.get(i, _NADA), rt.get(i, _NADA)
+        r = t_ if m_ is _NADA else m_ if t_ is _NADA else merge3(rb.get(i, {}), m_, t_)
+        for m, _w in _mods(ov, bd):
+            if isinstance(m, dict) and m.get('id') == i:
+                fica = {k: m[k] for k in _MOV_FAIXA if k in m}
+                m.clear()
+                m.update(r, **fica)
+    return ov, bd, len(bad)
 
 
 def chaves_unicas(overlays, bindings, theirs_ov, theirs_bd, mine_bd, mine_ov=None):
@@ -1605,6 +1645,26 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert merge3({'id': 'r', 'file': '@a'}, {'id': 'r', 'file': '@b'}, {'id': 'r', 'file': '@c', 'dup': 2}) == {'id': 'r', 'file': '@b'}
     assert merge3({'id': 'r', 'file': '@a', 'opacity': 1}, {'id': 'r', 'file': '@a', 'opacity': 0.5}, {'id': 'r', 'file': '@c', 'dup': 2, 'opacity': 1}) \
         == {'id': 'r', 'file': '@c', 'opacity': 0.5, 'dup': 2}, 'so\' a outra mexeu na chave: a dela inteira'
+    # (2026-12-08, stress semente 7) MOVIMENTO trocado numa aba enquanto a outra mudava a receita do velho: o novo INTEIRO
+    mv0, mv1, mv2 = {'b': ['lfo'], 'id': 'a3'}, {'b': ['kick'], 'id': 'a3'}, {'b': ['lfo'], 'lo': 0.1, 'id': 'b1'}
+    assert merge3({'giro': mv0}, {'giro': mv1}, {'giro': mv2}) == {'giro': mv2}, 'o outro trocou o movimento: o dele inteiro'
+    assert merge3({'giro': mv0}, {'giro': mv2}, {'giro': mv1}) == {'giro': mv2}, 'esta aba trocou o movimento: o dela inteiro'
+    assert merge3({}, {'giro': mv2}, {'giro': mv1}) == {'giro': mv2}, 'os dois criaram no mesmo knob: o pedido mais novo'
+    c1, c2 = {'id': 'c1', 'file': 'ctl'}, {'id': 'c2', 'file': 'ctl'}   # as duas abas criaram o 1o alterador (o '~ctl') ao mesmo tempo
+    assert merge3({}, {'~ctl': {'shaders': [c2], 'fx': {}}}, {'~ctl': {'shaders': [c1], 'fx': {}}}) == {'~ctl': {'shaders': [c2, c1], 'fx': {}}}, \
+        'os dois criaram a mesma chave: os dois alteradores ficam'
+    # um_movimento: esta aba religou o nó (pilha em chave nova, receita velha), a outra mudou a receita -> a nova em todo lugar
+    sig = lambda b, **kw: dict({'b': [b], 'id': 'c1'}, **kw)
+    ctl = lambda b: {'file': 'ctl', 'id': 'c1', 'mod': {'sinal': sig(b)}}
+    knob = lambda b: {'file': 'Matiz.frag', 'id': 'k1', 'mod': {'giro': sig(b, lo=0.1, hi=0.9)}}
+    ov_ = [{'file': 'a.png', 'id': 's1'}, {'file': '@s1', 'id': 'r1'}]
+    base_ = (ov_, {'@s1': {'shaders': [knob('lfo')]}, '~ctl': {'shaders': [ctl('lfo')]}})
+    mine_ = (ov_, {'@s9': {'shaders': [knob('lfo')]}, '~ctl': {'shaders': [ctl('lfo')]}})
+    theirs_ = (ov_, {'@s1': {'shaders': [knob('kick')]}, '~ctl': {'shaders': [ctl('kick')]}})
+    res_ = (ov_, {'@s1': {'shaders': [knob('lfo')]}, '~ctl': {'shaders': [ctl('kick')]}})
+    o2_, b2_, n_ = um_movimento(*res_, base_, mine_, theirs_)
+    assert n_ == 1 and b2_['@s1']['shaders'][0]['mod']['giro'] == sig('kick', lo=0.1, hi=0.9) and not invariants({'overlays': o2_, 'bindings': b2_}), b2_
+    assert um_movimento(*theirs_, base_, mine_, theirs_)[2] == 0, 'sem divergência: nada muda'
     # duas abas criaram a MESMA fonte (dup 2 nas duas): a de agora fica, a desta aba vira dup 3 com a pilha dela
     tv = [{'file': 'cam', 'id': 's1'}, {'file': 'cam', 'dup': 2, 'id': 'a1'}]
     mv = [{'file': 'cam', 'id': 's1'}, {'file': 'cam', 'dup': 2, 'id': 'b1'}]

@@ -3214,6 +3214,34 @@ def t6_midi_some_com_o_modulo(c):
 
 
 @v6
+def t6_luzes_fim_tudo(c):
+    """/v6 (2026-12-08, pedido: "ao fechar o prisma nao esta' desligando todos os botoes do midi"): a despedida registrada no servidor
+    (/luzes-fim, tocada pelo plat.midi_despedida ao fechar) leva TAMBEM o BANK ◀ ▶ e o SOLO, apagados desde o 1o quadro e no fim; e e'
+    registrada mesmo com a animacao desligada (um quadro: tudo apagado)"""
+    c.js("window._lf = []; window._fetch0 = window.fetch; window.fetch = (u, o) => { if (u === '/luzes-fim'){ window._lf.push(JSON.parse(o.body));"
+         " return Promise.resolve(new Response(JSON.stringify({ ok: true }))); } return window._fetch0(u, o); };"
+         "MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
+         "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: () => {} }]]), onstatechange: null };"
+         "MIDI.map = { 'note/1/1': 'pad:1' }; saveMidi(); LED.seed = 77; LEDCFG.intro = 1; luzesFimRegistra(); return 1")
+    try:
+        for intro in (1, 0):
+            c.js(f"window._lf = []; LEDCFG.intro = {intro}; luzesFimRegistra(); return 1")
+            time.sleep(0.2)
+            r = c.js("""const intro = LEDCFG.intro, b = window._lf[window._lf.length - 1] || {}, ns = b.notas || [], qs = b.quadros || [];
+              const ix = [25, 26, 27].map(n => ns.indexOf(n)), last = qs[qs.length - 1] || [[]];   // (o apaga-tudo final e' do plat._despedida_sh)
+              return [ns.length, ix.every(i => i >= 0), qs.every(q => q[0].length === ns.length && ix.every(i => q[0][i] === false)),
+                      intro || last[0].every(v => v === false), qs.length]""")
+            assert r[:4] == [19, True, True, True], f'despedida (intro={intro}): 16 MUTE/REC ARM + BANK/SOLO, BANK/SOLO sempre apagados, termina tudo apagado: {r}'
+            assert (r[4] > 1) == bool(intro), f'com animacao = os quadros; sem = um quadro so: {r}'
+        c.js("window._sent = []; MIDI.access.outputs.get('o').send = m => window._sent.push(m); LED.sent = { 'note/1/25': true, 'note/1/26': true };"
+             "midiAllOff(); return 1")
+        last = c.js("const o = {}; for (const m of window._sent) o[m[1]] = m[2]; return o")
+        assert last.get('25') == 0 and last.get('26') == 0 and last.get('27') == 0, f'midiAllOff apaga o BANK/SOLO tambem: {last}'
+    finally:
+        c.js("window.fetch = window._fetch0; MIDI.access = null; luzesFimRegistra(); LED.test = 0; LEDCFG.intro = 1; MIDI.map = {}; saveMidi(); return 1")
+
+
+@v6
 def t6_leds_intro(c):
     """/v6 (2026-12-06, pedido: "padroes interessantes quase infinitos com MUTE e REC ARM, BANK desligado, no maximo 1,5–2 s, depois as
     luzes ficam de acordo com o PRISMA"): ledIntro(semente) so' acende MUTE/REC ARM, BANK/SOLO apagados, termina em <= 2 s com o estado

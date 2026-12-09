@@ -899,3 +899,22 @@ remover o botão de velocidade do vídeo".
   normal agora leva `-ss 0`. Posição = quadros lidos / 30 (confere ±1 quadro com um clipe numerado). Por ARQUIVO (a mesma fonte 2× segue
   a 1ª). Teste `t6_video_marca_inverter` (substitui `t6_velocidade_da_fonte`).
 - Ficou de fora (não pedido): evento ligado no ▶ (ex.: a cada kick recomeça na marca) — anotado no BACKLOG.
+
+### 2026-12-08 — stress `estado`: o modelo estava velho; a MESCLA perdia/misturava movimentos (handoff item 2, sem perguntar)
+- O `/cue {take}` 400 e o "sem PRÓXIMA" depois do `/cue {step}` eram o MODELO do stress seguindo o "GO AVANÇA" de 12-02, revogado em
+  12-06 ("que não tenha próxima cena até usar o bank"; BANK que cai na NO AR = sem PRÓXIMA). O servidor (`take_cue`/`set_cue`) estava
+  certo: o modelo foi acertado (GO → sem PRÓXIMA; step na NO AR → ''); o GO DUPLO segue testado no caso real (BANK + 2º GO em 0,1 s).
+  Idem o stress `midi` (uma PRÓXIMA antes de cada rajada de SEND ALL, esperando o dash vê-la; GO esperado pela regra exata do GO duplo)
+  e o `monkey` (clique numa cena + tremido < 8 px na MESMA cena em < 450 ms = 2 cliques = no ar, como decidido em 26/11; não é
+  "arrasto"). Nenhum limite mudou.
+- Com outras sementes o `estado` achou 2 defeitos REAIS da MESCLA de duas abas (servidor): (1) um knob trocado de movimento numa aba
+  enquanto a outra mudava a receita do velho virava um híbrido (o `id` de um com a receita do outro) → `merge3`: dict com `id` diferente
+  = OUTRO objeto, entra inteiro; (2) o mesmo movimento em dois lugares mesclava cada lugar sozinho (a aba que religou a entrada do nó
+  levava a pilha pra chave nova sem base) → `dash_data.um_movimento` depois da mescla: receita por `id` = merge3 das receitas, em todo
+  lugar (lo/hi/mais/pausa de cada knob ficam). E (3) as duas abas criando o 1º alterador (`~ctl`) ao mesmo tempo: uma apagava a outra →
+  pilha GLOBAL (`~…`) criada nas duas mescla item a item (pilha de NÓ não: a mesma chave = nós diferentes, quem separa é o `chaves_unicas`).
+
+### 2026-12-08 — ao fechar, TODA luz do MIDI Mix apaga (pedido do usuário: "ao fechar o prisma não está desligando todos os botões do midi")
+- A despedida (`/luzes-fim` → `plat.midi_despedida`) só levava os 16 MUTE/REC ARM; o BANK ◀ ▶ (aceso = mapeado) ficava ligado. Agora
+  leva `MIX_APAGA` (notas 25/26/27: BANK e SOLO), apagados desde o 1º quadro, e o script termina com tudo apagado. Registrada SEMPRE
+  que há um MIDI Mix: com a animação desligada = um quadro, tudo apagado. `midiAllOff` também apaga as três. Teste `t6_luzes_fim_tudo`.

@@ -489,12 +489,10 @@ def t_estado():
         def passo_proxima(self, d):   # o encoder do MIDI
             self.chama('/cue', {'step': d}, True)
             o = self.ordem()
-            if o:
-                cur = self.prox or self.no_ar
-                k = o.index(cur) if cur in o else -1
-                self.prox = o[(k + d) % len(o)]
-            else:
-                self.prox = ''
+            cur = self.prox or self.no_ar
+            k = o.index(cur) if cur in o else -1
+            nxt = o[(k + d) % len(o)]
+            self.prox = '' if nxt == self.no_ar else nxt   # (DECISOES 2026-12-06) o BANK que cai na NO AR = sem PRÓXIMA
 
         @rule(duplo=stt.booleans())
         def go(self, duplo):
@@ -506,14 +504,14 @@ def t_estado():
             conta['go'] += 1
             assert out['went'] == n, f"GO levou {out['went']!r}, a PRÓXIMA era {n!r}"
             self.no_ar = n
-            o = self.ordem()
-            nxt = o[(o.index(n) + 1) % len(o)] if n in o else ''
-            self.prox = nxt if nxt != n else ''
-            if duplo and self.prox:   # 2o GO 0,1 s depois = NÃO conta (double GO protection)
-                self.rel.t += 0.1
-                out = self.chama('/cue', {'take': 1}, True)
-                conta['go_duplo'] += 1
-                assert out['went'] == '', f"GO DUPLO levou {out['went']!r} (devia ignorar)"
+            self.prox = ''   # (DECISOES 2026-12-06: "que não tenha próxima cena até usar o bank") o GO NÃO avança
+            if duplo:   # BANK logo depois e 2o GO 0,1 s depois = NÃO conta (double GO protection); a PRÓXIMA fica
+                self.passo_proxima(1)
+                if self.prox:
+                    self.rel.t += 0.1
+                    out = self.chama('/cue', {'take': 1}, True)
+                    conta['go_duplo'] += 1
+                    assert out['went'] == '', f"GO DUPLO levou {out['went']!r} (devia ignorar)"
             # no ar = a mesa da cena
             sc = self.D._find_scene(n)
             assert self.D._jnorm(self.D._current_layers('overlays', 'OVERLAYS')) == self.D._jnorm(self.D._norm_overlays(sc.get('sources') or [])), \
@@ -935,6 +933,7 @@ def t_monkey():
             return f0(raw, path, base)
         D._POST[rota] = f
     erros, fps, arrasto_no_ar, fora, gestos = [], [], [], 0, {}
+    ult_pad = (None, -1e9)   # (a cena, quando) do último clique/tremido numa cena: tremido < 8 px = CLIQUE (touchpad, DECISOES 26/11)
     try:
         T.v6_open(c)
         for nm in ('c1', 'c2', 'c3', 'c4'):   # cenas: o painel de cenas aberto em parte do tempo (arrastar pra ordenar NÃO põe no ar)
@@ -960,6 +959,7 @@ def t_monkey():
               return [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight, ns, ps]""")
             L, Tp, R, B, W, H, ns, ps = alvo
             u = rnd.random()
+            q = None
             if ps and rnd.random() < 0.4:   # numa cena da lista (clique = PRÓXIMA, 2 cliques = no ar, arrastar = ordem)
                 q = rnd.choice(ps)
                 x, y = rnd.uniform(q[0] + 2, q[2] - 2), rnd.uniform(q[1] + 2, q[3] - 2)
@@ -975,6 +975,10 @@ def t_monkey():
             else:
                 x, y = rnd.uniform(4, W - 4), rnd.uniform(4, H - 4)
             gestos[g] = gestos.get(g, 0) + 1
+            pad_ = c.js("const e = document.elementFromPoint(%f, %f), p = e && e.closest('.pad[data-sc]'); return p ? p.dataset.sc : null" % (x, y)) \
+                if q is not None and g in ('clique', 'curto') else None
+            duplo_ = g == 'curto' and pad_ is not None and pad_ == ult_pad[0] and time.monotonic() - ult_pad[1] < 0.45   # = o 2o clique
+            ult_pad = (pad_, time.monotonic()) if pad_ is not None else (None, -1e9)
             if g == 'longo_cena':
                 pass
             elif g == 'clique':
@@ -1005,7 +1009,8 @@ def t_monkey():
             time.sleep(rnd.uniform(0.03, 0.12))
             if g in ('curto', 'longo', 'longo_cena'):
                 time.sleep(0.35)   # o clique sintético de depois do arrasto e o pedido que ele faria
-                arrasto_no_ar += [(k, g, r_) for _t, r_ in poe_no_ar[n0:]]
+                if not duplo_:
+                    arrasto_no_ar += [(k, g, r_) for _t, r_ in poe_no_ar[n0:]]
             if k + 1 in (n_gestos // 3, 2 * n_gestos // 3):
                 fps += c.js("const f = window.__fps; window.__fps = []; return f") or []
                 cps.append(limpa_dash(c, D, cenas0))
@@ -1262,17 +1267,26 @@ def t_midi():
         # ultimo CC (aplicado e desfeito); diferente disso = CC perdido. (O ultimo CC de cada knob depende do relogio: maquina lenta muda.)
         r['knob_errado'] = [(k, v, cc) for k, v, cc in r['knob_errado'] if c.js(
             "const C = CTRL[%s], g0 = C.get(); C.set(%d / 127); const g = Math.round(C.get() * 127); C.set(g0); return g" % (json.dumps(k), cc)) != v]
-        # (2) SEND ALL: rajadas de 24 CCs em ~5 ms, espaçadas 100–600 ms; com uma PRÓXIMA marcada
-        post(D, '/cue', {'name': 'm2'})
+        # (2) SEND ALL: rajadas de 24 CCs em ~5 ms, espaçadas 100–600 ms; uma PRÓXIMA marcada antes de CADA rajada (DECISOES 2026-12-06:
+        # o GO deixa SEM PRÓXIMA — só o BANK marca outra; a rajada a < 0,5 s do GO anterior continua NÃO contando: GO duplo)
         espacos = [rnd.choice([0.1, 0.2, 0.6, 0.6]) for _ in range({'rapido': 6, 'stress': 16, 'soak': 100}[NIVEL])]
         gos[:] = []
         t_raj = []
-        for e in espacos:
+        for k_, e in enumerate(espacos):
+            nm_ = f'm{2 + k_ % 2}'
+            post(D, '/cue', {'name': nm_})
+            for _ in range(100):   # o GO do dash só sai com a PRÓXIMA que ele já viu (lastCue, pelo SSE) — como o BANK de verdade
+                if c.js("return lastCue || ''") == nm_:
+                    break
+                time.sleep(0.02)
             t_raj.append(time.monotonic())
             c.js("for (let i = 0; i < 24; i++) midiMsg({ data: [0xB0, 16 + i, 64] }); return 1")
             time.sleep(e)
         time.sleep(0.6)
-        valem = 1 + sum(1 for a, b in zip(t_raj, t_raj[1:]) if b - a > 0.5) if t_raj else 0   # rajadas a mais de 0,5 s da anterior
+        valem, t_go = 0, -1e9   # a regra do GO DUPLO (take_cue): vale a rajada a 0,5 s ou mais do último GO que VALEU
+        for t_ in t_raj:
+            if t_ - t_go >= 0.5:
+                valem, t_go = valem + 1, t_
         r['go'] = len([g for g in gos if g[1]])
         r['go_esperado'] = valem
         # (3) BANK (página) e REC ARM martelados

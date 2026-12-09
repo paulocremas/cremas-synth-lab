@@ -236,7 +236,10 @@ def mesa_merge(key, posted, base, client, current):
         if not f or f[0] != base:
             return None, False
         snap = f[1]
-    return dash_data.merge3(json.loads(snap), posted, current), True
+    snap = json.loads(snap)
+    if isinstance(getattr(_req, 'bases', None), dict):   # a base desta aba, pro dash_data.um_movimento depois da mescla
+        _req.bases[key] = snap
+    return dash_data.merge3(snap, posted, current), True
 
 
 # INVARIANTES depois de cada mudanca (dash_data.invariants), so' com PRISMA_CHECK=1 (testes/depuracao): avisa ALTO no log e guarda
@@ -3284,6 +3287,7 @@ def _mesa_post(pedido, save):
     with lote_da_mesa('mesa'):
         cur = {'overlays': _current_layers('overlays', 'OVERLAYS'), 'bindings': _current_bindings()}
         novo, mescl = {}, []
+        _req.bases = {}
         for key, (val, base) in pedido.items():
             mine, merged = mesa_merge(key, (_norm_overlays if key == 'overlays' else _norm_bindings)(val), base, _req.client, cur[key])
             if mine is None:
@@ -3297,7 +3301,11 @@ def _mesa_post(pedido, save):
                                                  _norm_bindings(pedido['bindings'][0]) if 'bindings' in pedido else None,
                                                  _norm_overlays(pedido['overlays'][0]) if 'overlays' in pedido else None)
             ov, bd, n2 = dash_data.solta_fios(ov, bd)
-            if n1 or n2:
+            mine_ = {k: _norm_overlays(pedido[k][0]) if k == 'overlays' else _norm_bindings(pedido[k][0]) for k in pedido}
+            ov, bd, n3 = dash_data.um_movimento(ov, bd, (_req.bases.get('overlays', cur['overlays']), _req.bases.get('bindings', cur['bindings'])),
+                                                (mine_.get('overlays', cur['overlays']), mine_.get('bindings', cur['bindings'])),
+                                                (cur['overlays'], cur['bindings']))
+            if n1 or n2 or n3:
                 novo.update(overlays=ov, bindings=bd)
                 mescl = ['overlays', 'bindings']
         out = {}

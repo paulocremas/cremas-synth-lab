@@ -652,7 +652,7 @@
       aceso, apagado, pisca lento, pisca rápido, pisca suave e pisca duplo; as velocidades em ms; piscar ao apertar. Botão de cena = aceso.
       <b>Animação ao ligar e ao fechar</b> (MIDI Mix): ao conectar, MUTE e REC ARM fazem uma de 8 animações espelhadas (um par varre do
       centro às bordas, depois as luzes enchem até todas acesas), piscam todas 2 vezes (mais devagar) e na 3ª mostram o PRISMA (~5,6 s); mexer no controlador interrompe. Ao fechar
-      (Esc segurado), o PRISMA fecha na hora e as luzes seguem sozinhas: a mesma animação de trás pra frente, e apagam (Linux; no Windows só apagam). "ver" toca uma agora.
+      (Esc segurado), o PRISMA fecha na hora e as luzes seguem sozinhas: a mesma animação de trás pra frente, e apagam TODAS, BANK ◀ ▶ inclusive (Linux; no Windows só apagam; com a animação desligada, só apagam). "ver" toca uma agora.
       Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶ / SEND ALL são
       <b>fixos</b> (o learn recusa). Clicar no vazio desfaz a escolha; o alvo sob o mouse acende (anel branco).</li>
     <li><b>Testar luzes</b> (Controle › LEDs): acende as notas 0–47 uma por vez e diz qual. Se um botão sem nota própria (ex.: o SEND
@@ -1001,14 +1001,15 @@
   <ol class="passos">
     <li>Todo pedido leva a <b>revisão</b> em que a aba se baseou (um número que só sobe).</li>
     <li>Se alguém mudou depois, o servidor aplica <b>só a diferença</b> desta aba por cima do que está lá agora.</li>
-    <li>Depois conserta o que nenhuma das duas tinha (ex.: um cabo para um módulo que a outra apagou some).</li>
+    <li>Depois conserta o que nenhuma das duas tinha (ex.: um cabo para um módulo que a outra apagou some; o mesmo movimento fica com UMA
+      receita em todo knob que o usa; um knob que trocou de movimento fica com o novo inteiro).</li>
   </ol>
   <h2>Uma exceção: troca de cena</h2>
   <p>Um gesto feito na cena <b>anterior</b> não vaza para a nova: o servidor recusa e a aba avisa "a mesa mudou em outro lugar".</p>
   <details><summary>Mexi num knob e ele "voltou" sozinho.</summary><p>O painel não aceita o valor do servidor no meio do seu gesto. Se
   voltou, outra aba, o MIDI ou um alterador ligado nele mudou depois.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>dash_data.merge3</code>, histórico de 256 revisões + a foto da base de cada aba
-  (<code>_mesa['fotos']</code>); depois <code>solta_fios</code>/<code>chaves_unicas</code>. Um gesto = um pedido <code>/mesa</code>
+  (<code>_mesa['fotos']</code>); depois <code>solta_fios</code>/<code>chaves_unicas</code>/<code>um_movimento</code>. Um gesto = um pedido <code>/mesa</code>
   (<code>mesaEnvia</code>). O SSE só troca a mesa da aba sem pedido pendente (<code>inflight</code>, <code>revMine</code>) e fora de gesto
   (<code>TOUCH_MS</code>). <code>ARQUITETURA.md</code> §4.</p></details>
   <div class="ver">Ver também: <a href="#salvar">Onde fica salvo</a><a href="#programas">Os 3 programas</a></div>

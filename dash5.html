@@ -2728,7 +2728,7 @@ setInterval(() => midiLeds(false), 40);
 // acendeu (+ os 16 do MIDI Mix) — no Esc segurado (antes do /quit) e quando a janela do painel some (pagehide: o X, o app fechando)
 function midiAllOff(){
   if (!MIDI.access) return; LED.test = 1;   // (o laco dos LEDs para de mandar)
-  const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)), keys = new Set([...Object.keys(LED.sent), ...MIX_LEDS]);
+  const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name)), keys = new Set([...Object.keys(LED.sent), ...MIX_LEDS, ...MIX_APAGA]);
   for (const k of keys){ const [t, ch, n] = k.split('/'); if (t !== 'note') continue; for (const o of outs) try { o.send([0x90 | ((+ch - 1) & 15), +n, 0]); } catch {} }
   LED.sent = {}; }
 window.addEventListener('pagehide', ledsFechando);
@@ -2786,9 +2786,14 @@ function ledAnim(seed, fim){
     else if (fim === 'acende') ledIntroEnd();   // a 3a vez: so' o configurado
     else { const want = {}; for (const k of MIX_LEDS) want[k] = false; send(want); LED.test = 1; LED.intro = null; LED.sent = {}; } };   // desligando: tudo apagado e travado
   step(); return true; }
+// (12-08, pedido: "ao fechar o prisma nao esta' desligando todos os botoes do midi"): a despedida so' levava os 16 MUTE/REC ARM e o BANK
+// (aceso = mapeado) ficava ligado. Agora leva MIX_APAGA (BANK ◀ ▶ e SOLO apagados desde o 1o quadro) e e' registrada SEMPRE que ha' um
+// MIDI Mix: sem a animacao (LEDCFG.intro desligado) = um quadro so', tudo apagado.
+const MIX_APAGA = ['note/1/25', 'note/1/26', 'note/1/27'];
 function luzesFimRegistra(){   // a despedida que o PRISMA toca ao fechar (ja' sem o dash); LED.fimOk = o servidor achou a porta do aparelho
-  const on = MIDI.access && isMix() && LEDCFG.intro && LED.seed != null;
-  post('/luzes-fim', on ? { nome: 'MIDI Mix', notas: MIX_LEDS.map(k => +k.split('/')[2]), quadros: ledSeq(LED.seed, 'apaga') } : {})
+  const on = MIDI.access && isMix(), anim = LEDCFG.intro && LED.seed != null;
+  const quadros = (anim ? ledSeq(LED.seed, 'apaga') : [[Array(16).fill(false), 0]]).map(([q, ms]) => [[...q, ...MIX_APAGA.map(() => false)], ms]);
+  post('/luzes-fim', on ? { nome: 'MIDI Mix', notas: [...MIX_LEDS, ...MIX_APAGA].map(k => +k.split('/')[2]), quadros } : {})
     .then(r => { LED.fimOk = !!(on && r && r.ok); }).catch(() => { LED.fimOk = false; }); }
 function ledsFechando(){ if (LED.fimOk){ LED.test = 1; if (LED.intro){ clearTimeout(LED.intro.t); LED.intro = null; } } else midiAllOff(); }   // fechando: a despedida e' do servidor (o dash so' para de mandar) | sem ela, apaga
 function ledIntro(seed){
@@ -2817,7 +2822,7 @@ function midiInit(){
         if (!midiMap()['sendall/0/0'] && !midiKeyOf('cue:go')) MIDI.map['sendall/0/0'] = 'cue:go';
         saveMidi(); toast('SEND ALL = GO', 'midi'); }
       renderMidi(); midiBar(); midiLeds(true);
-      const mx = isMix(); if (mx && !MIDI.mixSeen) ledIntro(); MIDI.mixSeen = mx; };   // a animacao: uma vez por conexao do MIDI Mix
+      const mx = isMix(); if (mx && !MIDI.mixSeen && !ledIntro()) luzesFimRegistra(); MIDI.mixSeen = mx; };   // (sem animacao: a despedida = apaga tudo)   // a animacao: uma vez por conexao do MIDI Mix
     hook(); acc.onstatechange = hook;
   }).catch(e => { MIDI.err = /NotAllowed|Security/.test(String(e && e.name || e))
       ? 'o navegador do dash não deixou usar o MIDI — feche e abra o PRISMA de novo (ele libera a permissão ao abrir)'
@@ -3985,7 +3990,7 @@ function scDragStart(e, pad, name, cancelHold){
 // PROXIMA + GO (logica da v3): as fontes dela ja' abrem no native; a previa e' a mistura dela
 const cueScene = name => post('/cue', { name }).then(r => { lastCue = r.cue; cenasMudaram(); }).catch(e => toast('próxima: ' + e, 'err'));
 const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — clique numa cena no “cena ▾”');
-  post('/cue', { take: 1 }).then(r => {   // GO AVANCA (servidor take_cue): a seguinte da lista ja' vira a PROXIMA; 2 GO em < 0,5 s = o 2o nao conta
+  post('/cue', { take: 1 }).then(r => {   // GO (servidor take_cue): fica SEM PROXIMA (12-06: so' o BANK / um clique marca outra); 2 GO em < 0,5 s = o 2o nao conta
     toast(!r.went ? 'GO duplo ignorado (dois toques seguidos não pulam cena)' : 'GO → ' + r.went + (r.cue ? ' · PRÓXIMA: ' + r.cue : ''));
     lastCue = r.cue; cenasMudaram(); }).catch(e => toast(String(e), 'err')); };
 $('#go').onclick = cueGo;

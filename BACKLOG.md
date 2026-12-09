@@ -20,10 +20,9 @@ Decisões no fim do `DECISOES.md` (12-08). Suíte de gestos: 102 ok, 0 falhas. S
 1. **O usuário confere no aparelho/app** (reaberto): um botão do MIDI Mix em 2 alvos (ex.: um LIGA + o ▶ de um vídeo); um knob em 2 knobs;
    tirar um pelo clique direito. Vídeo: arrastar a marca, ▶ recomeça nela, ◀ inverte dali (a 1ª vez demora: "preparando o inverso…"),
    MIDI learn nos três. Corrigir o que ele reprovar — todo bug de usabilidade vira teste em `tests/dash_gestos.py`.
-2. **Stress `estado` falha (JÁ falhava em `23d237e`, antes destas rodadas)**: `tests/stress.py` → 2 casos na PRÓXIMA cena: `/cue {take: 1}`
-   responde 400 quando o modelo espera 200 (GO duplo), e depois de `/cue {step: 1}` o servidor fica sem PRÓXIMA ('') onde o modelo
-   espera 'A' (só uma cena, no ar). Provável: o modelo do stress não acompanhou a decisão de 12-06 "GO fica SEM próxima / o encoder
-   volta pra NO AR = sem PRÓXIMA" — decidir se o certo é o servidor ou o modelo (ver `DECISOES.md` 12-06) e acertar o lado errado.
+2. ~~Stress `estado`~~ FEITO (12-08): o modelo estava velho (GO avança de 12-02); a mescla de 2 abas tinha 3 defeitos reais (ver
+   `DECISOES.md` 12-08). Idem `midi`/`monkey` (modelos velhos). Ainda vermelho às vezes: `escala` "fps arrastando um módulo, o pior
+   segundo" ≥ 30 oscila 17–32 (no `23d237e` também: 17,4 e 30,5) — não é piora nova; investigar o pior segundo do arrasto, sem afrouxar.
 3. Do BACKLOG (Leitor de cartuchos): EVENTO ligado no ▶ do vídeo (a cada kick recomeça na marca; o contrato `recebe` da fonte só tem
    `proximo`); pausa; marca/inverter no vídeo com 🔊.
 
