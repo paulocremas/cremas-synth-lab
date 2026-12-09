@@ -203,7 +203,7 @@
     <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro. Puxar um OUT
       que já tem cabo <b>pega esse cabo</b> (leve a ponta pra outro OUT); <b>Shift</b> ou <b>Ctrl</b> = um cabo <b>novo</b>.</li>
     <li><span class="t sig">sinal</span> entra no <b>centro de um knob</b> (o knob passa a andar sozinho).</li>
-    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶▶ de uma fonte, no gatilho de um envelope…</li>
+    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶▶ de uma fonte, no ▶ de um vídeo, no gatilho de um envelope…</li>
   </ul>
   <div class="pq"><p>Um sinal muda as coisas <b>aos poucos</b>; um evento muda <b>de uma vez</b>. Se fosse tudo igual, um bumbo ligado
   num knob viraria um tremelique sem forma.</p></div>
@@ -256,7 +256,7 @@
 </article>
 
 <!-- ===================================================== IMAGEM -->
-<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor bandeja ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente">
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor bandeja ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som">
   <div class="crumb">Imagem</div>
   <h1>Fontes</h1>
   <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas é um
@@ -273,9 +273,12 @@
     <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
     <li><b>Barra do vídeo</b> (só vídeo e GIF animado), embaixo da tela: a agulha mostra onde ele está; a <b>marca</b> âmbar é de onde
       o <b>▶</b> toca — arraste ou clique na barra pra marcar; Ctrl+clique = do começo. <b>▶</b> (ao lado da tela) = recomeça na marca.
-      <b>◀</b> = inverter (liga/desliga): o vídeo passa a andar de trás pra frente dali mesmo. Os três aceitam MIDI (um knob move a marca).
-      Na 1ª vez que inverte um vídeo o PRISMA prepara a versão invertida (a tecla pisca uns segundos). O vídeo do som (🔊) e o com
-      "rebater" não têm marca nem inverter.</li>
+      <b>⏸</b> = pausa (liga/desliga): congela no quadro de agora. <b>◀</b> = inverter (liga/desliga): o vídeo passa a andar de trás pra
+      frente dali mesmo. Os quatro aceitam MIDI (um knob move a marca). O <b>▶</b> apertado (mão ou MIDI) também tira a pausa.
+      Na 1ª vez que inverte um vídeo o PRISMA prepara a versão invertida (a tecla pisca uns segundos). O vídeo do som (🔊) também tem
+      tudo isso: o som pula pra marca, pausa e inverte junto. Só o com "rebater" não tem.</li>
+    <li>Um <a href="#eventos">evento</a> ligado no <b>▶</b> recomeça o vídeo na marca a cada evento ("a cada kick, do refrão"). Pausado,
+      ele só leva pra marca e mostra aquele quadro: a pausa que você pôs manda.</li>
     <li>Arquivos novos: <b>Equipamento › Arquivos</b> (enviar, renomear, apagar; o que não roda aparece com o motivo).</li>
   </ul>
   <h2>Dúvidas</h2>
@@ -293,7 +296,9 @@
     <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>; GIF na CPU), <code>fps=30</code> antes do <code>scale</code>.</li>
     <li>O ffmpeg roda sem <code>-re</code> e o <code>_pool_reader</code> marca o ritmo (30 quadros/s; o pipe cheio segura o ffmpeg) e
       CONTA os quadros: posição = <code>state['vpos']</code> (SSE <code>vpos</code>). GIF animado = <code>dash_server._gif_animado</code>.</li>
-    <li>Marca/▶/inverter: <code>OVERLAYS[].ini</code> (0..1) e <code>.rev</code>; ▶ = <code>POST /vid</code> → <code>state['vgo']</code>;
+    <li>Marca/▶/pausa/inverter: <code>OVERLAYS[].ini</code> (0..1), <code>.pausa</code> e <code>.rev</code>; ▶ = <code>POST /vid</code> →
+      <code>state['vgo']</code> (o evento: <code>acao.tocar</code>, o motor soma no mesmo contador); pausa = o leitor para de ler (com 🔊
+      o ffmpeg morre e renasce no ponto: parado no pipe, o <code>-re</code> correria pra alcançar);
       <code>native._apply_play</code> pede ao leitor um ffmpeg novo (<code>e['req']</code>) com <code>-ss</code> SEM laço (no fim recomeça
       do 0 em laço; com <code>-ss T</code> + <code>-stream_loop</code> o laço volta errado) ou o arquivo invertido em cache
       (<code>_rev_source</code>, <code>~/.cache/prisma/reverso</code>; ≤ 120 s, resolução cai com a duração: <code>REV_RAM</code>).</li>
@@ -564,6 +569,7 @@
     <tr><td>a luz <b>LIGA</b> de um módulo</td><td>liga/desliga a cada evento</td></tr>
     <tr><td>um <b>seletor</b> (tecla, régua, giratório)</td><td>passa para a próxima opção</td></tr>
     <tr><td>o <b>▶▶</b> de uma fonte</td><td>troca para a próxima da bandeja</td></tr>
+    <tr><td>o <b>▶</b> de um vídeo</td><td>recomeça na marca (pausado: só vai pra marca)</td></tr>
     <tr><td>o <b>olho</b> de uma camada do mixer</td><td>a camada entra e sai</td></tr>
     <tr><td>o <b>gatilho</b> de um envelope</td><td>dispara o envelope</td></tr>
     <tr><td>um <b>knob</b> livre</td><td>nasce um envelope "pulsa" ligado nele</td></tr>

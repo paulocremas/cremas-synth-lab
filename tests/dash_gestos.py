@@ -2772,7 +2772,7 @@ def t6_video_marca_inverter(c):
     barra de progresso de um player; o botao reinicia a partir do momento que foi setado · ao lado um botao de inverter o sentido, toggle ·
     pode remover o botao de velocidade"): a fonte de VIDEO tem a BARRA (arrastar = a marca, OVERLAYS[].ini; Ctrl+clique = do comeco), o ▶
     (POST /vid -> state['vgo']) e o ◀ (OVERLAYS[].rev, toggle); sem o knob de velocidade; camera/tela nao tem; MIDI learn nos tres;
-    video com 🔊 nao inverte"""
+    (12-08) video com 🔊 tambem inverte"""
     vf = c.js("const m = lastMedia.find(m => m.kind === 'video'); return m ? m.file : null")
     assert vf, 'o teste precisa de um video na galeria (media/)'
     c.js("const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox(" + json.dumps(vf) + ", [40, n + 120]); return 1")
@@ -2780,13 +2780,13 @@ def t6_video_marca_inverter(c):
     key = c.js("return chKey(lastOverlays[lastOverlays.length - 1])")
     K = json.dumps(key)
     r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); return n ? [n.kind, n.ctrls.map(q => q.kind).filter(k => /^v/.test(k)).sort()] : null")
-    assert r == ['src', ['vbar', 'vgo', 'vrev']], f'a fonte de video devia ter a barra, o ▶ e o ◀ (e nao a velocidade): {r}'
+    assert r == ['src', ['vbar', 'vgo', 'vpau', 'vrev']], f'a fonte de video devia ter a barra, o ▶, o ⏸ e o ◀ (e nao a velocidade): {r}'
     assert c.js("return G6.scene.nodes.filter(n => n.kind === 'src' && /^(webcam|screen):/.test(rowOf(n.key).file)).every(n => !n.ctrls.some(q => /^v/.test(q.kind)))"), 'camera/tela nao tem barra'
     c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); G6.frameBox(n.x - 40, n.y - 40, n.x + n.w + 40, n.y + n.h + 40); return 1")
     time.sleep(1.0)
     at = lambda kind, u=0.5: c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === '{kind}'); "
                                   f"return G6.scr(n.x + (v.x0 != null ? v.x0 + (v.x1 - v.x0) * {u} : v.x), n.y + v.y)")
-    for kd in ('vbar', 'vgo', 'vrev'):
+    for kd in ('vbar', 'vgo', 'vpau', 'vrev'):
         q = at(kd)
         assert c.js(f"const k = G6.pick({{ clientX: {q[0]}, clientY: {q[1]} }}); return k && k.kind === 'ctrl' && k.c.kind === '{kd}'"), f'{kd} nao e\' o que esta\' embaixo do ponteiro'
     a, b = at('vbar', 0.25), at('vbar', 0.75)
@@ -2816,9 +2816,52 @@ def t6_video_marca_inverter(c):
     r = c.js(f"const id = rowOf({K}).id; CTRL['vini:' + id].set(0.5); CTRL['vini:' + id].commit(); CTRL['vrev:' + id].fire(); "
              f"return [rowOf({K}).ini, rowOf({K}).rev, CTRL['vrev:' + id].get(), CTRL['vgo:' + id].kind]")
     assert r == [0.5, 1, 1, 'trig'], f'MIDI learn: um knob move a marca, um botao liga o inverter (LED = ligado), o ▶ e\' botao: {r}'
-    r = c.js(f"const o = rowOf({K}); o.audio = 1; delete o.rev; vidRev({K}); const v = o.rev ?? null; delete o.audio; return v")
-    assert r is None, f'o video com 🔊 nao inverte (o som nao vai de tras pra frente): {r}'
+    r = c.js(f"const o = rowOf({K}); o.audio = 1; delete o.rev; vidRev({K}); const v = [o.rev ?? null, vidLock({K})]; delete o.audio; delete o.rev; return v")
+    assert r == [1, ''], f'(12-08) o video com 🔊 tambem inverte (o motor inverte o som junto): {r}'
     c.js(f"removeRow({K}); sendOverlays(true); return 1")
+    time.sleep(0.5)
+
+
+@v6
+def t6_video_pausa_evento(c):
+    """/v6 (2026-12-08, handoff item 3: "EVENTO ligado no ▶ do video (a cada kick recomeca na marca); pausa; marca/inverter no video com
+    🔊"): o ⏸ e' toggle (OVERLAYS[].pausa, vai pro servidor; MIDI learn com LED); o ▶ a' mao tira a pausa e toca da marca; o cabo de
+    EVENTO do relogio no ▶ = acao.tocar (vai pro servidor; o motor soma um /vid a cada evento); o video com 🔊 tem a barra, o ⏸ e o ◀"""
+    vf = c.js("const m = lastMedia.find(m => m.kind === 'video' && !m.bounce); return m ? m.file : null")
+    assert vf, 'o teste precisa de um video na galeria (media/)'
+    c.js("warpOK = false; const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox(" + json.dumps(vf) + ", [40, n + 120]); return 1")
+    time.sleep(0.8)
+    key = c.js("return chKey(lastOverlays[lastOverlays.length - 1])")
+    K = json.dumps(key)
+    oid = c.js(f"return rowOf({K}).id")
+    c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); newEvm([n.x + n.w + 260, n.y]); return 1")   # o RELOGIO do lado
+    time.sleep(0.6)
+    c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), e = G6.scene.evms[0]; G6.frameBox(n.x - 40, n.y - 60, Math.max(n.x + n.w, e.x + e.w) + 40, Math.max(n.y + n.h, e.y + e.h) + 40); return 1")
+    time.sleep(1.0)
+    c.js("const t = document.getElementById('toast'); t.style.pointerEvents = 'none'; t.className = ''; return 1")
+    at = lambda kind: c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === '{kind}'); return G6.scr(n.x + v.x, n.y + v.y)")
+    import dash_server as _ds
+    srv = lambda f: [o.get(f) for o in _ds._current_overlays() if (o.get('id') or '') == oid]
+    c.click(*at('vpau'))
+    time.sleep(0.6)
+    assert c.js(f"return rowOf({K}).pausa ?? null") == 1 and srv('pausa') == [1], f"o ⏸ pausa (e vai pro servidor): {srv('pausa')}"
+    assert c.js(f"return CTRL['vpau:' + {json.dumps(oid)}].get()") == 1, 'MIDI learn no ⏸: o LED acende pausado'
+    n0 = (_ds._state.get('vgo') or {}).get(vf, 0)
+    c.click(*at('vgo'))
+    time.sleep(0.6)
+    assert c.js(f"return rowOf({K}).pausa ?? null") is None and srv('pausa') == [None], 'o ▶ a mao tira a pausa'
+    assert (_ds._state.get('vgo') or {}).get(vf, 0) == n0 + 1, 'e toca da marca (/vid)'
+    c.click(*scr(c, "G6.evJack(0)"))   # kick -> o ▶
+    time.sleep(0.3)
+    c.click(*_evt(c, f"t.t === 'vgo' && t.key === {K}"))
+    time.sleep(0.6)
+    assert c.js(f"return (rowOf({K}).acao || {{}}).tocar ?? null") == 'kick' and srv('acao') == [{'tocar': 'kick'}], \
+        f"o cabo do kick no ▶ = acao.tocar (no servidor tambem): {srv('acao')}"
+    r = c.js(f"const o = rowOf({K}); o.audio = 1; cvSig = ''; renderBoxes(); return 1")
+    time.sleep(0.6)
+    r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); return [n.ctrls.map(q => q.kind).filter(k => /^v/.test(k)).sort(), vidLock({K})]")
+    assert r == [['vbar', 'vgo', 'vpau', 'vrev'], ''], f'o video com 🔊 tem a barra, o ▶, o ⏸ e o ◀ (sem trava): {r}'
+    c.js(f"const o = rowOf({K}); delete o.audio; removeRow({K}); sendOverlays(true); binding(EV_KEY, true).shaders.pop(); mesa('b'); return 1")
     time.sleep(0.5)
 
 

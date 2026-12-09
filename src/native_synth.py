@@ -1267,21 +1267,22 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
         vf = _fit_vf(v.get('fit', 'fill'), *(_probe_dims(v['path']) or (0, 0)))
         if v.get('media_kind') == 'video':  # loop infinito, em tempo real
             src = _bounce_source(v['path']) if v.get('bounce') else v['path']
-            if rev and paced and not v.get('bounce') and not v.get('audio'):
+            if rev and paced and not v.get('bounce'):   # (12-08) com 🔊 tambem: o invertido leva o som de tras pra frente (_render_rev)
                 src = _rev_source(v['path']) or src
             pz = paced and not v.get('audio')   # (12-08, medido) sem -ss o 1o laco pulava ~0,5 s (o fps=30 + o atraso do B-frame); -ss 0 + laco = do
-            seek = ['-ss', f'{ss:.3f}' if ss > 0.04 else '0'] if pz else []   # quadro 0, voltando no 0. -ss T + laco volta pra lugar errado: a busca vai SEM laco
+            seek = ['-ss', f'{ss:.3f}' if ss > 0.04 else '0'] if pz else ['-ss', f'{ss:.3f}'] if paced and ss > 0.04 else []   # quadro 0, voltando
+            # no 0. -ss T + laco volta pra lugar errado: a busca vai SEM laco. Com 🔊 (12-08): so' a BUSCA (o -ss vale pro video E o som)
             hw, vf = ([], vf) if src.lower().endswith('.gif') else plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da (GIF: CPU)
             if vf.startswith('scale='):        # escala na CPU: 'area' = media de caixa (reduz sem serrilhar, mais barata que o bicubico)
                 head, _, rest = vf.partition(',')
                 vf = head + ':flags=area' + (',' + rest if rest else '')
             vf = 'fps=30,' + vf                # 30 fps ANTES de escalar: video de 60 escalava o dobro e o -r jogava metade fora
-            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *([] if pz and ss > 0.04 else ['-stream_loop', '-1']), *seek, *([] if paced and not v.get('audio') else ['-re']), *hw,
+            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *([] if paced and ss > 0.04 else ['-stream_loop', '-1']), *seek, *([] if paced and not v.get('audio') else ['-re']), *hw,
                    '-i', src, '-map', '0:v:0', '-vf', vf, '-r', '30', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
             if v.get('audio') and plat.IS_WIN:   # sem pass_fds no Windows: 2o ffmpeg so' pro audio
                 p = subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 p.audio_proc = subprocess.Popen(plat.child_cmd(
-                    ['ffmpeg', '-loglevel', 'error', '-stream_loop', '-1', '-re', '-i', src, '-map', '0:a:0',
+                    ['ffmpeg', '-loglevel', 'error', *([] if paced and ss > 0.04 else ['-stream_loop', '-1']), *seek, '-re', '-i', src, '-map', '0:a:0',
                      '-ac', '1', '-ar', '44100', '-f', 's16le', '-']), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 p.audio = p.audio_proc.stdout
                 return p
@@ -1422,8 +1423,13 @@ VEL_FPS = 30.0   # o -r dos videos: 30 quadros por segundo de relogio (o leitor 
 
 
 def _paced(v):
-    """o leitor marca o ritmo: video de arquivo sem audio (so' esse busca o ponto e inverte)"""
+    """o leitor marca o ritmo: video de arquivo sem audio (o com 🔊 vai no -re: o relogio e' o do som)"""
     return v.get('mode') == 'media' and v.get('media_kind') == 'video' and not v.get('audio')
+
+
+def _playable(v):
+    """marca / ▶ / inverter / pausa (12-08: com 🔊 tambem — o -ss e o invertido levam o som junto); o REBATER nao (ja' vai e volta)"""
+    return v.get('mode') == 'media' and v.get('media_kind') == 'video' and not v.get('bounce')
 
 
 def _vid_t(e):
@@ -1448,7 +1454,26 @@ def _pool_reader(e):
             threading.Thread(target=_kill, args=(old,), daemon=True).start()   # (_kill espera ate' 1,5 s: fora do leitor)
             pos = 1.0
             tp = last = time.monotonic()
+            if e.get('pausa'):   # pausado: vai pro ponto e MOSTRA esse quadro (um so'), segue pausado
+                e['hold'], e['peek'] = (rev, ss), 1
+                e.pop('parado', None)
             continue
+        if e.get('pausa') and not e.get('peek'):   # PAUSA (12-08): congela no quadro de agora
+            if e.get('hold') is None:
+                d_ = e.get('dur') or 0
+                e['hold'] = (bool(e.get('rev')), (e.get('ss', 0.0) + e.get('n', 0) / VEL_FPS) % d_ if d_ else 0.0)
+                if not _paced(e['v']):   # com 🔊 (-re): o ffmpeg MORRE (o som para limpo; parado no pipe, o -re correria depois pra alcancar)
+                    threading.Thread(target=_kill, args=(e['proc'],), daemon=True).start()
+                    e['parado'] = 1
+            time.sleep(0.05)
+            e['t'] = tp = last = time.monotonic()   # (pausado nao e' travado: _stale_sources)
+            pos = 1.0
+            continue
+        if e.get('hold') is not None and not e.get('pausa'):   # saiu da pausa
+            hold = e.pop('hold')
+            if e.pop('parado', None):   # o ffmpeg morreu na pausa: renasce no ponto
+                e['req'] = hold
+                continue
         p = e['proc']
         if _paced(e['v']):
             t = time.monotonic()
@@ -1481,6 +1506,9 @@ def _pool_reader(e):
             e['fails'] = 0
             e['n'] = e.get('n', 0) + 1
             p.nframes = getattr(p, 'nframes', 0) + 1   # relogio do video (-r 30) pro audio_thread alinhar
+            if e.pop('peek', None) and not _paced(e['v']):   # o quadro da marca, pausado com 🔊: o ffmpeg morre de novo
+                threading.Thread(target=_kill, args=(p,), daemon=True).start()
+                e['parado'] = 1
         elif e['run'] and running:
             _kill(p)
             if e.get('ss', 0.0) > 0.04 and e.get('n'):   # a BUSCA (sem laco) chegou no fim: recomeca do 0, agora em laco, sem esperar
@@ -1558,7 +1586,7 @@ _rev_jobs = {}  # caminho -> 'busy' | 'fail'
 def _rev_path(path):
     import hashlib
     st = os.stat(path)
-    key = f'{os.path.abspath(path)}|{st.st_mtime_ns}|{st.st_size}|{REV_RAM}|rev1'
+    key = f'{os.path.abspath(path)}|{st.st_mtime_ns}|{st.st_size}|{REV_RAM}|rev2'   # rev2 (12-08): o invertido leva o SOM (areverse)
     return os.path.join(REV_DIR, hashlib.sha1(key.encode()).hexdigest()[:16] + '.mp4')
 
 
@@ -1577,8 +1605,12 @@ def _render_rev(path, out):
         w, h = _rev_size(*(_probe_dims(path) or (1280, 720)), dur)
         os.makedirs(REV_DIR, exist_ok=True)
         tmp = out + '.part.mp4'
+        # (12-08, pedido: "marca/inverter no video com 🔊") o som vai junto, de tras pra frente (areverse: ~10 MB/min na RAM, pouco perto
+        # do video); o som fica do TAMANHO do video ANTES de inverter (apad + atrim): trilha mais curta/comprida desalinharia o invertido
+        aud = ['-map', '0:v:0', '-map', '0:a:0', '-af', f'apad=whole_dur={dur:.3f},atrim=end={dur:.3f},areverse', '-c:a', 'aac', '-b:a', '192k'] \
+            if _has_audio(path) else ['-an']
         subprocess.run(plat.child_cmd(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-vf', f'fps=30,scale={w}:{h},setsar=1,reverse',
-                                       '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', '15', '-pix_fmt', 'yuv420p', tmp]),
+                                       *aud, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', '15', '-pix_fmt', 'yuv420p', tmp]),
                        check=True, timeout=900)
         os.replace(tmp, out)
         _rev_jobs.pop(path, None)
@@ -1611,7 +1643,7 @@ def _apply_play():
     for d in (_pool, _ovl):
         for path, e in list(d.items()):
             v = e.get('v') or {}
-            if not _paced(v) or v.get('bounce'):
+            if not _playable(v):
                 continue
             rel = os.path.relpath(path, MEDIA_DIR).replace(os.sep, '/')
             if rel in vpos:
@@ -1622,6 +1654,7 @@ def _apply_play():
             dur = e['dur']
             if not dur:
                 continue
+            e['pausa'] = bool(o.get('pausa'))
             want = bool(o.get('rev'))
             busy = False
             if want and not _rev_source(path):
@@ -1636,7 +1669,7 @@ def _apply_play():
                 elif want != bool(e.get('rev')):
                     T = _vid_t(e) or 0.0
                     e['req'] = (want, max(0.0, dur - T) if want else T)
-            vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(busy)]
+            vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(busy), int(e['pausa'])]   # (pausado: a agulha para)
     state['vpos'] = vpos
 
 
@@ -5891,6 +5924,9 @@ def main():
                 if ak in acao_mem and c_ > acao_mem[ak]:
                     if verb == 'proximo':
                         state.setdefault('grid_q', []).append({'op': 'src_next', 'key': _chkey(o), 'id': o.get('id'), 'dir': 1, 'unit': ''})
+                    elif verb == 'tocar':   # (12-08) o EVENTO no ▶ do video: recomeca na marca (= um POST /vid; o leitor ve no _apply_play)
+                        vg_ = state.setdefault('vgo', {})
+                        vg_[o.get('file')] = vg_.get(o.get('file'), 0) + 1
                     else:
                         state.setdefault('grid_q', []).append({'op': 'box_off', 'key': _chkey(o), 'unit': '',
                                                                'off': int(verb == 'desliga' or (verb == 'alterna' and not o.get('off')))})

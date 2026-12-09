@@ -918,3 +918,16 @@ remover o botão de velocidade do vídeo".
 - A despedida (`/luzes-fim` → `plat.midi_despedida`) só levava os 16 MUTE/REC ARM; o BANK ◀ ▶ (aceso = mapeado) ficava ligado. Agora
   leva `MIX_APAGA` (notas 25/26/27: BANK e SOLO), apagados desde o 1º quadro, e o script termina com tudo apagado. Registrada SEMPRE
   que há um MIDI Mix: com a animação desligada = um quadro, tudo apagado. `midiAllOff` também apaga as três. Teste `t6_luzes_fim_tudo`.
+
+### 2026-12-08 — EVENTO no ▶ do vídeo, PAUSA, marca/inverter com 🔊 (handoff item 3, pedido: "ataque o item 3 do handoff"; decisões pelo padrão)
+- EVENTO NO ▶: o cabo de evento (relógio, pad, comparador) pode terminar no ▶ de uma fonte de vídeo = `acao.tocar` (verbo novo, contrato
+  `MODULES['fonte'].recebe`); o motor soma no mesmo `state['vgo']` do `POST /vid`: a cada evento o vídeo recomeça na marca. Teste de
+  motor `tests/video_motor.py` (pad → o vídeo pula pra marca, sem som e com 🔊).
+- PAUSA = tecla ⏸ entre o ▶ e o ◀ (`o.pausa`, toggle; MIDI learn `vpau:` com LED). Congela no quadro de agora. **Escolhido pelo padrão
+  (reverter se pedido):** o ▶ apertado à MÃO/MIDI tira a pausa e toca da marca (convenção de player); o EVENTO no ▶ não tira (a pausa
+  da mão manda): pausado, ele leva pra marca e MOSTRA aquele quadro (como o CUE de um CDJ).
+- Vídeo com 🔊 ganhou marca, ▶, pausa e inverter: o `-ss` do ffmpeg vale pro vídeo e o som juntos (o `audio_thread` se realinha quando
+  nasce um ffmpeg novo); o invertido em cache agora leva o som (`areverse`, igualado à duração do vídeo antes; chave `rev2` = os
+  invertidos antigos refazem uma vez). Pausa com 🔊 = o ffmpeg morre (parado no pipe, o `-re` correria pra alcançar depois) e renasce no
+  ponto. Medido (clipe com o nº do quadro no brilho): pausa parada e retomada do ponto, ▶ pausado = o quadro da marca; com 🔊 o ffmpeg
+  novo leva ~0,3 s pro 1º quadro (o `-re`). REBATER segue sem nada disso (já vai e volta).

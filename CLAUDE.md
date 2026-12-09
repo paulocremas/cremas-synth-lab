@@ -58,13 +58,13 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Botão = gate (`modo:'botao'` → `POST /btn` → `dash_data.btn_step`, espelho `btnStepJs`); ADSR no fio = `modo:'adsr'` + `ent` (`adsr_step`/`adsrStepJs`, `native._ctl_recipe`); idem `env_ciclo`/`envCiclo` (FREQUÊNCIA): mudar os dois.
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
-  `tests/escurece_motor.py`, `fechar_motor.py`; editar o `tuning.py` pelo AST.
+  `tests/escurece_motor.py`, `fechar_motor.py`, `video_motor.py` (leitor de vídeo sem GL: `medir_video.py`); editar o `tuning.py` pelo AST.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). Canal `file#N` = mesma fonte 2×; pilha por
   canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = prazo absoluto (`pace_t`); nada de análise no loop
   GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
-  é do `_pool_reader` (sem `-re`; conta os quadros → `vpos`; marca/▶/inverter = `OVERLAYS[].ini`/`.rev` + `/vid`, `_apply_play`), só o vídeo com 🔊 usa `-re`. GIF animado = vídeo (`_gif_animado`).
+  é do `_pool_reader` (sem `-re`; conta os quadros → `vpos`; marca/▶/⏸/inverter = `OVERLAYS[].ini`/`.pausa`/`.rev` + `/vid` (evento: `acao.tocar`), `_apply_play`), só o vídeo com 🔊 usa `-re` (a pausa dele mata o ffmpeg). GIF animado = vídeo (`_gif_animado`).
 - Grafo (`render_mix`, nós/camadas: ver `migrate_graph`): CORRENTE = UM SOBRE O OUTRO (decisão do usuário: átomo lendo outro age só na
   MARCA dele, `mark_tex`); laço = quadro anterior. Passes: mistura → `SCENE_GRADE` → transição → `OUTPUT_GRADE` →
   `OUTPUT_MAP_SRC`. Sem saída = cena ANTIGA (`migrate_graph` cria uma com tudo), salvo `semsaida` nas fileiras (última saída apagada).

@@ -2,29 +2,38 @@
 
 Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit e tirar daqui.
 
-## HANDOFF (2026-12-08) — MIDI com vários alvos + vídeo com marca/▶/inverter: conferir no aparelho e seguir
-**Estado ao parar** (branch `roda-painel`; entregue no app — `dist/prisma` + pasta de dados, conferido com `cmp`; o `native_synth.py` só
-vale REABRINDO o app). Pushado até `23d237e`. SEM commit (começar com `/push`), duas rodadas juntas:
-- **Módulo ADSR no fio** (rodada de 12-06, já no `DECISOES.md` "módulo ADSR no fio"; teste `t6_adsr_no_fio`).
-- **Mesmo botão MIDI em vários alvos** (12-08): valor de tecla = alvo OU lista (`asIds`, `midiMapAll`, `midiAdd`/`midiDel`); aprender
-  SOMA; cada alvo com uma tecla; camadas cena + global somam; `midiRun` → `midiRun1` por alvo (borda do CC de botão por `key>id`); menu do
-  controle "tirar o MIDI"; MIDI Mix desenhado com "+n". Teste `t6_midi_mesmo_botao`.
-- **Vídeo: barra + ▶ da marca + ◀ inverter; velocidade SAIU** (12-08): `OVERLAYS[].ini`/`.rev`, `POST /vid` → `state['vgo']`,
-  `native._apply_play` → `e['req']` no `_pool_reader` (ffmpeg novo com `-ss` sem laço; no fim recomeça com `-ss 0` + laço), inverso
-  pré-renderizado (`_rev_source`, cache `~/.cache/prisma/reverso`, ≤ `REV_MAX_S` 120 s, `REV_RAM`), posição contada → SSE `vpos`.
-  Dash: `vbar`/`vgo`/`vrev` (contrato `MODULES['fonte']`), `vidLock` (🔊 e rebater = não), `drawVbar`/`drawVbtn`. Teste
-  `t6_video_marca_inverter`. Medido com clipe numerado: posição ±1 quadro; o 1º laço de todo vídeo pulava ~0,5 s (corrigido com `-ss 0`).
-Decisões no fim do `DECISOES.md` (12-08). Suíte de gestos: 102 ok, 0 falhas. Self-checks ok.
+## HANDOFF (2026-12-09) — vídeo: play liso, MIDI/arrasto na posição atual, ◀ que não inverte (pedidos do usuário) + conferir o resto
+**Estado ao parar** (branch `roda-painel`): pushado até `205d09f` (ADSR no fio; MIDI em vários alvos; vídeo barra/▶/◀; stress `estado`
+acertado + 3 defeitos da mescla; LEDs do MIDI Mix apagando BANK/SOLO ao fechar). SEM commit (começar com `/push`): o **item 3 do handoff
+anterior** — EVENTO no ▶ (`acao.tocar`), ⏸ PAUSA (`o.pausa`), marca/▶/pausa/inverter também no vídeo com 🔊 (o invertido leva o som,
+chave de cache `rev2`); testes `t6_video_pausa_evento` + `tests/video_motor.py` (motor de verdade, no `tudo.sh --lento`); `DECISOES.md`
+12-08 "EVENTO no ▶…". Suíte de gestos 104 ok (o `_leds_intro` falhou 1× só com a máquina carregada; sozinho passa). Self-checks e
+stress rápido ok. Binário ATUALIZADO com o item 3 (`dist/prisma` + pasta de dados, `cmp` ok); o `native_synth.py` mudou = só vale REABRINDO o app.
+Medida do leitor: `tests/medir_video.py`.
 
-**A fazer (na ordem sugerida):**
-1. **O usuário confere no aparelho/app** (reaberto): um botão do MIDI Mix em 2 alvos (ex.: um LIGA + o ▶ de um vídeo); um knob em 2 knobs;
-   tirar um pelo clique direito. Vídeo: arrastar a marca, ▶ recomeça nela, ◀ inverte dali (a 1ª vez demora: "preparando o inverso…"),
-   MIDI learn nos três. Corrigir o que ele reprovar — todo bug de usabilidade vira teste em `tests/dash_gestos.py`.
-2. ~~Stress `estado`~~ FEITO (12-08): o modelo estava velho (GO avança de 12-02); a mescla de 2 abas tinha 3 defeitos reais (ver
-   `DECISOES.md` 12-08). Idem `midi`/`monkey` (modelos velhos). Ainda vermelho às vezes: `escala` "fps arrastando um módulo, o pior
-   segundo" ≥ 30 oscila 17–32 (no `23d237e` também: 17,4 e 30,5) — não é piora nova; investigar o pior segundo do arrasto, sem afrouxar.
-3. Do BACKLOG (Leitor de cartuchos): EVENTO ligado no ▶ do vídeo (a cada kick recomeça na marca; o contrato `recebe` da fonte só tem
-   `proximo`); pausa; marca/inverter no vídeo com 🔊.
+**Pedidos do usuário (12-09), na ordem sugerida — todo bug de usabilidade vira teste em `tests/dash_gestos.py`:**
+1. **"o botão de reverse não funciona"** — CAUSA ACHADA (sem conserto ainda): os 3 vídeos da galeria do app têm 182 s, 314 s e 1636 s;
+   o `_render_rev` recusa > `REV_MAX_S` (120 s) com um `print` só no console e `_rev_jobs[path] = 'fail'` — o dash não fica sabendo
+   (`vpos[3]` = preparando só vale 'busy') e o ◀ fica aceso sem fazer nada (`~/.cache/prisma/reverso` nem existe). Fazer: (a) inverter
+   vídeo LONGO — o `reverse` do ffmpeg segura o clipe todo na RAM, então renderizar em PEDAÇOS (ex.: 10 s cada, `-ss`/`-t` + `reverse`, e
+   concatenar na ordem inversa, `concat` demuxer sem recodificar) ou só uma JANELA em volta do ponto atual primeiro; (b) a falha chega no
+   dash (`vpos` com o motivo → toast "não deu pra inverter: …" e o ◀ apaga); (c) medir com os 3 vídeos reais (o de 27 min é o pior caso:
+   tempo de render, disco do cache).
+2. **"ao dar play no vídeo ele dá uma pequena travada, quero que dê play lisinho"** — hoje o ▶ mata o ffmpeg e nasce outro com `-ss`
+   (`_pool_reader`, `e['req']`): até o 1º quadro novo a imagem congela (busca até o keyframe + abrir o decodificador por hardware;
+   medido ~0,3 s com 🔊). Ideia: um ffmpeg de PRONTIDÃO já parado na marca (nasce quando a marca muda, lê 1 quadro e espera no pipe):
+   o ▶ só troca de leitor (o quadro da marca já está na mão) e então nasce a próxima prontidão. Com 🔊 o som também (o pipe de áudio da
+   prontidão). Medir com `tests/medir_video.py` (clipe numerado: brilho = nº do quadro; ganhar uma medida do ▶ → 1º quadro novo) o tempo do ▶ até o quadro novo,
+   e com os vídeos reais (1080p, HW decode).
+3. **"integrar o MIDI com o ponto de partida e com o lugar atual do vídeo; o controle do ponto atual deve ser manipulável também,
+   arrastando"** — a MARCA já tem MIDI (`vini:`, knob contínuo). Falta a POSIÇÃO ATUAL: controle novo (ex.: `vpos:`) — arrastar a
+   AGULHA na barra (hoje arrastar na barra = a marca; separar: pegar a agulha = posição, o resto = marca, ou uma 2ª faixa) e um knob MIDI
+   que "arrasta" o vídeo (scrub). Busca a cada movimento é cara (um ffmpeg por `-ss`): durante o arrasto buscar só keyframes (rápido) ou
+   limitar a ~10 buscas/s, e a busca EXATA ao soltar; o contrato `MODULES['fonte'].controles` ganha o controle novo primeiro. Decidir
+   com o usuário: arrastando, o vídeo fica PARADO no ponto (como um scrub de editor) ou segue tocando dali?
+4. **Conferir no app REABERTO** o que já estava pendente: um botão do MIDI Mix em 2 alvos; ⏸; cabo do kick no ▶; vídeo 🔊 com marca/pausa
+   (/inverter quando o item 1 sair); LEDs apagando tudo ao fechar.
+5. Stress `escala` "fps arrastando um módulo, o pior segundo" ≥ 30 oscila 17–32 (no `23d237e` também) — investigar, sem afrouxar.
 
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.
@@ -118,9 +127,8 @@ Ainda não:
   as travas `boxDrag`/`TOUCH_MS`/`swallowClick` continuam. Mexe no formato da cena — fazer com calma, com teste de cada gesto.
 - **Executável**: o `launcher.py` novo copia só `dash5.html` + `favicon.png`; o binário de agora ainda copia os 4 dashes antigos (por isso
   eles continuam só dentro de `dist/prisma/`). Refazer o build (`packaging/build.sh`) e aí apagar `dist/prisma/dash{,2,3,4}.html`.
-- **Leitor de cartuchos**: arrastar um cartucho PRA FORA da bandeja (hoje: Ctrl+clique tira). Vídeo (12-08: marca, ▶ e inverter feitos;
-  velocidade saiu): pausa; EVENTO ligado no ▶ (a cada kick recomeça na marca — o contrato `recebe` da fonte ainda só tem `proximo`);
-  marca/inverter no vídeo com 🔊 (o áudio também teria que buscar/inverter).
+- **Leitor de cartuchos**: arrastar um cartucho PRA FORA da bandeja (hoje: Ctrl+clique tira). Vídeo: marca, ▶, pausa,
+  inverter, evento no ▶ e 🔊 feitos (12-08); falta marca/inverter com REBATER.
 - **Evento vira cabo**: gate de verdade com duração (hoje os eventos são instantes: o LIGA ALTERNA a cada evento); pads MIDI e seção
   (`secao:*`, `pad:N`) como jacks no módulo (hoje só pelo cabo que já exista); o evento que dispara ação grava o `tuning.py` a cada vez
   (`grid_apply` com `save=True`) — se pesar, aplicar só ao vivo.

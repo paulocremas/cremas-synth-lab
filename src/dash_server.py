@@ -1392,7 +1392,7 @@ def _ev_ok(v):   # nome de EVENTO valido: o vocabulario + o COMPARADOR de um alt
 
 
 def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
-    return k in ('liga', 'desliga', 'alterna', 'proximo') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
+    return k in ('liga', 'desliga', 'alterna', 'proximo', 'tocar') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
 
 
 
@@ -1462,6 +1462,8 @@ def _norm_overlays(items, dedupe=True):
             pass
         if it.get('rev'):   # INVERTER (toggle): o video toca de tras pra frente (native: o arquivo invertido em cache)
             o['rev'] = 1
+        if it.get('pausa'):   # PAUSA (2026-12-08, toggle): o video congela no quadro de agora (native: o leitor para; com 🔊 o som tambem)
+            o['pausa'] = 1
         if isinstance(it.get('fx'), dict):   # forcas desta entrada da pilha (ausente = fx[shader] da fonte)
             o['fx'] = _norm_fx(it['fx'])
         if isinstance(it.get('mod'), dict):  # ♪ knob -> {b: faixas, lo, hi}: o som anda de lo a hi (native set_uniforms)
@@ -1479,7 +1481,7 @@ def _norm_overlays(items, dedupe=True):
             pass
         ac = {k: v for k, v in (it.get('acao') or {}).items() if isinstance(it.get('acao'), dict) and _acao_verb(k) and _ev_ok(v)
               and not v.endswith('.on')}
-        if ac:              # ACAO por EVENTO (native): {liga|desliga|alterna: ev} = o LIGA; {proximo: ev} = o leitor da fonte; {'opcao:<knob>': ev} = o seletor
+        if ac:              # ACAO por EVENTO (native): {liga|desliga|alterna: ev} = o LIGA; {proximo: ev} = o leitor da fonte; {tocar: ev} = o ▶ do video; {'opcao:<knob>': ev} = o seletor
             o['acao'] = ac
         est = {k: it['estado'][k] for k in ('semear', 'limpar') if isinstance(it.get('estado'), dict)
                and it['estado'].get(k) in dash_data.EVENTS and not it['estado'][k].endswith('.on')}
@@ -4630,6 +4632,8 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem da lista (parte da no ar, da a volta)'
     assert set_cue(step=1) == '' and not _state.get('scene_cue') and set_cue(step=-1) == 'prn', 'voltar pra NO AR (default) = sem PROXIMA'
     _nv = _norm_overlays([{'file': 'a.mp4', 'ini': 9, 'rev': True, 'vel': 2}, {'file': 'b.mp4', 'ini': 0}, {'file': 'c.mp4', 'ini': 'x', 'rev': 0}])
+    _np = _norm_overlays([{'file': 'a.mp4', 'pausa': True, 'acao': {'tocar': 'kick'}}])[0]
+    assert _np.get('pausa') == 1 and _np.get('acao') == {'tocar': 'kick'}, ('pausa e o evento no ▶ (tocar) do video', _np)
     assert _nv[0]['ini'] == 1.0 and _nv[0]['rev'] == 1 and 'vel' not in _nv[0] and all('ini' not in o and 'rev' not in o for o in _nv[1:]), \
         ('marca do video: teto 1, 0 some; inverter = 1; a velocidade saiu', _nv)
     _vs = globals()['_state']; globals()['_state'] = {}
