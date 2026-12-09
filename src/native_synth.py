@@ -889,6 +889,19 @@ def _src_level(b, m, levels, trk):
     return float(levels.get(b, 0.0))
 
 
+_CTL_IX = [None, {}]   # (a lista ~ctl vista, {id: receita}) — o indice so' refaz quando o servidor troca as bindings
+
+
+def _ctl_recipe(levels, cid):
+    """A RECEITA do alterador cid (pilha ~ctl de state['bindings']: mod.sinal) — o ADSR no fio le o sinal da entrada por aqui, mesmo
+    que esse alterador nao mova knob nenhum."""
+    sh = (((levels.get('bindings') or {}).get('~ctl') or {}).get('shaders')) or []
+    if _CTL_IX[0] is not sh:
+        _CTL_IX[0], _CTL_IX[1] = sh, {c.get('id'): (c.get('mod') or {}).get('sinal') for c in sh if isinstance(c, dict) and c.get('id')}
+    r = _CTL_IX[1].get(cid) if cid else None
+    return r if isinstance(r, dict) else None
+
+
 def _mod_value(v, m, levels, trk=None):
     """MOVIMENTO num knob (dash_data: MOV_MODES; Claude Doc "PRISMA — sync com a musica"): sinal x 0..1 -> knob em
     lo + (hi - lo) * x (lo > hi inverte = ducking). Modos:
@@ -898,13 +911,25 @@ def _mod_value(v, m, levels, trk=None):
     q = outra fonte que multiplica x (quantidade movida por um sinal: a 'energia' aprofunda a respiracao).
     levels = state (bpos, now_t, ev = contadores de evento, faixas...); trk(nome, ev=False) = rastreio da caixa.
     Sem lo/hi = do valor do knob `v` ate 1. Sem movimento = `v`."""
-    if not m or not (m.get('b') or m.get('ev') or m.get('modo') == 'botao'):
+    if not m or not (m.get('b') or m.get('ev') or m.get('modo') in ('botao', 'adsr')):
         return v
     lo, hi = m.get('lo', v), m.get('hi', 1.0)
     if levels.get('mv_freeze'):                           # SOCORRO "congelar movimentos": cada um para onde estava
         return v if m.get('pausa') else lo + (hi - lo) * MV_OUT.get(m.get('id'), 0.0)
     modo = m.get('modo')
-    if modo == 'botao':                                   # ENVELOPE DE BOTAO: o aperto vem do dash (/btn -> state['btn'], state['btn_n'])
+    if modo == 'adsr':                                    # ADSR NO FIO: o sinal do alterador de entrada (ent) abre o gate
+        st = _MV.setdefault(_mv_key(m), {})
+        up = _ctl_recipe(levels, m.get('ent'))
+        if up and up.get('id') != m.get('id') and st.get('fundo', 0) < 4:   # (corrente de ADSRs: ate' 4; laco = gate fechado)
+            st['fundo'] = st.get('fundo', 0) + 1
+            try:
+                xi = _mod_value(0.0, {k: w for k, w in up.items() if k not in ('lo', 'hi', 'pausa', 'mais')}, levels, trk)
+            finally:
+                st['fundo'] -= 1
+        else:
+            xi = 0.0
+        x = dash_data.adsr_step(m.get('adsr') or {}, st, levels.get('now_t', 0.0), xi)
+    elif modo == 'botao':                                 # ENVELOPE DE BOTAO: o aperto vem do dash (/btn -> state['btn'], state['btn_n'])
         mid = str(m.get('id') or '')
         x = dash_data.btn_step(m.get('btn') or {}, _MV.setdefault(_mv_key(m), {}), levels.get('now_t', 0.0),
                                bool((levels.get('btn') or {}).get(mid)), int((levels.get('btn_n') or {}).get(mid, 0)))
@@ -963,7 +988,7 @@ def _mod_total(v, m, levels, trk=None):
     if not extra:
         return r
     for e in extra:
-        if isinstance(e, dict) and (e.get('b') or e.get('ev') or e.get('modo') == 'botao'):
+        if isinstance(e, dict) and (e.get('b') or e.get('ev') or e.get('modo') in ('botao', 'adsr')):
             y = _mod_value(v, e, levels, trk)             # (pausado: so' o sinal vivo anda)
             if not e.get('pausa'):
                 r += y - e.get('lo', v)
@@ -1226,13 +1251,14 @@ def _fit_vf(fit, src_w=0, src_h=0, pad='black'):
 _FAST_IN = list(plat.FFMPEG_SIG)   # tambem a assinatura que plat.reap_orphans reconhece
 
 
-def _spawn_ffmpeg(v, paced=False):
+def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
     """v = state['video'] = {'mode':'webcam'|'screen'|'media', ...}. Sempre escala pra WIDTH x
     HEIGHT fixos (nao mexe nos globais ao vivo — trocar de fonte pelo dash mantem a resolucao
     de saida; pra aspect certo de tela, reinicie com --screen). stderr descartado: 'fonte
     morta' a gente detecta por poll/timeout, e o teardown do pool cospe broken-pipe a toa.
     paced=True (video SEM audio no _pool_reader): sem -re — quem marca o ritmo e' o leitor, na VELOCIDADE
-    da fonte (e['vel']); o ffmpeg espera no pipe cheio."""
+    da fonte; o ffmpeg espera no pipe cheio. ss/rev (TOCAR DO PONTO / INVERTER, so' paced): comeca em ss s do arquivo (sem -stream_loop:
+    com os dois o laco volta pra lugares errados — o leitor recomeca do 0 no fim) | toca o arquivo INVERTIDO (_rev_source)."""
     if v['mode'] == 'screen':
         r = v['region']
         cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.screen_input_args(r),
@@ -1241,12 +1267,16 @@ def _spawn_ffmpeg(v, paced=False):
         vf = _fit_vf(v.get('fit', 'fill'), *(_probe_dims(v['path']) or (0, 0)))
         if v.get('media_kind') == 'video':  # loop infinito, em tempo real
             src = _bounce_source(v['path']) if v.get('bounce') else v['path']
+            if rev and paced and not v.get('bounce') and not v.get('audio'):
+                src = _rev_source(v['path']) or src
+            pz = paced and not v.get('audio')   # (12-08, medido) sem -ss o 1o laco pulava ~0,5 s (o fps=30 + o atraso do B-frame); -ss 0 + laco = do
+            seek = ['-ss', f'{ss:.3f}' if ss > 0.04 else '0'] if pz else []   # quadro 0, voltando no 0. -ss T + laco volta pra lugar errado: a busca vai SEM laco
             hw, vf = ([], vf) if src.lower().endswith('.gif') else plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da (GIF: CPU)
             if vf.startswith('scale='):        # escala na CPU: 'area' = media de caixa (reduz sem serrilhar, mais barata que o bicubico)
                 head, _, rest = vf.partition(',')
                 vf = head + ':flags=area' + (',' + rest if rest else '')
             vf = 'fps=30,' + vf                # 30 fps ANTES de escalar: video de 60 escalava o dobro e o -r jogava metade fora
-            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, '-stream_loop', '-1', *([] if paced and not v.get('audio') else ['-re']), *hw,
+            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *([] if pz and ss > 0.04 else ['-stream_loop', '-1']), *seek, *([] if paced and not v.get('audio') else ['-re']), *hw,
                    '-i', src, '-map', '0:v:0', '-vf', vf, '-r', '30', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
             if v.get('audio') and plat.IS_WIN:   # sem pass_fds no Windows: 2o ffmpeg so' pro audio
                 p = subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
@@ -1388,26 +1418,44 @@ def _reader_backoff(e):
         time.sleep(0.1)
 
 
-VEL_FPS = 30.0   # o -r dos videos: 1x = 30 quadros por segundo de relogio
+VEL_FPS = 30.0   # o -r dos videos: 30 quadros por segundo de relogio (o leitor marca o ritmo)
 
 
 def _paced(v):
-    """o leitor marca o ritmo (velocidade): video de arquivo sem audio"""
+    """o leitor marca o ritmo: video de arquivo sem audio (so' esse busca o ponto e inverte)"""
     return v.get('mode') == 'media' and v.get('media_kind') == 'video' and not v.get('audio')
+
+
+def _vid_t(e):
+    """onde o video do leitor `e` esta' (s, no sentido NORMAL) | None sem duracao. Conta os quadros lidos (30/s) desde a busca."""
+    d = e.get('dur')
+    if not d:
+        return None
+    t = (e.get('ss', 0.0) + e.get('n', 0) / VEL_FPS) % d
+    return d - t if e.get('rev') else t
 
 
 def _pool_reader(e):
     last = time.monotonic()
-    pos, tp = 1.0, last   # VELOCIDADE (2026-12-06): pos = quadros devidos (anda 30 x vel por segundo); 1 quadro lido = 1 a menos
+    pos, tp = 1.0, last   # pos = quadros devidos (anda 30 por segundo); 1 quadro lido = 1 a menos
     while e['run'] and running:
+        req = e.pop('req', None)
+        if req is not None:   # TOCAR DO PONTO / INVERTER: ffmpeg novo no ponto (o quadro velho fica na tela ate' o 1o novo)
+            rev, ss = req
+            old = e['proc']
+            e['proc'] = _spawn_ffmpeg(e['v'], paced=True, ss=ss, rev=rev)
+            e['rev'], e['ss'], e['n'] = rev, ss, 0
+            threading.Thread(target=_kill, args=(old,), daemon=True).start()   # (_kill espera ate' 1,5 s: fora do leitor)
+            pos = 1.0
+            tp = last = time.monotonic()
+            continue
         p = e['proc']
         if _paced(e['v']):
             t = time.monotonic()
-            vel = max(0.05, float(e.get('vel') or 1.0))
-            pos = min(pos + (t - tp) * VEL_FPS * vel, 4.0)   # atrasou (troca, travada): nao corre pra alcancar
+            pos = min(pos + (t - tp) * VEL_FPS, 4.0)   # atrasou (troca, travada): nao corre pra alcancar
             tp = t
             if pos < 1.0:
-                time.sleep(min(0.05, (1.0 - pos) / (VEL_FPS * vel)))
+                time.sleep(min(0.05, (1.0 - pos) / VEL_FPS))
                 last = time.monotonic()   # esperar de proposito nao e' travar
                 continue
         try:
@@ -1421,7 +1469,8 @@ def _pool_reader(e):
                     _kill(p)                      # travado: sem isso segura o device pra sempre
                 _reader_backoff(e)
                 if e['run'] and running:
-                    e['proc'] = _spawn_ffmpeg(e['v'], paced=True)
+                    e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
+                    e['ss'], e['n'] = 0.0, 0
                 last = time.monotonic()
             continue
         f = read_exact(p.stdout, FRAME_SIZE)
@@ -1430,12 +1479,19 @@ def _pool_reader(e):
             e['frame'] = np.frombuffer(f, dtype=np.uint8)
             e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho
             e['fails'] = 0
+            e['n'] = e.get('n', 0) + 1
             p.nframes = getattr(p, 'nframes', 0) + 1   # relogio do video (-r 30) pro audio_thread alinhar
         elif e['run'] and running:
             _kill(p)
+            if e.get('ss', 0.0) > 0.04 and e.get('n'):   # a BUSCA (sem laco) chegou no fim: recomeca do 0, agora em laco, sem esperar
+                e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
+                e['ss'], e['n'] = 0.0, 0
+                last = time.monotonic()
+                continue
             _reader_backoff(e)
             if e['run'] and running:
-                e['proc'] = _spawn_ffmpeg(e['v'], paced=True)
+                e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
+                e['ss'], e['n'] = 0.0, 0
             last = time.monotonic()
     _kill(e['proc'])
 
@@ -1465,23 +1521,123 @@ def _desired_pool():
     return out
 
 
-def _vel_of(path):
-    """VELOCIDADE do video `path` (o knob da fonte: OVERLAYS[].vel; 1 = normal). O leitor e' por ARQUIVO: a mesma fonte
-    2x (file#N) toca na velocidade do 1o canal dela."""
-    for o in state.get('overlays') or ():
-        if isinstance(o, dict) and o.get('vel') and os.path.join(MEDIA_DIR, str(o.get('file', ''))) == path:
-            try:
-                return float(o['vel'])
-            except (TypeError, ValueError):
-                return 1.0
-    return 1.0
+_dur_cache = {}
 
 
-def _apply_vel():
-    """passa a velocidade de cada fonte pros leitores (barato: roda no laco do video_thread)"""
+def _probe_dur(path):
+    """duracao (s) do arquivo via ffprobe; None se falhar. Cacheado por mtime."""
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return None
+    hit = _dur_cache.get(path)
+    if hit and hit[0] == mt:
+        return hit[1]
+    try:
+        d = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path],
+                                          stderr=subprocess.DEVNULL, timeout=5).decode().strip())
+        d = d if d > 0.1 else None
+    except (subprocess.SubprocessError, ValueError, OSError):
+        d = None
+    _dur_cache[path] = (mt, d)
+    return d
+
+
+# --- TOCAR DO PONTO / INVERTER (2026-12-08, pedido: "o botao da play no video a partir do momento que foi setado — uma barra de progresso
+# pra marcar; ao lado um botao de inverter o sentido, toggle, o video inverte da parte que esta'"; a VELOCIDADE saiu). Por ARQUIVO (o
+# leitor e' por arquivo: a mesma fonte 2x segue o 1o canal). OVERLAYS[].ini = a marca (0..1 da duracao), .rev = de tras pra frente;
+# POST /vid {file} -> state['vgo'][file] += 1 = recomeca na marca, no sentido de agora. INVERTER = tocar um arquivo INVERTIDO
+# pre-renderizado (cache, como o rebate: o reverse do ffmpeg segura o clipe na RAM -> REV_MAX_S, e a resolucao cai com a duracao —
+# REV_RAM bytes de quadros) a partir do ponto espelhado. Enquanto renderiza, toca pra frente (vpos: preparando = 1).
+REV_MAX_S = 120
+REV_RAM = 450e6
+REV_DIR = os.path.join(os.path.dirname(BOUNCE_DIR), 'reverso')
+_rev_jobs = {}  # caminho -> 'busy' | 'fail'
+
+
+def _rev_path(path):
+    import hashlib
+    st = os.stat(path)
+    key = f'{os.path.abspath(path)}|{st.st_mtime_ns}|{st.st_size}|{REV_RAM}|rev1'
+    return os.path.join(REV_DIR, hashlib.sha1(key.encode()).hexdigest()[:16] + '.mp4')
+
+
+def _rev_size(w0, h0, dur):
+    """(w, h) do invertido: <= 1920x1080, <= o original, e os quadros todos (yuv420 = 1,5 B/px) cabem em REV_RAM"""
+    px = REV_RAM / 1.5 / max(1.0, dur * VEL_FPS)
+    k = min(1.0, 1920 / w0, 1080 / h0, (px / (w0 * h0)) ** 0.5)
+    return max(2, int(w0 * k) // 2 * 2), max(2, int(h0 * k) // 2 * 2)
+
+
+def _render_rev(path, out):
+    try:
+        dur = _probe_dur(path)
+        if not dur or dur > REV_MAX_S:
+            raise ValueError(f'duracao {dur}s fora de (0.1, {REV_MAX_S}]s')
+        w, h = _rev_size(*(_probe_dims(path) or (1280, 720)), dur)
+        os.makedirs(REV_DIR, exist_ok=True)
+        tmp = out + '.part.mp4'
+        subprocess.run(plat.child_cmd(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-vf', f'fps=30,scale={w}:{h},setsar=1,reverse',
+                                       '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', '15', '-pix_fmt', 'yuv420p', tmp]),
+                       check=True, timeout=900)
+        os.replace(tmp, out)
+        _rev_jobs.pop(path, None)
+        print('invertido pronto:', os.path.basename(path))
+    except (subprocess.SubprocessError, ValueError, OSError) as ex:
+        _rev_jobs[path] = 'fail'
+        print(f'inverter falhou ({os.path.basename(path)}): {ex}')
+
+
+def _rev_source(path):
+    """o arquivo invertido de `path` se pronto | None (e dispara o render 1x, numa thread)"""
+    try:
+        out = _rev_path(path)
+    except OSError:
+        return None
+    if os.path.isfile(out):
+        return out
+    if path not in _rev_jobs:
+        _rev_jobs[path] = 'busy'
+        print('inverter: preparando', os.path.basename(path), '...')
+        threading.Thread(target=_render_rev, args=(path, out), daemon=True).start()
+    return None
+
+
+def _apply_play():
+    """(laco do video_thread) a marca, o disparo (/vid) e o inverter de cada fonte -> pedidos pros leitores (e['req']); a posicao
+    de cada video -> state['vpos'] (o dash desenha a barra)"""
+    ovs = [o for o in state.get('overlays') or () if isinstance(o, dict)]
+    go, vpos = state.get('vgo') or {}, {}
     for d in (_pool, _ovl):
         for path, e in list(d.items()):
-            e['vel'] = _vel_of(path)
+            v = e.get('v') or {}
+            if not _paced(v) or v.get('bounce'):
+                continue
+            rel = os.path.relpath(path, MEDIA_DIR).replace(os.sep, '/')
+            if rel in vpos:
+                continue
+            o = next((x for x in ovs if x.get('file') == rel), None) or {}
+            if 'dur' not in e:
+                e['dur'] = _probe_dur(path)
+            dur = e['dur']
+            if not dur:
+                continue
+            want = bool(o.get('rev'))
+            busy = False
+            if want and not _rev_source(path):
+                busy, want = _rev_jobs.get(path) == 'busy', False
+            n = int(go.get(rel, 0))
+            e.setdefault('go', n)   # leitor novo: nao dispara o que ja' foi
+            if 'req' not in e:
+                if n != e['go']:
+                    e['go'] = n
+                    T = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur))
+                    e['req'] = (want, dur - T if want else T)
+                elif want != bool(e.get('rev')):
+                    T = _vid_t(e) or 0.0
+                    e['req'] = (want, max(0.0, dur - T) if want else T)
+            vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(busy)]
+    state['vpos'] = vpos
 
 
 def _sync_pool():
@@ -1495,7 +1651,7 @@ def _sync_pool():
             _pool.pop(path, None)
     for path, v in want:
         if path not in _pool:
-            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic(), 'vel': _vel_of(path)}
+            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic()}
             e['thr'] = threading.Thread(target=_pool_reader, args=(e,), daemon=True)
             e['thr'].start()
             _pool[path] = e
@@ -1711,7 +1867,7 @@ def _sync_overlays():
             _ovl.pop(path, None)
     for path, v in want.items():
         if path not in _ovl:
-            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic(), 'vel': _vel_of(path)}
+            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic()}
             e['thr'] = threading.Thread(target=_pool_reader, args=(e,), daemon=True)
             e['thr'].start()
             _ovl[path] = e
@@ -1948,7 +2104,7 @@ def video_thread(mode, region=None, device=None):
             osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
                     tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
                     tuple((state.get('pool') or {}).get('sources') or ()))
-            _apply_vel()
+            _apply_play()
             if osig != ovl_sig:
                 ovl_sig = osig
                 # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
@@ -6048,6 +6204,16 @@ def _selfcheck():
     assert near(v_, math.exp(-1)), ('soltura de 1 s', v_)
     assert near(_mod_value(0, {'b': ['lfo'], 'q': 'energia', 'lo': 0, 'hi': 1, 'lfo': {'f': 'saw', 'r': 4}}, {'bpos': 2.0, 'energia': 0.5}), 0.25), \
         'quantidade movida pela energia'
+    # ADSR NO FIO (12-06): le a receita da ENTRADA na pilha ~ctl (mesmo sem knob) e abre o gate quando ela passa de 0,6
+    bd_ = {'~ctl': {'shaders': [{'file': 'ctl', 'id': 'cs', 'mod': {'sinal': {'b': ['subbass'], 'id': 'cs'}}}]}}
+    ad = {'b': [], 'modo': 'adsr', 'ent': 'cs', 'adsr': {'a': 0, 'd': 0, 's': 1, 'r': 0.5}, 'lo': 0.2, 'hi': 0.6, 'id': 'ad1'}
+    assert near(_mod_value(0, ad, {'bindings': bd_, 'subbass': 0.0, 'now_t': 0.0}), 0.2), 'ADSR: gate fechado = lo'
+    assert near(_mod_value(0, ad, {'bindings': bd_, 'subbass': 0.9, 'now_t': 0.1}), 0.6) and near(MV_OUT['cs'], 0.9), \
+        'ADSR: a entrada passou de 0,6 = sobe (e o sinal da entrada aparece no dash)'
+    assert 0.2 < _mod_value(0, ad, {'bindings': bd_, 'subbass': 0.0, 'now_t': 0.5}) < 0.6, 'ADSR: fechou = cai em r'
+    assert _mod_value(0.3, dict(ad, ent='nada', id='ad2'), {'bindings': bd_, 'now_t': 1.0}) == 0.2, 'ADSR sem entrada = gate fechado'
+    lp = {'~ctl': {'shaders': [{'file': 'ctl', 'id': 'l1', 'mod': {'sinal': {'b': [], 'modo': 'adsr', 'ent': 'l1', 'id': 'l1'}}}]}}
+    assert _mod_value(0, {'b': [], 'modo': 'adsr', 'ent': 'l1', 'id': 'l2', 'lo': 0, 'hi': 1}, {'bindings': lp, 'now_t': 0}) == 0, 'laco nao trava'
     tk = lambda n, as_ev=False: {'mao.y': 0.8}.get(n, 3 if as_ev else 0.0)
     assert near(_mod_value(0, {'b': ['mao.y'], 'lo': 0, 'hi': 0.5}, {}, tk), 0.4), 'rastreio = fonte (mao sobe = mais)'
     lf = {'b': ['lfo'], 'modo': 'loop', 'lo': 0, 'hi': 1, 'lfo': {'f': 'sin', 'r': 4}, 'id': 'lfc'}   # (12-06) a frequencia muda sem a onda pular

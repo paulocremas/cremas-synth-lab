@@ -514,7 +514,7 @@ def _h(k):
 
 # MOVIMENTO (Claude Doc "PRISMA — sync com a musica"): fonte -> modo -> forma -> faixa. mod[knob] = {b, lo, hi, lfo?,
 # modo?, ev?, env?, seg?, q?, id?, nome?}. Formato velho (sem modo) = 'loop' se b tem 'lfo', senao 'segue' sem slew.
-MOV_MODES = ('loop', 'disparo', 'segue', 'botao')   # botao = ENVELOPE DE BOTAO (btn_step)
+MOV_MODES = ('loop', 'disparo', 'segue', 'botao', 'adsr')   # botao = ENVELOPE DE BOTAO (btn_step); adsr = ADSR NO FIO (adsr_step)
 TRACK_SIGNALS = ('rosto.x', 'rosto.y', 'rosto.tam', 'mao.x', 'mao.y', 'corpo.x', 'corpo.abre', 'obj.x', 'obj.y', 'obj.tam')
 TRACK_GATES = ('rosto.on', 'mao.on', 'corpo.on', 'obj.on')
 SECOES = ('intro', 'sobe', 'drop', 'pausa')
@@ -558,7 +558,10 @@ def btn_s(k):
     return 0.01 + 4.0 * k * k
 
 
-BTN_PADRAO = {'g': 1, 'a': 0.15, 'd': 0.3, 's': 1.0, 'r': 0.4, 'q': 1.0}   # segurar · sobe ~0,1 s · assenta ~0,37 s · nivel 100% (= sem D) · cai ~0,65 s · mexe tudo
+# (12-06, ADSR no fio) o BOTAO novo = GATE PURO (sobe/cai em 10 ms, sem D): a forma mora no modulo ADSR (adsr_step); botao antigo com
+# a/d/s/r guardados segue tocando igual (btn_step le os dele) — o dash migra ele pra um ADSR no fio ao abrir a cena
+BTN_PADRAO = {'g': 1, 'a': 0.0, 'd': 0.0, 's': 1.0, 'r': 0.0, 'q': 1.0}
+ADSR_PADRAO = {'a': 0.15, 'd': 0.3, 's': 0.7, 'r': 0.4}   # sobe ~0,1 s · assenta ~0,37 s · nivel 70% · cai ~0,65 s (knobs 0..1 -> btn_s)
 
 
 def btn_step(bt, st, now, on, presses):
@@ -608,6 +611,20 @@ def btn_step(bt, st, now, on, presses):
             y = sl * (1.0 - u) ** 2 if u < 1 else 0.0
     st['t'] = now
     return y * max(0.0, min(1.0, float(bt.get('q', 1.0))))
+
+
+def adsr_step(p, st, now, x):
+    """ADSR NO FIO (2026-12-06, pedido: "faca o modulo ADSR no fio"): um alterador que se poe ENTRE um sinal e o alvo. O GATE = o
+    sinal de entrada x (0..1) passando de 0,5 (o mesmo comparador do OUT ½: abre em 0,6, fecha em 0,4 — o som nao faz tremer); cada
+    abertura = um aperto. Gate aberto = sobe (a) -> assenta (d) ate' o nivel (s) -> fica; fechou = cai (r) do nivel de agora. p = {a, d,
+    s, r} (knobs 0..1; tempos por btn_s); st = o estado (dict, mudado aqui). Serve pra qualquer sinal: botao, LFO, faixa, envelope."""
+    g = st.setdefault('g', [0, False])                    # [aberturas, aberto]
+    if not g[1] and x >= 0.6:
+        g[0], g[1] = g[0] + 1, True
+    elif g[1] and x <= 0.4:
+        g[1] = False
+    bt = {'g': 1, 'q': 1.0, **{k: (p or {}).get(k, ADSR_PADRAO[k]) for k in ('a', 'd', 's', 'r')}}
+    return btn_step(bt, st.setdefault('e', {}), now, g[1], g[0])
 
 
 def ev_ok(cond, k, salt=0):
@@ -1059,7 +1076,7 @@ def graph_pull(overlays, bindings, extra=()):
 # entra aqui primeiro). Portas = as chaves do G6 (a/b/m/out; L = as camadas da mistura/saída; cv = o jack de cada knob/fader).
 _MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras', 'mandar pra uma saída']   # (12-05) saída nova lendo o módulo
 MODULES = {
-    'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['cart', 'adv', 'addc', 'vel'],
+    'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['cart', 'adv', 'addc', 'vbar', 'vgo', 'vrev'],   # (12-08) vbar = a barra do video (marca), vgo = ▶ da marca, vrev = inverter (a velocidade saiu)
               'recebe': ['proximo'],
               'menu': ['enquadrar'] + _MENU_FONTE + ['preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
     'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
@@ -1073,6 +1090,8 @@ MODULES = {
               'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
     'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia'], 'recebe': [],
                   'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
+    'adsr': {'fam': ['alterador'], 'entra': {'in': 'cv'}, 'sai': {'out': 'cv'}, 'controles': ['adsr'], 'recebe': [],
+             'menu': ['enquadrar', 'duplicar', 'apagar']},   # ADSR NO FIO (12-06): entra o sinal de um alterador, sai o envelope
     'evento': {'fam': ['evento'], 'entra': {}, 'sai': {e: 'ev' for e in ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')},
                'controles': [], 'recebe': [], 'menu': ['enquadrar']},
     'mao': {'fam': ['mao'], 'entra': {}, 'sai': {'fader': 'cv', 'pad': 'ev'}, 'controles': ['fader', 'pad'], 'recebe': [],
@@ -1381,6 +1400,13 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert btn_step(bt, st, 0.05, True, 1) == 1.0, 'ADSR: o topo'
     assert 0.4 < btn_step(bt, st, 0.5, True, 1) < 1.0 and btn_step(bt, st, 2.0, True, 1) == 0.4, 'ADSR: assenta no nivel e fica'
     assert 0 < btn_step(bt, st, 2.5, False, 1) < 0.4 and btn_step(bt, st, 3.2, False, 1) == 0.0, 'ADSR: soltou, cai do nivel (em r inteiro)'
+    # ADSR NO FIO: o gate = o sinal passando de 0,5 (abre em 0,6, fecha em 0,4); sobe, assenta no nivel, cai ao fechar
+    st, p = {}, {'a': 0.0, 'd': 0.5, 's': 0.4, 'r': 0.5}
+    assert adsr_step(p, st, 0.0, 0.0) == 0.0 and adsr_step(p, st, 0.05, 0.55) == 0.0, 'ADSR no fio: abaixo de 0,6 nao abre'
+    assert adsr_step(p, st, 0.1, 0.7) == 1.0 and 0.4 < adsr_step(p, st, 0.5, 0.7) < 1.0, 'ADSR no fio: abriu = sobe ao topo e assenta'
+    assert adsr_step(p, st, 3.0, 0.45) == 0.4, 'ADSR no fio: 0,45 ainda aberto (histerese) = fica no nivel'
+    assert 0 < adsr_step(p, st, 3.5, 0.2) < 0.4 and adsr_step(p, st, 4.2, 0.2) == 0.0, 'ADSR no fio: fechou = cai'
+    assert st['g'] == [1, False], 'ADSR no fio: uma abertura'
     st, bt = {}, {'g': 0, 'a': 0.0, 'd': 0.5, 's': 0.4, 'r': 0.5, 'q': 1.0}
     btn_step(bt, st, 0.0, False, 0); btn_step(bt, st, 0.0, False, 1)   # o aperto em t = 0
     v = [btn_step(bt, st, t, False, 1) for t in (0.02, 0.5, 1.2, 3.0)]

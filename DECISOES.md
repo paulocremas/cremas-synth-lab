@@ -859,3 +859,43 @@ reancora o t0 mantendo a posição de agora (só a velocidade muda). O TAP conti
   a cor = a tinta da pele com MAIOR contraste sobre o painel (`labelInk`; o `skinContrast` agora confere "rótulo no painel" ≥ 4,5). A
   plaqueta fica SÓ no título (o nome do módulo). Na pele padrão (Hoje) idem: texto em relevo sem a caixinha. Antes/depois fotografado
   (vapor, padrão, grafite): `design/rotulos-12-06/`.
+
+### 2026-12-06 — módulo ADSR no fio (pedido do usuário: "faça o módulo ADSR no fio")
+- O ADSR é um ALTERADOR (`~ctl`) com `mod.sinal = {modo: 'adsr', ent: <id do alterador de entrada>, adsr: {a, d, s, r}}` — assim herda tudo
+  do alterador (caixa, saída ∿/½, faixa por ligação, inverter, REC ARM/fader, duplicar, apagar). O knob ligado nele guarda essa receita
+  (mesmo id); o motor acha a receita da ENTRADA na pilha `~ctl` (`native._ctl_recipe`) e calcula ela mesmo que não mova knob nenhum.
+  Corrente de ADSRs vale (até 4); laço é recusado no dash (`adsrLoop`) e no motor fica com o gate fechado.
+- GATE = o sinal da entrada passando de ½ com a histerese do OUT ½ (abre 0,6 · fecha 0,4); `dash_data.adsr_step` = `adsrStepJs`
+  (reaproveita o `btn_step` em modo segurar: sobe → assenta → nível → cai do nível de agora). Padrão: sobe ~0,1 s, assenta ~0,37 s,
+  nível 70%, cai ~0,65 s.
+- Entrada: jack REDONDO à esquerda (onde o envelope tem o gatilho), rótulo "entra"; o cabo vem do ∿ de qualquer alterador (soltar no
+  corpo do ADSR também liga). Apertar a entrada com cabo = pega a ponta (outro ADSR/knob ou o vazio = tira). Copiar o ADSR = sem entrada.
+  Apagar o alterador de entrada = o ADSR fica sem entrada (gate fechado → o knob vai pro "de").
+- BOTÃO = gate puro: só o botão, segurar/disparar e "quanto" (`BTN_PADRAO` a = d = r = 0, s = 1); disparar = um pulso de 10 ms (forma =
+  ADSR no fio). Cena com botão que tinha forma: `migraBotaoAdsr` (no `graphFix`, 1ª vez que abre) cria o ADSR ao lado com os a/d/s/r dele,
+  passa as ligações do botão pro ADSR e o "quanto" pra faixa (hi = lo + (hi − lo) × quanto). O motor segue lendo a/d/s/r de botão velho
+  (cena nunca aberta toca igual). Atalho MIDI velho num knob sobe/assenta/nível/cai do botão se perde (o id `bk:<botão>:a` sumiu).
+- Na roda: família Mão, "botão" (era "envelope de botão") e "ADSR". Menu do ADSR = enquadrar · duplicar · apagar (sem "sinal": a
+  receita é a entrada + os 4 knobs). Teste `t6_adsr_no_fio`; contrato `MODULES['adsr']`.
+
+### 2026-12-08 — mesmo botão MIDI em vários alvos; marca, ▶ e inverter no vídeo (pedidos do usuário, via chat)
+Pedidos: "faça ser possível selecionar o mesmo botão do midi para mais de um elemento" · "o botão vai dar play no vídeo em uma parte da
+duração escolhida — algo para arrastar e escolher a parte, como a barra de progresso de um player… o botão reinicia o player a partir do
+momento que foi setado · ao lado um botão de inverter sentido do vídeo, também toggle; o vídeo deve inverter da parte que está · pode
+remover o botão de velocidade do vídeo".
+- MIDI: o valor de uma tecla numa camada = um alvo (string) OU uma lista. Aprender uma tecla com alvo SOMA (antes trocava); cada ALVO segue
+  com uma tecla só (aprender outra tira ele da velha). As camadas cena + global SOMAM (antes a cena tapava a global; aprender já tirava a
+  tecla das duas, então nada muda pra mapa velho). `midiMap()` = o 1º alvo (LEDs, desenho, rótulo); `midiRun` age em todos. Tirar UM:
+  menu do controle › "tirar o MIDI" (novo) ou o × de cada linha da lista. MIDI Mix desenhado mostra "+n". Apagar módulo/Ctrl+Z: a regra
+  de 12-06 segue (tecla reusada no meio = o velho é esquecido). Teste `t6_midi_mesmo_botao`.
+- Vídeo (fonte de vídeo/GIF animado): BARRA embaixo da tela (agulha = onde está, pelo SSE `vpos` interpolado; marca âmbar = `o.ini`,
+  arrastar/clicar marca, Ctrl+clique = 0), ▶ (`POST /vid` = recomeça na marca, no sentido de agora) e ◀ inverter (`o.rev`, toggle; inverte
+  do ponto em que está). Coluna ▶/◀ no lugar do knob de velocidade (SAIU: `vel` no OVERLAYS é ignorado). MIDI learn: `vini:` (cont),
+  `vgo:`, `vrev:` (trig; LED = ligado). Vídeo com 🔊 ou "rebater": sem marca/inverter (toast diz por quê).
+- Motor: inverter = arquivo INVERTIDO pré-renderizado (cache `~/.cache/prisma/reverso`, igual ao rebate; `reverse` segura o clipe na RAM →
+  ≤ 120 s e a resolução cai com a duração, `REV_RAM` 450 MB); a 1ª vez demora (tecla pisca, a barra diz "preparando o inverso…") e
+  toca pra frente enquanto isso. Buscar = ffmpeg novo com `-ss` SEM `-stream_loop` (medido: com os dois o laço volta pra lugar errado);
+  no fim recomeça do 0 em laço. Medido também: sem `-ss 0` o 1º laço de todo vídeo pulava ~0,5 s (fps=30 + atraso de B-frame) — o laço
+  normal agora leva `-ss 0`. Posição = quadros lidos / 30 (confere ±1 quadro com um clipe numerado). Por ARQUIVO (a mesma fonte 2× segue
+  a 1ª). Teste `t6_video_marca_inverter` (substitui `t6_velocidade_da_fonte`).
+- Ficou de fora (não pedido): evento ligado no ▶ (ex.: a cada kick recomeça na marca) — anotado no BACKLOG.

@@ -55,7 +55,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
   `grid_apply`. Vocabulário em `dash_data` (`MOV_PRESETS`, `EVENTS`, `/vocab`). Alterador = item de `~ctl` com `mod.sinal`; `syncCtls`
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).
-  Envelope de botão = `modo:'botao'` → `POST /btn` → `dash_data.btn_step` (espelho `btnStepJs`); idem `env_ciclo`/`envCiclo` (FREQUÊNCIA): mudar os dois.
+  Botão = gate (`modo:'botao'` → `POST /btn` → `dash_data.btn_step`, espelho `btnStepJs`); ADSR no fio = `modo:'adsr'` + `ent` (`adsr_step`/`adsrStepJs`, `native._ctl_recipe`); idem `env_ciclo`/`envCiclo` (FREQUÊNCIA): mudar os dois.
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
   `tests/escurece_motor.py`, `fechar_motor.py`; editar o `tuning.py` pelo AST.
@@ -64,7 +64,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = prazo absoluto (`pace_t`); nada de análise no loop
   GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
-  é do `_pool_reader` (sem `-re`; `OVERLAYS[].vel`), só o vídeo com 🔊 usa `-re`. GIF animado = vídeo (`_gif_animado`).
+  é do `_pool_reader` (sem `-re`; conta os quadros → `vpos`; marca/▶/inverter = `OVERLAYS[].ini`/`.rev` + `/vid`, `_apply_play`), só o vídeo com 🔊 usa `-re`. GIF animado = vídeo (`_gif_animado`).
 - Grafo (`render_mix`, nós/camadas: ver `migrate_graph`): CORRENTE = UM SOBRE O OUTRO (decisão do usuário: átomo lendo outro age só na
   MARCA dele, `mark_tex`); laço = quadro anterior. Passes: mistura → `SCENE_GRADE` → transição → `OUTPUT_GRADE` →
   `OUTPUT_MAP_SRC`. Sem saída = cena ANTIGA (`migrate_graph` cria uma com tudo), salvo `semsaida` nas fileiras (última saída apagada).
@@ -76,7 +76,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT com cabo = pega a
-  ponta dele; Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
+  ponta dele; Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
   (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou`; módulo
   apagado tira o atalho (`midiPoda`). Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast` (rótulo = `labelInk`). Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO

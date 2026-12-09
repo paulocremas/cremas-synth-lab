@@ -1266,7 +1266,7 @@ def t6_contrato_dos_modulos(c):
     c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src); let i = 0;
       for (const f of ['Misturar', 'Reação', 'Paleta', 'Contornar'].map(n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'))).filter(Boolean))
         newNode(ref, [40 + 700 * i++, 1400], newModule(f));
-      newCtl({ kind: 'lfo' }, [40, 2000]); newEvm([800, 2000]); newMao([1600, 2000]); tidy(); cvSig = ''; renderBoxes(); return 1""")
+      newCtl({ kind: 'lfo' }, [40, 2000]); newCtl({ kind: 'adsr' }, [40, 2400]); newEvm([800, 2000]); newMao([1600, 2000]); tidy(); cvSig = ''; renderBoxes(); return 1""")
     time.sleep(1.2)
     r = c.js("""const M = VOCAB.modules, KIND = { src: 'fonte', atom: 'atomo', mix: 'mistura', out: 'saida' }, bad = [], seen = new Set();
       const norm = t => t.replace(/^(✓ |\\u2003)/, '').replace(/[ ▸…]+$/, '');
@@ -1280,7 +1280,7 @@ def t6_contrato_dos_modulos(c):
           for (const q of new Set((n.ctrls || []).map(q => q.kind))) if (!C.controles.includes(q)) bad.push(`${k} ${n.name}: controle ${q}`);
           if (!C.fam.includes(n.fam || 'outros')) bad.push(`${k} ${n.name}: familia ${n.fam}`);
           for (const t of menu(n.key, n.an ? 0 : -1)) if (!C.menu.includes(t)) bad.push(`${k} ${n.name}: menu "${t}"`); }
-        ctlStore().forEach((q, j) => { seen.add('alterador'); for (const t of menu(CTL_KEY, j)) if (!M.alterador.menu.includes(t)) bad.push(`alterador: menu "${t}"`); });
+        ctlStore().forEach((q, j) => { const k = isAdsrCtl(q) ? 'adsr' : 'alterador'; seen.add(k); for (const t of menu(CTL_KEY, j)) if (!M[k].menu.includes(t)) bad.push(`${k}: menu "${t}"`); });
         if ((G6.scene.evms || []).length){ seen.add('evento'); for (const t of menu(EV_KEY, -1)) if (!M.evento.menu.includes(t)) bad.push(`evento: menu "${t}"`);
           const ev = EV_JACKS.map(x => x[0]).sort().join(), ct = Object.keys(M.evento.sai).sort().join(); if (ev !== ct) bad.push(`evento: jacks ${ev} != ${ct}`); }
         if ((G6.scene.maos || []).length){ seen.add('mao'); for (const t of menu(MAO_KEY, -1)) if (!M.mao.menu.includes(t)) bad.push(`mao: menu "${t}"`); }
@@ -2732,7 +2732,7 @@ def t6_envelope_de_botao(c):
     """/v6 (2026-12-05, pedido: "o botao envelope de botao, que ativa no ratio que eu definir conforme aperto"): o alterador BOTAO (familia
     Mão) — SEGURAR = sobe e fica enquanto segura, cai ao soltar; DISPARAR = cada aperto sobe e cai sozinho; knobs quanto/sobe/cai valem em
     TODA ligacao (mesmo id); o aperto vai pro /btn; MIDI: o botao solta na nota off"""
-    assert any(i['name'] == 'envelope de botão' and i['g'] == 'mao' for i in c.js("return ctlItems().map(i => ({ name: i.name, g: i.g }))")), 'sem o envelope de botão na família Mão'
+    assert any(i['name'] == 'botão' and i['g'] == 'mao' for i in c.js("return ctlItems().map(i => ({ name: i.name, g: i.g }))")), 'sem o botão na família Mão'
     xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
     c.js(f"newCtl({{kind: 'btn'}}, {json.dumps(xy)}); return 1")
     time.sleep(0.6)
@@ -2750,7 +2750,7 @@ def t6_envelope_de_botao(c):
     c.mouse('mouseReleased', b[0], b[1], 'left', 1, 0)
     time.sleep(1.0)
     r = c.js(f"return [btnHeld({json.dumps(cid)}).on, modLevel(ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal, lastAudio)]")
-    assert not r[0] and r[1] < 0.05, f'soltou: o sinal devia cair (cai ~650 ms): {r}'
+    assert not r[0] and r[1] < 0.05, f'soltou: o sinal devia cair (gate puro: na hora): {r}'
     q = c.js("const c = G6.scene.ctls.find(c => c.L.btn); return G6.scr(c.x + c.L.btn.k[0][0], c.y + c.L.btn.k[0][1])")
     c.drag([q, (q[0], q[1] + 40), (q[0], q[1] + 60)])
     time.sleep(0.6)
@@ -2767,44 +2767,95 @@ def t6_envelope_de_botao(c):
 
 
 @v6
-def t6_velocidade_da_fonte(c):
-    """/v6 (2026-12-06, pedido: "knob de slow e speed nas fontes de gifs e videos (menos camera ao vivo)"): a fonte de VIDEO tem o knob
-    VELOCIDADE (sem jack: nao pega cabo); arrastar pra cima = mais rapido, pra baixo = mais lento; o meio prende em 1x; 2 cliques = 1x;
-    vai pro servidor (OVERLAYS[].vel); o video com 🔊 trava em 1x; MIDI learn pelo id vel:"""
+def t6_video_marca_inverter(c):
+    """/v6 (2026-12-08, pedido: "o botao da play no video em uma parte da duracao escolhida — algo pra arrastar e escolher a parte, como a
+    barra de progresso de um player; o botao reinicia a partir do momento que foi setado · ao lado um botao de inverter o sentido, toggle ·
+    pode remover o botao de velocidade"): a fonte de VIDEO tem a BARRA (arrastar = a marca, OVERLAYS[].ini; Ctrl+clique = do comeco), o ▶
+    (POST /vid -> state['vgo']) e o ◀ (OVERLAYS[].rev, toggle); sem o knob de velocidade; camera/tela nao tem; MIDI learn nos tres;
+    video com 🔊 nao inverte"""
     vf = c.js("const m = lastMedia.find(m => m.kind === 'video'); return m ? m.file : null")
     assert vf, 'o teste precisa de um video na galeria (media/)'
     c.js("const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox(" + json.dumps(vf) + ", [40, n + 120]); return 1")
     time.sleep(0.8)
     key = c.js("return chKey(lastOverlays[lastOverlays.length - 1])")
     K = json.dumps(key)
-    r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); return n ? [n.kind, n.ctrls.filter(q => q.kind === 'vel').length] : null")
-    assert r == ['src', 1], f'a fonte de video devia ter UM knob de velocidade: {r}'
-    assert c.js("return G6.scene.nodes.filter(n => n.kind === 'src' && /^(webcam|screen):/.test(rowOf(n.key).file)).every(n => !n.ctrls.some(q => q.kind === 'vel'))"), 'camera/tela nao tem velocidade'
+    r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); return n ? [n.kind, n.ctrls.map(q => q.kind).filter(k => /^v/.test(k)).sort()] : null")
+    assert r == ['src', ['vbar', 'vgo', 'vrev']], f'a fonte de video devia ter a barra, o ▶ e o ◀ (e nao a velocidade): {r}'
+    assert c.js("return G6.scene.nodes.filter(n => n.kind === 'src' && /^(webcam|screen):/.test(rowOf(n.key).file)).every(n => !n.ctrls.some(q => /^v/.test(q.kind)))"), 'camera/tela nao tem barra'
     c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); G6.frameBox(n.x - 40, n.y - 40, n.x + n.w + 40, n.y + n.h + 40); return 1")
     time.sleep(1.0)
-    q = c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === 'vel'); return G6.scr(n.x + v.x, n.y + v.y)")
-    assert c.js(f"const k = G6.pick({{ clientX: {q[0]}, clientY: {q[1]} }}); return k && k.kind === 'ctrl' && k.c.kind === 'vel'"), 'o knob nao e\' o que esta\' embaixo do ponteiro'
-    c.drag([q, (q[0], q[1] - 40), (q[0], q[1] - 90)])
+    at = lambda kind, u=0.5: c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === '{kind}'); "
+                                  f"return G6.scr(n.x + (v.x0 != null ? v.x0 + (v.x1 - v.x0) * {u} : v.x), n.y + v.y)")
+    for kd in ('vbar', 'vgo', 'vrev'):
+        q = at(kd)
+        assert c.js(f"const k = G6.pick({{ clientX: {q[0]}, clientY: {q[1]} }}); return k && k.kind === 'ctrl' && k.c.kind === '{kd}'"), f'{kd} nao e\' o que esta\' embaixo do ponteiro'
+    a, b = at('vbar', 0.25), at('vbar', 0.75)
+    c.drag([a, ((a[0] + b[0]) / 2, a[1]), b])
     time.sleep(0.8)
-    v1 = c.js(f"return rowOf({K}).vel")
-    assert v1 and v1 > 1.5, f'arrastar pra CIMA devia acelerar: {v1}'
+    ini = c.js(f"return rowOf({K}).ini ?? null")
+    assert ini and abs(ini - 0.75) < 0.04, f'arrastar na barra devia levar a marca pra onde soltou: {ini}'
     import dash_server as _ds
-    srv = [o.get('vel') for o in _ds._current_overlays() if (o.get('id') or '') == c.js(f"return rowOf({K}).id")]
-    assert srv == [v1], f'a velocidade devia chegar no servidor: {srv} != {v1}'
-    c.drag([q, (q[0], q[1] + 60), (q[0], q[1] + 180)])
+    oid = c.js(f"return rowOf({K}).id")
+    srv = [o.get('ini') for o in _ds._current_overlays() if (o.get('id') or '') == oid]
+    assert srv == [ini], f'a marca devia chegar no servidor: {srv} != {ini}'
+    n0 = (_ds._state.get('vgo') or {}).get(vf, 0)
+    c.click(*at('vgo'))
     time.sleep(0.6)
-    v2 = c.js(f"return rowOf({K}).vel")
-    assert v2 and v2 < 1, f'arrastar pra BAIXO devia ficar lento: {v2}'
-    c.click(*q); time.sleep(0.12); c.click(*q)
+    assert (_ds._state.get('vgo') or {}).get(vf, 0) == n0 + 1, 'o ▶ devia pedir pro motor recomecar na marca (/vid)'
+    c.click(*at('vrev'))
     time.sleep(0.6)
-    assert c.js(f"return rowOf({K}).vel ?? null") is None, '2 cliques = volta pra 1x (sem o campo)'
-    id_ = c.js(f"return 'vel:' + rowOf({K}).id")
-    r = c.js(f"const C = CTRL[{json.dumps(id_)}]; if (!C) return null; C.set(0); const a = rowOf({K}).vel; C.set(1); const b = rowOf({K}).vel; C.set(0.5); C.commit(); return [a, b, rowOf({K}).vel ?? null]")
-    assert r == [0.1, 3, None], f'MIDI (vel:<id>): 0 = 0,1x, 127 = 3x, meio = 1x: {r}'
-    r = c.js(f"rowOf({K}).audio = 1; const C = CTRL[{json.dumps(id_)}]; C.set(1); const v = rowOf({K}).vel ?? null; delete rowOf({K}).audio; return v")
-    assert r is None, f'o video com 🔊 toca em 1x (o som nao estica): {r}'
+    srv = [o.get('rev') for o in _ds._current_overlays() if (o.get('id') or '') == oid]
+    assert c.js(f"return rowOf({K}).rev ?? null") == 1 and srv == [1], f'o ◀ liga o inverter (e vai pro servidor): {srv}'
+    c.click(*at('vrev'))
+    time.sleep(0.6)
+    assert c.js(f"return rowOf({K}).rev ?? null") is None, 'o ◀ de novo desliga'
+    c.send('Input.dispatchMouseEvent', type='mousePressed', x=a[0], y=a[1], button='left', clickCount=1, modifiers=2)
+    c.send('Input.dispatchMouseEvent', type='mouseReleased', x=a[0], y=a[1], button='left', clickCount=1, modifiers=2)
+    time.sleep(0.6)
+    assert c.js(f"return rowOf({K}).ini ?? null") is None, 'Ctrl+clique na barra = a marca volta pro comeco'
+    r = c.js(f"const id = rowOf({K}).id; CTRL['vini:' + id].set(0.5); CTRL['vini:' + id].commit(); CTRL['vrev:' + id].fire(); "
+             f"return [rowOf({K}).ini, rowOf({K}).rev, CTRL['vrev:' + id].get(), CTRL['vgo:' + id].kind]")
+    assert r == [0.5, 1, 1, 'trig'], f'MIDI learn: um knob move a marca, um botao liga o inverter (LED = ligado), o ▶ e\' botao: {r}'
+    r = c.js(f"const o = rowOf({K}); o.audio = 1; delete o.rev; vidRev({K}); const v = o.rev ?? null; delete o.audio; return v")
+    assert r is None, f'o video com 🔊 nao inverte (o som nao vai de tras pra frente): {r}'
     c.js(f"removeRow({K}); sendOverlays(true); return 1")
     time.sleep(0.5)
+
+
+@v6
+def t6_midi_mesmo_botao(c):
+    """/v6 (2026-12-08, pedido: "ser possivel selecionar o mesmo botao do midi para mais de um elemento"): aprender uma tecla que ja' tem
+    alvo SOMA (nao troca); a tecla dispara todos; cada alvo segue com UMA tecla (aprender outra tira dela); cena + global somam; tirar
+    um alvo (o menu do controle) deixa os outros"""
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    K = json.dumps(kid)
+    c.js("""MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'Teclado de teste' }]]), outputs: new Map(), onstatechange: null };
+      MIDI.map = {}; MIDI.scenes = {}; window._f = { a: 0, b: 0 }; window._v = {};
+      CTRL['t:a'] = { kind: 'trig', fire: () => { window._f.a++; }, label: 'teste A' }; CTRL['t:b'] = { kind: 'trig', fire: () => { window._f.b++; }, label: 'teste B' };
+      CTRL['t:c'] = { kind: 'cont', get: () => window._v.c ?? 0.5, set: v => { window._v.c = v; }, label: 'teste C' };
+      setLearn(true); midiArm('t:a'); midiMsg({ data: [0x90, 5, 127] }); midiArm('t:b'); midiMsg({ data: [0x90, 5, 127] }); return 1""")
+    time.sleep(0.3)
+    assert c.js("return midiMapAll()['note/1/5']") == ['t:a', 't:b'], f'a 2a vez a tecla SOMA: {c.js("return midiMapAll()")}'
+    c.js(f"midiArm({K}); midiMsg({{ data: [0xB0, 21, 64] }}); return 1"); time.sleep(0.3)
+    c.js("midiArm('t:c'); midiMsg({ data: [0xB0, 21, 64] }); return 1"); time.sleep(0.3)
+    r = c.js("return [(MIDI.scenes[activeScene] || {})['cc/1/21'] || null, MIDI.map['cc/1/21'] || null, midiMapAll()['cc/1/21']]")
+    assert r == [kid, 't:c', [kid, 't:c']], f'o knob da CENA e o alvo GLOBAL no mesmo knob fisico (as camadas somam): {r}'
+    c.js("setLearn(false); midiMsg({ data: [0x90, 5, 127] }); midiMsg({ data: [0x80, 5, 0] }); return 1"); time.sleep(0.2)
+    assert c.js("return window._f") == {'a': 1, 'b': 1}, f'um aperto dispara os dois: {c.js("return window._f")}'
+    v0 = c.js(f"window._v.c = CTRL[{K}].get(); return CTRL[{K}].get()")   # (o soft takeover: os dois partem do mesmo valor)
+    c.js(f"midiMsg({{ data: [0xB0, 21, Math.round(CTRL[{K}].get() * 127)] }}); midiMsg({{ data: [0xB0, 21, Math.min(127, Math.round(CTRL[{K}].get() * 127) + 6)] }}); return 1")
+    time.sleep(0.5)
+    r = c.js(f"return [CTRL[{K}].get(), window._v.c ?? null]")
+    assert r[0] > v0 + 0.02 and r[1] > v0 + 0.02, f'o knob fisico move os dois alvos: {r} (antes {v0})'
+    c.js("setLearn(true); midiArm('t:a'); midiMsg({ data: [0x90, 6, 127] }); setLearn(false); return 1"); time.sleep(0.3)
+    r = c.js("return [MIDI.map['note/1/5'], MIDI.map['note/1/6'], midiKeyOf('t:a')]")
+    assert r == ['t:b', 't:a', 'note/1/6'], f'cada alvo tem UMA tecla: aprender outra tira ele da velha (a velha fica com o resto): {r}'
+    it = c.js("return ctrlMenuItems(null, 't:b').map(x => x[0])")
+    assert 'tirar o MIDI' in it, f'o menu do controle mapeado tem "tirar o MIDI": {it}'
+    c.js("ctrlMenuItems(null, 't:c').find(x => x[0] === 'tirar o MIDI')[2](); return 1"); time.sleep(0.2)
+    r = c.js("return midiMapAll()['cc/1/21']")
+    assert r == [kid], f'tirar UM alvo deixa o outro no mesmo knob: {r}'
+    c.js("MIDI.map = {}; MIDI.scenes = {}; delete CTRL['t:a']; delete CTRL['t:b']; delete CTRL['t:c']; saveMidi(); return 1")
 
 
 @v6
@@ -2928,20 +2979,64 @@ def t6_frequencia_do_tempo(c):
 
 
 @v6
-def t6_envelope_de_botao_adsr(c):
-    """/v6 (2026-12-06, pedido: "faca o 1" = ADSR no envelope de botao): 5 knobs (quanto, sobe, ASSENTA, NIVEL, cai); segurando: sobe,
-    assenta no nivel e fica; soltar cai do nivel; nivel 100% = o de antes; o espelho btnStepJs = a conta do motor"""
+def t6_adsr_no_fio(c):
+    """/v6 (2026-12-06, pedido: "faça o módulo ADSR no fio"): o BOTÃO virou gate puro (1 knob: quanto) e a forma mora no alterador ADSR,
+    que entra NO FIO: arrastar o ∿ de um alterador até a ENTRADA do ADSR liga (ent); a saída dele vai no knob; o sinal da entrada passando
+    de ½ abre o gate (adsrStepJs = dash_data.adsr_step); os 4 knobs valem em toda ligação; puxar a entrada e soltar no vazio tira; o
+    botão antigo com forma migra pra um ADSR no fio (o "quanto" vai pra faixa)"""
+    import dash_data as D
+    assert any(i['name'] == 'ADSR' and i['g'] == 'mao' for i in c.js("return ctlItems().map(i => ({ name: i.name, g: i.g }))")), 'sem o ADSR na família Mão'
+    assert c.js("return BK.join()") == 'q', 'o botão ficou só com o QUANTO'
+    seq = [(0.0, 0.0), (0.05, 0.55), (0.1, 0.7), (0.5, 0.7), (3.0, 0.45), (3.5, 0.2), (4.2, 0.2)]
+    st, p = {}, {'a': 0.0, 'd': 0.5, 's': 0.4, 'r': 0.5}
+    py = [round(D.adsr_step(p, st, t, x), 6) for t, x in seq]
+    js = c.js(f"const st = {{}}, p = {json.dumps(p)}; return {json.dumps(seq)}.map(([t, x]) => Math.round(adsrStepJs(p, st, t, x) * 1e6) / 1e6)")
+    assert js == py, f'adsrStepJs != dash_data.adsr_step: {js} {py}'
     xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
-    c.js(f"newCtl({{kind: 'btn'}}, {json.dumps(xy)}); return 1")
+    c.js(f"newCtl({{kind: 'btn'}}, {json.dumps(xy)}); newCtl({{kind: 'adsr'}}, [{xy[0] + 320}, {xy[1]}]); return 1")
+    time.sleep(0.8)
+    bid, aid = c.js("const L = ctlStore(); return [L[L.length - 2].id, L[L.length - 1].id]")
+    B, A = json.dumps(bid), json.dumps(aid)
+    assert c.js(f"const c = G6.scene.ctls.find(c => c.id === {B}); return c.L.btn.k.length") == 1, '1 knob no botão'
+    c.js(f"const a = G6.scene.ctls.find(c => c.id === {A}), b = G6.scene.ctls.find(c => c.id === {B}); G6.frameBox(b.x - 40, b.y - 40, a.x + a.w + 40, a.y + a.h + 40); return 1")
+    time.sleep(1.0)
+    o = c.js(f"const c = G6.scene.ctls.find(c => c.id === {B}); return G6.scr(c.x + c.out[0], c.y + c.out[1])")
+    g = c.js(f"const c = G6.scene.ctls.find(c => c.id === {A}); return G6.scr(c.x + c.L.gin[0], c.y + c.L.gin[1])")
+    assert c.js(f"const k = G6.pick({{ clientX: {g[0]}, clientY: {g[1]} }}); return k && k.kind") == 'agin', 'a entrada do ADSR não está sob o ponteiro'
+    c.drag([o, ((o[0] + g[0]) / 2, (o[1] + g[1]) / 2 + 30), g])
     time.sleep(0.6)
-    cid = c.js("return ctlStore()[ctlStore().length - 1].id")
-    assert c.js("return BK.join()") == 'q,a,d,s,r' and c.js(f"const c = G6.scene.ctls.find(c => c.id === {json.dumps(cid)}); return c.L.btn.k.length") == 5, '5 knobs no botao'
-    r = c.js("""const bt = { g: 1, a: 0, d: 0.5, s: 0.4, r: 0.5, q: 1 }, st = {}; btnStepJs(bt, st, 0, false, 0);
-      return [btnStepJs(bt, st, 0.05, true, 1), btnStepJs(bt, st, 0.5, true, 1), btnStepJs(bt, st, 2.0, true, 1), btnStepJs(bt, st, 2.5, false, 1), btnStepJs(bt, st, 3.2, false, 1)]""")
-    assert r[0] == 1 and 0.4 < r[1] < 1 and r[2] == 0.4 and 0 < r[3] < 0.4 and r[4] == 0, f'ADSR (= dash_data.btn_step): {r}'
-    c.js(f"btnSet({json.dumps(cid)}, b => {{ b.s = 0.3; }}, true); return 1")
+    assert c.js(f"return ctlStore().find(x => x.id === {A}).mod.sinal.ent") == bid, 'arrastar o ∿ do botão até a entrada não ligou o ADSR'
+    assert c.js(f"return (G6.scene.ents || []).some(e => e.a.id === {B} && e.b.id === {A})"), 'o cabo da entrada não aparece'
+    k, kn = c.js(f"const n = {NK('Matiz')}; return [n.key, knobsOf(n.an.file)[0]]")
+    c.js(f"linkMv({json.dumps(k)}, 0, {json.dumps(kn)}, {A}); return 1")
     time.sleep(0.6)
-    assert c.js(f"return ctlStore().find(x => x.id === {json.dumps(cid)}).mod.sinal.btn.s") == 0.3, 'o NIVEL grava (e o servidor guarda)'
+    m = c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}]")
+    assert m['modo'] == 'adsr' and m['ent'] == bid and m['id'] == aid, f'o knob devia seguir o ADSR (com a entrada): {m}'
+    lv = lambda: c.js(f"return modLevel(ctlStore().find(x => x.id === {A}).mod.sinal, lastAudio)")
+    c.js(f"btnPress({B}, true); return 1"); time.sleep(0.6)
+    v1 = lv()
+    c.js(f"btnPress({B}, false); return 1"); time.sleep(1.5)
+    v2 = lv()
+    assert v1 > 0.5 and v2 < 0.1, f'segurando o botão o ADSR sobe e assenta; soltando cai: {v1} {v2}'
+    q = c.js(f"const c = G6.scene.ctls.find(c => c.id === {A}); return G6.scr(c.x + c.L.adsr.k[3][0], c.y + c.L.adsr.k[3][1])")
+    c.drag([q, (q[0], q[1] + 40), (q[0], q[1] + 60)])
+    time.sleep(0.6)
+    r = c.js(f"return [ctlStore().find(x => x.id === {A}).mod.sinal.adsr.r, stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].adsr.r]")
+    assert r[0] < 0.3 and r[0] == r[1], f'o knob CAI (pra baixo = menos) devia valer na ligação também: {r}'
+    g = c.js(f"const c = G6.scene.ctls.find(c => c.id === {A}); return G6.scr(c.x + c.L.gin[0], c.y + c.L.gin[1])")
+    c.drag([g, (g[0] - 60, g[1] + 120), (g[0] - 120, g[1] + 260)])
+    time.sleep(0.6)
+    assert c.js(f"return ctlStore().find(x => x.id === {A}).mod.sinal.ent || null") is None, 'puxar a entrada e soltar no vazio devia tirar'
+    assert c.js(f"return stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}].ent || null") is None, 'a ligação do knob segue o ADSR (sem entrada)'
+    # MIGRACAO: botão antigo com forma -> ADSR no fio ao lado; o quanto vai pra faixa
+    c.js(f"removeCtl(ctlStore().findIndex(x => x.id === {A})); return 1"); time.sleep(0.4)
+    c.js(f"""linkMv({json.dumps(k)}, 0, {json.dumps(kn)}, {B}); const mm = stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}]; mm.lo = 0.2; mm.hi = 0.8;
+      const b = ctlStore().find(x => x.id === {B}); b.mod.sinal.btn = {{ g: 1, a: 0.3, d: 0.3, s: 0.5, r: 0.4, q: 0.5 }}; shareMv(b.mod.sinal); graphFix(); sendBindings(true); return 1""")
+    time.sleep(0.8)
+    r = c.js(f"""const b = ctlStore().find(x => x.id === {B}), a = ctlStore().find(x => (x.mod.sinal || {{}}).ent === {B}), mm = stackOf({json.dumps(k)})[0].mod[{json.dumps(kn)}];
+      return [b.mod.sinal.btn, a && a.mod.sinal.adsr, mm.modo, mm.id === (a || {{}}).id, mm.hi]""")
+    assert r[0] == {'g': 1, 'a': 0, 'd': 0, 's': 1, 'r': 0, 'q': 1}, f'o botão migrado vira gate: {r[0]}'
+    assert r[1] == {'a': 0.3, 'd': 0.3, 's': 0.5, 'r': 0.4} and r[2] == 'adsr' and r[3] and abs(r[4] - 0.5) < 1e-6, f'a forma foi pro ADSR no fio e o quanto pra faixa: {r}'
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
 
 

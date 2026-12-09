@@ -1361,6 +1361,11 @@ def _norm_mod1(v, extra=True):
     if d.get('modo') == 'botao':   # ENVELOPE DE BOTAO (dash_data.btn_step): g = segurar(1)/disparar(0), a/r = knobs de tempo, q = quanto mexe
         q = v.get('btn') if isinstance(v.get('btn'), dict) else {}
         d['btn'] = {'g': 0 if q.get('g') == 0 else 1, **{k: num(q, k, 0.0, 1.0, dash_data.BTN_PADRAO[k]) for k in ('a', 'd', 's', 'r', 'q')}}
+    if d.get('modo') == 'adsr':   # ADSR NO FIO (dash_data.adsr_step): ent = o alterador cujo sinal abre o gate; a/d/s/r = knobs 0..1
+        q = v.get('adsr') if isinstance(v.get('adsr'), dict) else {}
+        d['adsr'] = {k: num(q, k, 0.0, 1.0, dash_data.ADSR_PADRAO[k]) for k in ('a', 'd', 's', 'r')}
+        if re.fullmatch(r'[A-Za-z0-9_-]{1,24}', str(v.get('ent') or '')):
+            d['ent'] = str(v['ent'])
     if d.get('modo') == 'segue':
         q = v.get('seg') if isinstance(v.get('seg'), dict) else {}
         d['seg'] = {'a': num(q, 'a', 0.0, 5000.0, 10.0), 'r': num(q, 'r', 0.0, 10000.0, 200.0)}
@@ -1376,7 +1381,7 @@ def _norm_mod1(v, extra=True):
         mais = [x for x in (_norm_mod1(e, False) for e in v['mais'][:7]) if x]
         if mais:
             d['mais'] = mais
-    return d if d['b'] or 'ev' in d or 'btn' in d else None
+    return d if d['b'] or 'ev' in d or 'btn' in d or 'adsr' in d else None
 
 
 def _ev_ok(v):   # nome de EVENTO valido: o vocabulario + o COMPARADOR de um alterador (fase 3: 'cmp:<id>' sobe quando o sinal dele passa de 0,5)
@@ -1387,7 +1392,6 @@ def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
     return k in ('liga', 'desliga', 'alterna', 'proximo') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
 
 
-VEL_MIN, VEL_MAX = 0.1, 3.0   # velocidade de video/GIF (o knob VELOCIDADE da fonte)
 
 
 def _norm_overlays(items, dedupe=True):
@@ -1447,12 +1451,14 @@ def _norm_overlays(items, dedupe=True):
                 o['tray'] = list(dict.fromkeys(tr))
         if it.get('audio') and not aud:   # 🔊 video = fonte de audio no lugar do PulseAudio (so' 1)
             o['audio'], aud = 1, True
-        try:                # VELOCIDADE do video/GIF (2026-12-06): 0.1x..3x; ausente = 1x (o native marca o ritmo; 🔊 toca em 1x)
-            vel = round(max(VEL_MIN, min(VEL_MAX, float(it['vel']))), 3)
-            if abs(vel - 1.0) > 0.005:
-                o['vel'] = vel
+        try:                # TOCAR DO PONTO (2026-12-08; a VELOCIDADE saiu): ini = a marca na barra do video (0..1 da duracao); 0 = ausente
+            ini = round(max(0.0, min(1.0, float(it['ini']))), 4)
+            if ini > 0:
+                o['ini'] = ini
         except (KeyError, TypeError, ValueError):
             pass
+        if it.get('rev'):   # INVERTER (toggle): o video toca de tras pra frente (native: o arquivo invertido em cache)
+            o['rev'] = 1
         if isinstance(it.get('fx'), dict):   # forcas desta entrada da pilha (ausente = fx[shader] da fonte)
             o['fx'] = _norm_fx(it['fx'])
         if isinstance(it.get('mod'), dict):  # ♪ knob -> {b: faixas, lo, hi}: o som anda de lo a hi (native set_uniforms)
@@ -2929,6 +2935,7 @@ def _payload():
         'mv': {k: round(v, 3) for k, v in list((_state.get('mv') or {}).items())},   # sinal VIVO de cada movimento (id)
         'mv_t': round(time.monotonic() * 1000, 1),   # QUANDO o sinal foi lido (ms): o osciloscopio do dash espaca pelo servidor, nao pela chegada (rajadas)
         'mv_freeze': int(_state.get('mv_freeze') or 0),
+        'vpos': dict(_state.get('vpos') or {}),   # (12-08) onde cada video esta': file -> [t s, duracao s, invertido, preparando o inverso]
         'evc': {k: int(v) for k, v in (_state.get('ev') or {}).items() if k in _EVC},   # (fase 3) contadores dos EVENTOS: o modulo relogio e som pisca
         'grid': [{k: g.get(k) for k in ('op', 'key', 'j', 'off', 'name', 'unit')} for g in list(_state.get('grid_q') or [])],
         'cue': _state.get('scene_cue') or '',                         # PROXIMA cena (preview/GO)
@@ -3069,6 +3076,16 @@ def _r_btn(raw, path, base):
         n = _state.setdefault('btn_n', {})
         n[mid] = n.get(mid, 0) + 1
     _state.setdefault('btn', {})[mid] = on
+    return b'{}'
+
+
+@rota('/vid')   # TOCAR DO PONTO (2026-12-08): {file} = o video recomeca na marca (OVERLAYS[].ini) -> state['vgo'][file] += 1 (o native ve a mudanca)
+def _r_vid(raw, path, base):
+    f = str(_j(raw).get('file') or '').replace('\\', '/')
+    if not f or '..' in f or f.startswith('/') or ':' in f:
+        raise ValueError('video invalido')
+    n = _state.setdefault('vgo', {})
+    n[f] = n.get(f, 0) + 1
     return b'{}'
 
 
@@ -3969,7 +3986,10 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     fl = _norm_overlays([{'file': 'x.frag', 'filhos': {'fundo': [-200.4, 30], 'x y': [1, 2], 'modo': [True, 1], 'sentido': [1e9, -5]}}], dedupe=False)[0]
     assert fl['filhos'] == {'fundo': [-200, 30], 'sentido': [10000, -5]}, fl
     bm = _norm_mod1({'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 2, 'r': 'x', 'q': 0.3}, 'id': 'v1'})
-    assert bm == {'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 1.0, 'd': 0.3, 's': 1.0, 'r': 0.4, 'q': 0.3}, 'id': 'v1'}, bm   # envelope de botao: limites e padrao
+    assert bm == {'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 1.0, 'd': 0.0, 's': 1.0, 'r': 0.0, 'q': 0.3}, 'id': 'v1'}, bm   # envelope de botao: limites e padrao (gate)
+    am = _norm_mod1({'b': [], 'modo': 'adsr', 'adsr': {'a': 3, 's': 0.5}, 'ent': 'v2', 'id': 'v3', 'lo': 0.1})
+    assert am == {'b': [], 'lo': 0.1, 'modo': 'adsr', 'adsr': {'a': 1.0, 'd': 0.3, 's': 0.5, 'r': 0.4}, 'ent': 'v2', 'id': 'v3'}, am   # ADSR no fio
+    assert _norm_mod1({'b': [], 'modo': 'adsr', 'ent': 'x y'}) == {'b': [], 'modo': 'adsr', 'adsr': dict(dash_data.ADSR_PADRAO)}, 'ADSR sem entrada valida: fica (sem ent)'
     v5 = _norm_overlays([{'file': 'webcam:/dev/video0', 'id': 'c1', 'xy': [12.4, '30'], 'fold': 1, 'n': 3}, {'file': '@c1', 'xy': 'x', 'n': '2'}])
     assert (v5[0]['xy'], v5[0]['fold'], v5[0]['id'], v5[0]['n']) == ([12, 30], 1, 'c1', 3) and not {'xy', 'n'} & set(v5[1]), v5
     gn = _norm_overlays([{'file': 'a.png', 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'nome': ' saída 1 ', 'rect': [0.5, 0, 0.5, 1], 'xy': [9, 9],
@@ -4601,8 +4621,17 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert _active_scene_name() == 'default'
     assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem da lista (parte da no ar, da a volta)'
     assert set_cue(step=1) == '' and not _state.get('scene_cue') and set_cue(step=-1) == 'prn', 'voltar pra NO AR (default) = sem PROXIMA'
-    assert _norm_overlays([{'file': 'a.mp4', 'vel': 9}, {'file': 'b.mp4', 'vel': 1.001}, {'file': 'c.mp4', 'vel': 'x'}])[0]['vel'] == VEL_MAX \
-        and all('vel' not in o for o in _norm_overlays([{'file': 'b.mp4', 'vel': 1.001}, {'file': 'c.mp4', 'vel': 'x'}])), 'velocidade: teto e 1x some'
+    _nv = _norm_overlays([{'file': 'a.mp4', 'ini': 9, 'rev': True, 'vel': 2}, {'file': 'b.mp4', 'ini': 0}, {'file': 'c.mp4', 'ini': 'x', 'rev': 0}])
+    assert _nv[0]['ini'] == 1.0 and _nv[0]['rev'] == 1 and 'vel' not in _nv[0] and all('ini' not in o and 'rev' not in o for o in _nv[1:]), \
+        ('marca do video: teto 1, 0 some; inverter = 1; a velocidade saiu', _nv)
+    _vs = globals()['_state']; globals()['_state'] = {}
+    _r_vid(b'{"file": "a.mp4"}', '/vid', None); _r_vid(b'{"file": "a.mp4"}', '/vid', None)
+    assert _state['vgo'] == {'a.mp4': 2}, ('/vid = um disparo a mais', _state)
+    try:
+        _r_vid(b'{"file": "../x"}', '/vid', None); assert False, '/vid: caminho de fora'
+    except ValueError:
+        pass
+    globals()['_state'] = _vs
     set_cue('B'); _state.pop('go_t', None)
     assert take_cue() == 'B' and not _state.get('scene_cue'), 'GO: fica SEM proxima (12-06: so o BANK / um clique marca)'
     set_cue('prn')
