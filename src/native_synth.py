@@ -2750,14 +2750,17 @@ def audio_thread(device):
                 m = os.path.getmtime(TUNING_PATH)
                 if m != tuning_mtime:
                     tuning_mtime = m
-                    importlib.reload(tuning)
-                    (bass_bins, mid_bins, treble_bins), fine_bands = recompute_bins()
-                    for n_, a_ in ataques.items():
-                        a_.faixa(*ataque_hz(n_))
-                        a_.piso = getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)
-                    band_release, band_attack, band_peakdecay = band_tweak_maps()
-                    threading.Thread(target=lambda: [_cam_preset(d) for d in plat.list_cams()], daemon=True).start()
-                    print('tuning.py recarregado')
+                    try:   # tuning.py que nao executa (edicao a mao errada) matava esta thread: som, tempo e hot-reload ate' fechar
+                        importlib.reload(tuning)
+                        (bass_bins, mid_bins, treble_bins), fine_bands = recompute_bins()
+                        for n_, a_ in ataques.items():
+                            a_.faixa(*ataque_hz(n_))
+                            a_.piso = getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)
+                        band_release, band_attack, band_peakdecay = band_tweak_maps()
+                        threading.Thread(target=lambda: [_cam_preset(d) for d in plat.list_cams()], daemon=True).start()
+                        print('tuning.py recarregado')
+                    except Exception as e:
+                        print(f'tuning.py com erro, mantendo o anterior:\n{e}')
                 m = os.path.getmtime(DASH_SERVER_PATH)
                 if m != dash_server_mtime:
                     dash_server_mtime = m

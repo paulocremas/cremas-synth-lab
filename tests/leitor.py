@@ -9,6 +9,7 @@ modo de falha do ffmpeg vira um teste: entrega normal, morre, trava, frame curto
     .venv/bin/python tests/leitor.py trava args # so' os que tem essas palavras no nome
 """
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,7 +17,9 @@ import threading
 import time
 
 SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src')
-sys.path.insert(0, SRC)
+TMP = tempfile.mkdtemp(prefix='prisma-leitor-')
+shutil.copyfile(os.path.join(SRC, 'tuning.py'), os.path.join(TMP, 'tuning.py'))
+sys.path[:0] = [TMP, SRC]   # o `tuning` que o native importa (e recarrega) e' a COPIA: o do repo nao e' tocado
 import native_synth as ns   # noqa: E402  (so' importa: nao abre janela nem dash)
 import plat                 # noqa: E402
 
@@ -43,6 +46,9 @@ elif modo == 'curto':            # meio frame e sai (ffmpeg morto no meio da esc
     out.write(b'\x07' * (n // 2)); out.flush()
 elif modo == 'meio':             # 1 frame, MEIO frame e para de mandar, vivo
     frame(0); out.write(b'\x07' * (n // 2)); out.flush(); time.sleep(3600)
+elif modo == 'som':              # o parec falso: silencio em blocos de 1024 amostras
+    while True:
+        out.write(bytes(2048)); out.flush(); time.sleep(0.02)
 # 'morre' = sai sem mandar nada
 '''
 
@@ -158,6 +164,37 @@ def t_para_no_backoff():
     assert time.monotonic() - t0 < 1.0, 'run = False ficou esperando o backoff inteiro'
 
 
+def t_tuning_quebrado():
+    """tuning.py que nao executa (edicao a mao errada no meio do show): o audio_thread segue vivo com o tuning antigo
+    e volta a recarregar quando o arquivo e' consertado. Antes: a thread morria — som, tempo e hot-reload ate' fechar."""
+    path = ns.TUNING_PATH = os.path.join(TMP, 'tuning.py')
+    bom = open(path, encoding='utf-8').read()
+    real, ns._spawn_parec = ns._spawn_parec, lambda dev: subprocess.Popen([sys.executable, '-S', FALSO_PATH, 'som', '0'], stdout=subprocess.PIPE)
+
+    def grava(txt, quando):
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(txt)
+        os.utime(path, (quando, quando))   # mtime que MUDA com certeza (o reload olha so' ele)
+    thr = threading.Thread(target=ns.audio_thread, args=('falso',), daemon=True)
+    thr.start()
+    try:
+        assert espera(lambda: ns.state.get('audio_t')), 'o audio_thread nao comecou a ler'
+        antes = ns.tuning.SMOOTHING
+        grava(bom + '\nSMOOTHING = 0.5\nISTO NAO E PYTHON(\n', time.time() + 10)
+        time.sleep(1.0)
+        assert thr.is_alive(), 'tuning.py quebrado matou o audio_thread'
+        assert time.monotonic() - ns.state['audio_t'] < 0.5, 'o audio parou de ser lido'
+        assert ns.tuning.SMOOTHING == antes, 'o tuning quebrado entrou pela metade'
+        grava(bom + '\nSMOOTHING = 0.5\n', time.time() + 20)
+        assert espera(lambda: ns.tuning.SMOOTHING == 0.5, 3.0), 'consertado, o tuning.py nao recarregou'
+    finally:
+        ns.running = False
+        thr.join(4.0)
+        ns.running, ns._spawn_parec = True, real
+        grava(bom, time.time())
+    assert not thr.is_alive(), 'o audio_thread nao saiu'
+
+
 class _Popen:   # grava o comando em vez de abrir o ffmpeg
     cmds = []
 
@@ -208,8 +245,7 @@ def t_args():
 
 def main():
     global FALSO_PATH
-    tmp = tempfile.mkdtemp(prefix='prisma-leitor-')
-    FALSO_PATH = os.path.join(tmp, 'falso.py')
+    FALSO_PATH = os.path.join(TMP, 'falso.py')
     with open(FALSO_PATH, 'w') as f:
         f.write(FALSO)
     ns.FRAME_SIZE, ns.READER_STALL_S = N, STALL
