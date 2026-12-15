@@ -4423,6 +4423,10 @@ def main():
             src_tex.clear()              # texturas por fonte idem (sem glDelete: o contexto ja foi)
             lane_out.clear()
             tap_tex.clear()
+            mark_tex.clear()             # MARCAS da corrente 'um sobre o outro' idem: com o nome velho o atomo seguinte lia a
+            mark_fundo.clear()           # textura errada (a Vinheta so' nas linhas passava a cobrir a imagem inteira)
+            mark_ok.clear()
+            subj_tex.clear()             # mascara do ASSUNTO por fonte idem
             st_bufs.clear()              # ESTADOS dos atomos (ATOMO v2) idem
             no_pv.clear()
             out_pv.update(fbo=None, tex=None, wh=None)   # FBO da previa da saida idem (nome velho = textura de outro)
@@ -4430,6 +4434,7 @@ def main():
             fx_pv.update(fbo=None, tex=None, wh=None)
             lt_pv.update(fbo=None, tex=None, wh=None)
             lim_pv.update(fbo=None, tex=None, wh=None)
+            vc_pv.update(fbo=None, tex=None, wh=None)   # webcam virtual idem
             cue_pv.update(fbo=None, tex=None, wh=None)
             step_pv.update(fbo=None, tex=None, wh=None)
             try_pv.update(fbo=None, tex=None, wh=None)

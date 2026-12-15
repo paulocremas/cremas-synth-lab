@@ -16,7 +16,7 @@ A referencia NAO vai pro git (driver/GPU mudam os pixels): e' gerada na mesma ma
     .venv/bin/python tests/quadros.py --contra HEAD~1  # gera a referencia com o codigo daquele commit e compara: 1 comando
     .venv/bin/python tests/quadros.py --anterior     # = --contra o commit anterior (HEAD se ha' mudanca nao commitada no
                                                      #   codigo, senao HEAD~1): o que o tests/tudo.sh --lento roda
-    .venv/bin/python tests/quadros.py ramo telao     # so' as cenas com essas palavras
+    .venv/bin/python tests/quadros.py ramo telao     # so' as cenas (e provas: reabre) com essas palavras
 """
 import ast
 import json
@@ -255,7 +255,31 @@ def difere(a, b):
     return ''
 
 
-def roda(nomes, rev=None):
+def prova_reabre(nat):
+    """REABRIR A JANELA (F11, Esc, troca de monitor = contexto GL novo): a corrente 'um sobre o outro' tem que sair igual
+    depois. Vai pra outro tamanho e volta: toda textura guardada de antes aponta pra um contexto que nao existe mais."""
+    nat.cena(CENAS['ramo'])
+    antes = nat.parado('cv')
+    nat.post('/output', {'monitor': '', 'fullscreen': False, 'w': 800, 'h': 600})
+    meio = nat.parado('cv')
+    if meio.shape == antes.shape:
+        return ['reabre: a janela nao reabriu em 800x600 (nao da\' pra exercitar a troca de saida escondida?)']
+    nat.post('/output', {'monitor': '', 'fullscreen': False, 'w': 1280, 'h': 720})
+    depois = nat.parado('cv')
+    d = difere(antes, depois)
+    if d:
+        onde = os.path.join(tempfile.gettempdir(), 'prisma-quadros-diff')
+        os.makedirs(onde, exist_ok=True)
+        png(os.path.join(onde, 'reabre.antes.png'), antes)
+        png(os.path.join(onde, 'reabre.depois.png'), depois)
+        return [f'reabre: a cena mudou depois de reabrir a janela — {d}  -> {onde}/reabre.depois.png']
+    return []
+
+
+PROVAS = {'reabre': prova_reabre}   # alem das cenas: so' no codigo do repo (a referencia de um commit velho pode ter o bug)
+
+
+def roda(nomes, rev=None, provas=()):
     """Sobe o native (do repo, ou do commit `rev`) e devolve {'cena.cv' | 'cena.out': imagem} + as falhas de sanidade."""
     tmp = tempfile.mkdtemp(prefix='prisma-quadros-')
     arvore(tmp, rev)
@@ -277,6 +301,11 @@ def roda(nomes, rev=None):
             for b in fixas[i + 1:]:
                 if not difere(quadros[a], quadros[b]):
                     falhas.append(f'{a} e {b} sairam iguais (a cena nao chegou no motor?)')
+        for p in provas:
+            try:
+                falhas += PROVAS[p](nat)
+            except AssertionError as e:
+                falhas.append(f'{p}: {e}')
     finally:
         nat.fecha()
         if falhas:
@@ -317,6 +346,7 @@ def main():
         contra = 'HEAD' if sujo else 'HEAD~1'
     words = [a for a in args if not a.startswith('--') and a != contra]
     nomes = [n for n in CENAS if not words or any(w in n for w in words)]
+    provas = [n for n in PROVAS if not words or any(w in n for w in words)]
     ref = {}
     if contra:
         print(f'quadros: referencia do commit {contra}')
@@ -325,7 +355,7 @@ def main():
             raise SystemExit('a referencia ja\' nasceu ruim:\n  ' + '\n  '.join(falhas))
     elif not grava and os.path.isdir(REF):
         ref = {f[:-4]: png(os.path.join(REF, f)) for f in os.listdir(REF) if f.endswith('.png') and not f.endswith('.novo.png')}
-    novo, falhas = roda(nomes)
+    novo, falhas = roda(nomes, provas=provas)
     if grava:
         os.makedirs(REF, exist_ok=True)
         for k, f in novo.items():
@@ -337,7 +367,7 @@ def main():
         print('quadros: sem referencia (--grava guarda uma; --contra <commit> gera e compara) — so\' a sanidade')
     for f in falhas:
         print('FALHOU', f)
-    print(f'quadros: {len(nomes)} cenas, {len(novo)} imagens' + (f', comparadas com {contra or "a referencia guardada"}' if ref else '')
+    print(f'quadros: {len(nomes)} cenas, {len(novo)} imagens' + (f', provas: {", ".join(provas)}' if provas else '') + (f', comparadas com {contra or "a referencia guardada"}' if ref else '')
           + (' — ok' if not falhas else f' — {len(falhas)} falha(s)'))
     sys.exit(1 if falhas else 0)
 
