@@ -142,6 +142,58 @@ def t_frame_curto():
     para(e, rot)
 
 
+def t_spawn_levanta():
+    """reabrir a fonte LEVANTA (sem memoria pro fork, ffmpeg sumiu): a thread do leitor segue e tenta de novo."""
+    e, rot = leitor('morre', 'excecao', 'excecao', 'ok')
+    assert espera(lambda: inteiro(e), 10.0), 'o leitor morreu na excecao do spawn (a fonte nunca mais volta)'
+    assert e['thr'].is_alive() and len(rot.t) == 4
+    para(e, rot)
+
+
+CAM = 'webcam:/dev/falsa'
+CENA = [{'file': CAM, 'opacity': 1.0, 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@c1'}]}]
+
+
+def t_video_thread_levanta():
+    """uma volta do video_thread que LEVANTA (aqui: abrir a camada viva) nao fecha as fontes nem mata a thread: antes o
+    `finally` esvaziava o _ovl/_pool e a saida ficava sem fonte nenhuma ate' reabrir o app."""
+    rot = ns._spawn_ffmpeg = Roteiro('ok', 'excecao', 'ok')   # 1a = a fonte selecionada; 2a = a camada (levanta); depois abre
+    ns.state['overlays'], ns.state['bindings'], ns.tuning.VIDEO_POOL, ns.MEDIA_DIR = CENA, {}, 0, TMP
+    thr = threading.Thread(target=ns.video_thread, args=('webcam', None, '/dev/falsa'), daemon=True)
+    thr.start()
+    try:
+        assert espera(lambda: len(rot.t) >= 2), 'o video_thread nao tentou abrir a camada'
+        assert espera(lambda: CAM in ns._ovl and inteiro(ns._ovl[CAM]), 6.0), 'depois da volta com erro a camada nao abriu'
+        assert thr.is_alive()
+        f = ns._ovl[CAM]['frame']
+        assert espera(lambda: ns.state['frame'] is not f and len(ns.state['frame']) == N), 'a fonte selecionada nao segue a camada'
+    finally:
+        ns.running = False
+        thr.join(5.0)
+        ns.running, ns.state['overlays'] = True, []
+    assert not thr.is_alive(), 'o video_thread nao saiu'
+    assert not ns._ovl and espera(lambda: all(p.poll() is not None for p in rot.procs), 3.0), 'sobrou fonte aberta ao sair'
+
+
+def t_saude_sem_leitor():
+    """fonte viva NA MISTURA sem leitor (o video_thread nao conseguiu abrir) aparece na saude; troca de cena (sem leitor
+    por um instante) nao."""
+    real, ns.SRC_STALE_S = ns.SRC_STALE_S, 0.3
+    ns.state['overlays'], ns.state['bindings'], ns.MEDIA_DIR = CENA, {}, TMP
+    try:
+        ns._ovl.clear(); ns._no_reader.clear()
+        assert ns._stale_sources() == [], 'acusou no 1o instante (toda troca de cena piscaria o aviso)'
+        time.sleep(0.4)
+        assert ns._stale_sources() == [CAM], ns._stale_sources()
+        ns._ovl[CAM] = {'v': {'mode': 'webcam', 'device': '/dev/falsa'}, 't': time.monotonic()}
+        assert ns._stale_sources() == [] and not ns._no_reader
+        ns._ovl[CAM]['t'] -= 1.0
+        assert ns._stale_sources() == ['/dev/falsa'], 'fonte com leitor e frame velho'
+    finally:
+        ns.SRC_STALE_S, ns.state['overlays'] = real, []
+        ns._ovl.clear(); ns._no_reader.clear()
+
+
 def t_meio_frame_trava():
     e, rot = leitor('meio', 'ok')
     assert espera(lambda: inteiro(e)), 'o 1o frame nao chegou'

@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 
 import numpy as np
 # WM_CLASS da janela de saida = a do dash (--class no dash_server) -> uma pilha so' na barra
@@ -1323,6 +1324,19 @@ def _reader_backoff(e):
         time.sleep(0.1)
 
 
+def _reopen(e):
+    """Reabre a fonte de `e` (depois do backoff). Abrir pode LEVANTAR (sem memoria pro fork, ffmpeg sumiu): a thread do
+    leitor morria ali e a fonte nunca mais voltava. Agora o processo velho fica — morto: o leitor ve o fim do pipe,
+    espera mais (o backoff cresce) e tenta de novo."""
+    try:
+        e['proc'] = _spawn_ffmpeg(e['v'])
+        e.pop('err', None)
+    except Exception as ex:
+        if e.get('err') != str(ex):   # sem repetir no log a cada tentativa
+            e['err'] = str(ex)
+            print(f'fonte {_video_label(e["v"])}: nao abriu ({type(ex).__name__}: {ex}) — tentando de novo')
+
+
 def _pool_reader(e):
     last = time.monotonic()
     while e['run'] and running:
@@ -1338,7 +1352,7 @@ def _pool_reader(e):
                     _kill(p)                      # travado: sem isso segura o device pra sempre
                 _reader_backoff(e)
                 if e['run'] and running:
-                    e['proc'] = _spawn_ffmpeg(e['v'])
+                    _reopen(e)
                 last = time.monotonic()
             continue
         f = read_exact(p.stdout, FRAME_SIZE)
@@ -1351,7 +1365,7 @@ def _pool_reader(e):
             _kill(p)
             _reader_backoff(e)
             if e['run'] and running:
-                e['proc'] = _spawn_ffmpeg(e['v'])
+                _reopen(e)
             last = time.monotonic()
     _kill(e['proc'])
 
@@ -1729,20 +1743,35 @@ def _sync_overlays():
 
 
 SRC_STALE_S = 2.0   # fonte da mistura sem frame novo por isso = parada (saude no dash)
+_no_reader = {}     # fonte da mistura sem entrada no _ovl/_pool -> desde quando (troca de cena deixa sem por um instante)
 
 
 def _stale_sources():
     """Rotulos das fontes de video NA MISTURA (camera/tela/video) sem frame novo ha SRC_STALE_S —
-    camera desplugada, ffmpeg morto. Imagem parada nao entra (nao tem leitor)."""
-    now, out = time.monotonic(), []
+    camera desplugada, ffmpeg morto — ou SEM LEITOR ha' esse tempo (o video_thread nao conseguiu abrir: antes a
+    fonte sumia da saida e a saude dizia "tudo bem"). Imagem parada nao entra (nao tem leitor)."""
+    now, out, missing = time.monotonic(), [], set()
     for m, a, _ in _overlay_items(chans=True):
         if a <= 0 or (isinstance(m, str) and m.startswith('@')):
             continue
-        e = _ovl.get(m) if _is_live(m) else (_pool.get(_media_v(m)['path']) or _ovl.get(_media_v(m)['path']))
-        if e and 'v' in e and now - e.get('t', now) > SRC_STALE_S:
-            lab = _video_label(e['v']) or str(m)
-            if lab not in out:
-                out.append(lab)
+        if _is_live(m):
+            k, e = m, _ovl.get(m)
+        elif _media_v(m)['media_kind'] == 'video':
+            k = _media_v(m)['path']
+            e = _pool.get(k) or _ovl.get(k)
+        else:
+            continue
+        if e is None:
+            lab = m if _is_live(m) else m.get('name', '')
+            old = now - _no_reader.setdefault(k, now) > SRC_STALE_S
+            missing.add(k)
+        else:
+            lab = _video_label(e.get('v')) or str(m)
+            old = now - e.get('t', now) > SRC_STALE_S
+        if old and lab not in out:
+            out.append(lab)
+    for k in [k for k in _no_reader if k not in missing]:   # ganhou leitor ou saiu da mistura: o relogio zera
+        del _no_reader[k]
     return out
 
 
@@ -1947,117 +1976,129 @@ def video_thread(mode, region=None, device=None):
     elif not _pooled(cur):
         proc = _spawn_ffmpeg(cur)
 
+    err = None
     try:
         while running:
-            # pool: reconstroi quando muda set / lista de video / tamanho de janela / os flags
-            sig = (getattr(tuning, 'MEDIA_SET', 'default'), (FIT_W, FIT_H),
-                   getattr(tuning, 'VIDEO_POOL', 0), getattr(tuning, 'VIDEO_POOL_MAX', 4), tuple(sorted(_tray_files())),
-                   tuple((m.get('file', ''), m.get('fit'), bool(m.get('bounce')))
-                         for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
-            if sig != pool_sig:
-                pool_sig = sig
-                _sync_pool()
-            # camadas: depois do pool (video que ja esta no pool nao ganha ffmpeg proprio)
-            osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
-                    tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
-                    tuple((state.get('pool') or {}).get('sources') or ()))
-            if osig != ovl_sig:
-                ovl_sig = osig
-                # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
-                if proc and cur.get('mode') == 'webcam' and \
-                        _video_id(cur) in {m for m, _ in _overlay_items() if _is_live(m)}:
-                    _kill(proc)
-                    proc = None
-                _sync_overlays()
-
-            win_moved = (cur.get('mode') == 'media' or cur.get('fit') == 'fit') and (FIT_W, FIT_H) != cur_win
-
-            if state['video'] != cur:
-                newcur = dict(state['video'])
-                if _is_still(newcur):                         # imagem: buffer do cache, ~0ms
-                    if proc:
+            # uma volta que LEVANTA (abrir o ffmpeg sem memoria pro fork, cena estranha) nao pode acabar com a thread: o
+            # `finally` la' embaixo fecha TODAS as fontes e a saida ficava sem nenhuma ate' reabrir o app. Avisa (1x por
+            # erro), espera e tenta de novo — inclusive a sincronia que falhou no meio.
+            try:
+                # pool: reconstroi quando muda set / lista de video / tamanho de janela / os flags
+                sig = (getattr(tuning, 'MEDIA_SET', 'default'), (FIT_W, FIT_H),
+                       getattr(tuning, 'VIDEO_POOL', 0), getattr(tuning, 'VIDEO_POOL_MAX', 4), tuple(sorted(_tray_files())),
+                       tuple((m.get('file', ''), m.get('fit'), bool(m.get('bounce')))
+                             for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
+                if sig != pool_sig:
+                    pool_sig = sig
+                    _sync_pool()
+                # camadas: depois do pool (video que ja esta no pool nao ganha ffmpeg proprio)
+                osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
+                        tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
+                        tuple((state.get('pool') or {}).get('sources') or ()))
+                if osig != ovl_sig:
+                    ovl_sig = osig
+                    # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
+                    if proc and cur.get('mode') == 'webcam' and \
+                            _video_id(cur) in {m for m, _ in _overlay_items() if _is_live(m)}:
                         _kill(proc)
                         proc = None
-                    _apply_still(newcur)
-                elif _pooled(newcur):                         # video no pool / camada viva
-                    e = _feed(newcur)
-                    if e is not None and e['frame'] is not None and proc:
-                        _kill(proc)                           # pool ja quente: troca seca ~0ms
-                        proc = None
-                    # pool ainda frio (1o video da sessao): mantem `proc` (fonte antiga) vivo
-                    # como ponte pra tela nao congelar ate o pool_reader entregar o 1o frame
-                else:                                         # opcao 1: sobe o novo, espera 1 frame,
-                    newproc = _spawn_ffmpeg(newcur)           # so entao mata o antigo (sem piscar)
-                    first = _await_first(newproc)
-                    if proc:
-                        _kill(proc)
-                    proc = newproc
-                    if first is not None:
-                        state['frame'] = first
-                cur = newcur
-                cur_win = (FIT_W, FIT_H)
-                _labels(cur)
-                print('video: fonte ->', _video_label(cur))
-                continue
+                    _sync_overlays()
 
-            if win_moved:                                     # so o -vf mudou (aspecto da janela)
-                cur_win = (FIT_W, FIT_H)
-                if _is_still(cur):
-                    _apply_still(cur)
-                elif _pooled(cur):
-                    pass                                     # _sync_pool ja respawnou com o -vf novo
-                elif proc:
-                    newproc = _spawn_ffmpeg(cur)
-                    first = _await_first(newproc)
-                    _kill(proc)
-                    proc = newproc
-                    if first is not None:
-                        state['frame'] = first
-                continue
+                win_moved = (cur.get('mode') == 'media' or cur.get('fit') == 'fit') and (FIT_W, FIT_H) != cur_win
 
-            if _pooled(cur):                                  # le o frame quente do pool/_ovl
-                e = _feed(cur)
-                if e is not None and e['frame'] is not None:
-                    state['frame'] = e['frame']
-                    if proc:                                  # pool esquentou -> larga a fonte-ponte
-                        _kill(proc)
-                        proc = None
-                    time.sleep(0.02)
-                elif proc is not None:                        # pool ainda frio: mostra a ponte ao vivo
-                    if plat.readable(proc.stdout, 0.05):
-                        f = read_exact(proc.stdout, FRAME_SIZE)
-                        if f is not None:
-                            state['frame'] = np.frombuffer(f, dtype=np.uint8)
-                    elif proc.poll() is not None:
-                        _kill(proc)
-                        proc = None
-                else:
-                    time.sleep(0.02)
-                continue
-
-            if proc is None:
-                if _is_still(cur):                            # imagem parada: nada a ler
-                    time.sleep(0.03)
+                if state['video'] != cur:
+                    newcur = dict(state['video'])
+                    if _is_still(newcur):                         # imagem: buffer do cache, ~0ms
+                        if proc:
+                            _kill(proc)
+                            proc = None
+                        _apply_still(newcur)
+                    elif _pooled(newcur):                         # video no pool / camada viva
+                        e = _feed(newcur)
+                        if e is not None and e['frame'] is not None and proc:
+                            _kill(proc)                           # pool ja quente: troca seca ~0ms
+                            proc = None
+                        # pool ainda frio (1o video da sessao): mantem `proc` (fonte antiga) vivo
+                        # como ponte pra tela nao congelar ate o pool_reader entregar o 1o frame
+                    else:                                         # opcao 1: sobe o novo, espera 1 frame,
+                        newproc = _spawn_ffmpeg(newcur)           # so entao mata o antigo (sem piscar)
+                        first = _await_first(newproc)
+                        if proc:
+                            _kill(proc)
+                        proc = newproc
+                        if first is not None:
+                            state['frame'] = first
+                    cur = newcur
+                    cur_win = (FIT_W, FIT_H)
+                    _labels(cur)
+                    print('video: fonte ->', _video_label(cur))
                     continue
-                proc = _spawn_ffmpeg(cur)                     # ex.: pool desligado com video ativo
-                continue
 
-            # select com timeout curto: re-checa a troca de fonte a cada 50ms e nao trava se o
-            # ffmpeg atual parar de produzir frame (fonte ruim, ex. /dev/video1 que nao e camera).
-            if not plat.readable(proc.stdout, 0.05):
-                if proc.poll() is not None:                   # ffmpeg saiu — respawna a mesma fonte
-                    time.sleep(0.3)
+                if win_moved:                                     # so o -vf mudou (aspecto da janela)
+                    cur_win = (FIT_W, FIT_H)
+                    if _is_still(cur):
+                        _apply_still(cur)
+                    elif _pooled(cur):
+                        pass                                     # _sync_pool ja respawnou com o -vf novo
+                    elif proc:
+                        newproc = _spawn_ffmpeg(cur)
+                        first = _await_first(newproc)
+                        _kill(proc)
+                        proc = newproc
+                        if first is not None:
+                            state['frame'] = first
+                    continue
+
+                if _pooled(cur):                                  # le o frame quente do pool/_ovl
+                    e = _feed(cur)
+                    if e is not None and e['frame'] is not None:
+                        state['frame'] = e['frame']
+                        if proc:                                  # pool esquentou -> larga a fonte-ponte
+                            _kill(proc)
+                            proc = None
+                        time.sleep(0.02)
+                    elif proc is not None:                        # pool ainda frio: mostra a ponte ao vivo
+                        if plat.readable(proc.stdout, 0.05):
+                            f = read_exact(proc.stdout, FRAME_SIZE)
+                            if f is not None:
+                                state['frame'] = np.frombuffer(f, dtype=np.uint8)
+                        elif proc.poll() is not None:
+                            _kill(proc)
+                            proc = None
+                    else:
+                        time.sleep(0.02)
+                    continue
+
+                if proc is None:
+                    if _is_still(cur):                            # imagem parada: nada a ler
+                        time.sleep(0.03)
+                        continue
+                    proc = _spawn_ffmpeg(cur)                     # ex.: pool desligado com video ativo
+                    continue
+
+                # select com timeout curto: re-checa a troca de fonte a cada 50ms e nao trava se o
+                # ffmpeg atual parar de produzir frame (fonte ruim, ex. /dev/video1 que nao e camera).
+                if not plat.readable(proc.stdout, 0.05):
+                    if proc.poll() is not None:                   # ffmpeg saiu — respawna a mesma fonte
+                        time.sleep(0.3)
+                        proc = _spawn_ffmpeg(cur)
+                    continue
+                frame = read_exact(proc.stdout, FRAME_SIZE)
+                if frame is None:
+                    if not running:
+                        break
+                    time.sleep(0.3)  # fonte caiu — tenta de novo, sem matar a thread
+                    _kill(proc)
                     proc = _spawn_ffmpeg(cur)
-                continue
-            frame = read_exact(proc.stdout, FRAME_SIZE)
-            if frame is None:
-                if not running:
-                    break
-                time.sleep(0.3)  # fonte caiu — tenta de novo, sem matar a thread
-                _kill(proc)
-                proc = _spawn_ffmpeg(cur)
-                continue
-            state['frame'] = np.frombuffer(frame, dtype=np.uint8)
+                    continue
+                state['frame'] = np.frombuffer(frame, dtype=np.uint8)
+            except Exception as ex:
+                if err != repr(ex):
+                    err = repr(ex)
+                    print('video_thread: volta com erro, tentando de novo:')
+                    traceback.print_exc()
+                pool_sig = ovl_sig = None
+                time.sleep(0.5)
     finally:
         if proc:
             _kill(proc)
