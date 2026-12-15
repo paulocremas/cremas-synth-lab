@@ -16,7 +16,7 @@ A referencia NAO vai pro git (driver/GPU mudam os pixels): e' gerada na mesma ma
     .venv/bin/python tests/quadros.py --contra HEAD~1  # gera a referencia com o codigo daquele commit e compara: 1 comando
     .venv/bin/python tests/quadros.py --anterior     # = --contra o commit anterior (HEAD se ha' mudanca nao commitada no
                                                      #   codigo, senao HEAD~1): o que o tests/tudo.sh --lento roda
-    .venv/bin/python tests/quadros.py ramo telao     # so' as cenas (e provas: reabre) com essas palavras
+    .venv/bin/python tests/quadros.py ramo telao     # so' as cenas (e provas: reabre, quadro_falha) com essas palavras
 """
 import ast
 import json
@@ -69,7 +69,8 @@ PARAM_SMOOTH_MS = 80
 OUT_ANALYSIS_ENABLED = 0
 '''
 
-# roda o native_synth.py da pasta sem mexer nele: so' troca a porta do dash e a camera padrao (nenhuma camera abre).
+# roda o native_synth.py da pasta sem mexer nele: so' troca a porta do dash e a camera padrao (nenhuma camera abre) e
+# deixa provocar uma excecao no meio de um quadro (o gancho mora AQUI, no embrulho do teste; a producao nao tem nenhum).
 # Sem .pyc: o hot-reload do tuning.py carrega o .pyc VELHO quando o arquivo e' regravado no mesmo segundo com o mesmo
 # tamanho (PIXEL_MAP "on": 0 -> 1) — a cena do telao saia sem o pixel map numa rodada a cada tantas.
 RODA = '''
@@ -77,10 +78,16 @@ import os, runpy, sys
 sys.dont_write_bytecode = True
 aqui = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, aqui)
-import dash_server, plat
+import dash_data, dash_server, plat
 _start = dash_server.start
 dash_server.start = lambda *a, **k: _start(*a, **dict(k, port=int(os.environ['QUADROS_PORTA'])))
 plat.default_cam = lambda: '/dev/quadros-sem-camera'
+_ordem = dash_data.graph_order          # so' o render_mix chama (no meio do quadro, framebuffer ja' ligado)
+def _ordem_que_falha(*a, **k):          # FALHA PROVOCADA num quadro GL: enquanto o arquivo existir
+    if os.path.exists(os.environ['QUADROS_FALHA']):
+        raise RuntimeError('quadros: falha provocada')
+    return _ordem(*a, **k)
+dash_data.graph_order = _ordem_que_falha
 app = os.path.join(aqui, 'native_synth.py')
 sys.argv[0] = app
 runpy.run_path(app, run_name='__main__')
@@ -167,8 +174,9 @@ class Native:
         with socket.socket() as s:   # porta livre (a 8765 pode ser o prisma aberto)
             s.bind(('127.0.0.1', 0))
             self.porta = s.getsockname()[1]
-        self.log = os.path.join(tmp, 'native.log')
-        env = dict(os.environ, PRISMA_HIDDEN='1', PRISMA_NO_BROWSER='1', PRISMA_PV_W='480', QUADROS_PORTA=str(self.porta))
+        self.log, self.falha = os.path.join(tmp, 'native.log'), os.path.join(tmp, 'falha')
+        env = dict(os.environ, PRISMA_HIDDEN='1', PRISMA_NO_BROWSER='1', PRISMA_PV_W='480', QUADROS_PORTA=str(self.porta),
+                   QUADROS_FALHA=self.falha)
         env.pop('PRISMA_LAT', None)
         self.p = subprocess.Popen([sys.executable, os.path.join(tmp, 'src', 'quadros_roda.py')], cwd=tmp, env=env,
                                   stdout=open(self.log, 'w'), stderr=subprocess.STDOUT)
@@ -276,7 +284,38 @@ def prova_reabre(nat):
     return []
 
 
-PROVAS = {'reabre': prova_reabre}   # alem das cenas: so' no codigo do repo (a referencia de um commit velho pode ter o bug)
+def prova_quadro_falha(nat):
+    """EXCECAO NUM QUADRO GL: o app nao fecha, o quadro e' largado e, passada a falha, a imagem volta IGUAL (o estado GL
+    largado no meio nao vaza). Falhando seguido por ~2 s, o native sai com erro (o show.sh reabre). Roda por ultimo:
+    termina com o native fechado."""
+    falhas = []
+    nat.cena(CENAS['ramo'])
+    antes = nat.parado('cv')
+    open(nat.falha, 'w').close()
+    time.sleep(0.8)
+    vivo = nat.p.poll() is None
+    os.remove(nat.falha)
+    if not vivo:
+        return [f'quadro_falha: uma excecao num quadro FECHOU o app (codigo {nat.p.returncode}): o telao mostraria a area de trabalho']
+    d = difere(antes, nat.parado('cv'))
+    if d:
+        falhas.append(f'quadro_falha: depois da falha a imagem nao voltou igual — {d}')
+    n = open(nat.log, errors='replace').read().count('RuntimeError: quadros: falha provocada')
+    if n != 1:
+        falhas.append(f'quadro_falha: o erro apareceu {n}x no log (era pra avisar 1x, sem repetir a cada quadro)')
+    open(nat.falha, 'w').close()         # agora a falha NAO passa
+    t0 = time.monotonic()
+    try:
+        rc = nat.p.wait(8)
+    except subprocess.TimeoutExpired:
+        return falhas + ['quadro_falha: falhando sem parar, o native nao saiu (o show.sh nunca reabriria com contexto limpo)']
+    dt = time.monotonic() - t0
+    if rc in (0, 130, 143) or not 1.5 < dt < 5.0:
+        falhas.append(f'quadro_falha: saiu com codigo {rc} em {dt:.1f} s (esperado: erro, ~2 s depois; 0/130/143 o show.sh nao reabre)')
+    return falhas
+
+
+PROVAS = {'reabre': prova_reabre, 'quadro_falha': prova_quadro_falha}   # alem das cenas: so' no codigo do repo (a referencia de um commit velho pode ter o bug)
 
 
 def roda(nomes, rev=None, provas=()):
