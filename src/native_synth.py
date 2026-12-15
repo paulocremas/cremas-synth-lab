@@ -59,7 +59,16 @@ DASH_DATA_PATH = os.path.join(_HERE, 'dash_data.py')
 # passar do budget do chunk. 3 -> ~14 Hz. 1 seria ~43 Hz e arrisca atrasar a leitura do parec.
 DASH_EVERY_N_CHUNKS = 2   # analise de imagem pro dash a cada 2 chunks de audio (~21 Hz)
 
-WIDTH, HEIGHT = 640, 480  # resolucao do conteudo (textura); recalculada no --screen
+# resolucao do conteudo (textura de TODA fonte); recalculada no --screen. 1280x720 = a camera do palco em 720p60 MJPEG
+# (plat.cam_input_args); PC fraco: CONTENT_RES = (640, 480) no tuning.py (vale ao reabrir)
+WIDTH, HEIGHT = getattr(tuning, 'CONTENT_RES', (1280, 720))
+# camera do palco: controles TRAVADOS (luz de show engana o automatico). Chave = pedaco do nome da camera
+# (`v4l2-ctl --list-devices`); valores = nomes/limites do `v4l2-ctl -d /dev/videoN -l`. Sobrescreve com
+# CAM_PRESET no tuning.py: salvar ja' reaplica. Exposicao em 1/10 ms: 166 = 1/60 s (o teto a 60 fps), 83 = 1/120 s
+# (rede 60 Hz pisca a 120 Hz: multiplo de 83 nao tremula). focus_absolute 0 = infinito (palco a varios metros).
+CAM_PRESET = {'C922': {'power_line_frequency': 2, 'auto_exposure': 1, 'exposure_dynamic_framerate': 0,
+                       'exposure_time_absolute': 166, 'gain': 64, 'white_balance_automatic': 0,
+                       'white_balance_temperature': 4000, 'focus_automatic_continuous': 0, 'focus_absolute': 0}}
 WIN_W, WIN_H = WIDTH, HEIGHT  # resolucao da janela; recalculada no --fullscreen
 # CANVAS = o contorno das TELAS do palco fisico (tuning.SCREENS, dash v2 > Saida; ver _stage) ou,
 # com o PIXEL MAP ligado (telao), o RASTER dele inteiro; encaixado na janela com barras. FIT_W:FIT_H =
@@ -1182,9 +1191,27 @@ def _spawn_ffmpeg(v):
             cmd = ['ffmpeg', '-loglevel', 'error', '-loop', '1', '-framerate', '30',
                    '-i', v['path'], '-vf', vf, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
     else:
+        threading.Thread(target=_cam_preset, args=(v['device'], True), daemon=True).start()
         cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.cam_input_args(v['device'], WIDTH, HEIGHT),
                '-vf', _fit_vf(v.get('fit', 'fill'), WIDTH, HEIGHT), '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
     return subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+_cam_preset_on = {}   # device -> preset aplicado (o reload do tuning so' reaplica o que mudou)
+
+
+def _cam_preset(device, fresh=False):
+    """Trava os controles de `device` com o CAM_PRESET que casa com o nome dela. Thread propria (v4l2-ctl);
+    `fresh` = camera abrindo agora: espera o ffmpeg ligar o stream (tem camera que volta pro auto ao ligar)."""
+    name = plat.cam_name(device)
+    hit = [(k, c) for k, c in getattr(tuning, 'CAM_PRESET', CAM_PRESET).items() if k.lower() in name.lower()]
+    if not hit or (not fresh and _cam_preset_on.get(device) == hit[0][1]):
+        return
+    _cam_preset_on[device] = hit[0][1]
+    if fresh:
+        time.sleep(1.0)
+    bad = plat.cam_controls(device, hit[0][1])
+    print(f'camera {name} ({device}): preset {hit[0][0]}' + (f' — NAO pegou: {", ".join(bad)}' if bad else ' ok'))
 
 
 def _kill(proc):
@@ -1732,14 +1759,18 @@ def _composite(frames):
             base, rest = f, frames[i + 1:]
     if base is not None and not rest:
         return base
-    out = np.zeros(FRAME_SIZE, np.uint16) if base is None else base.astype(np.uint16)
+    # cv2 (uint8, solta o GIL): em 720p com 4 fontes a conta uint16 do numpy era ~90 ms, 15x/s no loop GL = 3 fps
+    import cv2
+    out = np.zeros(FRAME_SIZE, np.uint8) if base is None else base
     for k, a, f in rest:
-        a8 = int(round(min(1.0, a) * 256))
+        a = min(1.0, a)
         al = _alpha_now.get(k)
-        if al is not None:                           # imagem com transparencia: peso por pixel
-            a8 = (al.astype(np.uint16) * a8) // 255
-        out = (out * (256 - a8) + f * np.uint16(1) * a8) >> 8
-    return out.astype(np.uint8)
+        if al is not None:                           # imagem com transparencia: peso por pixel (raro: numpy)
+            a8 = (al.astype(np.uint16) * int(round(a * 256))) // 255
+            out = ((out.astype(np.uint16) * (256 - a8) + f * np.uint16(1) * a8) >> 8).astype(np.uint8)
+        else:
+            out = cv2.addWeighted(out, 1.0 - a, f, a, 0).reshape(-1)
+    return out
 
 
 def _overlay_alpha(m):
@@ -2613,6 +2644,7 @@ def audio_thread(device):
                         a_.faixa(*ataque_hz(n_))
                         a_.piso = getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)
                     band_release, band_attack, band_peakdecay = band_tweak_maps()
+                    threading.Thread(target=lambda: [_cam_preset(d) for d in plat.list_cams()], daemon=True).start()
                     print('tuning.py recarregado')
                 m = os.path.getmtime(DASH_SERVER_PATH)
                 if m != dash_server_mtime:
@@ -3820,9 +3852,9 @@ def main():
             WIDTH, HEIGHT = fit(capture_region['w'], capture_region['h'])
             print(f"fonte: {capture_region['name']} "
                   f"({capture_region['w']}x{capture_region['h']}+{capture_region['x']}+{capture_region['y']})")
-    elif args.device and args.device != '/dev/video0' and not plat.IS_WIN:
-        # camera virtual (v4l2loopback/OBS) pode estar numa resolucao diferente do default —
-        # pergunta pro device em vez de chutar 640x480
+    elif args.device and not plat.IS_WIN and not plat.cam_modes(args.device):
+        # camera virtual (v4l2loopback/OBS, sem MJPEG) pode estar numa resolucao diferente do default —
+        # pergunta pro device em vez de chutar
         out = subprocess.check_output(['v4l2-ctl', '--device=' + args.device, '--get-fmt-video']).decode()
         w, h = re.search(r'Width/Height\s*:\s*(\d+)/(\d+)', out).groups()
         WIDTH, HEIGHT = int(w), int(h)
@@ -5930,7 +5962,8 @@ def _selfcheck():
     _alpha_now.clear()
     for fr in ([('a', 1.0, fa)], [('a', 0.4, fa)], [('a', 1.0, fa), ('b', 0.5, fb)], [('a', 0.5, fa), ('b', 1.0, fb)],
                [('a', 0.3, fa), ('b', 1.0, fb), ('c', 0.7, fa)]):
-        assert np.array_equal(_composite(fr), slow(fr)), [(k, a) for k, a, _ in fr]
+        d_ = np.abs(_composite(fr).astype(int) - slow(fr)).max()
+        assert d_ <= len(fr), (d_, [(k, a) for k, a, _ in fr])   # cv2 arredonda diferente: ate' 1 nivel por camada
     assert _composite([('a', 1.0, fa)]) is fa, 'fonte opaca sozinha = o proprio frame, sem copia'
     print('native_synth composite self-check ok')
     st_ = {}

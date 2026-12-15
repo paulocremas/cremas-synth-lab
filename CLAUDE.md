@@ -56,6 +56,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Webcam virtual** (`tuning.VCAM`, `/vcam`): `read_canvas` → `vcam_q` → `vcam_thread` → `plat.VCam` (v4l2loopback `card_label=PRISMA`,
   fora do `list_cams`; Windows `pyvirtualcam`). Luzes: `src/luzes.py` (Art-Net, `LIGHTS`).
 - Testar o native: SEMPRE em segundo plano com a webcam e `PRISMA_HIDDEN=1`; `PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL.
+- Câmera: MJPEG no menor tamanho que cobre a textura, a 60 (`plat.cam_input_args` ← `cam_modes`, probe cacheado; sem MJPEG =
+  virtual, não força). Textura de TODA fonte = `CONTENT_RES` (1280×720; muda só reabrindo). `CAM_PRESET` (pedaço do nome da câmera →
+  controles v4l2, `plat.cam_controls`, automáticos primeiro, nomes velhos/novos do kernel) entra ao abrir a câmera e quando MUDA no tuning.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`setpriv --pdeathsig`; criar só de thread longa); `plat.reap_orphans` mata
   órfão com `FFMPEG_SIG`; `_pool_reader` reabre o travado (`READER_STALL_S`). `list_cams` só lista nó que captura vídeo.
 - `/select` não mexe na saída: fonte viva tem ffmpeg próprio em `_ovl`; v4l2 é exclusivo → `_feed` copia de lá. Canal `file#N` =
