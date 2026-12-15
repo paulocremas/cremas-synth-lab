@@ -10,6 +10,16 @@ Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit
 - Ableton Link / MIDI clock como relógio externo; pinça (dois dedos) pro zoom no toque.
 - Movimento com gesto de rastreio em `disparo` compartilhado entre caixas: o contador é por caixa — id próprio por caixa.
 
+## Redesign v6 — o que ficou (feito 2026-11-11: fases 0–5 do PROMPT_REDESIGN.md, DESIGN.md)
+- Medir a saída do motor com o dash aberto × fechado numa máquina com GPU (aqui o motor de teste fica em 3–5 fps sem GPU).
+- `/review-animations` (só roda chamada por você) e teste em sala escura + tela de toque + MIDI físico no TOCAR novo.
+- Espaçamentos fora da escala de 4 px (3, 5, 7 px…) ainda soltos no CSS fora do que foi refeito.
+- Seletor de modo de mistura nas camadas da SAÍDA corta ("norm") no card de 232 px.
+- Esc soltar a seleção: o motor devolve a fonte escolhida (`d.selected`) — precisa de um "nenhuma" no `/select`.
+- 3× Esc na JANELA DE SAÍDA (native) fecha sem perguntar, mesmo no TOCAR.
+- Lentes `Quina`/`Canto`: `dobra` automática pelas telas do palco (`SCREENS`), ângulo diferente de 90°, altura de quem olha.
+- PROGRAMA flutuando no canto do canvas (v6 §8.2) só se não cobrir knob (reservar o canto na vista).
+
 ## Em cima / v6 (PLANO_CONVERSA.md; feito: marca, em cima com memória/espaço/B/opacidade, card ↳, zona = card, auditoria §5.3)
 - Aprovar o mockup `docs/mock_v6.html` → fases §8.5 (TOCAR novo, mistura = saída, MONTAR, cadeado → TOCAR/MONTAR).
 - Prévia fora do ar ao soltar EM CIMA (o `/try` só troca a pilha principal).

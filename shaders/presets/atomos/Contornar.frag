@@ -2,7 +2,7 @@
 // cat: forma
 // mod: limiar=respira
 // ATOMOS · Contornar. Desenha SÓ as linhas das bordas, brancas, por cima do que vem antes (alfa = linha).
-// Um Tingir depois pinta tudo; pra pintar só as linhas, solte o Tingir EM CIMA do Contornar (paralelo).
+// Um Tingir depois pinta tudo; pra pintar só as linhas, solte o Tingir EM CIMA do Contornar.
 // limiar = a partir de que diferença vira linha; borda = linha dura (0) ou macia (1).
 
 uniform float u_fx_limiar, u_fx_borda;

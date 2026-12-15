@@ -217,7 +217,9 @@ saída) · réguas de cabo (preferência → ⚙) · custo GPU (vira aviso de SA
 3. [x] MONTAR: biblioteca em 4 abas com palavras (Fontes · Átomos · Movimentos · Receitas; busca em todas; "Onde (máscaras)"
    e "Outros" dentro de Átomos); card sem a cor da categoria (4 cores com sentido).
 4. [x] Cadeado → TOCAR | MONTAR (F1/F2); custo de GPU saiu do topo do canvas e foi pro aviso de fps da SAÚDE.
-5. [ ] Falta: zoom semântico completo (número do nó e LEDs só de perto), tipografia em 3 tamanhos, TOCAR com cenas maiores
+5. [x] (2026-11-11, `PROMPT_REDESIGN.md` fases 0–5, `DESIGN.md`) tokens OKLCH, tipo 13/12/11, TOCAR "Três faixas" (alvos ≥ 56 px, toque = PRÓXIMA,
+   GO armado/apagado, F5/F12), card "Plano", zoom semântico em 4 níveis, inspetor com "mais…", fio neutro, nada cobre knob, Esc em cadeia,
+   só a animação aprovada, dash sem tarefa longa. Era: zoom semântico completo (número do nó e LEDs só de perto), tipografia em 3 tamanhos, TOCAR com cenas maiores
    e GO no MIDI destacado, inspetor com "mais…" recolhendo espelho/B crua/modo.
 
 ## 9. Conceitos — 2ª passagem: fácil de usar SEM limitar quem cria (2026-11-05)
@@ -273,3 +275,20 @@ atom_problems`). Agora dois níveis (`dash_data.atom_problems` × `atom_avisos`)
 - [x] Matriz: só QUEBRA falha; FORA DO PADRÃO vira aviso impresso.
 - [x] Tela TOCAR (v6 fase 1) no dash5: seletor TOCAR | MONTAR no lugar do cadeado; em TOCAR o canvas sai e o PROGRAMA
   ocupa o centro com PRÓXIMA + GO; cenas à esquerda, knobs na mão + movimentos à direita.
+
+## 10. Revisão de uso (2026-11-11) — o que foi testado e corrigido
+Testado no motor escondido + dash no navegador headless (gestos de verdade): EM CIMA, no FIO, SÓ ONDE, TOCAR/MONTAR,
+PRÓXIMA/GO, "+ mistura" ↔ no palco, biblioteca (4 abas, busca), selos ♪/!, setas, inspetores.
+- Knob de átomo com padrão 0.5 aparecia "0" (bipolar deduzido): átomo só é bipolar se DECLARA `// bipolar:` (`isBip`).
+- Descrição do átomo = a 1ª linha livre + as que continuam a frase (`parse_meta`; antes o tooltip cortava no meio).
+- Linha ↳ ganhou liga/desliga (§5.1); o clique buscava o objeto do desenho (velho depois do SSE) → busca pelo id.
+- Rótulo "másc" do jack da máscara fica FORA do card (cobria a linha ↳ e a faixa "só onde").
+- Soltar no FIO abre espaço (Nuke): o novo fica no lugar de quem recebia e dali pra direita tudo anda uma coluna.
+- Setas seguem o grafo: ← de quem o nó lê · → quem lê ele · ↑↓ vizinho na coluna (era a ordem da lista da v4).
+- "no palco" numerava a saída com o número do nó ("saída 5" com 2 saídas).
+- PRÓXIMA vazia dizia "aquecendo…" pra sempre → "nenhuma marcada"; 2+ avisos no topo cortavam → só o nome.
+- "caixa" → "nó" e "Show" → "TOCAR" em todo texto visível; inspetor do nó sem o título repetido ("lê o nó 1 · nó").
+- Átomo solto no vazio: dica (antes nada acontecia, calado). Knob "velocidade" abreviado no card.
+- `atom_check`: usar `u_X` sem declarar (não compila) agora é QUEBRA; avisos com acento.
+- Desempenho: `VIDEO_POOL` (pool da galeria da v1: decodifica TODO vídeo do set o tempo todo) derrubava a saída de ~55
+  pra ~7 fps → `VIDEO_POOL = 0` no tuning (a v5 troca por cena e a PRÓXIMA já aquece as fontes).

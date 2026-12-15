@@ -10,6 +10,11 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - `src/native_synth.py` (PyOpenGL): fontes (câmera/tela/mídia via `ffmpeg`) + áudio (FFT) → pilha de shaders por
   fonte → janela de saída. `dash_server.py` (HTTP+SSE stdlib), `dash_data.py` (puras), `dash.html` (v1, `/`),
   `dash2.html` (v2 ao vivo, `/v2`). Arquivos/fluxos: [README.md](README.md); instalar: [INSTALAR.md](INSTALAR.md).
+- **Redesign v6** (`PROMPT_REDESIGN.md`, fases 0–6): [DESIGN.md](DESIGN.md) = tokens + regras do `dash5.html` (aprovado
+  2026-11-11; card do nó = Plano, TOCAR = Três faixas). Cor/tipo/raio/sombra só por token no `:root` (`--midi` = movimento,
+  `--subj` = onde); TOCAR em `--u`/`--hit` (≥ 56 px), toque no pad = PRÓXIMA; zoom semântico só por `visibility` (o `boxH` não muda);
+  `unclutterCtls` = nada cobre knob; prévias por `IntersectionObserver` (nunca `getClientRects` por quadro). Decisões no topo do `dash5.html`.
+  Lentes: átomos `Quina`/`Canto` (2 telões a 90° parecem retos de frente; na SAÍDA; forca/dobra/distancia).
 - **Linux + Windows**: tudo que toca o sistema passa por `src/plat.py` — nunca `xrandr`/`parec`/`select`/`/dev/video`
   direto. Windows só testado no CI (sem GPU: o smoke para no 1º OpenGL); 1º teste real pendente.
 - **App `prisma`** (PyInstaller, `packaging/launcher.py`) roda uma CÓPIA na pasta de dados (`~/.local/share/prisma/` |
@@ -175,7 +180,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   §8 do plano = v6 (`docs/mock_v6.html`); fase 1 FEITA: seletor TOCAR | MONTAR (`#mode-seg`, `mode` segue 'show'|'montar')
   no lugar do cadeado; em TOCAR o `#cv-p` some e `#pgm-p`/`#next-p` vão pro `#center` (`setMode`); sem publicado = o
   principal de cada átomo no ar. DECLARAR, NÃO PROIBIR (§9): `dash_data.atom_check` → QUEBRA (fora da biblioteca) ×
-  avisos (roda, "!" na biblioteca) + `ouve`/`ve` (som/rastreio em qualquer átomo, ♪/olho); `// entra:` e `// marca:`
+  avisos (roda, "!" na biblioteca; usar `u_X` sem declarar = QUEBRA) + `ouve`/`ve` (som/rastreio em qualquer átomo, ♪/olho); bipolar só se o átomo DECLARA (`isBip`); `// entra:` e `// marca:`
   (`atom_replaces`, `atom_marca`); `/shaders` meta `atom` = sem QUEBRA; `cat:` desconhecida → grupo "Outros".
   v6 fases 2–4: mistura = saída (`setOnStage` troca `kind` mix ↔ out; só "+ mistura" no topo do canvas), biblioteca em 4 abas
   (`PAL_TABS`, `palCat` = aba; busca em todas), card sem cor de categoria, custo de GPU no aviso de fps da SAÚDE.

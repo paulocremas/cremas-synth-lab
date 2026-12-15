@@ -44,9 +44,10 @@ def parse_meta(src):
     src = src or ''
     m = re.search(r'(?m)^//\s*cat:\s*(\S+)', src)
     i = re.search(r'(?m)^//\s*in:\s*(.+)$', src)
-    d = re.search(r'(?m)^//(?!\s*(?:fx|cat|in|mod|opcoes|bipolar|ritmo|estado|escala|B|entra|marca):)\s*(.+)$', src)
+    tag = r'//\s*(?:fx|cat|in|mod|opcoes|bipolar|ritmo|estado|escala|B|entra|marca):'
+    d = re.search(rf'(?m)^(?!{tag})//\s*(.+(?:\n(?!{tag})//[ \t]+\S.*)*)', src)   # 1a linha livre + as que continuam a frase
     mo = re.search(r'(?m)^//\s*mod:\s*(.+)$', src)
-    desc = d.group(1).strip() if d else ''
+    desc = ' '.join(x.strip().lstrip('/').strip() for x in d.group(1).split('\n')) if d else ''
     nome = ''
     if '·' in desc:   # "SORTIDOS · Contorno. Contornos em neon." -> "Contornos em neon." (+ nome "Contorno", com acento)
         nome = desc.split('·', 1)[1].strip().partition('.')[0].strip()
@@ -261,10 +262,10 @@ def atom_check(src):
     fx, meta = parse_fx_defaults(src), parse_meta(src)
     code = re.sub(r'//[^\n]*', '', src)
     if len(fx) > ATOM_MAX_KNOBS:
-        w.append(f'{len(fx)} knobs: o padrao e\' ate\' {ATOM_MAX_KNOBS} (o card mostra todos; mais = mais dificil pro leigo)')
+        w.append(f'{len(fx)} knobs: o padrão é até {ATOM_MAX_KNOBS} (o card mostra todos; mais = mais difícil pro leigo)')
     if meta['cat'] not in ATOM_CATS:
         e = _header_word(src, 'entra')
-        w.append(f"// cat: '{meta['cat']}' nao e' um tipo conhecido ({', '.join(ATOM_CATS)}): entra "
+        w.append(f"// cat: '{meta['cat']}' não é um tipo conhecido ({', '.join(ATOM_CATS)}): entra "
                  + ('por cima' if e == 'cima' else 'como filtro'))
     if not re.search(r'(?m)^//\s*ATOMOS\s*·\s*\S', src):
         w.append('sem a linha "// ATOMOS · Nome. o que faz": o nome vem do arquivo')
@@ -273,43 +274,46 @@ def atom_check(src):
             if u.startswith('u_fx_'):
                 k = u[5:]
                 if k == 'layer' or k.startswith('on_'):
-                    w.append(f'knob {k}: misturar = opacidade da peca; disparo = movimento no knob')
+                    w.append(f'knob {k}: misturar = opacidade da peça; disparo = movimento no knob')
                 elif k not in fx:
                     w.append(f'{u} declarado mas fora do // fx: (vale 0, sem controle)')
             elif u in ATOM_PRELUDE_U:
-                q.append(f'{u} vem do preludio: nao declare (ATOMO.md §3)')
+                q.append(f'{u} vem do prelúdio: não declare (ATOMO.md §3)')
             elif u in AUDIO_UNIFORMS:
                 ouve.append(u[2:])
             elif u in MASK_UNIFORMS:
                 ve.append(u[2:])
             else:
-                w.append(f'{u}: o motor nao conhece esta entrada (vale 0)')
+                w.append(f'{u}: o motor não conhece esta entrada (vale 0)')
+    declared = {u.strip().split('[')[0] for n in re.findall(r'\buniform\s+\w+\s+([^;]+);', code) for u in n.split(',')}
+    for u in sorted(set(re.findall(r'\bu_\w+', code)) - declared - ATOM_PRELUDE_U):   # usar sem declarar = nao compila
+        q.append(f'usa {u} sem declarar (uniform float {u};)' + (' — o som entra assim' if u in AUDIO_UNIFORMS else ''))
     if re.search(r'^\s*#\s*(ifdef\s+GL_ES|version)', code, re.M):
-        q.append('#ifdef GL_ES/#version vem do preludio')
+        q.append('#ifdef GL_ES/#version vem do prelúdio')
     for k in fx:
         if not re.search(r'\bu_fx_' + re.escape(k) + r'\b', code):
-            w.append(f'knob {k} do // fx: nao e\' usado no codigo')
+            w.append(f'knob {k} do // fx: não é usado no código')
     if re.search(r'\b(u_texture_[12]|[BC]\s*\()', code) and not meta['ins']:
         w.append('le a entrada B (B()/u_texture_1) sem "// in:" (sem fio = a fonte crua)')
     for k, v in (meta.get('mod') or {}).items():
         if k not in fx and k != 'opacity':
-            w.append(f'// mod: knob {k} nao existe no // fx:')
+            w.append(f'// mod: knob {k} não existe no // fx:')
         if v not in MOV_PRESETS:
-            w.append(f"// mod: '{v}' nao e' um movimento ({', '.join(MOV_PRESETS)})")
+            w.append(f"// mod: '{v}' não é um movimento ({', '.join(MOV_PRESETS)})")
     for tag in ('bipolar', 'ritmo'):
         for k in _header_list(src, tag):
             if k not in fx:
-                w.append(f'// {tag}: knob {k} nao existe no // fx:')
+                w.append(f'// {tag}: knob {k} não existe no // fx:')
     for tag, ok in (('entra', ATOM_ENTRA), ('marca', ATOM_MARCAS)):
         v = _header_word(src, tag)
         if v and v not in ok:
-            w.append(f"// {tag}: '{v}' nao e' {' | '.join(ok)} (vale o padrao)")
+            w.append(f"// {tag}: '{v}' não é {' | '.join(ok)} (vale o padrão)")
     est = meta.get('estado')
     if est:
         if not re.search(r'\bu_vista\b', code):
             q.append('// estado: sem u_vista (fase 0 atualiza, 1 mostra)')
         if re.search(r'\bu_time\b', code):
-            w.append('// estado: acumula com u_dt/decai(), nao com u_time (o rastro muda com o fps)')
+            w.append('// estado: acumula com u_dt/decai(), não com u_time (o rastro muda com o fps)')
     elif re.search(r'\b(u_state|u_vista|u_fase|u_semear|E\s*\()', code):
         q.append('le o estado (E()/u_state/u_vista) sem "// estado:"')
     if 'gl_FragColor' not in code:
@@ -1074,11 +1078,11 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     pr = ' | '.join(ck['avisos'])
     for frag in ("cat: 'luzes'", 'ATOMOS', 'knob layer', 'knob z', 'sem "// in:"', 'u_zz'):
         assert frag in pr, (frag, pr)
-    assert any('ate\' 3' in x for x in atom_avisos('// fx: a, b, c, d\n' + ok)) and not atom_problems('// fx: a, b, c, d\n' + ok)
+    assert any('até 3' in x for x in atom_avisos('// fx: a, b, c, d\n' + ok)) and not atom_problems('// fx: a, b, c, d\n' + ok)
     mk = '// cat: mascara\n// ATOMOS · M. x\nuniform sampler2D u_subject;\nuniform float u_subject_on;\nvoid main(){ gl_FragColor = vec4(u_subject_on); }\n'
     assert atom_problems(mk) == [] and atom_avisos(mk) == [] and atom_check(mk)['ve'] == ['subject', 'subject_on']
     assert atom_check(mk.replace('mascara', 'cor', 1))['avisos'] == [], 'rastreio/assunto em QUALQUER atomo (ve)'
-    assert any("'pula' nao" in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// mod: forca=pula')))
+    assert any("'pula' não" in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// mod: forca=pula')))
     assert any('knob zz' in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// mod: zz=pulsa')))
     assert atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// mod: forca=pulsa')) == []
     assert atom_avisos(mk.replace('M. x', 'M. x\n// in: src').replace('vec4(u_subject_on)', 'B(uv())')) == [], 'mascara le B (Luma)'
@@ -1091,7 +1095,7 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert atom_marca(rel, ok.replace('// cat: cor', '// cat: cor\n// marca: alfa')) == 'alfa' and parse_meta(ok.replace('// cat: cor', '// cat: cor\n// marca: alfa'))['desc'] == 'x'
     assert any("'zz'" in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// marca: zz')))
     # ATOMO v2: preludio nao se declara; estado pede u_vista e nao usa u_time; bipolar/ritmo so' em knob que existe
-    assert any('vem do preludio' in x for x in atom_problems(ok.replace('uniform float', 'uniform vec2 u_resolution;\nuniform float')))
+    assert any('vem do prelúdio' in x for x in atom_problems(ok.replace('uniform float', 'uniform vec2 u_resolution;\nuniform float')))
     assert any('#ifdef' in x for x in atom_problems('#ifdef GL_ES\nprecision mediump float;\n#endif\n' + ok))
     st_ = ok.replace('// cat: cor', '// cat: tempo\n// estado: canais=2, passos=4\n// bipolar: forca').replace('A(uv())', 'E(uv()) * u_vista')
     assert atom_problems(st_) == [], atom_problems(st_)
