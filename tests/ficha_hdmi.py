@@ -4,6 +4,7 @@ como a saida se comporta LA; no dia do show, conferir se e' o mesmo telao do mes
 
   .venv/bin/python tests/ficha_hdmi.py                 # GRAVA: ficha + padrao de teste no telao + mede fps (~20 s)
   .venv/bin/python tests/ficha_hdmi.py --modos         # idem + testa cada modo bom (troca a resolucao do telao e volta)
+  .venv/bin/python tests/ficha_hdmi.py replug          # vigia o xrandr enquanto voce desPLUGA e rePLUGA o HDMI
   .venv/bin/python tests/ficha_hdmi.py confere         # DIA DO SHOW: compara com a ultima ficha; --aplica volta o modo gravado
   opcoes: --monitor HDMI-0 (padrao: o nao-primario, como o --monitor do native)  --segundos N  --sem-perguntas
 
@@ -127,8 +128,14 @@ def sistema(saida):
             v = sh('nvidia-settings', '-t', '-q', f'[dpy:{saida}]/{q}').strip()
             if v:
                 s['nv_' + q] = v   # 0 = cheia/RGB, 1 = limitada/YCbCr422... (ver relatorio)
+        for q in ('SyncToVBlank', 'AllowFlipping'):   # globais: sem eles o OpenGL em tela cheia pode rasgar
+            v = sh('nvidia-settings', '-t', '-q', q).strip().splitlines()
+            if v:
+                s['nv_' + q] = v[0]
+    s['muffin_unredirect'] = sh('gsettings', 'get', 'org.cinnamon.muffin', 'unredirect-fullscreen-windows').strip()
     sink = sh('pactl', 'get-default-sink').strip()
     s['audio'] = {'sink_padrao': sink, 'sinks': sh('pactl', 'list', 'short', 'sinks').strip().splitlines(),
+                  'fontes': sh('pactl', 'list', 'short', 'sources').strip().splitlines(),   # de onde o PRISMA pode OUVIR
                   'sink_padrao_e_hdmi': bool(re.search(r'hdmi|displayport', sink, re.I))}
     xq = sh('xset', 'q')
     s['xset'] = {'protetor_s': int((re.search(r'timeout:\s+(\d+)', xq) or [0, 0])[1]),
@@ -248,11 +255,15 @@ def mede(mon, segundos, legenda):
     faixa_h = int(h * .05)
     faixa_y = h - int(h * .84) - faixa_h              # GL conta de baixo: a faixa preta do padrao
     passo, bw = max(4, w // 240), max(6, w // 160)
-    dts, t_ant, n, fim = [], None, 0, time.perf_counter() + segundos
+    dts, t_ant, n, fim, inibe = [], None, 0, time.perf_counter() + segundos, None
     while time.perf_counter() < fim:
         for e in pygame.event.get():
             if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE):
                 fim = 0
+        if n == 20:   # antes de comecar a contar (a consulta custa ~20 ms)
+            r = sh('gdbus', 'call', '--session', '--dest', 'org.gnome.SessionManager', '--object-path',
+                   '/org/gnome/SessionManager', '--method', 'org.gnome.SessionManager.IsInhibited', '8')
+            inibe = True if 'true' in r else (False if 'false' in r else None)
         GL.glDisable(GL.GL_SCISSOR_TEST)
         GL.glEnable(GL.GL_TEXTURE_2D)
         GL.glBegin(GL.GL_QUADS)
@@ -273,16 +284,41 @@ def mede(mon, segundos, legenda):
         t_ant, n = t, n + 1
     pygame.display.quit()
     if len(dts) < 30:
-        return {'vsync': vs, 'quadros': len(dts), 'erro': 'curto demais'}
+        return {'vsync': vs, 'quadros': len(dts), 'erro': 'curto demais', 'inibe_protetor': inibe}
     med = statistics.median(dts)
     perdidos = sum(max(0, round(d / med) - 1) for d in dts)
     srt = sorted(dts)
     return {'vsync': vs, 'quadros': len(dts), 'hz_mediana': round(1 / med, 2), 'hz_media': round(len(dts) / sum(dts), 2),
             'ms_p99': round(srt[int(len(srt) * .99)] * 1000, 2), 'ms_max': round(srt[-1] * 1000, 2),
-            'perdidos': perdidos, 'perdidos_pct': round(100 * perdidos / (len(dts) + perdidos), 2)}
+            'perdidos': perdidos, 'perdidos_pct': round(100 * perdidos / (len(dts) + perdidos), 2), 'inibe_protetor': inibe}
 
 
 # ---------------------------------------------------------------- relatorio / alertas
+DICAS = {   # pergunta feita depois do padrao -> o que fazer quando a resposta e' NAO
+    'a borda branca de 1 px e os 4 triangulos azuis aparecem INTEIROS (nada cortado)?':
+        'overscan: no telao/TV procurar "Just Scan"/"1:1"/"PC"/"Tamanho: original"; na processadora, recorte = entrada inteira; '
+        'senao, deixar margem no PIXEL_MAP/SCREENS (PRISMA: Equipamento > Telao)',
+    "os quadrados de preto 2..16 se distinguem do fundo, e o fundo e' preto de verdade (nao cinza)?":
+        'faixa de cor trocada: fundo CINZA = PC manda limitada e o telao espera cheia; 2..16 SUMIDOS = o contrario. '
+        'NVIDIA: nvidia-settings > (tela) > Color Range; Intel/AMD: xrandr --output X --set "Broadcast RGB" "Full"; ou o '
+        '"nivel de preto"/"HDMI black level" do telao',
+    'os brancos 235..253 se distinguem do fundo branco?':
+        'brancos estourados: mesma faixa de cor da pergunta anterior, ou brilho/contraste do telao alto demais',
+    'o xadrez de 1 px parece cinza liso (sem listras/moire)?':
+        'o telao/processadora REESCALA: usar a resolucao nativa (a preferida do EDID) ou "pixel a pixel" na processadora',
+    'a barra branca de baixo anda lisa, sem pulos nem rasgos?':
+        'pulos = quadros perdidos (ver medida); rasgo = sem vsync: nvidia-settings Sync to VBlank + Allow Flipping; '
+        'notebook hibrido: testar "NVIDIA (performance)" no prime-select',
+    'as cores das barras estao certas (sem tom esverdeado/rosado)?':
+        'cor errada: ColorSpace YCbCr em vez de RGB (nvidia-settings > Color Space = RGB) ou cabo/adaptador ruim',
+}
+PROXIMOS = '''PROXIMOS PASSOS (com o telao ainda plugado):
+  1. ./show.sh --monitor {nome}   com a cena MAIS PESADA do show por uns minutos: olhar o fps no dash (alvo 60)
+  2. no dash: Equipamento > Telao > "padrao de teste" por bloco: conferir onde cada tela de LED cai; ajustar PIXEL_MAP/SCREENS
+  3. Equipamento > Telao > casa > salvar com o nome do lugar (no dia: abrir a casa)
+  4. som: tocar a musica pela fonte REAL do show (mesa/cabo) e ver o espectro mexer no dash; CALIBRAR SILENCIO na fonte certa
+  5. .venv/bin/python tests/ficha_hdmi.py replug   (desplugar e replugar o HDMI / desligar e ligar o telao)
+  6. foto do padrao e da tela de configuracao da processadora (resolucao do painel, recorte x/y, escala)'''
 def alertas(f):
     a, s, sd = [], f['sistema'], f['saida']
     e = sd.get('edid_info', {})
@@ -318,12 +354,25 @@ def alertas(f):
                  '`xset s off -dpms`')
     for k, v in s['gsettings'].items():
         if k.endswith(('idle-delay', 'sleep-display-ac')) and re.search(r'\b[1-9]\d*\b', v):
-            a.append(f'{k} = {v}: o Cinnamon pode apagar/bloquear a tela no meio do show (por 0 / "nunca")')
+            ini = ' (com a janela do PRISMA aberta fica inibido — medido —, mas vale se ele cair/fechar)' \
+                if (f.get('medida') or {}).get('inibe_protetor') else ''
+            a.append(f'{k} = {v}: o Cinnamon pode apagar/bloquear a tela no meio do show (por 0 / "nunca"){ini}')
+    if m.get('inibe_protetor') is False:
+        a.append('com a janela em tela cheia o Cinnamon NAO ficou inibido (protetor/apagar tela seguem valendo): zerar os tempos a mao')
+    if s.get('nv_SyncToVBlank') == '0':
+        a.append('NVIDIA Sync to VBlank DESLIGADO: o OpenGL rasga — nvidia-settings > OpenGL Settings > Sync to VBlank')
+    if s.get('nv_AllowFlipping') == '0':
+        a.append('NVIDIA Allow Flipping DESLIGADO: tela cheia pode rasgar — nvidia-settings > OpenGL Settings > Allow Flipping')
     if s['na_tomada'] is False:
         a.append('notebook NA BATERIA: GPU desacelera — ligar na tomada')
-    for p in f.get('perguntas', {}).items():
-        if p[1] == 'n':
-            a.append(f'NAO: {p[0]}')
+    for q, r in f.get('perguntas', {}).items():
+        if r == 'n':
+            a.append(f'NAO: {q}  -> {DICAS.get(q, "")}')
+    for mt in f.get('modos_testados', []):
+        if mt.get('telao_mostrou') == 'n':
+            a.append(f"o telao NAO mostrou {mt['res']}@{mt['hz']}: nao usar esse modo")
+    for ev in (f.get('replug') or {}).get('alertas', []):
+        a.append('replug: ' + ev)
     return a
 
 
@@ -343,6 +392,8 @@ def relatorio(f):
     L += ['', f"sistema: {s['sessao']}/{s['desktop']}  {s['gpu']}  {s['driver']}  kernel {s['kernel']}  tomada {s['na_tomada']}"]
     L += [f"  {k}: {v}" for k, v in s.items() if k.startswith('nv_')]
     L += [f"  audio: padrao {s['audio']['sink_padrao']}"] + [f'    {x}' for x in s['audio']['sinks']]
+    L += ['  fontes (de onde o PRISMA pode ouvir):'] + [f'    {x}' for x in s['audio'].get('fontes', [])]
+    L += [f"  compositor: muffin unredirect-fullscreen-windows = {s.get('muffin_unredirect') or '?'}"]
     L += [f"  tela: xset {s['xset']}  gsettings {s['gsettings']}"]
     if f.get('medida'):
         L += ['', f"medida (padrao na tela, vsync): {f['medida']}"]
@@ -422,13 +473,7 @@ def grava(args):
             f['modos_testados'] = testa_modos(nome, sd, args)
         if not args.sem_perguntas:
             print('\no que voce viu no telao? (s = sim, n = nao, Enter = nao sei)')
-            f['perguntas'] = {q: pergunta(q) for q in (
-                'a borda branca de 1 px e os 4 triangulos azuis aparecem INTEIROS (nada cortado)?',
-                'os quadrados de preto 2..16 se distinguem do fundo, e o fundo e\' preto de verdade (nao cinza)?',
-                'os brancos 235..253 se distinguem do fundo branco?',
-                'o xadrez de 1 px parece cinza liso (sem listras/moire)?',
-                'a barra branca de baixo anda lisa, sem pulos nem rasgos?',
-                'as cores das barras estao certas (sem tom esverdeado/rosado)?')}
+            f['perguntas'] = {q: pergunta(q) for q in DICAS}
     os.makedirs(PASTA, exist_ok=True)
     dest = os.path.join(PASTA, f"{f['quando'][:16].replace(':', '')}-{nome}")
     os.makedirs(dest, exist_ok=True)
@@ -438,7 +483,7 @@ def grava(args):
     json.dump(f, open(os.path.join(dest, 'ficha.json'), 'w'), indent=1, ensure_ascii=False)
     rel = relatorio(f)
     open(os.path.join(dest, 'relatorio.txt'), 'w').write(rel)
-    print('\n' + rel + f'\n\ngravado em {dest}/')
+    print('\n' + rel + f'\n\ngravado em {dest}/\n\n' + PROXIMOS.format(nome=nome))
 
 
 def testa_modos(nome, sd, args):
@@ -468,6 +513,54 @@ def testa_modos(nome, sd, args):
             sh('xrandr', '--output', nome, '--mode', at['res'], '--rate', f"{at['hz']:.2f}", timeout=20)
             time.sleep(3)
     return res
+
+
+def replug(args):
+    """Vigia o xrandr enquanto alguem DESPLUGA e REPLUGA o HDMI (ou desliga/liga o telao/processadora): quanto tempo some,
+    se volta no mesmo nome/modo/lugar, se volta espelhado. Grava junto da ultima ficha (ou sozinho)."""
+    def foto():
+        sa = parse_xrandr(sh('xrandr', '--current', '--verbose', timeout=20))   # --current: sem sondar (nao pisca o telao)
+        return {k: (v['geo'], next(((m['res'], m['hz']) for m in v['modos'] if m['atual']), None), v['primario'])
+                for k, v in sa.items() if v['conectado']}
+    ini = foto()
+    print(f'agora: {ini}\nDESPLUGUE o HDMI (ou desligue o telao), espere uns segundos e REPLUGUE. Vigiando por {args.segundos * 3:.0f} s...')
+    eventos, ant, t0, fim = [], ini, time.time(), time.time() + args.segundos * 3
+    while time.time() < fim:
+        time.sleep(.5)
+        cur = foto()
+        if cur != ant:
+            ev = {'t': round(time.time() - t0, 1), 'saidas': cur}
+            eventos.append(ev)
+            print(f"  {ev['t']:6.1f} s  {cur}")
+            ant = cur
+    al = []
+    if not eventos:
+        al.append('nada mudou no xrandr (nao desplugou? ou o telao/processadora segura o sinal: otimo)')
+    else:
+        fin = eventos[-1]['saidas']
+        for k, v in ini.items():
+            if k not in fin:
+                al.append(f'{k} NAO voltou')
+            elif fin[k] != v:
+                al.append(f'{k} voltou DIFERENTE: {v} -> {fin[k]} (o PRISMA precisa de Saida > "reabrir")')
+        for k in fin:
+            if k not in ini:
+                al.append(f'saida nova {k} apareceu (o telao voltou com outro nome?)')
+        geos = [g[0].split('+', 1)[1] for g in fin.values() if g[0]]
+        if len(geos) != len(set(geos)):
+            al.append('voltou ESPELHADO: estender de novo (Configuracoes > Telas) e reabrir a saida no PRISMA')
+        if not al:
+            al.append('voltou IGUAL: mesmo assim, no show, se a imagem nao voltar: Saida > "reabrir" no dash')
+    for x in al:
+        print('  ! ' + x)
+    r = {'inicio': ini, 'eventos': eventos, 'alertas': al}
+    fichas = sorted(glob.glob(os.path.join(PASTA, '*', 'ficha.json')))
+    if fichas:
+        f = json.load(open(fichas[-1]))
+        f['replug'] = r
+        json.dump(f, open(fichas[-1], 'w'), indent=1, ensure_ascii=False)
+        open(os.path.join(os.path.dirname(fichas[-1]), 'relatorio.txt'), 'w').write(relatorio(f))
+        print(f'gravado na ficha {os.path.dirname(fichas[-1])}')
 
 
 def confere(args):
@@ -518,7 +611,7 @@ def confere(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('acao', nargs='?', default='grava', choices=['grava', 'confere'])
+    ap.add_argument('acao', nargs='?', default='grava', choices=['grava', 'confere', 'replug'])
     ap.add_argument('--monitor', help='saida do telao (ex. HDMI-0); padrao: a nao-primaria')
     ap.add_argument('--segundos', type=float, default=20)
     ap.add_argument('--modos', action='store_true', help='testa cada modo bom (MUDA a resolucao do telao e volta)')
@@ -527,7 +620,7 @@ def main():
     ap.add_argument('--ficha', help='confere contra esta ficha (pasta ou ficha.json) em vez da ultima')
     ap.add_argument('--aplica', action='store_true', help='confere: volta o modo gravado se mudou')
     args = ap.parse_args()
-    grava(args) if args.acao == 'grava' else confere(args)
+    {'grava': grava, 'confere': confere, 'replug': replug}[args.acao](args)
 
 
 if __name__ == '__main__':
