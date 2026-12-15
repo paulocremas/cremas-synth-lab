@@ -5,3 +5,4 @@ synth.log
 media/
 build/
 dist/
+tests/.quadros/

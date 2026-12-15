@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # TODOS OS TESTES num comando (revisao geral E3, 2026-11-27).
 #   tests/tudo.sh           = os RAPIDOS (self-checks puros, ~1 min; nao abrem janela nem navegador)
-#   tests/tudo.sh --lento   = + o motor com GL (native --selfcheck: matriz de emergencia, padrao de teste) e os GESTOS do painel
+#   tests/tudo.sh --lento   = + o motor com GL (native --selfcheck: matriz de emergencia, padrao de teste; tests/quadros.py:
+#                             o native inteiro desenhando cenas fixas, comparadas com o commit anterior) e os GESTOS do painel
 #                             (tests/dash_gestos.py, Chromium sem tela, ~6 min). Rodar antes de entregar mudanca no dash5.html.
 # Nenhum grava no src/tuning.py do repositorio (usam tuning temporario); o script confere isso no fim.
 set -u
@@ -20,6 +21,7 @@ roda packaging/check_imports.py
 roda tests/leitor.py
 if [ "${1:-}" = "--lento" ]; then
   roda src/native_synth.py --selfcheck
+  roda tests/quadros.py --anterior   # o motor de verdade: cenas fixas iguais as do commit anterior (~1 min)
   echo "== tests/dash_gestos.py (gestos; alguns falham as vezes so' na suite: rode o que falhou sozinho)"
   "$PY" tests/dash_gestos.py | tail -3 || falhou+=("tests/dash_gestos.py")
 fi

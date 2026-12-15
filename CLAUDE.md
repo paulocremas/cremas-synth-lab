@@ -116,6 +116,10 @@ Cada ferramenta isolada, depois comparar, só então compor.
 `tests/tudo.sh` = todos os self-checks num comando (`--lento` = + motor com GL e os gestos).
 `.venv/bin/python src/dash_server.py`, `src/native_synth.py --selfcheck`, `src/plat.py`, `src/dash_data.py`, `src/ritmo.py`,
 `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda); `src/matriz.py [pasta]` = matriz + PNG.
+LEITOR: `tests/leitor.py [palavra]` = o `_pool_reader` real com ffmpeg falso (morre, trava, frame curto…), sem GL.
+QUADROS: `tests/quadros.py [--grava | --contra <commit> | --anterior] [palavra]` = o native INTEIRO (cópia temporária, porta livre,
+sem câmera) desenhando cenas fixas, uma por caminho do `render_mix`, comparadas pixel a pixel com o commit anterior (a `matriz.py`
+tem renderizador próprio: não prova o motor). Referência fora do git (`tests/.quadros/`).
 GESTOS: `tests/dash_gestos.py [palavra]` (Chromium headless via CDP, porta 8799, cena própria) — todo bug de usabilidade vira teste;
 rodar antes de entregar mudança no dash5; recusa rodar se a 9333 tem navegador órfão; alguns falham às vezes só na suíte (rodar sozinho).
 Fotos: `tests/estetica.py <pasta> [palavra]` = TODAS as superfícies (revisão de pele); tela inteira: `tests/tela_foto.py <png> [painel] [perto]`. Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`. Testes que gravam usam `tuning_path`
