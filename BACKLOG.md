@@ -162,3 +162,37 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
     região (rosto, caixa do corpo) do quadro em ALTA antes do detector fino.
   - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
     câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
+
+## Caminho da imagem — depois do show de 18/12/2026 (revisão de 2026-12-15; feito antes do show: `tests/leitor.py`, `tests/quadros.py`, rede no laço GL, câmera pelo nome, vigia do leitor, "↻ reabrir")
+Nada daqui entra na `dashboard-channels-output` antes do show. Cada item = uma mudança, com teste, provada pelo `tests/quadros.py`.
+- **Bugs pequenos que ficaram**
+  - `_sync_overlays`/`_sync_pool` reabrem a fonte quando o canvas muda (`e['win'] != win`), mesmo em `fill` (que não depende do
+    canvas), e o ffmpeg novo nasce antes de o leitor velho terminar o `_kill` (v4l2 é exclusivo: pode nascer com "busy").
+    Correção: reabrir só se a fonte é `fit`, e `join` no leitor velho antes de abrir.
+  - A saída não lembra o monitor (`out_cfg` só vem da linha de comando): reabrindo o app, o monitor é escolhido de novo à mão.
+  - HDMI que cai e volta: hoje é o botão "↻ reabrir" (Equipamento › Saída). Falta recolocar a janela SOZINHA — vigiar o
+    `xrandr` (via `plat`, fora do laço GL) e reabrir quando o monitor pedido reaparece.
+  - `subject_thread` sem `try` por volta: uma exceção mata a thread e o Assunto fica parado até reabrir (mesma rede do `video_thread`).
+  - `READER_STALL_S = 8`: baixar só cronometrando com a C922 de verdade (quanto ela demora pra entregar o 1º frame depois de
+    replugada no cabo ativo de 10 m) — abaixo disso o vigia mata câmera que só está acordando.
+  - `_watch_readers` não cobre a leitura DIRETA da fonte selecionada dentro do `video_thread` (o `read_exact` sem leitor
+    próprio): ffmpeg que trava no meio de um frame ali prende o `video_thread`. Fora do caminho da saída quando a câmera é camada viva.
+  - Reabrir a janela deixa `own`/`node_tex`/`lay_tex` com nomes de textura do contexto MORTO; o `layer_targets()` apaga depois
+    com `glDeleteTextures` de nome velho. Hoje inofensivo pela ordem (apaga antes de criar), mas frágil — sai no passo 4 da refatoração.
+- **Refatorar o `main()`** (branch separada; cada passo = um commit provado por `tests/quadros.py` igual ao commit anterior,
+  + AST/`git diff -w` quando for só mover):
+  1. a simulação de fluido vira função;
+  2. `read_async`, `pv_grab` e as prévias do fim do quadro;
+  3. `layer_program`, `trans_program`, `use_program` saem de `main()`;
+  4. os dicionários de textura num objeto só, recriado ao reabrir a janela;
+  5. `blend_into`, `stack_into`, `own_tex`, `copy_flip`, `src_texture`, `set_uniforms` saem do `while`;
+  6. `render_mix` e depois `run_state`, `run_row`, `mix_node`, um por commit;
+  7. o corpo do `while` vira `quadro()`.
+- **Desempenho** (uma mudança por vez; medir com `PRISMA_LAT` e o fps da saída, antes e depois NA MESMA sessão, várias amostras — a
+  máquina carregada mexe mais no número do que a mudança):
+  - textura por FONTE no lugar de por canal (`file#N` sobe a mesma imagem 2×);
+  - `_composite` sem as fontes a 0% e sem a cópia do `prev_frame_buf` quando a simulação está parada;
+  - `OUT_ANALYSIS_ENABLED` e as leituras do `Limiter` (ler o canvas de volta custa; só quando alguém usa);
+  - `audio_dash_data` só com cliente do dash conectado.
+  - Já descartado (não refazer): a análise do grafo por quadro (`_graph_wants`, `_overlay_items`, `_source_frames`, `graph_order`)
+    custa 0,15 ms no total; cabeçalho de shader malformado não levanta nos parsers do `dash_data`.
