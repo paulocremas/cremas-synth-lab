@@ -69,9 +69,12 @@ PARAM_SMOOTH_MS = 80
 OUT_ANALYSIS_ENABLED = 0
 '''
 
-# roda o native_synth.py da pasta sem mexer nele: so' troca a porta do dash e a camera padrao (nenhuma camera abre)
+# roda o native_synth.py da pasta sem mexer nele: so' troca a porta do dash e a camera padrao (nenhuma camera abre).
+# Sem .pyc: o hot-reload do tuning.py carrega o .pyc VELHO quando o arquivo e' regravado no mesmo segundo com o mesmo
+# tamanho (PIXEL_MAP "on": 0 -> 1) — a cena do telao saia sem o pixel map numa rodada a cada tantas.
 RODA = '''
 import os, runpy, sys
+sys.dont_write_bytecode = True
 aqui = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, aqui)
 import dash_server, plat
