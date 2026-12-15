@@ -62,6 +62,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - Câmera: MJPEG no menor tamanho que cobre a textura, a 60 (`plat.cam_input_args` ← `cam_modes`, probe cacheado; sem MJPEG =
   virtual, não força). Textura de TODA fonte = `CONTENT_RES` (1280×720; muda só reabrindo). `CAM_PRESET` (pedaço do nome da câmera →
   controles v4l2, `plat.cam_controls`, automáticos primeiro, nomes velhos/novos do kernel) entra ao abrir a câmera e quando MUDA no tuning.
+- Câmera PELO NOME: `tuning.CAM_NAME = {'/dev/video0': 'C922'}` → `_cam_device` resolve (`plat.find_cam`) a CADA abertura do ffmpeg; a
+  identidade da fonte não muda; câmera com nome e ausente NÃO abre outra (caminho que não abre → backoff do leitor). Ver `DECISOES.md`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`setpriv --pdeathsig`; criar só de thread longa); `plat.reap_orphans` mata
   órfão com `FFMPEG_SIG`; `_pool_reader` reabre o travado (`READER_STALL_S`). `list_cams` só lista nó que captura vídeo.
 - `/select` não mexe na saída: fonte viva tem ffmpeg próprio em `_ovl`; v4l2 é exclusivo → `_feed` copia de lá. Canal `file#N` =

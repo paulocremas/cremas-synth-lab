@@ -420,6 +420,17 @@ def cam_name(device):
         os.close(fd)
 
 
+def pick_cam(name, cams):
+    """cams = [(id, nome da camera)] -> o id da 1a cujo nome CONTEM `name` (sem diferenciar maiuscula) | None."""
+    name = (name or '').strip().lower()
+    return next((d for d, n in cams if name and name in (n or '').lower()), None)
+
+
+def find_cam(name):
+    """Onde a camera chamada `name` ('C922') esta' AGORA: /dev/videoN (o numero muda a cada plugada) | None."""
+    return pick_cam(name, [(d, cam_name(d)) for d in list_cams()])
+
+
 def cam_controls(device, ctrls):
     """Trava controles da camera ({nome do `v4l2-ctl -l`: valor}); os automaticos primeiro.
     -> nomes que NAO pegaram (sem v4l2-ctl/Windows = todos: la' o ajuste e' no driver da camera)."""
@@ -883,6 +894,10 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
         assert '-input_format' not in cam_input_args('/dev/video78', 640, 480), 'sem MJPEG (virtual) = nao forca'
         assert cam_name('/nao/existe') == '' and cam_controls('/nao/existe', {'gain': 1}) == ['gain']
     assert cam_modes('/nao/existe') == [] and '/nao/existe' not in _cam_fmt, 'sonda que falhou nao fica no cache'
+    cams = [('/dev/video0', 'Integrated Camera: Integrated C'), ('/dev/video2', 'C922 Pro Stream Webcam'), ('/dev/video4', 'C922 Pro Stream Webcam')]
+    assert pick_cam('c922', cams) == '/dev/video2', 'pelo nome, sem maiuscula; duas iguais = a 1a'
+    assert pick_cam('C922', cams[:1]) is None and pick_cam('', cams) is None and pick_cam(None, cams) is None
+    assert pick_cam('integrated', cams) == '/dev/video0' and pick_cam('C922', [('/dev/video9', '')]) is None
     _cam_fmt['Cam'] = (time.monotonic(), parse_cam_modes(ds))
     if IS_WIN:
         assert cam_input_args('Cam', 1280, 720)[-6:] == ['-video_size', '1280x720', '-framerate', '60', '-i', 'video=Cam']

@@ -70,6 +70,12 @@ WIDTH, HEIGHT = getattr(tuning, 'CONTENT_RES', (1280, 720))
 CAM_PRESET = {'C922': {'power_line_frequency': 2, 'auto_exposure': 1, 'exposure_dynamic_framerate': 0,
                        'exposure_time_absolute': 166, 'gain': 64, 'white_balance_automatic': 0,
                        'white_balance_temperature': 4000, 'focus_automatic_continuous': 0, 'focus_absolute': 0}}
+# CAMERA PELO NOME: {id da fonte na cena: pedaco do nome da camera}. A cena guarda 'webcam:/dev/video0', mas o numero
+# muda a cada plugada (e o 0 costuma ser a webcam do notebook): com CAM_NAME = {'/dev/video0': 'C922'} no tuning.py, a
+# fonte '/dev/video0' abre a C922 onde ela estiver, e reencontra depois de uma queda do USB (_cam_device). So' a fonte
+# listada e' redirecionada: uma 2a camera na mesma cena segue pelo caminho dela. CAM_NAME = 'C922' (so' o nome) = a
+# fonte da camera padrao (plat.default_cam: '/dev/video0').
+CAM_NAME = {}
 WIN_W, WIN_H = WIDTH, HEIGHT  # resolucao da janela; recalculada no --fullscreen
 # CANVAS = o contorno das TELAS do palco fisico (tuning.SCREENS, dash v2 > Saida; ver _stage) ou,
 # com o PIXEL MAP ligado (telao), o RASTER dele inteiro; encaixado na janela com barras. FIT_W:FIT_H =
@@ -1192,10 +1198,30 @@ def _spawn_ffmpeg(v):
             cmd = ['ffmpeg', '-loglevel', 'error', '-loop', '1', '-framerate', '30',
                    '-i', v['path'], '-vf', vf, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
     else:
-        threading.Thread(target=_cam_preset, args=(v['device'], True), daemon=True).start()
-        cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.cam_input_args(v['device'], WIDTH, HEIGHT),
+        dev = _cam_device(v['device'])   # a cada abertura: depois de uma queda do USB a camera volta com outro numero
+        threading.Thread(target=_cam_preset, args=(dev, True), daemon=True).start()
+        cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.cam_input_args(dev, WIDTH, HEIGHT),
                '-vf', _fit_vf(v.get('fit', 'fill'), WIDTH, HEIGHT), '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
     return subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+_cam_at = {}   # id da fonte -> onde a camera dela (CAM_NAME) foi achada da ultima vez (so' pro log nao repetir)
+
+
+def _cam_device(device):
+    """O device que o ffmpeg abre pra fonte `device` (o que vem depois de 'webcam:' na cena). Sem CAM_NAME pra ela = o
+    proprio. Com: o no' ONDE A CAMERA COM ESSE NOME ESTA' AGORA. Camera ausente = um caminho que nao abre, de proposito:
+    o ffmpeg morre na hora e o leitor tenta de novo com backoff ate' ela voltar — cair no caminho da cena abriria OUTRA
+    camera (a do notebook no telao) e, como ela entrega frame, a certa nunca mais seria procurada."""
+    m = getattr(tuning, 'CAM_NAME', None) or CAM_NAME
+    name = m.get(device) if isinstance(m, dict) else (m if device == plat.default_cam() else None)
+    if not name:
+        return device
+    dev = plat.find_cam(name)
+    if _cam_at.get(device) != dev:
+        _cam_at[device] = dev
+        print(f'camera {name!r} (fonte {device}): ' + (f'em {dev}' if dev else 'NAO ENCONTRADA — esperando ela aparecer'))
+    return dev or f'camera {name} ausente'
 
 
 _cam_preset_on = {}   # device -> preset aplicado (o reload do tuning so' reaplica o que mudou)

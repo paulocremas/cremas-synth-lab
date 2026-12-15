@@ -46,6 +46,9 @@ elif modo == 'curto':            # meio frame e sai (ffmpeg morto no meio da esc
     out.write(b'\x07' * (n // 2)); out.flush()
 elif modo == 'meio':             # 1 frame, MEIO frame e para de mandar, vivo
     frame(0); out.write(b'\x07' * (n // 2)); out.flush(); time.sleep(3600)
+elif modo == 'cai':              # entrega e cai (o cabo USB soltou)
+    for i in range(5):
+        frame(i); time.sleep(0.02)
 elif modo == 'som':              # o parec falso: silencio em blocos de 1024 amostras
     while True:
         out.write(bytes(2048)); out.flush(); time.sleep(0.02)
@@ -293,6 +296,60 @@ def t_args():
     r = {'name': 'eDP-1', 'w': 1920, 'h': 1080, 'x': 0, 'y': 0}
     c = cmd_de({'mode': 'screen', 'region': r, 'fit': 'fill'})
     assert c[-5:] == saida and tem(c, *plat.screen_input_args(r)), c
+
+
+def t_camera_pelo_nome_args():
+    """CAM_NAME: a fonte que a cena chama de /dev/video0 abre a camera com aquele NOME, onde ela estiver; outra camera
+    da cena nao e' sequestrada; camera ausente NAO cai no /dev/video0 (seria a webcam do notebook no telao)."""
+    real, onde = plat.find_cam, {'C922': '/dev/video4'}
+    plat.find_cam = lambda nome: onde.get(nome)
+    dev = lambda d: (lambda c: c[c.index('-i') + 1])(cmd_de({'mode': 'webcam', 'device': d, 'region': None, 'fit': 'fill'}))
+    try:
+        assert dev('/dev/video0') == '/dev/video0', 'sem CAM_NAME = o caminho da cena, como sempre'
+        ns.tuning.CAM_NAME = {'/dev/video0': 'C922'}
+        assert dev('/dev/video0') == '/dev/video4', 'a fonte com nome abre a camera onde ela esta\''
+        assert dev('/dev/video2') == '/dev/video2', 'a 2a camera da cena foi sequestrada pelo nome'
+        onde.clear()
+        assert dev('/dev/video0') not in ('/dev/video0', '/dev/video4'), 'camera ausente abriu outra no lugar'
+        ns.tuning.CAM_NAME, onde['C922'] = 'C922', '/dev/video6'   # so' o nome = a fonte da camera padrao
+        assert dev(plat.default_cam()) == '/dev/video6' and dev('/dev/video2') == '/dev/video2'
+    finally:
+        plat.find_cam = real
+        del ns.tuning.CAM_NAME
+
+
+def t_camera_volta_com_outro_numero():
+    """o cabo USB cai e a camera volta em OUTRO /dev/videoN: o leitor reabre pelo NOME e a reencontra; enquanto ela
+    esta' fora, nunca abre o caminho da cena (/dev/video0 = a webcam do notebook)."""
+    onde, abertos = {'C922': '/dev/video2'}, []
+    real = plat.find_cam, plat.child_cmd, plat.cam_modes, ns._cam_preset
+
+    def child(cmd):   # o ffmpeg falso, pelo device que o _spawn_ffmpeg DE VERDADE escolheu
+        d = cmd[cmd.index('-i') + 1]
+        abertos.append(d)
+        modo = {'/dev/video2': 'cai', '/dev/video4': 'ok', '/dev/video0': 'ok'}.get(d, 'morre')
+        return [sys.executable, '-S', FALSO_PATH, modo, str(N)]
+    plat.find_cam, plat.child_cmd, plat.cam_modes, ns._cam_preset = (lambda n: onde.get(n)), child, (lambda d: []), (lambda *a: None)
+    ns.tuning.CAM_NAME = {'/dev/video0': 'C922'}
+    v = {'mode': 'webcam', 'device': '/dev/video0', 'region': None, 'fit': 'fill'}
+    e = {'v': v, 'proc': ns._spawn_ffmpeg(v), 'frame': None, 'win': (1, 1), 'run': True, 't': time.monotonic()}
+    e['thr'] = threading.Thread(target=ns._pool_reader, args=(e,), daemon=True)
+    try:
+        onde.clear()                     # a camera some antes de o leitor reabrir
+        e['thr'].start()
+        assert espera(lambda: inteiro(e)), 'a camera no 1o numero nao entregou'
+        assert espera(lambda: len(abertos) >= 3, 6.0), 'o leitor nao tentou reabrir a camera que caiu'
+        onde['C922'] = '/dev/video4'     # replugada: outro numero
+        assert espera(lambda: abertos[-1] == '/dev/video4' and inteiro(e) and time.monotonic() - e['t'] < 0.3, 8.0), \
+            f'a camera voltou em /dev/video4 e o leitor nao a reencontrou: {abertos}'
+        assert '/dev/video0' not in abertos, f'com a camera fora, abriu o caminho da cena (outra camera): {abertos}'
+        assert abertos[0] == '/dev/video2', abertos
+    finally:
+        e['run'] = False
+        e['thr'].join(4.0)
+        plat.find_cam, plat.child_cmd, plat.cam_modes, ns._cam_preset = real
+        del ns.tuning.CAM_NAME
+    assert not e['thr'].is_alive()
 
 
 def main():
