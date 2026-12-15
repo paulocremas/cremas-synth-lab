@@ -219,35 +219,57 @@ def t_para_no_backoff():
     assert time.monotonic() - t0 < 1.0, 'run = False ficou esperando o backoff inteiro'
 
 
+class Audio:
+    """o audio_thread DE VERDADE (e' ele que recarrega o tuning.py) com um parec falso; grava(txt, quando) regrava o
+    tuning.py da pasta temporaria com o mtime `quando` (o reload olha so' o mtime)."""
+
+    def __enter__(self):
+        self.path = ns.TUNING_PATH = os.path.join(TMP, 'tuning.py')
+        self.bom = open(self.path, encoding='utf-8').read()
+        self.real, ns._spawn_parec = ns._spawn_parec, lambda dev: subprocess.Popen([sys.executable, '-S', FALSO_PATH, 'som', '0'], stdout=subprocess.PIPE)
+        ns.state.pop('audio_t', None)
+        self.thr = threading.Thread(target=ns.audio_thread, args=('falso',), daemon=True)
+        self.thr.start()
+        assert espera(lambda: ns.state.get('audio_t')), 'o audio_thread nao comecou a ler'
+        return self
+
+    def grava(self, txt, quando):
+        with open(self.path, 'w', encoding='utf-8') as f:
+            f.write(txt)
+        os.utime(self.path, (quando, quando))
+
+    def __exit__(self, *exc):
+        ns.running = False
+        self.thr.join(4.0)
+        ns.running, ns._spawn_parec = True, self.real
+        self.grava(self.bom, time.time())
+        assert not self.thr.is_alive(), 'o audio_thread nao saiu'
+
+
 def t_tuning_quebrado():
     """tuning.py que nao executa (edicao a mao errada no meio do show): o audio_thread segue vivo com o tuning antigo
     e volta a recarregar quando o arquivo e' consertado. Antes: a thread morria — som, tempo e hot-reload ate' fechar."""
-    path = ns.TUNING_PATH = os.path.join(TMP, 'tuning.py')
-    bom = open(path, encoding='utf-8').read()
-    real, ns._spawn_parec = ns._spawn_parec, lambda dev: subprocess.Popen([sys.executable, '-S', FALSO_PATH, 'som', '0'], stdout=subprocess.PIPE)
-
-    def grava(txt, quando):
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(txt)
-        os.utime(path, (quando, quando))   # mtime que MUDA com certeza (o reload olha so' ele)
-    thr = threading.Thread(target=ns.audio_thread, args=('falso',), daemon=True)
-    thr.start()
-    try:
-        assert espera(lambda: ns.state.get('audio_t')), 'o audio_thread nao comecou a ler'
+    with Audio() as a:
         antes = ns.tuning.SMOOTHING
-        grava(bom + '\nSMOOTHING = 0.5\nISTO NAO E PYTHON(\n', time.time() + 10)
+        a.grava(a.bom + '\nSMOOTHING = 0.5\nISTO NAO E PYTHON(\n', time.time() + 10)
         time.sleep(1.0)
-        assert thr.is_alive(), 'tuning.py quebrado matou o audio_thread'
+        assert a.thr.is_alive(), 'tuning.py quebrado matou o audio_thread'
         assert time.monotonic() - ns.state['audio_t'] < 0.5, 'o audio parou de ser lido'
         assert ns.tuning.SMOOTHING == antes, 'o tuning quebrado entrou pela metade'
-        grava(bom + '\nSMOOTHING = 0.5\n', time.time() + 20)
+        a.grava(a.bom + '\nSMOOTHING = 0.5\n', time.time() + 20)
         assert espera(lambda: ns.tuning.SMOOTHING == 0.5, 3.0), 'consertado, o tuning.py nao recarregou'
-    finally:
-        ns.running = False
-        thr.join(4.0)
-        ns.running, ns._spawn_parec = True, real
-        grava(bom, time.time())
-    assert not thr.is_alive(), 'o audio_thread nao saiu'
+
+
+def t_tuning_mesmo_segundo():
+    """o dash grava o tuning.py 2x no MESMO SEGUNDO com o MESMO TAMANHO ("on": 0 -> 1, knob 0.25 -> 0.75): o native tem
+    que ficar com o 2o valor. Antes: o reload reaproveitava o .pyc do 1o (o cache do Python confere so' segundo + tamanho)."""
+    with Audio() as a:
+        seg = int(time.time()) + 40
+        for i in range(6):   # vai e volta: cada gravacao no mesmo segundo, mesmo tamanho, mtime diferente
+            v = (0.25, 0.75)[i % 2]
+            a.grava(a.bom + f'\nSMOOTHING = {v}\n', seg + 0.1 * (i + 1))
+            assert espera(lambda: ns.tuning.SMOOTHING == v, 2.0), \
+                f'gravacao {i + 1}: o arquivo diz {v} e o native ficou com {ns.tuning.SMOOTHING} (o .pyc velho)'
 
 
 class _Popen:   # grava o comando em vez de abrir o ffmpeg
