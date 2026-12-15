@@ -1598,6 +1598,16 @@ def t6_botoes_parados(c):
 
 
 @v6
+def t6_saida_reabrir(c):
+    """/v6 (2026-12-15) HDMI que cai e volta: escolher o MESMO monitor de novo nao dispara 'change' no <select> — o botao "↻ reabrir"
+    manda o pedido de saida igual com again: 1 (o native reabre a janela); os outros pedidos de saida nao levam again"""
+    r = c.js("const real = window.fetch, got = []; window.fetch = (u, o) => { if (u === '/output') got.push(JSON.parse(o.body)); return Promise.resolve(new Response('{}')); };"
+             " try { document.getElementById('out-again').click(); document.getElementById('out-w').dispatchEvent(new Event('change')); } finally { window.fetch = real; }"
+             " return [got.length, got[0] && got[0].again, got[0] && got[0].monitor === document.getElementById('out-mon').value, got[1] && ('again' in got[1])]")
+    assert r == [2, 1, True, False], f'o botao reabrir devia mandar o pedido de saida com again (e so\' ele): {r}'
+
+
+@v6
 def t6_programa_monitor(c):
     """/v6 (REPAGINADA 2026-11-27): o PROGRAMA = um monitor preso no canto de BAIXO a' direita, EM CIMA da pilula (nao cobre a pilula);
     ▾ recolhe numa aba NO AR no mesmo canto; clicar na aba traz de volta; "fundo" pelo menu ⋯"""

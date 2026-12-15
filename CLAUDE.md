@@ -59,6 +59,11 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
   `tests/escurece_motor.py`, `fechar_motor.py`, `video_motor.py` (leitor de vídeo sem GL: `medir_video.py`); editar o `tuning.py` pelo AST.
+- **Câmera do palco** (12/2026): MJPEG 720p60 (`plat.cam_input_args` ← `cam_modes`); textura de TODA fonte = `CONTENT_RES` (1280×720,
+  só reabrindo); `CAM_PRESET` = controles v4l2 por nome. **Câmera PELO NOME**: `tuning.CAM_NAME = {'/dev/video0': 'C922'}` → `_cam_device`
+  (`plat.find_cam`) a CADA abertura; ausente NÃO abre outra (backoff). Atraso câmera→saída: `PRISMA_LAT=N` (`lat_thread`).
+  Show: `./show.sh --monitor <HDMI>` reabre o native se cair (log `~/prisma-show.log`); exceção num quadro GL é largada (rede no laço,
+  `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Saída › "↻ reabrir" = `/output` com `again`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). Canal `file#N` = mesma fonte 2×; pilha por
   canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
@@ -90,6 +95,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 (`tests/stress.py`, falha com NÚMERO; `hypothesis` no .venv, fora do requirements): os limites do `escala` = TRAVA CONTRA PIORA (não
 afrouxar sem dizer por quê). Self-checks avulsos: `.venv/bin/python src/dash_server.py`, `src/native_synth.py --selfcheck`, `src/plat.py`,
 `src/dash_data.py`, `src/ritmo.py`, `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda).
+LEITOR: `tests/leitor.py` = `_pool_reader` real com ffmpeg falso, sem GL. QUADROS: `tests/quadros.py [--grava|--contra <commit>|--anterior]`
+= o native INTEIRO desenhando cenas fixas, pixel a pixel contra o commit anterior (referência em `tests/.quadros/`, fora do git).
 GESTOS: `tests/dash_gestos.py [palavra]` (CDP, porta 8799) — todo bug de usabilidade vira teste; rodar antes de entregar mudança no dash5;
 recusa rodar se a 9333 tem navegador órfão (matar pelo PID: `pkill -f prisma-gestos-` mata o próprio shell); alguns falham só na suíte. Medir o dash: `tests/medir_dash.py`. Fotos:
 `tests/estetica.py`, `tests/paineis_foto.py`, `tests/tela_foto.py`. Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`.

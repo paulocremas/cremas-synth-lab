@@ -339,15 +339,115 @@ def default_cam():
     return '/dev/video0'
 
 
-def cam_input_args(device, w, h):
-    """Args de ENTRADA do ffmpeg pra uma camera (antes do -vf). Linux: v4l2 pedindo w x h (o
-    aspecto dela); Windows: dshow no formato nativo (pedir um tamanho que ela nao tem = erro)."""
+_cam_fmt = {}   # device -> (hora, modos MJPEG): o probe custa ~0,2 s, a camera nao muda a cada abertura
+
+
+def parse_cam_modes(text):
+    """stderr do `ffmpeg -list_formats all` (v4l2) | `-list_options true` (dshow) -> [(w, h, fps)] do
+    MJPEG; fps 0 = o v4l2 nao diz (o driver cai no mais perto do pedido)."""
+    out = [(int(m[1]), int(m[2]), float(m[3])) for m in
+           re.finditer(r'vcodec=mjpeg\s+min s=\d+x\d+ fps=[\d.]+ max s=(\d+)x(\d+) fps=([\d.]+)', text or '')]
+    for m in re.finditer(r'mjpeg\s*:[^:\n]*:\s*([\dx ]+)', text or ''):
+        out += [(int(w), int(h), 0.0) for w, h in re.findall(r'(\d+)x(\d+)', m[1])]
+    return out
+
+
+def cam_modes(device):
+    """Tamanhos MJPEG que a camera entrega ([] = sem MJPEG: webcam virtual, camera so' crua)."""
+    t, v = _cam_fmt.get(device, (0.0, None))
+    if v is not None and time.monotonic() - t < 30:
+        return v
+    cmd = (['ffmpeg', '-hide_banner', '-f', 'dshow', '-list_options', 'true', '-i', f'video={device}'] if IS_WIN
+           else ['ffmpeg', '-hide_banner', '-f', 'v4l2', '-list_formats', 'all', '-i', device])
+    try:
+        err = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stderr
+    except (OSError, subprocess.SubprocessError):
+        err = ''
+    v = parse_cam_modes(err)
+    if v:   # vazio NAO fica guardado: sonda que falhou (camera reconectando) parecia "sem MJPEG" por 30 s e a camera voltava crua, a ~10 fps
+        _cam_fmt[device] = (time.monotonic(), v)
+    return v
+
+
+def pick_cam_mode(modes, w, h):
+    """O menor tamanho que cobre w x h (mais fps de desempate); nenhum cobre = o maior."""
+    big = [m for m in modes if m[0] >= w and m[1] >= h]
+    return min(big, key=lambda m: (m[0] * m[1], -m[2])) if big else max(modes, key=lambda m: (m[0] * m[1], m[2]))
+
+
+def cam_input_args(device, w, h, fps=60):
+    """Args de ENTRADA do ffmpeg pra uma camera (antes do -vf). Com MJPEG (toda webcam USB de verdade):
+    pede MJPEG no menor tamanho que cobre a textura w x h, a `fps` (USB 2.0 so' leva 720p60 comprimido;
+    cru = 10 fps em 720p). Sem MJPEG (virtual/so' crua): como sempre foi — v4l2 w x h a 30, dshow nativo
+    (no dshow, pedir um tamanho que ela nao lista = erro)."""
+    modes = cam_modes(device)
     if IS_WIN:
-        return ['-f', 'dshow', '-rtbufsize', '64M', '-i', f'video={device}']
-    a = ['-f', 'v4l2', '-framerate', '30']
-    if device == '/dev/video0':   # so a webcam de verdade precisa forcar o formato
-        a += ['-input_format', 'yuyv422']
-    return a + ['-video_size', f'{w}x{h}', '-i', device]
+        a = ['-f', 'dshow', '-rtbufsize', '64M']
+        if modes:
+            mw, mh, mf = pick_cam_mode(modes, w, h)
+            a += ['-vcodec', 'mjpeg', '-video_size', f'{mw}x{mh}', '-framerate', f'{min(fps, mf) if mf else fps:g}']
+        return a + ['-i', f'video={device}']
+    if modes:
+        mw, mh, _ = pick_cam_mode(modes, w, h)
+        return ['-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', str(fps), '-video_size', f'{mw}x{mh}', '-i', device]
+    return ['-f', 'v4l2', '-framerate', '30', '-video_size', f'{w}x{h}', '-i', device]
+
+
+# controles: o kernel 5.17+ renomeou; o preset aceita os dois nomes
+_CTRL_ALIAS = {'auto_exposure': 'exposure_auto', 'exposure_time_absolute': 'exposure_absolute',
+               'exposure_dynamic_framerate': 'exposure_auto_priority',
+               'white_balance_automatic': 'white_balance_temperature_auto', 'focus_automatic_continuous': 'focus_auto'}
+_CTRL_ALIAS.update({v: k for k, v in list(_CTRL_ALIAS.items())})
+_CTRL_AUTO = set(_CTRL_ALIAS) - {'exposure_time_absolute', 'exposure_absolute'}   # vao PRIMEIRO: valor manual so' pega com o auto desligado
+
+
+def cam_name(device):
+    """Nome da camera ('C922 Pro Stream Webcam'); Windows = o proprio id (nome DirectShow)."""
+    if IS_WIN:
+        return device
+    import fcntl
+    try:
+        fd = os.open(device, os.O_RDWR | os.O_NONBLOCK)
+    except OSError:
+        return ''
+    try:
+        buf = bytearray(104)
+        fcntl.ioctl(fd, 0x80685600, buf)            # VIDIOC_QUERYCAP: card[32] no byte 16
+        return bytes(buf[16:48]).split(b'\0')[0].decode(errors='replace')
+    except OSError:
+        return ''
+    finally:
+        os.close(fd)
+
+
+def pick_cam(name, cams):
+    """cams = [(id, nome da camera)] -> o id da 1a cujo nome CONTEM `name` (sem diferenciar maiuscula) | None."""
+    name = (name or '').strip().lower()
+    return next((d for d, n in cams if name and name in (n or '').lower()), None)
+
+
+def find_cam(name):
+    """Onde a camera chamada `name` ('C922') esta' AGORA: /dev/videoN (o numero muda a cada plugada) | None."""
+    return pick_cam(name, [(d, cam_name(d)) for d in list_cams()])
+
+
+def cam_controls(device, ctrls):
+    """Trava controles da camera ({nome do `v4l2-ctl -l`: valor}); os automaticos primeiro.
+    -> nomes que NAO pegaram (sem v4l2-ctl/Windows = todos: la' o ajuste e' no driver da camera)."""
+    if IS_WIN or not ctrls:
+        return list(ctrls or ())
+    try:
+        out = subprocess.run(['v4l2-ctl', '-d', device, '-l'], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return list(ctrls)
+    have = set(re.findall(r'(?m)^\s*(\w+) 0x', out))
+    bad = []
+    for k, v in sorted(ctrls.items(), key=lambda kv: kv[0] not in _CTRL_AUTO):
+        n = k if k in have else _CTRL_ALIAS.get(k)
+        if n not in have or subprocess.run(['v4l2-ctl', '-d', device, '-c', f'{n}={int(v)}'],
+                                           capture_output=True, timeout=5).returncode:
+            bad.append(k)
+    return bad
 
 
 # ---------------------------------------------------------------- webcam virtual (a SAIDA como camera)
@@ -868,7 +968,33 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
     txt = ('[dshow @ 0x1] "Integrated Camera" (video)\n[dshow @ 0x1]   Alternative name "@device_pnp_\\\\?\\usb"\n'
            '[dshow @ 0x1] "OBS Virtual Camera" (video)\n[dshow @ 0x1] "Microfone (Realtek)" (audio)\n')
     assert parse_dshow_cams(txt) == ['Integrated Camera', 'OBS Virtual Camera']
-    assert cam_input_args('/dev/video0', 640, 480)[:2] == ['-f', 'v4l2'] or IS_WIN
+    v4l = ('[video4linux2,v4l2 @ 0x1] Compressed:       mjpeg :          Motion-JPEG : 1920x1080 1280x720 640x480\n'
+           '[video4linux2,v4l2 @ 0x1] Raw       :     yuyv422 :           YUYV 4:2:2 : 1280x720 640x480\n')
+    ds = ('[dshow @ 0x1]   vcodec=mjpeg  min s=1280x720 fps=5 max s=1280x720 fps=60\n'
+          '[dshow @ 0x1]   vcodec=mjpeg  min s=1920x1080 fps=5 max s=1920x1080 fps=30\n'
+          '[dshow @ 0x1]   pixel_format=yuyv422  min s=640x480 fps=5 max s=640x480 fps=30\n')
+    assert parse_cam_modes(v4l) == [(1920, 1080, 0), (1280, 720, 0), (640, 480, 0)], parse_cam_modes(v4l)
+    assert parse_cam_modes(ds) == [(1280, 720, 60), (1920, 1080, 30)], parse_cam_modes(ds)
+    assert parse_cam_modes('') == []
+    assert pick_cam_mode(parse_cam_modes(v4l), 1280, 720)[:2] == (1280, 720), 'textura 720p = MJPEG 720p'
+    assert pick_cam_mode(parse_cam_modes(v4l), 2560, 1440)[:2] == (1920, 1080), 'nada cobre = o maior'
+    assert pick_cam_mode(parse_cam_modes(ds), 640, 360) == (1280, 720, 60)
+    _cam_fmt['/dev/video77'] = (time.monotonic(), parse_cam_modes(v4l))
+    _cam_fmt['/dev/video78'] = (time.monotonic(), [])
+    if not IS_WIN:
+        assert cam_input_args('/dev/video77', 1280, 720) == ['-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', '60',
+                                                             '-video_size', '1280x720', '-i', '/dev/video77']
+        assert '-input_format' not in cam_input_args('/dev/video78', 640, 480), 'sem MJPEG (virtual) = nao forca'
+        assert cam_name('/nao/existe') == '' and cam_controls('/nao/existe', {'gain': 1}) == ['gain']
+    assert cam_modes('/nao/existe') == [] and '/nao/existe' not in _cam_fmt, 'sonda que falhou nao fica no cache'
+    cams = [('/dev/video0', 'Integrated Camera: Integrated C'), ('/dev/video2', 'C922 Pro Stream Webcam'), ('/dev/video4', 'C922 Pro Stream Webcam')]
+    assert pick_cam('c922', cams) == '/dev/video2', 'pelo nome, sem maiuscula; duas iguais = a 1a'
+    assert pick_cam('C922', cams[:1]) is None and pick_cam('', cams) is None and pick_cam(None, cams) is None
+    assert pick_cam('integrated', cams) == '/dev/video0' and pick_cam('C922', [('/dev/video9', '')]) is None
+    _cam_fmt['Cam'] = (time.monotonic(), parse_cam_modes(ds))
+    if IS_WIN:
+        assert cam_input_args('Cam', 1280, 720)[-6:] == ['-video_size', '1280x720', '-framerate', '60', '-i', 'video=Cam']
+    assert sorted({'gain': 1, 'auto_exposure': 1, 'focus_auto': 0}, key=lambda k: k not in _CTRL_AUTO)[-1] == 'gain'
     vc = vcam_cmd('/dev/video9', 1280, 720, 30)
     assert vc[-1] == '/dev/video9' and '1280x720' in vc and not _is_source_ffmpeg(vc), 'webcam virtual nao e\' fonte orfa'
     assert isinstance(vcam_devices(), list)

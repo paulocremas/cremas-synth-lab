@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # TODOS OS TESTES num comando (revisao geral E3, 2026-11-27).
 #   tests/tudo.sh           = os RAPIDOS (self-checks puros, ~1 min; nao abrem janela nem navegador)
-#   tests/tudo.sh --lento   = + o motor com GL (native --selfcheck: matriz de emergencia, padrao de teste), a CAIXA-PRETA no motor
+#   tests/tudo.sh --lento   = + o motor com GL (native --selfcheck: matriz de emergencia, padrao de teste; tests/quadros.py:
+#                             o native inteiro desenhando cenas fixas, comparadas com o commit anterior), a CAIXA-PRETA no motor
 #                             inteiro (tests/escurece_motor.py, fechar_motor.py e video_motor.py: copia, portas 8796/8797/8795, sem webcam) e os GESTOS do painel
 #                             (tests/dash_gestos.py, Chromium sem tela, ~6 min). Rodar antes de entregar mudanca no dash5.html.
 #   tests/tudo.sh --stress  = + os testes de STRESS longos (tests/stress.py --stress, <= 15 min: navegador e motor numa copia).
@@ -22,10 +23,12 @@ roda src/telao_sim.py --selfcheck
 roda packaging/updater.py
 roda packaging/check_imports.py
 roda tests/stress.py
+roda tests/leitor.py
 lento=0; stress=0
 for a in "$@"; do case "$a" in --lento) lento=1;; --stress) stress=1;; esac; done
 if [ $lento = 1 ]; then
   roda src/native_synth.py --selfcheck
+  roda tests/quadros.py --anterior   # o motor de verdade: cenas fixas iguais as do commit anterior (~1 min)
   roda tests/escurece_motor.py
   roda tests/fechar_motor.py
   roda tests/video_motor.py

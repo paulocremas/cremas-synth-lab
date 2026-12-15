@@ -21,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 
 import numpy as np
 # WM_CLASS da janela de saida = a do dash (--class no dash_server) -> uma pilha so' na barra
@@ -32,6 +33,10 @@ import OpenGL
 OpenGL.ERROR_CHECKING = bool(os.environ.get('PRISMA_GL_CHECK'))
 from OpenGL.GL import *
 
+# SEM .pyc: o hot-reload (importlib.reload) reaproveita o .pyc quando o arquivo e' regravado no MESMO SEGUNDO com o MESMO
+# TAMANHO (o cache do Python so' confere segundo inteiro + tamanho) — o dash gravava PIXEL_MAP "on": 0 -> 1 ou um knob
+# 0.501 -> 0.502 logo depois de outra gravacao e o native voltava pro valor VELHO, com o arquivo e o dash dizendo o novo.
+sys.dont_write_bytecode = True
 import tuning
 import dash_server
 import dash_data
@@ -60,7 +65,22 @@ DASH_DATA_PATH = os.path.join(_HERE, 'dash_data.py')
 # passar do budget do chunk. 3 -> ~14 Hz. 1 seria ~43 Hz e arrisca atrasar a leitura do parec.
 DASH_EVERY_N_CHUNKS = 2   # analise de imagem pro dash a cada 2 chunks de audio (~21 Hz)
 
-WIDTH, HEIGHT = 640, 480  # resolucao do conteudo (textura); recalculada no --screen
+# resolucao do conteudo (textura de TODA fonte); recalculada no --screen. 1280x720 = a camera do palco em 720p60 MJPEG
+# (plat.cam_input_args); PC fraco: CONTENT_RES = (640, 480) no tuning.py (vale ao reabrir)
+WIDTH, HEIGHT = getattr(tuning, 'CONTENT_RES', (1280, 720))
+# camera do palco: controles TRAVADOS (luz de show engana o automatico). Chave = pedaco do nome da camera
+# (`v4l2-ctl --list-devices`); valores = nomes/limites do `v4l2-ctl -d /dev/videoN -l`. Sobrescreve com
+# CAM_PRESET no tuning.py: salvar ja' reaplica. Exposicao em 1/10 ms: 166 = 1/60 s (o teto a 60 fps), 83 = 1/120 s
+# (rede 60 Hz pisca a 120 Hz: multiplo de 83 nao tremula). focus_absolute 0 = infinito (palco a varios metros).
+CAM_PRESET = {'C922': {'power_line_frequency': 2, 'auto_exposure': 1, 'exposure_dynamic_framerate': 0,
+                       'exposure_time_absolute': 166, 'gain': 64, 'white_balance_automatic': 0,
+                       'white_balance_temperature': 4000, 'focus_automatic_continuous': 0, 'focus_absolute': 0}}
+# CAMERA PELO NOME: {id da fonte na cena: pedaco do nome da camera}. A cena guarda 'webcam:/dev/video0', mas o numero
+# muda a cada plugada (e o 0 costuma ser a webcam do notebook): com CAM_NAME = {'/dev/video0': 'C922'} no tuning.py, a
+# fonte '/dev/video0' abre a C922 onde ela estiver, e reencontra depois de uma queda do USB (_cam_device). So' a fonte
+# listada e' redirecionada: uma 2a camera na mesma cena segue pelo caminho dela. CAM_NAME = 'C922' (so' o nome) = a
+# fonte da camera padrao (plat.default_cam: '/dev/video0').
+CAM_NAME = {}
 WIN_W, WIN_H = WIDTH, HEIGHT  # resolucao da janela; recalculada no --fullscreen
 # CANVAS = o contorno das TELAS do palco fisico (tuning.SCREENS, dash v2 > Saida; ver _stage) ou,
 # com o PIXEL MAP ligado (telao), o RASTER dele inteiro; encaixado na janela com barras. FIT_W:FIT_H =
@@ -564,6 +584,8 @@ def set_output(cfg):
     if req['monitor'] == dash_data.PIN_MON:   # por cima do PRISMA: onde o dash mediu (painel PROGRAMA ou canto da janela dele)
         req['fullscreen'], req['pin'] = False, dash_data.norm_pin(cfg.get('pin'))
     state['output_req'] = req
+    if cfg.get('again'):   # REABRIR mesmo com o pedido IGUAL (botao "reabrir" do dash): o HDMI caiu e voltou, o gerenciador de
+        state['output_force'] = True   # janelas largou a saida em outro monitor e pedir o mesmo de novo nao fazia nada
 
 
 def pick_window(title=None):
@@ -1305,9 +1327,47 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
             cmd = ['ffmpeg', '-loglevel', 'error', '-loop', '1', '-framerate', '30',
                    '-i', v['path'], '-vf', vf, '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
     else:
-        cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.cam_input_args(v['device'], WIDTH, HEIGHT),
+        dev = _cam_device(v['device'])   # a cada abertura: depois de uma queda do USB a camera volta com outro numero
+        threading.Thread(target=_cam_preset, args=(dev, True), daemon=True).start()
+        cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.cam_input_args(dev, WIDTH, HEIGHT),
                '-vf', _fit_vf(v.get('fit', 'fill'), WIDTH, HEIGHT), '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
     return subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+_cam_at = {}   # id da fonte -> onde a camera dela (CAM_NAME) foi achada da ultima vez (so' pro log nao repetir)
+
+
+def _cam_device(device):
+    """O device que o ffmpeg abre pra fonte `device` (o que vem depois de 'webcam:' na cena). Sem CAM_NAME pra ela = o
+    proprio. Com: o no' ONDE A CAMERA COM ESSE NOME ESTA' AGORA. Camera ausente = um caminho que nao abre, de proposito:
+    o ffmpeg morre na hora e o leitor tenta de novo com backoff ate' ela voltar — cair no caminho da cena abriria OUTRA
+    camera (a do notebook no telao) e, como ela entrega frame, a certa nunca mais seria procurada."""
+    m = getattr(tuning, 'CAM_NAME', None) or CAM_NAME
+    name = m.get(device) if isinstance(m, dict) else (m if device == plat.default_cam() else None)
+    if not name:
+        return device
+    dev = plat.find_cam(name)
+    if _cam_at.get(device) != dev:
+        _cam_at[device] = dev
+        print(f'camera {name!r} (fonte {device}): ' + (f'em {dev}' if dev else 'NAO ENCONTRADA — esperando ela aparecer'))
+    return dev or f'camera {name} ausente'
+
+
+_cam_preset_on = {}   # device -> preset aplicado (o reload do tuning so' reaplica o que mudou)
+
+
+def _cam_preset(device, fresh=False):
+    """Trava os controles de `device` com o CAM_PRESET que casa com o nome dela. Thread propria (v4l2-ctl);
+    `fresh` = camera abrindo agora: espera o ffmpeg ligar o stream (tem camera que volta pro auto ao ligar)."""
+    name = plat.cam_name(device)
+    hit = [(k, c) for k, c in getattr(tuning, 'CAM_PRESET', CAM_PRESET).items() if k.lower() in name.lower()]
+    if not hit or (not fresh and _cam_preset_on.get(device) == hit[0][1]):
+        return
+    _cam_preset_on[device] = hit[0][1]
+    if fresh:
+        time.sleep(1.0)
+    bad = plat.cam_controls(device, hit[0][1])
+    print(f'camera {name} ({device}): preset {hit[0][0]}' + (f' — NAO pegou: {", ".join(bad)}' if bad else ' ok'))
 
 
 def _kill(proc):
@@ -1441,9 +1501,42 @@ def _vid_t(e):
     return d - t if e.get('rev') else t
 
 
+def _reopen(e):
+    """Reabre a fonte de `e` (depois do backoff). Abrir pode LEVANTAR (sem memoria pro fork, ffmpeg sumiu): a thread do
+    leitor morria ali e a fonte nunca mais voltava. Agora o processo velho fica — morto: o leitor ve o fim do pipe,
+    espera mais (o backoff cresce) e tenta de novo."""
+    try:
+        e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
+        e['ss'], e['n'] = 0.0, 0
+        e.pop('err', None)
+    except Exception as ex:
+        if e.get('err') != str(ex):   # sem repetir no log a cada tentativa
+            e['err'] = str(ex)
+            print(f'fonte {_video_label(e["v"])}: nao abriu ({type(ex).__name__}: {ex}) — tentando de novo')
+
+
+_readers = []   # entradas com leitor vivo (o vigia olha todas, tambem as que ja' sairam do _ovl/_pool)
+
+
+def _watch_readers():
+    """VIGIA do leitor preso DENTRO de um frame: o ffmpeg entregou meio frame e travou -> o read do _pool_reader bloqueia
+    pra sempre (a deteccao de travada dele so' roda ENTRE frames): a fonte nunca reabre e, fechada, o ffmpeg preso
+    segue segurando a camera. Leitura parada ha' mais que READER_STALL_S = mata o ffmpeg: o read volta com o fim do pipe
+    e o caminho normal (backoff + reabrir) assume. Roda a cada volta do video_thread (matar ESPERA o processo sair:
+    nunca do loop GL)."""
+    now = time.monotonic()
+    for e in list(_readers):
+        t = e.get('reading')
+        if t and now - t > READER_STALL_S:
+            e['reading'] = None
+            print(f'fonte {_video_label(e["v"])}: travou no meio de um frame — reabrindo')
+            _kill(e['proc'])
+
+
 def _pool_reader(e):
     last = time.monotonic()
     pos, tp = 1.0, last   # pos = quadros devidos (anda 30 por segundo); 1 quadro lido = 1 a menos
+    _readers.append(e)
     while e['run'] and running:
         req = e.pop('req', None)
         if req is not None:   # TOCAR DO PONTO / INVERTER: ffmpeg novo no ponto (o quadro velho fica na tela ate' o 1o novo)
@@ -1494,15 +1587,16 @@ def _pool_reader(e):
                     _kill(p)                      # travado: sem isso segura o device pra sempre
                 _reader_backoff(e)
                 if e['run'] and running:
-                    e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
-                    e['ss'], e['n'] = 0.0, 0
+                    _reopen(e)
                 last = time.monotonic()
             continue
+        e['reading'] = time.monotonic()       # pro vigia (_watch_readers): o read que nao volta
         f = read_exact(p.stdout, FRAME_SIZE)
+        e['reading'] = None
         if f is not None:
             pos -= 1.0
+            e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho. ANTES do frame: quem ve o frame novo le a hora dele (lat_thread)
             e['frame'] = np.frombuffer(f, dtype=np.uint8)
-            e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho
             e['fails'] = 0
             e['n'] = e.get('n', 0) + 1
             p.nframes = getattr(p, 'nframes', 0) + 1   # relogio do video (-r 30) pro audio_thread alinhar
@@ -1518,10 +1612,122 @@ def _pool_reader(e):
                 continue
             _reader_backoff(e)
             if e['run'] and running:
-                e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
-                e['ss'], e['n'] = 0.0, 0
+                _reopen(e)
             last = time.monotonic()
+    _readers.remove(e)
     _kill(e['proc'])
+
+
+# --- MEDIDOR DE ATRASO (PRISMA_LAT=N, N medidas): a camera APONTADA pra tela de saida. A saida pisca preto -> branco
+# (loop GL, logo antes do flip) e esta thread ve o brilho subir no quadro que o leitor da camera entrega. Duas partes:
+#   ida   = flip do branco -> quadro claro chega no leitor   (tela/telao + camera + USB + ffmpeg + pipe)
+#   volta = quadro chega no leitor -> flip do quadro GL que o usou   (espera do ritmo + render)
+# ida + volta = da luz real ate' o pixel. A cena segue renderizando por baixo (o custo dela conta). Sai ao terminar.
+LAT = {'c': None, 'shown': None, 'tc': 0.0, 'snap': 0.0, 't1': None, 't2': None}   # c = cor forcada (None = desligado)
+
+
+def lat_stats(rows):
+    """[(ida, volta)] em ms -> {'ida'|'volta'|'total': (media, menor, pior)}."""
+    cols = {'ida': [a for a, _ in rows], 'volta': [b for _, b in rows], 'total': [a + b for a, b in rows]}
+    return {k: (sum(v) / len(v), min(v), max(v)) for k, v in cols.items()}
+
+
+def lat_thread(n):
+    global running
+
+
+    def fim(msg):
+        global running
+        print('latencia:', msg, flush=True)
+        LAT['c'] = None
+        running = False
+
+    def cam():
+        return next((e for k, e in list(_ovl.items()) if k.startswith('webcam:') and e.get('frame') is not None), None)
+    end = time.monotonic() + 30
+    while running and not cam() and time.monotonic() < end:
+        time.sleep(0.1)
+    e = cam()
+    if not e:
+        return fim('nenhuma camera viva na mesa (a cena precisa de uma fonte webcam)')
+    seen = [None]
+
+    def nxt(timeout):
+        """espera o PROXIMO quadro da camera -> (brilho 0..255, hora em que chegou no leitor) | None"""
+        end = time.monotonic() + timeout
+        while running and time.monotonic() < end:
+            f = e['frame']
+            if f is not seen[0]:
+                seen[0] = f
+                return float(f[::997].mean()), e['t']   # ~2800 amostras espalhadas: barato, fora do loop GL
+            time.sleep(0.0005)
+
+    def cor(c):
+        """poe a cor na saida -> hora do 1o flip com ela"""
+        LAT['c'] = c
+        end = time.monotonic() + 2
+        while running and LAT['shown'] != c and time.monotonic() < end:
+            time.sleep(0.0005)
+        return LAT['tc']
+
+    def nivel(c, secs):
+        cor(c)
+        time.sleep(secs)
+        v = [x[0] for x in (nxt(0.5) for _ in range(8)) if x]
+        return sum(v) / len(v) if v else 0.0
+
+    def volta(t1):
+        """quadro que chegou no leitor em t1 -> ms ate' o flip do quadro GL que o usou | None"""
+        LAT['t2'] = None
+        LAT['t1'] = t1
+        end = time.monotonic() + 1
+        while running and LAT['t2'] is None and time.monotonic() < end:
+            time.sleep(0.0005)
+        t2, LAT['t1'] = LAT['t2'], None
+        return (t2 - t1) * 1000.0 if t2 is not None else None
+    preto = nivel(0.0, 3.0)                          # preset da camera (1 s depois de abrir) + exposicao assentar
+    cor(1.0)                                         # branco = o PICO logo depois da virada (auto-exposicao compensa em ~1 s)
+    end = time.monotonic() + 0.6
+    branco = max([x[0] for x in iter(lambda: nxt(0.2) if time.monotonic() < end else None, None)] or [0.0])
+    rows = []
+    if branco - preto < 6:
+        print(f'latencia: a camera nao ve a tela piscar (preto {preto:.0f}, branco {branco:.0f} de 255): aponte ela pra saida. '
+              'Medindo so\' a VOLTA (quadro no leitor -> flip).', flush=True)
+        cor(0.0)
+        for _ in range(n):
+            time.sleep(0.05 + float(np.random.random()) * 0.1)
+            r = nxt(1.0)
+            v = volta(r[1]) if r else None
+            if v is not None:
+                rows.append(v)
+        if not rows:
+            return fim('nenhuma medida valeu')
+        return fim(f'{len(rows)} medidas, saida a {state["output"].get("fps", "?")} fps (alvo {getattr(tuning, "OUTPUT_FPS", 60)}, '
+                   f'trabalho {state["output"].get("ms", "?")} ms/quadro)\n  volta  media {sum(rows) / len(rows):6.1f}  menor {min(rows):6.1f}  pior {max(rows):6.1f} ms')
+    for _ in range(n):
+        cor(0.0)
+        time.sleep(0.5 + float(np.random.random()) * 0.4)      # fase ao acaso contra os quadros da camera e da tela
+        r = nxt(1.0)
+        while r and r[0] > preto + 0.15 * (branco - preto):   # ainda claro da piscada anterior (auto-exposicao)
+            r = nxt(1.0)
+        t0 = cor(1.0)
+        r = nxt(1.5)
+        while r and not (r[0] >= preto + 0.3 * (branco - preto) and r[1] > t0):
+            r = nxt(1.5) if time.monotonic() - t0 < 1.5 else None
+        if not r:
+            print('latencia: medida perdida (o brilho nao subiu em 1,5 s)', flush=True)
+            continue
+        v = volta(r[1])
+        if v is not None:
+            rows.append(((r[1] - t0) * 1000.0, v))
+            print(f'latencia {len(rows):2d}: ida {rows[-1][0]:6.1f}  volta {rows[-1][1]:5.1f}  total {sum(rows[-1]):6.1f} ms', flush=True)
+    if not rows:
+        return fim('nenhuma medida valeu')
+    st = lat_stats(rows)
+    print(f'latencia: {len(rows)} medidas, saida a {state["output"].get("fps", "?")} fps (alvo {getattr(tuning, "OUTPUT_FPS", 60)}, trabalho {state["output"].get("ms", "?")} ms/quadro), '
+          f'contraste {branco - preto:.0f}/255\n'
+          + '\n'.join(f'  {k:6s} media {a:6.1f}  menor {b:6.1f}  pior {c:6.1f} ms' for k, (a, b, c) in st.items()), flush=True)
+    fim('fim')
 
 
 def _tray_files():
@@ -1909,20 +2115,35 @@ def _sync_overlays():
 
 
 SRC_STALE_S = 2.0   # fonte da mistura sem frame novo por isso = parada (saude no dash)
+_no_reader = {}     # fonte da mistura sem entrada no _ovl/_pool -> desde quando (troca de cena deixa sem por um instante)
 
 
 def _stale_sources():
     """Rotulos das fontes de video NA MISTURA (camera/tela/video) sem frame novo ha SRC_STALE_S —
-    camera desplugada, ffmpeg morto. Imagem parada nao entra (nao tem leitor)."""
-    now, out = time.monotonic(), []
+    camera desplugada, ffmpeg morto — ou SEM LEITOR ha' esse tempo (o video_thread nao conseguiu abrir: antes a
+    fonte sumia da saida e a saude dizia "tudo bem"). Imagem parada nao entra (nao tem leitor)."""
+    now, out, missing = time.monotonic(), [], set()
     for m, a, _ in _overlay_items(chans=True):
         if a <= 0 or (isinstance(m, str) and m.startswith('@')):
             continue
-        e = _ovl.get(m) if _is_live(m) else (_pool.get(_media_v(m)['path']) or _ovl.get(_media_v(m)['path']))
-        if e and 'v' in e and now - e.get('t', now) > SRC_STALE_S:
-            lab = _video_label(e['v']) or str(m)
-            if lab not in out:
-                out.append(lab)
+        if _is_live(m):
+            k, e = m, _ovl.get(m)
+        elif _media_v(m)['media_kind'] == 'video':
+            k = _media_v(m)['path']
+            e = _pool.get(k) or _ovl.get(k)
+        else:
+            continue
+        if e is None:
+            lab = m if _is_live(m) else m.get('name', '')
+            old = now - _no_reader.setdefault(k, now) > SRC_STALE_S
+            missing.add(k)
+        else:
+            lab = _video_label(e.get('v')) or str(m)
+            old = now - e.get('t', now) > SRC_STALE_S
+        if old and lab not in out:
+            out.append(lab)
+    for k in [k for k in _no_reader if k not in missing]:   # ganhou leitor ou saiu da mistura: o relogio zera
+        del _no_reader[k]
     return out
 
 
@@ -2051,14 +2272,18 @@ def _composite(frames):
             base, rest = f, frames[i + 1:]
     if base is not None and not rest:
         return base
-    out = np.zeros(FRAME_SIZE, np.uint16) if base is None else base.astype(np.uint16)
+    # cv2 (uint8, solta o GIL): em 720p com 4 fontes a conta uint16 do numpy era ~90 ms, 15x/s no loop GL = 3 fps
+    import cv2
+    out = np.zeros(FRAME_SIZE, np.uint8) if base is None else base
     for k, a, f in rest:
-        a8 = int(round(min(1.0, a) * 256))
+        a = min(1.0, a)
         al = _alpha_now.get(k)
-        if al is not None:                           # imagem com transparencia: peso por pixel
-            a8 = (al.astype(np.uint16) * a8) // 255
-        out = (out * (256 - a8) + f * np.uint16(1) * a8) >> 8
-    return out.astype(np.uint8)
+        if al is not None:                           # imagem com transparencia: peso por pixel (raro: numpy)
+            a8 = (al.astype(np.uint16) * int(round(a * 256))) // 255
+            out = ((out.astype(np.uint16) * (256 - a8) + f * np.uint16(1) * a8) >> 8).astype(np.uint8)
+        else:
+            out = cv2.addWeighted(out, 1.0 - a, f, a, 0).reshape(-1)
+    return out
 
 
 def _overlay_alpha(m):
@@ -2123,118 +2348,131 @@ def video_thread(mode, region=None, device=None):
     elif not _pooled(cur):
         proc = _spawn_ffmpeg(cur)
 
+    err = None
     try:
         while running:
-            # pool: reconstroi quando muda set / lista de video / tamanho de janela / os flags
-            sig = (getattr(tuning, 'MEDIA_SET', 'default'), (FIT_W, FIT_H),
-                   getattr(tuning, 'VIDEO_POOL', 0), getattr(tuning, 'VIDEO_POOL_MAX', 4), tuple(sorted(_tray_files())),
-                   tuple((m.get('file', ''), m.get('fit'), bool(m.get('bounce')))
-                         for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
-            if sig != pool_sig:
-                pool_sig = sig
-                _sync_pool()
-            # camadas: depois do pool (video que ja esta no pool nao ganha ffmpeg proprio)
-            osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
-                    tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
-                    tuple((state.get('pool') or {}).get('sources') or ()))
-            _apply_play()
-            if osig != ovl_sig:
-                ovl_sig = osig
-                # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
-                if proc and cur.get('mode') == 'webcam' and \
-                        _video_id(cur) in {m for m, _ in _overlay_items() if _is_live(m)}:
-                    _kill(proc)
-                    proc = None
-                _sync_overlays()
-
-            win_moved = (cur.get('mode') == 'media' or cur.get('fit') == 'fit') and (FIT_W, FIT_H) != cur_win
-
-            if state['video'] != cur:
-                newcur = dict(state['video'])
-                if _is_still(newcur):                         # imagem: buffer do cache, ~0ms
-                    if proc:
+            # uma volta que LEVANTA (abrir o ffmpeg sem memoria pro fork, cena estranha) nao pode acabar com a thread: o
+            # `finally` la' embaixo fecha TODAS as fontes e a saida ficava sem nenhuma ate' reabrir o app. Avisa (1x por
+            # erro), espera e tenta de novo — inclusive a sincronia que falhou no meio.
+            try:
+                _watch_readers()
+                # pool: reconstroi quando muda set / lista de video / tamanho de janela / os flags
+                sig = (getattr(tuning, 'MEDIA_SET', 'default'), (FIT_W, FIT_H),
+                       getattr(tuning, 'VIDEO_POOL', 0), getattr(tuning, 'VIDEO_POOL_MAX', 4), tuple(sorted(_tray_files())),
+                       tuple((m.get('file', ''), m.get('fit'), bool(m.get('bounce')))
+                             for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
+                if sig != pool_sig:
+                    pool_sig = sig
+                    _sync_pool()
+                # camadas: depois do pool (video que ja esta no pool nao ganha ffmpeg proprio)
+                osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
+                        tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
+                        tuple((state.get('pool') or {}).get('sources') or ()))
+                _apply_play()
+                if osig != ovl_sig:
+                    ovl_sig = osig
+                    # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
+                    if proc and cur.get('mode') == 'webcam' and \
+                            _video_id(cur) in {m for m, _ in _overlay_items() if _is_live(m)}:
                         _kill(proc)
                         proc = None
-                    _apply_still(newcur)
-                elif _pooled(newcur):                         # video no pool / camada viva
-                    e = _feed(newcur)
-                    if e is not None and e['frame'] is not None and proc:
-                        _kill(proc)                           # pool ja quente: troca seca ~0ms
-                        proc = None
-                    # pool ainda frio (1o video da sessao): mantem `proc` (fonte antiga) vivo
-                    # como ponte pra tela nao congelar ate o pool_reader entregar o 1o frame
-                else:                                         # opcao 1: sobe o novo, espera 1 frame,
-                    newproc = _spawn_ffmpeg(newcur)           # so entao mata o antigo (sem piscar)
-                    first = _await_first(newproc)
-                    if proc:
-                        _kill(proc)
-                    proc = newproc
-                    if first is not None:
-                        state['frame'] = first
-                cur = newcur
-                cur_win = (FIT_W, FIT_H)
-                _labels(cur)
-                print('video: fonte ->', _video_label(cur))
-                continue
+                    _sync_overlays()
 
-            if win_moved:                                     # so o -vf mudou (aspecto da janela)
-                cur_win = (FIT_W, FIT_H)
-                if _is_still(cur):
-                    _apply_still(cur)
-                elif _pooled(cur):
-                    pass                                     # _sync_pool ja respawnou com o -vf novo
-                elif proc:
-                    newproc = _spawn_ffmpeg(cur)
-                    first = _await_first(newproc)
-                    _kill(proc)
-                    proc = newproc
-                    if first is not None:
-                        state['frame'] = first
-                continue
+                win_moved = (cur.get('mode') == 'media' or cur.get('fit') == 'fit') and (FIT_W, FIT_H) != cur_win
 
-            if _pooled(cur):                                  # le o frame quente do pool/_ovl
-                e = _feed(cur)
-                if e is not None and e['frame'] is not None:
-                    state['frame'] = e['frame']
-                    if proc:                                  # pool esquentou -> larga a fonte-ponte
-                        _kill(proc)
-                        proc = None
-                    time.sleep(0.02)
-                elif proc is not None:                        # pool ainda frio: mostra a ponte ao vivo
-                    if plat.readable(proc.stdout, 0.05):
-                        f = read_exact(proc.stdout, FRAME_SIZE)
-                        if f is not None:
-                            state['frame'] = np.frombuffer(f, dtype=np.uint8)
-                    elif proc.poll() is not None:
-                        _kill(proc)
-                        proc = None
-                else:
-                    time.sleep(0.02)
-                continue
-
-            if proc is None:
-                if _is_still(cur):                            # imagem parada: nada a ler
-                    time.sleep(0.03)
+                if state['video'] != cur:
+                    newcur = dict(state['video'])
+                    if _is_still(newcur):                         # imagem: buffer do cache, ~0ms
+                        if proc:
+                            _kill(proc)
+                            proc = None
+                        _apply_still(newcur)
+                    elif _pooled(newcur):                         # video no pool / camada viva
+                        e = _feed(newcur)
+                        if e is not None and e['frame'] is not None and proc:
+                            _kill(proc)                           # pool ja quente: troca seca ~0ms
+                            proc = None
+                        # pool ainda frio (1o video da sessao): mantem `proc` (fonte antiga) vivo
+                        # como ponte pra tela nao congelar ate o pool_reader entregar o 1o frame
+                    else:                                         # opcao 1: sobe o novo, espera 1 frame,
+                        newproc = _spawn_ffmpeg(newcur)           # so entao mata o antigo (sem piscar)
+                        first = _await_first(newproc)
+                        if proc:
+                            _kill(proc)
+                        proc = newproc
+                        if first is not None:
+                            state['frame'] = first
+                    cur = newcur
+                    cur_win = (FIT_W, FIT_H)
+                    _labels(cur)
+                    print('video: fonte ->', _video_label(cur))
                     continue
-                proc = _spawn_ffmpeg(cur)                     # ex.: pool desligado com video ativo
-                continue
 
-            # select com timeout curto: re-checa a troca de fonte a cada 50ms e nao trava se o
-            # ffmpeg atual parar de produzir frame (fonte ruim, ex. /dev/video1 que nao e camera).
-            if not plat.readable(proc.stdout, 0.05):
-                if proc.poll() is not None:                   # ffmpeg saiu — respawna a mesma fonte
-                    time.sleep(0.3)
+                if win_moved:                                     # so o -vf mudou (aspecto da janela)
+                    cur_win = (FIT_W, FIT_H)
+                    if _is_still(cur):
+                        _apply_still(cur)
+                    elif _pooled(cur):
+                        pass                                     # _sync_pool ja respawnou com o -vf novo
+                    elif proc:
+                        newproc = _spawn_ffmpeg(cur)
+                        first = _await_first(newproc)
+                        _kill(proc)
+                        proc = newproc
+                        if first is not None:
+                            state['frame'] = first
+                    continue
+
+                if _pooled(cur):                                  # le o frame quente do pool/_ovl
+                    e = _feed(cur)
+                    if e is not None and e['frame'] is not None:
+                        state['frame'] = e['frame']
+                        if proc:                                  # pool esquentou -> larga a fonte-ponte
+                            _kill(proc)
+                            proc = None
+                        time.sleep(0.02)
+                    elif proc is not None:                        # pool ainda frio: mostra a ponte ao vivo
+                        if plat.readable(proc.stdout, 0.05):
+                            f = read_exact(proc.stdout, FRAME_SIZE)
+                            if f is not None:
+                                state['frame'] = np.frombuffer(f, dtype=np.uint8)
+                        elif proc.poll() is not None:
+                            _kill(proc)
+                            proc = None
+                    else:
+                        time.sleep(0.02)
+                    continue
+
+                if proc is None:
+                    if _is_still(cur):                            # imagem parada: nada a ler
+                        time.sleep(0.03)
+                        continue
+                    proc = _spawn_ffmpeg(cur)                     # ex.: pool desligado com video ativo
+                    continue
+
+                # select com timeout curto: re-checa a troca de fonte a cada 50ms e nao trava se o
+                # ffmpeg atual parar de produzir frame (fonte ruim, ex. /dev/video1 que nao e camera).
+                if not plat.readable(proc.stdout, 0.05):
+                    if proc.poll() is not None:                   # ffmpeg saiu — respawna a mesma fonte
+                        time.sleep(0.3)
+                        proc = _spawn_ffmpeg(cur)
+                    continue
+                frame = read_exact(proc.stdout, FRAME_SIZE)
+                if frame is None:
+                    if not running:
+                        break
+                    time.sleep(0.3)  # fonte caiu — tenta de novo, sem matar a thread
+                    _kill(proc)
                     proc = _spawn_ffmpeg(cur)
-                continue
-            frame = read_exact(proc.stdout, FRAME_SIZE)
-            if frame is None:
-                if not running:
-                    break
-                time.sleep(0.3)  # fonte caiu — tenta de novo, sem matar a thread
-                _kill(proc)
-                proc = _spawn_ffmpeg(cur)
-                continue
-            state['frame'] = np.frombuffer(frame, dtype=np.uint8)
+                    continue
+                state['frame'] = np.frombuffer(frame, dtype=np.uint8)
+            except Exception as ex:
+                if err != repr(ex):
+                    err = repr(ex)
+                    print('video_thread: volta com erro, tentando de novo:')
+                    traceback.print_exc()
+                pool_sig = ovl_sig = None
+                time.sleep(0.5)
     finally:
         if proc:
             _kill(proc)
@@ -2927,13 +3165,17 @@ def audio_thread(device):
                 m = os.path.getmtime(TUNING_PATH)
                 if m != tuning_mtime:
                     tuning_mtime = m
-                    importlib.reload(tuning)
-                    (bass_bins, mid_bins, treble_bins), fine_bands = recompute_bins()
-                    for n_, a_ in ataques.items():
-                        a_.faixa(*ataque_hz(n_))
-                        a_.piso = getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)
-                    band_release, band_attack, band_peakdecay = band_tweak_maps()
-                    print('tuning.py recarregado')
+                    try:   # tuning.py que nao executa (edicao a mao errada) matava esta thread: som, tempo e hot-reload ate' fechar
+                        importlib.reload(tuning)
+                        (bass_bins, mid_bins, treble_bins), fine_bands = recompute_bins()
+                        for n_, a_ in ataques.items():
+                            a_.faixa(*ataque_hz(n_))
+                            a_.piso = getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)
+                        band_release, band_attack, band_peakdecay = band_tweak_maps()
+                        threading.Thread(target=lambda: [_cam_preset(d) for d in plat.list_cams()], daemon=True).start()
+                        print('tuning.py recarregado')
+                    except Exception as e:
+                        print(f'tuning.py com erro, mantendo o anterior:\n{e}')
                 m = os.path.getmtime(DASH_SERVER_PATH)
                 if m != dash_server_mtime:
                     dash_server_mtime = m
@@ -4166,9 +4408,9 @@ def main():
             WIDTH, HEIGHT = fit(capture_region['w'], capture_region['h'])
             print(f"fonte: {capture_region['name']} "
                   f"({capture_region['w']}x{capture_region['h']}+{capture_region['x']}+{capture_region['y']})")
-    elif args.device and args.device != '/dev/video0' and not plat.IS_WIN:
-        # camera virtual (v4l2loopback/OBS) pode estar numa resolucao diferente do default —
-        # pergunta pro device em vez de chutar 640x480
+    elif args.device and not plat.IS_WIN and not plat.cam_modes(args.device):
+        # camera virtual (v4l2loopback/OBS, sem MJPEG) pode estar numa resolucao diferente do default —
+        # pergunta pro device em vez de chutar
         out = subprocess.check_output(['v4l2-ctl', '--device=' + args.device, '--get-fmt-video']).decode()
         w, h = re.search(r'Width/Height\s*:\s*(\d+)/(\d+)', out).groups()
         WIDTH, HEIGHT = int(w), int(h)
@@ -4399,6 +4641,8 @@ def main():
         threading.Thread(target=track_thread, args=(kind,), daemon=True).start()
     threading.Thread(target=subject_thread, daemon=True).start()
     threading.Thread(target=vcam_thread, daemon=True).start()
+    if os.environ.get('PRISMA_LAT'):   # medidor de atraso camera -> saida (camera apontada pra tela); sai ao terminar
+        threading.Thread(target=lat_thread, args=(max(1, int(os.environ['PRISMA_LAT'])),), daemon=True).start()
     dash_server.start(state, tuning, TUNING_PATH, lambda: running,
                       audio_source=audio_src, video_mode='screen' if args.screen else 'webcam',
                       on_inputs=list_inputs, on_set_input=set_input, on_set_output=set_output,
@@ -4531,1501 +4775,1540 @@ def main():
     # (2026-12-05, bug: "segurar Esc na tela de saida buga o dash, nao fecha tudo junto") Esc TOCADO sai da tela cheia ao SOLTAR.
     # Antes saia no APERTO: a janela era reaberta no meio do segurar, perdia o foco, o SDL mandava o Esc SOLTO (zerava a conta) e o
     # resto do Esc segurado caia no dash (que so' conta aperto novo: nada fechava e o dash levava uma rajada de Esc).
+    # REDE DO LACO: uma excecao em UM quadro fechava o app (o telao mostrava a area de trabalho ate' o show.sh reabrir).
+    # Agora o quadro que falha e' largado: avisa (1x por erro), espera um quadro e tenta o seguinte — a tela fica no ultimo
+    # quadro bom. O estado GL que ele larga no meio nao vaza: cada passe do quadro seguinte religa o proprio framebuffer,
+    # viewport, programa e texturas. Falhando SEGUIDO por FRAME_FAIL_S, relanca: o show.sh reabre com contexto limpo.
+    FRAME_FAIL_S = 2.0
+    fail_t, fail_msg, fail_log = None, None, 0.0   # quando a sequencia de quadros com erro comecou; o ultimo erro avisado e quando
     while running:
-        if esc_down is not None:
-            held = time.monotonic() - esc_down
-            state['output']['esc'] = round(min(1.0, held / ESC_HOLD_S), 2)   # o ANEL no dash (a saida e' do publico: nada aparece la')
-            if held >= ESC_HOLD_S:
-                print('saida: Esc segurado 2 s -> fecha o PRISMA', flush=True)
-                running = False
-                break
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-            elif event.type == pygame.KEYUP and event.key == pygame.K_ESCAPE:
-                tapped, esc_down = esc_down is not None, None
-                state['output']['esc'] = 0
-                # o "solto" que o SDL manda quando a janela PERDE O FOCO nao e' toque (o foco ja' e' outro quando ele chega)
-                if tapped and out_cfg.get('fullscreen') and pygame.key.get_focused():
-                    set_output({**out_cfg, 'fullscreen': False, 'w': 0, 'h': 0})   # 1 Esc so' sai da tela cheia (nao derruba o show)
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
-                if esc_down is None:   # (a repeticao da tecla segurada nao recomeca a conta)
-                    esc_down = time.monotonic()
-            elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:   # F11 alterna (mesmo caminho do dash: output_req)
-                fs = not out_cfg.get('fullscreen')
-                set_output({**out_cfg, 'fullscreen': fs, **({} if fs else {'w': 0, 'h': 0})})   # janela = tamanho padrao
-            elif event.type == pygame.KEYDOWN:
-                # atalho de SET (campo 'key' de tuning.SCENES): pede a troca; ela e' aplicada
-                # no fim deste frame (bloco "scene_pending" antes do flip), com transicao
-                kname = pygame.key.name(event.key)
-                hit = next((sc['name'] for sc in getattr(tuning, 'SCENES', None) or []
-                            if sc.get('key') and sc.get('key') == kname), None)
-                if hit:
-                    state['scene_pending'] = {'name': hit, 'transition': True}
-                    print(f'tecla {kname!r} -> set {hit}')
+        try:
+            if esc_down is not None:
+                held = time.monotonic() - esc_down
+                state['output']['esc'] = round(min(1.0, held / ESC_HOLD_S), 2)   # o ANEL no dash (a saida e' do publico: nada aparece la')
+                if held >= ESC_HOLD_S:
+                    print('saida: Esc segurado 2 s -> fecha o PRISMA', flush=True)
+                    running = False
+                    break
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    running = False
+                elif event.type == pygame.KEYUP and event.key == pygame.K_ESCAPE:
+                    tapped, esc_down = esc_down is not None, None
+                    state['output']['esc'] = 0
+                    # o "solto" que o SDL manda quando a janela PERDE O FOCO nao e' toque (o foco ja' e' outro quando ele chega)
+                    if tapped and out_cfg.get('fullscreen') and pygame.key.get_focused():
+                        set_output({**out_cfg, 'fullscreen': False, 'w': 0, 'h': 0})   # 1 Esc so' sai da tela cheia (nao derruba o show)
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                    if esc_down is None:   # (a repeticao da tecla segurada nao recomeca a conta)
+                        esc_down = time.monotonic()
+                elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:   # F11 alterna (mesmo caminho do dash: output_req)
+                    fs = not out_cfg.get('fullscreen')
+                    set_output({**out_cfg, 'fullscreen': fs, **({} if fs else {'w': 0, 'h': 0})})   # janela = tamanho padrao
+                elif event.type == pygame.KEYDOWN:
+                    # atalho de SET (campo 'key' de tuning.SCENES): pede a troca; ela e' aplicada
+                    # no fim deste frame (bloco "scene_pending" antes do flip), com transicao
+                    kname = pygame.key.name(event.key)
+                    hit = next((sc['name'] for sc in getattr(tuning, 'SCENES', None) or []
+                                if sc.get('key') and sc.get('key') == kname), None)
+                    if hit:
+                        state['scene_pending'] = {'name': hit, 'transition': True}
+                        print(f'tecla {kname!r} -> set {hit}')
 
-        # troca de saida pedida pelo dash (monitor/tela cheia/dimensao, barra "saida" no topo)
-        # — reabre a janela e regera vbo/tex/program (contexto GL pode ter sumido -> prog_cache
-        # todo invalido, limpa)
-        req_ = state['output_req']
-        if req_ != out_cfg and req_.get('monitor') == out_cfg.get('monitor') == dash_data.PIN_MON:
-            # FIXADA que so' mudou de LUGAR (o dash andou, painel mudou de posicao): move a janela, sem reabrir o contexto GL
-            nx, ny, nw, nh = dash_data.pin_rect(req_.get('pin'))
-            if (nw, nh) == (WIN_W, WIN_H):
-                try:
-                    from pygame._sdl2.video import Window as _SdlWin
-                    _SdlWin.from_display_module().position = (nx, ny)
-                    out_cfg, out_pos = dict(req_), (nx, ny)
-                    state['output'].update(pos=[nx, ny])
-                except (ImportError, pygame.error, AttributeError):
-                    pass
-        if state['output_req'] != out_cfg:
-            out_cfg = dict(state['output_req'])
-            (WIN_W, WIN_H, out_pos, out_mode, vbo, tex, tex_prev,
-             sim_vel, sim_density, sim_pressure, sim_vort, sim_div, sim_fbo, fumaca_tex) = open_window(out_cfg)
-            sim_progs = build_sim_programs()  # contexto GL novo -> os programas velhos tambem ja eram
-            p_fumaca, u_fumaca = build_fumaca_program()
-            prog_cache.clear()
-            trans_cache.clear()          # contexto GL novo -> programas de transicao invalidos
-            layer_bad.clear()            # camadas de shader recompilam no proximo frame
-            blend_prog, blend_u = build_layer_blend_program()
-            stack_prog, stack_u = build_stack_program()
-            map_prog, map_u = build_output_map_program()
-            af_prog, af_u = build_antiflash_program()
-            af_st['ok'] = False
-            ltargets[0] = None           # FBO/texturas das camadas eram do contexto velho
-            poly_tex[:] = [None, None]   # idem a dos poligonos
-            src_tex.clear()              # texturas por fonte idem (sem glDelete: o contexto ja foi)
-            lane_out.clear()
-            tap_tex.clear()
-            st_bufs.clear()              # ESTADOS dos atomos (ATOMO v2) idem
-            no_pv.clear()
-            out_pv.update(fbo=None, tex=None, wh=None)   # FBO da previa da saida idem (nome velho = textura de outro)
-            cv_pv.update(fbo=None, tex=None, wh=None)
-            fx_pv.update(fbo=None, tex=None, wh=None)
-            lt_pv.update(fbo=None, tex=None, wh=None)
-            lim_pv.update(fbo=None, tex=None, wh=None)
-            cue_pv.update(fbo=None, tex=None, wh=None)
-            step_pv.update(fbo=None, tex=None, wh=None)
-            try_pv.update(fbo=None, tex=None, wh=None)
-            pbos.clear()                 # PBOs das previas idem
-            comp_last[0] = None          # forca re-subir a mistura na `tex` nova
-            scene_tr = None              # as texturas da transicao eram do contexto velho
-            state.pop('scene_from', None)
-            state['output'].update(mode=out_mode, window_w=WIN_W, window_h=WIN_H, pos=list(out_pos),
-                                    monitor=out_cfg['monitor'], fullscreen=out_cfg['fullscreen'])
+            # troca de saida pedida pelo dash (monitor/tela cheia/dimensao, barra "saida" no topo)
+            # — reabre a janela e regera vbo/tex/program (contexto GL pode ter sumido -> prog_cache
+            # todo invalido, limpa)
+            req_ = state['output_req']
+            if req_ != out_cfg and req_.get('monitor') == out_cfg.get('monitor') == dash_data.PIN_MON:
+                # FIXADA que so' mudou de LUGAR (o dash andou, painel mudou de posicao): move a janela, sem reabrir o contexto GL
+                nx, ny, nw, nh = dash_data.pin_rect(req_.get('pin'))
+                if (nw, nh) == (WIN_W, WIN_H):
+                    try:
+                        from pygame._sdl2.video import Window as _SdlWin
+                        _SdlWin.from_display_module().position = (nx, ny)
+                        out_cfg, out_pos = dict(req_), (nx, ny)
+                        state['output'].update(pos=[nx, ny])
+                    except (ImportError, pygame.error, AttributeError):
+                        pass
+            force_ = state.pop('output_force', False)   # set_output(again): reabre com o pedido igual
+            if state['output_req'] != out_cfg or force_:
+                out_cfg = dict(state['output_req'])
+                (WIN_W, WIN_H, out_pos, out_mode, vbo, tex, tex_prev,
+                 sim_vel, sim_density, sim_pressure, sim_vort, sim_div, sim_fbo, fumaca_tex) = open_window(out_cfg)
+                sim_progs = build_sim_programs()  # contexto GL novo -> os programas velhos tambem ja eram
+                p_fumaca, u_fumaca = build_fumaca_program()
+                prog_cache.clear()
+                trans_cache.clear()          # contexto GL novo -> programas de transicao invalidos
+                layer_bad.clear()            # camadas de shader recompilam no proximo frame
+                blend_prog, blend_u = build_layer_blend_program()
+                stack_prog, stack_u = build_stack_program()
+                map_prog, map_u = build_output_map_program()
+                af_prog, af_u = build_antiflash_program()
+                af_st['ok'] = False
+                ltargets[0] = None           # FBO/texturas das camadas eram do contexto velho
+                poly_tex[:] = [None, None]   # idem a dos poligonos
+                src_tex.clear()              # texturas por fonte idem (sem glDelete: o contexto ja foi)
+                lane_out.clear()
+                tap_tex.clear()
+                mark_tex.clear()             # MARCAS da corrente 'um sobre o outro' idem: com o nome velho o atomo seguinte lia a
+                mark_fundo.clear()           # textura errada (a Vinheta so' nas linhas passava a cobrir a imagem inteira)
+                mark_ok.clear()
+                subj_tex.clear()             # mascara do ASSUNTO por fonte idem
+                st_bufs.clear()              # ESTADOS dos atomos (ATOMO v2) idem
+                no_pv.clear()
+                out_pv.update(fbo=None, tex=None, wh=None)   # FBO da previa da saida idem (nome velho = textura de outro)
+                cv_pv.update(fbo=None, tex=None, wh=None)
+                fx_pv.update(fbo=None, tex=None, wh=None)
+                lt_pv.update(fbo=None, tex=None, wh=None)
+                lim_pv.update(fbo=None, tex=None, wh=None)
+                out_lpv.update(fbo=None, tex=None, wh=None)   # leitura da CAIXA-PRETA idem
+                vc_pv.update(fbo=None, tex=None, wh=None)   # webcam virtual idem
+                cue_pv.update(fbo=None, tex=None, wh=None)
+                step_pv.update(fbo=None, tex=None, wh=None)
+                try_pv.update(fbo=None, tex=None, wh=None)
+                pbos.clear()                 # PBOs das previas idem
+                comp_last[0] = None          # forca re-subir a mistura na `tex` nova
+                scene_tr = None              # as texturas da transicao eram do contexto velho
+                state.pop('scene_from', None)
+                state['output'].update(mode=out_mode, window_w=WIN_W, window_h=WIN_H, pos=list(out_pos),
+                                        monitor=out_cfg['monitor'], fullscreen=out_cfg['fullscreen'])
 
-        # CANVAS = o palco (telas em metros, com os vaos). Sem telao: encaixado na janela (barras).
-        # Com telao (pixel map com blocos): a mistura E' o canvas, no tamanho dele, e o ultimo passe
-        # (OUTPUT_MAP_SRC) copia cada tela pro bloco dela no raster = a janela.
-        scr_ = getattr(tuning, 'SCREENS', None)
-        omap = _out_blocks(scr_, getattr(tuning, 'PIXEL_MAP', None))
-        FIT_W, FIT_H, scr_rects = _stage(scr_, WIN_W, WIN_H, MAX_CANVAS_PX if omap else None)   # o 'fit' mira o canvas
-        CMP_W, CMP_H = (FIT_W, FIT_H) if omap else (WIN_W, WIN_H)
-        state['output']['canvas'] = [FIT_W, FIT_H]
-        state['output']['comp'] = [CMP_W, CMP_H]
-        state['output']['map'] = [omap[0], omap[1], sum(1 for b in omap[2] if b)] if omap else None   # telao: raster + blocos
-        src_frames = _source_frames()             # fontes MARCADAS com frame pronto (a saida)
-        # mistura na CPU (so' pra fumaca / analise / cor dominante): refeita so' se alguma fonte
-        # trouxe frame novo (ou mudou opacidade/alpha/ordem). Igual = mesma tex/tex_prev de antes,
-        # e o "frame anterior" da deteccao de movimento nao anda (senao a 60 fps com fonte a 30
-        # o movimento zeraria em frames alternados).
-        comp_sig = [(k, a, f, _alpha_now.get(k)) for k, a, f in src_frames]
-        prev_sig = comp_last[0]
-        comp_changed = prev_sig is None or len(prev_sig) != len(comp_sig) or any(
-            x[0] != y[0] or x[1] != y[1] or x[2] is not y[2] or x[3] is not y[3] for x, y in zip(prev_sig, comp_sig))
-        # SIM DE FLUIDO + FUMACA so' com algum shader no ar que le u_texture_smoke/_fumaca (sim_want,
-        # visto no frame anterior): sao ~27 passes + 1 na resolucao do conteudo por frame. Parada, a
-        # sim congela onde estava; `tex`/`tex_prev` re-sobem quando ela volta (tex_fresh).
-        run_sim, sim_want[0] = sim_want[0], False
-        # sem a sim, quem le a mistura da CPU (analise, cor dominante, previa 'comp') anda a <=14 Hz: refazer
-        # a cada frame novo (2 videos a 30 fps fora de fase = ate' 60x/s, uint16 640x480) era CPU no loop GL.
-        # Adiada = comp_last fica velho -> o proximo frame ainda ve "mudou" e refaz.
-        comp_due = run_sim or comp_last[0] is None or time.perf_counter() - comp_t[0] >= 1.0 / 15
-        if comp_changed and comp_due:
-            frame_in = _composite(src_frames)
-            comp_last[0], comp_last[1] = comp_sig, frame_in
-            comp_t[0] = time.perf_counter()
-        else:
-            frame_in = comp_last[1]
-        state['frame_comp'] = frame_in
-        if not run_sim and comp_changed:
-            tex_fresh[0] = False
-        if run_sim:
-            up = comp_changed or not tex_fresh[0]
-            tex_fresh[0] = True
-            glActiveTexture(GL_TEXTURE0)
-            glBindTexture(GL_TEXTURE_2D, tex)
-            if up:
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, frame_in)
+            # CANVAS = o palco (telas em metros, com os vaos). Sem telao: encaixado na janela (barras).
+            # Com telao (pixel map com blocos): a mistura E' o canvas, no tamanho dele, e o ultimo passe
+            # (OUTPUT_MAP_SRC) copia cada tela pro bloco dela no raster = a janela.
+            scr_ = getattr(tuning, 'SCREENS', None)
+            omap = _out_blocks(scr_, getattr(tuning, 'PIXEL_MAP', None))
+            FIT_W, FIT_H, scr_rects = _stage(scr_, WIN_W, WIN_H, MAX_CANVAS_PX if omap else None)   # o 'fit' mira o canvas
+            CMP_W, CMP_H = (FIT_W, FIT_H) if omap else (WIN_W, WIN_H)
+            state['output']['canvas'] = [FIT_W, FIT_H]
+            state['output']['comp'] = [CMP_W, CMP_H]
+            state['output']['map'] = [omap[0], omap[1], sum(1 for b in omap[2] if b)] if omap else None   # telao: raster + blocos
+            src_frames = _source_frames()             # fontes MARCADAS com frame pronto (a saida)
+            LAT['snap'] = time.monotonic()            # medidor de atraso: quando este quadro GL pegou os frames das fontes
+            # mistura na CPU (so' pra fumaca / analise / cor dominante): refeita so' se alguma fonte
+            # trouxe frame novo (ou mudou opacidade/alpha/ordem). Igual = mesma tex/tex_prev de antes,
+            # e o "frame anterior" da deteccao de movimento nao anda (senao a 60 fps com fonte a 30
+            # o movimento zeraria em frames alternados).
+            comp_sig = [(k, a, f, _alpha_now.get(k)) for k, a, f in src_frames]
+            prev_sig = comp_last[0]
+            comp_changed = prev_sig is None or len(prev_sig) != len(comp_sig) or any(
+                x[0] != y[0] or x[1] != y[1] or x[2] is not y[2] or x[3] is not y[3] for x, y in zip(prev_sig, comp_sig))
+            # SIM DE FLUIDO + FUMACA so' com algum shader no ar que le u_texture_smoke/_fumaca (sim_want,
+            # visto no frame anterior): sao ~27 passes + 1 na resolucao do conteudo por frame. Parada, a
+            # sim congela onde estava; `tex`/`tex_prev` re-sobem quando ela volta (tex_fresh).
+            run_sim, sim_want[0] = sim_want[0], False
+            # sem a sim, quem le a mistura da CPU (analise, cor dominante, previa 'comp') anda a <=14 Hz: refazer
+            # a cada frame novo (2 videos a 30 fps fora de fase = ate' 60x/s, uint16 640x480) era CPU no loop GL.
+            # Adiada = comp_last fica velho -> o proximo frame ainda ve "mudou" e refaz.
+            comp_due = run_sim or comp_last[0] is None or time.perf_counter() - comp_t[0] >= 1.0 / 15
+            if comp_changed and comp_due:
+                frame_in = _composite(src_frames)
+                comp_last[0], comp_last[1] = comp_sig, frame_in
+                comp_t[0] = time.perf_counter()
+            else:
+                frame_in = comp_last[1]
+            state['frame_comp'] = frame_in
+            if not run_sim and comp_changed:
+                tex_fresh[0] = False
+            if run_sim:
+                up = comp_changed or not tex_fresh[0]
+                tex_fresh[0] = True
+                glActiveTexture(GL_TEXTURE0)
+                glBindTexture(GL_TEXTURE_2D, tex)
+                if up:
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, frame_in)
 
-            # --- passe da FUMACA (Stable Fluids — ver SIM_*_SRC / Caos.frag EFEITO 6): 7 sub-passes
-            # numa grade menor (SIM_W x SIM_H).
-            glActiveTexture(GL_TEXTURE2)
-            glBindTexture(GL_TEXTURE_2D, tex_prev)
-            if up:
-                glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, prev_frame_buf[0])
+                # --- passe da FUMACA (Stable Fluids — ver SIM_*_SRC / Caos.frag EFEITO 6): 7 sub-passes
+                # numa grade menor (SIM_W x SIM_H).
+                glActiveTexture(GL_TEXTURE2)
+                glBindTexture(GL_TEXTURE_2D, tex_prev)
+                if up:
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, prev_frame_buf[0])
 
-            sim_now = time.perf_counter()
-            sim_dt = min(0.05, max(0.0, sim_now - sim_last_t[0]))
-            sim_last_t[0] = sim_now
+                sim_now = time.perf_counter()
+                sim_dt = min(0.05, max(0.0, sim_now - sim_last_t[0]))
+                sim_last_t[0] = sim_now
 
-            glBindFramebuffer(GL_FRAMEBUFFER, sim_fbo)
-            glViewport(0, 0, SIM_W, SIM_H)
+                glBindFramebuffer(GL_FRAMEBUFFER, sim_fbo)
+                glViewport(0, 0, SIM_W, SIM_H)
 
-            vr, vw = sim_vel[sim_idx], sim_vel[1 - sim_idx]
-            dr, dw = sim_density[sim_idx], sim_density[1 - sim_idx]
+                vr, vw = sim_vel[sim_idx], sim_vel[1 - sim_idx]
+                dr, dw = sim_density[sim_idx], sim_density[1 - sim_idx]
 
-            # 1) ADVECT_VEL: velocidade se advecta por si mesma + empuxo (dr) + impulso do movimento
-            prog, u = sim_progs['adv']
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vw, 0)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            glUniform1f(u['u_dt'], sim_dt)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vr)
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, dr)
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex)
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_prev)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-
-            # 2) VORTICITY: rotacional de vw
-            prog, u = sim_progs['vort']
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sim_vort, 0)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-
-            # 3) CONFINEMENT: soma a forca de confinamento em vw -> escreve no OUTRO slot (vr, ja
-            # consumido no passo 1, vira scratch) e troca os apelidos: vw passa a ser o resultado
-            prog, u = sim_progs['conf']
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vr, 0)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            glUniform1f(u['u_dt'], sim_dt)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sim_vort)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-            vw, vr = vr, vw
-
-            # 4) DIVERGENCE de vw
-            prog, u = sim_progs['div']
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sim_div, 0)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-
-            # 5) PRESSURE: Jacobi, PRESSURE_ITERS vezes, p^(0) = 0 (nao herda do frame anterior —
-            # mais previsivel). ping-pong local entre os 2 slots de sim_pressure.
-            prog, u = sim_progs['pres']
-            pr, pw = sim_pressure[0], sim_pressure[1]
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pr, 0)
-            glClear(GL_COLOR_BUFFER_BIT)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            for _ in range(PRESSURE_ITERS):
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pw, 0)
-                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, pr)
-                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sim_div)
+                # 1) ADVECT_VEL: velocidade se advecta por si mesma + empuxo (dr) + impulso do movimento
+                prog, u = sim_progs['adv']
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vw, 0)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                glUniform1f(u['u_dt'], sim_dt)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vr)
+                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, dr)
+                glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex)
+                glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_prev)
                 glDrawArrays(GL_TRIANGLES, 0, 3)
-                pr, pw = pw, pr
 
-            # 6) PROJECT: tira o gradiente de pressao de vw -> campo sem divergencia
-            prog, u = sim_progs['proj']
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vr, 0)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, pr)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-            vw, vr = vr, vw  # vw = velocidade final (sem divergencia) deste frame
+                # 2) VORTICITY: rotacional de vw
+                prog, u = sim_progs['vort']
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sim_vort, 0)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
 
-            # 7) ADVECT_DENS: densidade se advecta pelo campo final + injecao de movimento + decaimento
-            prog, u = sim_progs['dens']
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dw, 0)
-            glUseProgram(prog)
-            glUniform2f(u['u_res'], SIM_W, SIM_H)
-            glUniform1f(u['u_dt'], sim_dt)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, dr)
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex)
-            glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_prev)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
+                # 3) CONFINEMENT: soma a forca de confinamento em vw -> escreve no OUTRO slot (vr, ja
+                # consumido no passo 1, vira scratch) e troca os apelidos: vw passa a ser o resultado
+                prog, u = sim_progs['conf']
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vr, 0)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                glUniform1f(u['u_dt'], sim_dt)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
+                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sim_vort)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+                vw, vr = vr, vw
 
-            # --- passe da FUMAÇA procedural (ver SMOKE_SRC): 1 passe so', na resolucao do
-            # conteudo (nao da grade da sim de fluido acima). Roda no mesmo FBO reaproveitado.
-            fr, fw = fumaca_tex[fumaca_idx], fumaca_tex[1 - fumaca_idx]
-            glViewport(0, 0, WIDTH, HEIGHT)
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fw, 0)
-            glUseProgram(p_fumaca)
-            glUniform2f(u_fumaca['u_resolution'], WIDTH, HEIGHT)
-            glUniform1f(u_fumaca['u_time'], time.perf_counter() - t0)
-            glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex)
-            glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_prev)
-            glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, fr)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
+                # 4) DIVERGENCE de vw
+                prog, u = sim_progs['div']
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sim_div, 0)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
 
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-            sim_idx = 1 - sim_idx      # o resultado (vw/dw, fisicamente no slot 1-sim_idx) vira o "atual"
-            fumaca_idx = 1 - fumaca_idx
-        glViewport(0, 0, CMP_W, CMP_H)             # a mistura; o que desenha na janela volta pra WIN_W x WIN_H
-        glActiveTexture(GL_TEXTURE3)
-        glBindTexture(GL_TEXTURE_2D, sim_density[sim_idx])   # silhueta (sim de fluido) deste frame -> u_texture_smoke
-        glActiveTexture(GL_TEXTURE4)
-        glBindTexture(GL_TEXTURE_2D, fumaca_tex[fumaca_idx])  # fumaca (procedural) deste frame -> u_texture_fumaca
-        if comp_changed:
-            prev_frame_buf[0] = frame_in.copy()
+                # 5) PRESSURE: Jacobi, PRESSURE_ITERS vezes, p^(0) = 0 (nao herda do frame anterior —
+                # mais previsivel). ping-pong local entre os 2 slots de sim_pressure.
+                prog, u = sim_progs['pres']
+                pr, pw = sim_pressure[0], sim_pressure[1]
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pr, 0)
+                glClear(GL_COLOR_BUFFER_BIT)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                for _ in range(PRESSURE_ITERS):
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pw, 0)
+                    glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, pr)
+                    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, sim_div)
+                    glDrawArrays(GL_TRIANGLES, 0, 3)
+                    pr, pw = pw, pr
 
-        now_t = time.perf_counter() - t0
-        tp_ = state.get('tempo_obj')            # posicao na batida/compasso NESTE frame (lisa, sem degrau do audio)
-        if tp_:
-            state['beat'], state['bar'] = tp_.phase(time.monotonic())
-        bp_ = tp_.pos(time.monotonic()) if tp_ else None
-        state['bpos'] = bp_ if bp_ is not None else now_t * 2.0   # relogio dos LFOs: sem tempo detectado, 120 BPM
-        state['now_t'] = now_t
-        _music_events(state, tp_, ev_mem, int(getattr(tuning, 'PHRASE_BARS', PHRASE_BARS) or PHRASE_BARS))
-        state['mv'] = MV_OUT
-        # SUAVIZACAO (tuning.PARAM_SMOOTH_MS, ~80 ms): knobs, opacidades, liga/desliga e intensidade
-        # deslizam ate o valor novo em vez de pular. O som (♪/kick) NAO passa por aqui (ja' tem attack/
-        # release proprio; suavizar de novo so' atrasaria a reacao). Master/blackout tambem nao (seguranca).
-        sm_dt = now_t - sm_last[0]
-        sm_last[0] = now_t
-        tau = max(0.0, float(getattr(tuning, 'PARAM_SMOOTH_MS', 80) or 0)) / 1000.0
-        if scene_tr:   # MORPH: na transicao os parametros da cena nova andam do valor antigo ao novo nela toda
-            tau = max(tau, scene_tr['ms'] / 3000.0)    # (~95% do caminho no fim: 3 constantes de tempo)
-        k_sm = 1.0 if tau <= 0 else 1.0 - math.exp(-max(0.0, sm_dt) / tau)
-        if frame_n % 300 == 0:   # chave que sumiu (efeito tirado, cena trocada) nao fica pra sempre
-            for k_ in [k_ for k_, e_ in sm_store.items() if frame_n - e_[1] > 300]:
-                del sm_store[k_]
-        smv = lambda key, v, start=None: _smooth(sm_store, key, v, k_sm, frame_n, start)
-        # INTENSIDADE DOS EFEITOS (fader EFEITOS no topo do dash = OUTPUT_GRADE.fxamt): multiplica a
-        # opacidade de TODO efeito da pilha; 0 = so' as fontes cruas (a mistura/telas/calibracao seguem)
-        fx_amt = min(1.0, max(0.0, float((getattr(tuning, 'OUTPUT_GRADE', None) or {}).get('fxamt', 1.0))))
+                # 6) PROJECT: tira o gradiente de pressao de vw -> campo sem divergencia
+                prog, u = sim_progs['proj']
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vr, 0)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
+                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, pr)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+                vw, vr = vr, vw  # vw = velocidade final (sem divergencia) deste frame
 
-        def set_uniforms(fx, mod=None, sk=None, trk=None, seed=0.0, dt=None, res=None, agl=0.0, vals=None):
-            """Uniforms do programa ligado (use_program). Devolve {knob: valor} ja' suavizado/movido: o atomo com
-            ESTADO roda varios passes no quadro e passa `vals` de volta (suavizar 2x no mesmo quadro andaria 2x)."""
-            glUniform2f(uniforms['res'], *(res or (CMP_W, CMP_H)))
-            glUniform1f(uniforms['time'], now_t)
-            glUniform1f(uniforms['beats'], state['beats'] % 4096.0)   # float32 do GL: nao deixa crescer sem fim
-            glUniform3f(uniforms['dominant'], *state['dominant'])
-            for loc, k in uniforms['state']:          # amp/bass/.../kick/build + as 8 faixas (as que o shader le)
-                glUniform1f(loc, state[k])
-            for loc, k, i in uniforms['chan']:        # u_chan[i] / u_chan_hit[i]
-                glUniform1f(loc, state[k][i])
-            if uniforms.get('seed', -1) >= 0:         # ATOMO v2: semente do no' / passo / loop retorno
-                glUniform1f(uniforms['seed'], seed)
-            if uniforms.get('dt', -1) >= 0:
-                glUniform1f(uniforms['dt'], sm_dt if dt is None else dt)
-            if uniforms.get('agl', -1) >= 0:
-                glUniform1f(uniforms['agl'], agl)
-            if vals is None:
-                mod = mod or {}
-                vals = {}
-                for n, loc, d in uniforms['fx']:   # sk = chave da suavizacao (None = valor cru)
-                    v = fx.get(n, d)
-                    vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), state, trk)
-            for n, loc, d in uniforms['fx']:
-                glUniform1f(loc, vals.get(n, d))
-            return vals
+                # 7) ADVECT_DENS: densidade se advecta pelo campo final + injecao de movimento + decaimento
+                prog, u = sim_progs['dens']
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dw, 0)
+                glUseProgram(prog)
+                glUniform2f(u['u_res'], SIM_W, SIM_H)
+                glUniform1f(u['u_dt'], sim_dt)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, vw)
+                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, dr)
+                glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, tex)
+                glActiveTexture(GL_TEXTURE3); glBindTexture(GL_TEXTURE_2D, tex_prev)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
 
-        # --- SAIDA: so' as fontes MARCADAS (src_frames, de baixo pra cima), cada uma pela SUA
-        # pilha (state['bindings'][fonte]): a fonte crua -> cada shader marcado desenha com ela de
-        # u_texture_0 (forcas u_fx_* daquele par fonte/shader) e mistura por cima (opacidade +
-        # modo, LAYER_BLEND_SRC) -> o resultado entra na saida com a opacidade + modo da fonte. Saida
-        # comeca preta. No fim: saida -> tela (copia, ou transicao de set misturando com a que sai).
-        if scene_tr and time.perf_counter() - scene_tr['t0'] >= scene_tr['ms'] / 1000.0:
-            scene_tr = None
-            state.pop('scene_from', None)               # fontes so' da cena que saiu podem fechar
-        lt = layer_targets()
+                # --- passe da FUMAÇA procedural (ver SMOKE_SRC): 1 passe so', na resolucao do
+                # conteudo (nao da grade da sim de fluido acima). Roda no mesmo FBO reaproveitado.
+                fr, fw = fumaca_tex[fumaca_idx], fumaca_tex[1 - fumaca_idx]
+                glViewport(0, 0, WIDTH, HEIGHT)
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fw, 0)
+                glUseProgram(p_fumaca)
+                glUniform2f(u_fumaca['u_resolution'], WIDTH, HEIGHT)
+                glUniform1f(u_fumaca['u_time'], time.perf_counter() - t0)
+                glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex)
+                glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, tex_prev)
+                glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, fr)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
 
-        def blend_into(dst, base, layer, a, mode, flip=0, mask=0, rect=FULL_UV, clip=FULL_UV, scr=(), mth=(0.0, 1.0), lv=(1.0, 0.0), dith=0, pre=0, aout=0, snap=0):
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst, 0)
-            _use_basic(blend_prog)
-            glUniform1i(blend_u['u_pre'], pre)
-            glUniform1i(blend_u['u_aout'], aout)
-            glUniform1i(blend_u['u_snap'], snap)
-            if snap:
-                glUniform2f(blend_u['u_lsize'], CMP_W, CMP_H)
-            glUniform1f(blend_u['u_dither'], float(dith))
-            glUniform2f(blend_u['u_lv'], *lv)
-            glUniform2f(blend_u['u_mth'], *mth)
-            glUniform2f(blend_u['u_res'], CMP_W, CMP_H)
-            glUniform4f(blend_u['u_rect'], *rect)
-            glUniform4f(blend_u['u_clip'], *clip)
-            glUniform1i(blend_u['u_nscr'], len(scr))
-            if scr:
-                glUniform4fv(blend_u['u_sa'], len(scr), np.array([q[0] for q in scr], np.float32).ravel())
-                glUniform4fv(blend_u['u_sb'], len(scr), np.array([q[1] for q in scr], np.float32).ravel())
-            glUniform1f(blend_u['u_a'], a)
-            glUniform1i(blend_u['u_mode'], mode)
-            glUniform1i(blend_u['u_flip'], flip)
-            glUniform1i(blend_u['u_use_mask'], mask)
-            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
-            glBindTexture(GL_TEXTURE_2D, base)
-            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
-            glBindTexture(GL_TEXTURE_2D, layer)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                sim_idx = 1 - sim_idx      # o resultado (vw/dw, fisicamente no slot 1-sim_idx) vira o "atual"
+                fumaca_idx = 1 - fumaca_idx
+            glViewport(0, 0, CMP_W, CMP_H)             # a mistura; o que desenha na janela volta pra WIN_W x WIN_H
+            glActiveTexture(GL_TEXTURE3)
+            glBindTexture(GL_TEXTURE_2D, sim_density[sim_idx])   # silhueta (sim de fluido) deste frame -> u_texture_smoke
+            glActiveTexture(GL_TEXTURE4)
+            glBindTexture(GL_TEXTURE_2D, fumaca_tex[fumaca_idx])  # fumaca (procedural) deste frame -> u_texture_fumaca
+            if comp_changed:
+                prev_frame_buf[0] = frame_in.copy()
 
-        def stack_into(dst, op, lay, inp=0, top=0, a=1.0):
-            """EM CIMA (STACK_SRC): op 0 = marca de um filtro (lay = saida, inp = entrada); 1 = dentro; 2 = troca (top, a)."""
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst, 0)
-            _use_basic(stack_prog)
-            glUniform2f(stack_u['u_res'], CMP_W, CMP_H)
-            glUniform1i(stack_u['u_op'], op)
-            glUniform1f(stack_u['u_a'], a)
-            for unit, t in zip(STACK_UNITS, (inp, lay, top)):
-                glActiveTexture(GL_TEXTURE0 + unit)
-                glBindTexture(GL_TEXTURE_2D, t)
-            glActiveTexture(GL_TEXTURE0)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
+            now_t = time.perf_counter() - t0
+            tp_ = state.get('tempo_obj')            # posicao na batida/compasso NESTE frame (lisa, sem degrau do audio)
+            if tp_:
+                state['beat'], state['bar'] = tp_.phase(time.monotonic())
+            bp_ = tp_.pos(time.monotonic()) if tp_ else None
+            state['bpos'] = bp_ if bp_ is not None else now_t * 2.0   # relogio dos LFOs: sem tempo detectado, 120 BPM
+            state['now_t'] = now_t
+            _music_events(state, tp_, ev_mem, int(getattr(tuning, 'PHRASE_BARS', PHRASE_BARS) or PHRASE_BARS))
+            state['mv'] = MV_OUT
+            # SUAVIZACAO (tuning.PARAM_SMOOTH_MS, ~80 ms): knobs, opacidades, liga/desliga e intensidade
+            # deslizam ate o valor novo em vez de pular. O som (♪/kick) NAO passa por aqui (ja' tem attack/
+            # release proprio; suavizar de novo so' atrasaria a reacao). Master/blackout tambem nao (seguranca).
+            sm_dt = now_t - sm_last[0]
+            sm_last[0] = now_t
+            tau = max(0.0, float(getattr(tuning, 'PARAM_SMOOTH_MS', 80) or 0)) / 1000.0
+            if scene_tr:   # MORPH: na transicao os parametros da cena nova andam do valor antigo ao novo nela toda
+                tau = max(tau, scene_tr['ms'] / 3000.0)    # (~95% do caminho no fim: 3 constantes de tempo)
+            k_sm = 1.0 if tau <= 0 else 1.0 - math.exp(-max(0.0, sm_dt) / tau)
+            if frame_n % 300 == 0:   # chave que sumiu (efeito tirado, cena trocada) nao fica pra sempre
+                for k_ in [k_ for k_, e_ in sm_store.items() if frame_n - e_[1] > 300]:
+                    del sm_store[k_]
+            smv = lambda key, v, start=None: _smooth(sm_store, key, v, k_sm, frame_n, start)
+            # INTENSIDADE DOS EFEITOS (fader EFEITOS no topo do dash = OUTPUT_GRADE.fxamt): multiplica a
+            # opacidade de TODO efeito da pilha; 0 = so' as fontes cruas (a mistura/telas/calibracao seguem)
+            fx_amt = min(1.0, max(0.0, float((getattr(tuning, 'OUTPUT_GRADE', None) or {}).get('fxamt', 1.0))))
 
-        cbox = FULL_UV if omap else _canvas_box(WIN_W, WIN_H, FIT_W, FIT_H)   # canvas encaixado na janela (barras fora; telao: a mistura e' o canvas)
-        scr_uv = _blend_scr(scr_rects)                  # telas (forma livre): fora delas fica preto
-        poly_sig = [sh[4] for sh in scr_rects]          # poligonos -> u_poly (so' re-sobe se mudou)
-        if poly_tex[0] is None or poly_tex[1] != poly_sig:
-            if poly_tex[0] is None:
-                poly_tex[0] = glGenTextures(1)
+            def set_uniforms(fx, mod=None, sk=None, trk=None, seed=0.0, dt=None, res=None, agl=0.0, vals=None):
+                """Uniforms do programa ligado (use_program). Devolve {knob: valor} ja' suavizado/movido: o atomo com
+                ESTADO roda varios passes no quadro e passa `vals` de volta (suavizar 2x no mesmo quadro andaria 2x)."""
+                glUniform2f(uniforms['res'], *(res or (CMP_W, CMP_H)))
+                glUniform1f(uniforms['time'], now_t)
+                glUniform1f(uniforms['beats'], state['beats'] % 4096.0)   # float32 do GL: nao deixa crescer sem fim
+                glUniform3f(uniforms['dominant'], *state['dominant'])
+                for loc, k in uniforms['state']:          # amp/bass/.../kick/build + as 8 faixas (as que o shader le)
+                    glUniform1f(loc, state[k])
+                for loc, k, i in uniforms['chan']:        # u_chan[i] / u_chan_hit[i]
+                    glUniform1f(loc, state[k][i])
+                if uniforms.get('seed', -1) >= 0:         # ATOMO v2: semente do no' / passo / loop retorno
+                    glUniform1f(uniforms['seed'], seed)
+                if uniforms.get('dt', -1) >= 0:
+                    glUniform1f(uniforms['dt'], sm_dt if dt is None else dt)
+                if uniforms.get('agl', -1) >= 0:
+                    glUniform1f(uniforms['agl'], agl)
+                if vals is None:
+                    mod = mod or {}
+                    vals = {}
+                    for n, loc, d in uniforms['fx']:   # sk = chave da suavizacao (None = valor cru)
+                        v = fx.get(n, d)
+                        vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), state, trk)
+                for n, loc, d in uniforms['fx']:
+                    glUniform1f(loc, vals.get(n, d))
+                return vals
+
+            # --- SAIDA: so' as fontes MARCADAS (src_frames, de baixo pra cima), cada uma pela SUA
+            # pilha (state['bindings'][fonte]): a fonte crua -> cada shader marcado desenha com ela de
+            # u_texture_0 (forcas u_fx_* daquele par fonte/shader) e mistura por cima (opacidade +
+            # modo, LAYER_BLEND_SRC) -> o resultado entra na saida com a opacidade + modo da fonte. Saida
+            # comeca preta. No fim: saida -> tela (copia, ou transicao de set misturando com a que sai).
+            if scene_tr and time.perf_counter() - scene_tr['t0'] >= scene_tr['ms'] / 1000.0:
+                scene_tr = None
+                state.pop('scene_from', None)               # fontes so' da cena que saiu podem fechar
+            lt = layer_targets()
+
+            def blend_into(dst, base, layer, a, mode, flip=0, mask=0, rect=FULL_UV, clip=FULL_UV, scr=(), mth=(0.0, 1.0), lv=(1.0, 0.0), dith=0, pre=0, aout=0, snap=0):
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst, 0)
+                _use_basic(blend_prog)
+                glUniform1i(blend_u['u_pre'], pre)
+                glUniform1i(blend_u['u_aout'], aout)
+                glUniform1i(blend_u['u_snap'], snap)
+                if snap:
+                    glUniform2f(blend_u['u_lsize'], CMP_W, CMP_H)
+                glUniform1f(blend_u['u_dither'], float(dith))
+                glUniform2f(blend_u['u_lv'], *lv)
+                glUniform2f(blend_u['u_mth'], *mth)
+                glUniform2f(blend_u['u_res'], CMP_W, CMP_H)
+                glUniform4f(blend_u['u_rect'], *rect)
+                glUniform4f(blend_u['u_clip'], *clip)
+                glUniform1i(blend_u['u_nscr'], len(scr))
+                if scr:
+                    glUniform4fv(blend_u['u_sa'], len(scr), np.array([q[0] for q in scr], np.float32).ravel())
+                    glUniform4fv(blend_u['u_sb'], len(scr), np.array([q[1] for q in scr], np.float32).ravel())
+                glUniform1f(blend_u['u_a'], a)
+                glUniform1i(blend_u['u_mode'], mode)
+                glUniform1i(blend_u['u_flip'], flip)
+                glUniform1i(blend_u['u_use_mask'], mask)
+                glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
+                glBindTexture(GL_TEXTURE_2D, base)
+                glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
+                glBindTexture(GL_TEXTURE_2D, layer)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+
+            def stack_into(dst, op, lay, inp=0, top=0, a=1.0):
+                """EM CIMA (STACK_SRC): op 0 = marca de um filtro (lay = saida, inp = entrada); 1 = dentro; 2 = troca (top, a)."""
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dst, 0)
+                _use_basic(stack_prog)
+                glUniform2f(stack_u['u_res'], CMP_W, CMP_H)
+                glUniform1i(stack_u['u_op'], op)
+                glUniform1f(stack_u['u_a'], a)
+                for unit, t in zip(STACK_UNITS, (inp, lay, top)):
+                    glActiveTexture(GL_TEXTURE0 + unit)
+                    glBindTexture(GL_TEXTURE_2D, t)
+                glActiveTexture(GL_TEXTURE0)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+
+            cbox = FULL_UV if omap else _canvas_box(WIN_W, WIN_H, FIT_W, FIT_H)   # canvas encaixado na janela (barras fora; telao: a mistura e' o canvas)
+            scr_uv = _blend_scr(scr_rects)                  # telas (forma livre): fora delas fica preto
+            poly_sig = [sh[4] for sh in scr_rects]          # poligonos -> u_poly (so' re-sobe se mudou)
+            if poly_tex[0] is None or poly_tex[1] != poly_sig:
+                if poly_tex[0] is None:
+                    poly_tex[0] = glGenTextures(1)
+                glActiveTexture(GL_TEXTURE0 + POLY_UNIT)
+                glBindTexture(GL_TEXTURE_2D, poly_tex[0])
+                for pn, pv in ((GL_TEXTURE_MIN_FILTER, GL_NEAREST), (GL_TEXTURE_MAG_FILTER, GL_NEAREST),
+                               (GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)):
+                    glTexParameteri(GL_TEXTURE_2D, pn, pv)
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, POLY_TEX_W, MAX_SCREENS, 0, GL_RGBA, GL_UNSIGNED_BYTE, _poly_tex(scr_rects))
+                poly_tex[1] = poly_sig
             glActiveTexture(GL_TEXTURE0 + POLY_UNIT)
             glBindTexture(GL_TEXTURE_2D, poly_tex[0])
-            for pn, pv in ((GL_TEXTURE_MIN_FILTER, GL_NEAREST), (GL_TEXTURE_MAG_FILTER, GL_NEAREST),
-                           (GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)):
-                glTexParameteri(GL_TEXTURE_2D, pn, pv)
-            glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, POLY_TEX_W, MAX_SCREENS, 0, GL_RGBA, GL_UNSIGNED_BYTE, _poly_tex(scr_rects))
-            poly_tex[1] = poly_sig
-        glActiveTexture(GL_TEXTURE0 + POLY_UNIT)
-        glBindTexture(GL_TEXTURE_2D, poly_tex[0])
-        # TRANSICAO VIVA: a cena que SAI (scene_tr['old'] = overlays/bindings/pool/grade dela) continua
-        # sendo desenhada, com as fontes dela ainda abertas (state['scene_from'] -> _sync_overlays) —
-        # a transicao mistura DUAS imagens em movimento, nao uma foto congelada.
-        old = scene_tr.get('old') if scene_tr else None
-        old_alpha = {}
-        old_frames = _source_frames(old, old_alpha) if old else []
-        # PREVIEW da PROXIMA cena (state['scene_cue_sc']): so' enquanto o dash pede (/frame?which=cue), a cada
-        # 3 frames (~20 Hz basta pra uma previa) — custa uma mistura extra so' nesses frames
-        cue = state.get('scene_cue_sc') if time.time() - state.get('cue_want', 0) < 1.5 and frame_n % 3 == 0 else None
-        cue_alpha = {}
-        cue_frames = _source_frames(cue, cue_alpha) if cue else []
-        keep = {x[0] for x in src_frames} | {x[0] for x in old_frames} | {x[0] for x in cue_frames}
-        for k in [k for k in src_tex if k not in keep]:
-            glDeleteTextures([src_tex.pop(k)[0]])       # canal saiu da saida: libera a textura
-            e = pbos.pop('fx:' + k, None)                # e os PBOs da previa com efeitos dele
-            if e:
-                glDeleteBuffers(2, e[0])
-        for k in [k for k in lane_out if k not in keep]:
-            glDeleteTextures([lane_out.pop(k)])
+            # TRANSICAO VIVA: a cena que SAI (scene_tr['old'] = overlays/bindings/pool/grade dela) continua
+            # sendo desenhada, com as fontes dela ainda abertas (state['scene_from'] -> _sync_overlays) —
+            # a transicao mistura DUAS imagens em movimento, nao uma foto congelada.
+            old = scene_tr.get('old') if scene_tr else None
+            old_alpha = {}
+            old_frames = _source_frames(old, old_alpha) if old else []
+            # PREVIEW da PROXIMA cena (state['scene_cue_sc']): so' enquanto o dash pede (/frame?which=cue), a cada
+            # 3 frames (~20 Hz basta pra uma previa) — custa uma mistura extra so' nesses frames
+            cue = state.get('scene_cue_sc') if time.time() - state.get('cue_want', 0) < 1.5 and frame_n % 3 == 0 else None
+            cue_alpha = {}
+            cue_frames = _source_frames(cue, cue_alpha) if cue else []
+            keep = {x[0] for x in src_frames} | {x[0] for x in old_frames} | {x[0] for x in cue_frames}
+            for k in [k for k in src_tex if k not in keep]:
+                glDeleteTextures([src_tex.pop(k)[0]])       # canal saiu da saida: libera a textura
+                e = pbos.pop('fx:' + k, None)                # e os PBOs da previa com efeitos dele
+                if e:
+                    glDeleteBuffers(2, e[0])
+            for k in [k for k in lane_out if k not in keep]:
+                glDeleteTextures([lane_out.pop(k)])
 
-        def src_texture(key, frame):
-            """textura da fonte crua do canal (1 por chave; so' re-sobe se o frame e' OUTRO objeto)."""
-            glActiveTexture(GL_TEXTURE0)                 # a fonte crua -> u_texture_0 dos shaders
-            st_ = src_tex.get(key)
-            if st_ is None:
-                st_ = src_tex[key] = [glGenTextures(1), None]
-                glBindTexture(GL_TEXTURE_2D, st_[0])
-                for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
-                               (GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR)):
-                    glTexParameteri(GL_TEXTURE_2D, pn, pv)
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, WIDTH, HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, frame)
-                st_[1] = frame
-            else:
-                glBindTexture(GL_TEXTURE_2D, st_[0])
-                if st_[1] is not frame:
-                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, frame)
-                    st_[1] = frame
-            return st_[0]
-
-        def own_tex(k, store=None, rgba=False, near=False):
-            """textura RGB do tamanho da mistura em store[k] (padrao: own, as de trabalho da mascara), criada 1x.
-            rgba = no' do GRAFO (FIM de fileira, staging, saida); near = NEAREST como lt['src'] (staging: linear amolecia
-            a imagem ao encaixar no palco; o FIM fica linear e le a cor encaixada, u_snap)."""
-            store = own if store is None else store
-            if k not in store:
-                store[k] = t = glGenTextures(1)
-                glBindTexture(GL_TEXTURE_2D, t)
-                filt = GL_NEAREST if near else GL_LINEAR
-                for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
-                               (GL_TEXTURE_MIN_FILTER, filt), (GL_TEXTURE_MAG_FILTER, filt)):
-                    glTexParameteri(GL_TEXTURE_2D, pn, pv)
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8 if rgba else GL_RGB, CMP_W, CMP_H, 0, GL_RGBA if rgba else GL_RGB, GL_UNSIGNED_BYTE, None)
-            return store[k]
-
-        def copy_flip(store, k, tex, pre=0):
-            """saida (orientacao GL) -> store[k] RGBA (cor + ALFA direto: o fio leva a transparencia), virada topo->baixo
-            como a fonte crua (quem le e' um shader). pre = tex e' PRE-multiplicada (staging/saida)."""
-            blend_into(own_tex(k, store, rgba=True), tex, tex, 1.0, 0, flip=1, pre=pre, aout=2)
-
-        def render_mix(pair, sc, frames, alpha, live):
-            """MISTURA de uma cena -> uma das texturas de `pair` (ping-pong), que e' devolvida: cada fonte
-            pela pilha dela, a imagem da cena e a calibracao por tela. sc = {overlays, bindings, pool,
-            grade}. live=False = a cena que SAI numa transicao: valores crus (sem suavizacao), sem previas."""
-            sv = smv if live else (lambda key, v, start=None: v)
-            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pair[0], 0)
-            glClear(GL_COLOR_BUFFER_BIT)
-            oi = 0
-            ovl, bindings = _graph(sc.get('overlays'), sc.get('bindings') or {})   # cena antiga = migrada; espelhos resolvidos
-            sh_avail = (sc.get('pool') or {}).get('shaders')   # disponiveis no set (None = todos)
-            src_auto = {_chkey(o) for o in ovl if o.get('auto')}
-            src_id = {_chkey(o): o.get('id') for o in ovl if o.get('id') and not o.get('kind')}
-            # raias que algum modulo le (ins): a saida delas fica guardada (lane_out); modulos que alguem le (ramo
-            # '@id', ins '@id'): a saida deles fica em tap_tex. Lido antes de rodar (LACO, ou mais acima na mesa) / 'fb'
-            # (a propria) = a do frame anterior — o atraso de 1 frame do feedback (LocalIn/LocalOut)
-            lane_w, tap_w, need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=live)
-            lane_want, tap_want = (lane_w, tap_w) if live else (set(), set())
-            if live:
-                live_taps[0] = tap_want
-            sw = state.get('steps_want')            # dash v4: miniatura de cada modulo desse canal (so' enquanto pedida)
-            step_key = sw[0] if live and sw and time.time() - sw[1] < 1.5 and \
-                time.perf_counter() - step_pv['t'] >= 1.0 / STEP_PV_HZ else None
-
-            no_want = _no_wants(sc) if live else set()
-
-            def grab_no(nid, tex):
-                """SINAL DO NO' (no:<id>): brilho medio da saida dele, 0..1 -> state['no:<id>'] (~20 Hz, leitura assincrona)."""
-                pv = no_pv.setdefault(nid, {'fbo': None, 'tex': None, 'wh': None, 't': 0.0})
-                if time.perf_counter() - pv['t'] < 0.05:
-                    return
-                pv['t'] = time.perf_counter()
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
-                a_ = pv_grab(pv, 'no:' + nid, (0, 0, CMP_W, CMP_H), 32, 18)
-                if a_ is not None:
-                    state['no:' + nid] = float((a_.astype(np.float32) @ np.float32([0.2126, 0.7152, 0.0722])).mean() / 255.0)
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-
-            def bind_inputs(o, a_tex, key, bk, tframe, ftex):
-                """Entradas do item no programa ligado: rastreio, B/C (ins), a crua e A (u_texture_0 = a_tex)."""
-                if uniforms['track']:                   # shader le o rastreio (olhos, rosto...) -> pede essa fonte
-                    _bind_track(uniforms, bk, tframe)
-                ins = o.get('ins') or ()
-                for i, (unit, loc) in enumerate(zip(INS_UNITS, uniforms['ins'])):
-                    if loc >= 0:                        # sem ligacao / raia sem saida guardada ainda = a fonte
-                        r = ins[i] if i < len(ins) else None
-                        glActiveTexture(GL_TEXTURE0 + unit)
-                        glBindTexture(GL_TEXTURE_2D, _ins_tex(r, key, lane_out, tap_tex, ftex))
-                if uniforms['src'] >= 0:
-                    glActiveTexture(GL_TEXTURE0 + SRC_UNIT)
-                    glBindTexture(GL_TEXTURE_2D, ftex)
-                glActiveTexture(GL_TEXTURE0)
-                glBindTexture(GL_TEXTURE_2D, a_tex)
-
-            def bind_subject(bk, tframe, sjt):
-                """ASSUNTO (U2-Net) em QUALQUER atomo que le u_subject (PLANO_CONVERSA §9.3: declarar, nao proibir): liga e pede."""
-                if uniforms['subject_on'] < 0:
-                    return
-                if tframe is not None:
-                    subject_want[bk] = (time.time(), tframe)
-                glUniform1f(uniforms['subject_on'], 1.0 if sjt is not None else 0.0)
-                glActiveTexture(GL_TEXTURE0 + SUBJ_UNIT)
-                glBindTexture(GL_TEXTURE_2D, sjt[0] if sjt is not None else 0)
-                glActiveTexture(GL_TEXTURE0)
-
-            def state_tex(w, h):
-                t = glGenTextures(1)
-                glBindTexture(GL_TEXTURE_2D, t)
-                for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
-                               (GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR)):
-                    glTexParameteri(GL_TEXTURE_2D, pn, pv)
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, None)
-                return t
-
-            def clear_state(S):
-                """limpar (ATOMO v2 §6): o motor zera o buffer — estado zerado = vazio (regra do atomo)."""
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                for t in S['tex']:
-                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0)
-                    glClear(GL_COLOR_BUFFER_BIT)
-
-            def run_state(h, o, key, oj, fxv, sk, trk_, a_tex, seed, rets, live, bk, tframe, ftex):
-                """ATOMO COM ESTADO (v2 §6): buffer duplo 16F proprio; PASSO FIXO (passos a cada 1/60 s de relogio,
-                acumulando a sobra, no maximo STATE_MAX_STEPS x por quadro); em cada passo o loop RETORNO (rets) age
-                no que recircula e depois as fases do atomo (u_vista 0, u_fase 0..F-1). Eventos semear/limpar =
-                contadores (o['estado'] = {semear: evento, limpar: evento} + /state-cmd). Devolve (knobs, textura)."""
-                est = h[4]['estado']
-                sid = o.get('id') or f'{key}|{oj}|{o["file"]}'
-                sh_ = max(8, int(round(1080 * est['escala'])))   # linhas / 1080: a MESMA forma em qualquer saida
-                sw_ = max(8, int(round(sh_ * CMP_W / max(1, CMP_H))))
-                S = st_bufs.get(sid)
-                if S is None or S['size'] != (sw_, sh_):
-                    if S:
-                        glDeleteTextures(S['tex'])
-                    S = st_bufs[sid] = {'size': (sw_, sh_), 'tex': [state_tex(sw_, sh_), state_tex(sw_, sh_)],
-                                        'cur': 0, 'acc': 1.0, 'ev': {}, 'f': -1, 'sem': False}
-                    clear_state(S)
-                S['used'] = frame_n
-                use_program(h)
-                vals = set_uniforms(fxv, o.get('mod'), sk, trk_, seed=seed)
-                if not live or S['f'] == frame_n:       # cena que sai / previa / 2a vez no quadro: so' mostra
-                    return vals, S['tex'][S['cur']]
-                S['f'] = frame_n
-                evs, man = state.get('ev') or {}, (state.get('st_cmd') or {}).get(o.get('_seed') or o.get('id')) or {}   # botao do original vale nos espelhos
-                for op in ('semear', 'limpar'):
-                    src_ = (o.get('estado') or {}).get(op)
-                    c = (evs.get(src_, 0) if src_ else 0) + man.get(op, 0)
-                    if op not in S['ev']:
-                        S['ev'][op] = c                 # 1a vez: nao dispara pelo que ja' passou
-                    elif c != S['ev'][op]:
-                        S['ev'][op] = c
-                        if op == 'limpar':
-                            clear_state(S)
-                        else:
-                            S['sem'] = True
-                P = est['passos']
-                n, S['acc'] = _state_steps(S['acc'], sm_dt, P)
-                if not n:
-                    return vals, S['tex'][S['cur']]
-                sdt = 1.0 / (60.0 * P)
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                glViewport(0, 0, sw_, sh_)
-                rprogs = [(r, rh) for r in rets if (rh := layer_program(r['file'])) and not rh[4]['estado']]
-                rvals = {}
-                for i in range(n):
-                    for j, (r, rh) in enumerate(rprogs):   # LOOP RETORNO: o que recircula passa por ele antes do passo
-                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, S['tex'][1 - S['cur']], 0)
-                        use_program(rh)
-                        rvals[j] = set_uniforms(r.get('fx') or {}, r.get('mod'), ('ret', sid, r.get('id')) if sk else None, trk_,
-                                                seed=_atom_seed(r, key, 100 + j), dt=sdt, res=(sw_, sh_), agl=1.0, vals=rvals.get(j))
-                        bind_inputs(r, S['tex'][S['cur']], key, bk, tframe, ftex)
-                        glClear(GL_COLOR_BUFFER_BIT)
-                        glDrawArrays(GL_TRIANGLES, 0, 3)
-                        S['cur'] = 1 - S['cur']
-                    use_program(h)
-                    set_uniforms(fxv, seed=seed, trk=trk_, dt=sdt, res=(sw_, sh_), vals=vals)
-                    bind_inputs(o, a_tex, key, bk, tframe, ftex)
-                    if uniforms['semear'] >= 0:
-                        glUniform1f(uniforms['semear'], 1.0 if S['sem'] else 0.0)
-                    S['sem'] = False
-                    for f in range(est['fases']):
-                        if uniforms['fase'] >= 0:
-                            glUniform1f(uniforms['fase'], float(f))
-                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, S['tex'][1 - S['cur']], 0)
-                        glActiveTexture(GL_TEXTURE0 + STATE_UNIT)
-                        glBindTexture(GL_TEXTURE_2D, S['tex'][S['cur']])
-                        glActiveTexture(GL_TEXTURE0)
-                        glClear(GL_COLOR_BUFFER_BIT)
-                        glDrawArrays(GL_TRIANGLES, 0, 3)
-                        S['cur'] = 1 - S['cur']
-                if uniforms['semear'] >= 0:
-                    glUniform1f(uniforms['semear'], 0.0)
-                glViewport(0, 0, CMP_W, CMP_H)
-                return vals, S['tex'][S['cur']]
-
-            def after_module(key, oj, o, tex):
-                """depois de cada modulo (rodou ou nao): guarda o tap (ramo) e a miniatura do passo (dash v4)."""
-                if live and o.get('id') in no_want:
-                    grab_no(o['id'], tex)
-                if live and o.get('id') in tap_want:
-                    copy_flip(tap_tex, o['id'], tex)
-                if key == step_key:
-                    pw = min(STEP_PV_W, CMP_W)
-                    glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
-                    a_ = pv_grab(step_pv, f'st:{oj}', (0, 0, CMP_W, CMP_H), pw, max(2, int(round(pw * CMP_H / max(1, CMP_W)))))
-                    if a_ is not None:
-                        steps_img[oj] = (a_.tobytes(), a_.shape[1], a_.shape[0])
-                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-
-            def fx_preview(key, tex, straight=False):
-                """miniatura do no' DEPOIS da pilha (/frame?which=fx), so' enquanto o dash pede. straight = tex tem alfa
-                DIRETO (corrente): a miniatura e' ela sobre preto (o transparente aparece vazio, como na saida)."""
-                fx_want = state.get('fx_want') or {}
-                if live and time.time() - fx_want.get(key, 0) < 1.5 and time.perf_counter() - fx_pv['t'].get(key, 0) >= 1.0 / FX_PV_HZ:
-                    fx_pv['t'][key] = time.perf_counter()
-                    if straight:
-                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        blend_into(own_tex('pv', rgba=True), tex, tex, 1.0, 0, aout=4)
-                        tex = own['pv']
-                    try:
-                        pw = min(FX_PV_W, CMP_W)
-                        ph = max(2, int(round(pw * CMP_H / max(1, CMP_W))))
-                        glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
-                        a = pv_grab(fx_pv, 'fx:' + key, (0, 0, CMP_W, CMP_H), pw, ph)
-                        if a is not None:
-                            state.setdefault('fx_small', {})[key] = (a.tobytes(), a.shape[1], a.shape[0])
-                    except Exception as e:                  # sem blit: fica sem previa com efeito (o dash cai na crua)
-                        if not fx_pv.get('warned'):
-                            print('previa com efeitos indisponivel ->', e)
-                            fx_pv['warned'] = True
-                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-
-            row_trk = {}
-
-            def run_row(key, src_a, frame, ftex=None):
-                """Um no' de FONTE/ATOMO (ou os atomos DEPOIS da mistura de um staging/saida, com ftex = a mistura virada):
-                a pilha, a mascara da caixa e os taps. -> textura do resultado (RGBA, alfa DIRETO: a transparencia da fonte
-                e o recorte da mascara ja' estao no alfa e seguem pelo fio) | None."""
-                given = ftex is not None             # (os atomos DEPOIS da mistura: a crua deles e' a mistura)
-                if ftex is not None:
-                    pass
-                elif frame is None:                     # RAMO (fileira '@id'): a fonte e' a saida do modulo id
-                    ftex = tap_tex.get(re.sub(r'#\d+$', '', key)[1:])
-                    if not ftex:                        # o modulo ainda nao rodou (ou sumiu): fica de fora
-                        return None
-                else:
-                    ftex = src_texture(key, frame)
-                pid = re.sub(r'#\d+$', '', key)[1:] if (not given and frame is None) else None
-                rb = bindings.get(key) or {}
-                mk_on = pid is not None and len(rb.get('shaders') or ()) == 1   # no' de 1 atomo lendo outro no': UM SOBRE O OUTRO
-                for i in (src_id.get(key), ((rb.get('shaders') or [{}])[0]).get('id')):
-                    mark_ok.discard(i)                  # (refeita abaixo se este no' e' de atomo)
-                if mk_on:
-                    p_full = ftex                       # a saida inteira do de antes (o fundo de quem desenha)
-                    has_mk = pid in mark_ok
-                    p_fundo = mark_fundo.get(pid) if has_mk else None
-                    ftex = mark_tex[pid] if has_mk else ftex   # o atomo le SO' a marca do de antes (fonte/mistura: a imagem inteira)
-                drew = False
-                si = 0
-                lv = (1.0, 0.0)
-                steps_img = dict((state.get('steps_small') or {}).get('img') or {}) \
-                    if key == step_key and (state.get('steps_small') or {}).get('key') == key else {}
-                if key in src_auto and frame is not None:   # AUTO-NIVEL: recalcula so' com frame NOVO (~30 Hz), ~1.5 s de suavizacao
-                    e = auto_lv.get(key)
-                    if e is None or e[1] is not frame:
-                        auto_lv[key] = e = [_auto_levels(frame, WIDTH, HEIGHT, e[0] if e else None, 0.03), frame]
-                    lv = e[0]
-                al = alpha.get(key) if frame is not None else None   # imagem com transparencia (PNG): o alfa ENTRA na corrente
-                if al is not None:
-                    glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
-                    glBindTexture(GL_TEXTURE_2D, lt['mask'])
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, WIDTH, HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, al)
-                blend_into(lt['src'][0], ftex, ftex, 1.0, 0, flip=1, lv=lv, mask=1 if al is not None else 0, aout=2)
-                b = bindings.get(key) or {}
-                mt = b.get('matte') or {}
-                mt_items = [x for x in mt.get('items') or () if not x.get('off') and
-                            (sh_avail is None or x['file'] in sh_avail)]
-                if mt_items:                            # MASCARA DA CAIXA: guarda a ENTRADA (passa fora da mascara)
-                    blend_into(own_tex('m_in', rgba=True), lt['src'][0], lt['src'][0], 1.0, 0, aout=2)
-                # ASSUNTO: pilha com region (ou previa da mascara aberta) -> pede a mascara dessa fonte
-                bk, tframe = _track_root(key, frame, src_id, bindings, frames)   # caixa que le outra: rastreia a FONTE de origem
-                # A FONTE CRUA de um no' no meio da corrente = a fonte de VERDADE la' do comeco (antes era a entrada do proprio no':
-                # Misturar/Deslocar/Mascara sem fio no B misturavam a imagem com ela mesma = nao faziam nada). A ENTRADA continua ftex.
-                raw = src_texture(bk, tframe) if (not given and frame is None and tframe is not None) else ftex
-                trk_ = row_trk[key] = _trk(bk, tframe)
-                if tframe is not None and (any(o.get('region') for o in b.get('shaders') or []) or
-                                          time.time() - (state.get('mask_want') or {}).get(key, 0) < 1.5):
-                    subject_want[bk] = (time.time(), tframe)
-                sjm, sjt = subject_mask.get(bk), subj_tex.get(bk)
-                if sjm is not None and (sjt is None or sjt[1] is not sjm):
-                    if sjt is None:
-                        sjt = subj_tex[bk] = [glGenTextures(1), None]
-                    glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
-                    glBindTexture(GL_TEXTURE_2D, sjt[0])
+            def src_texture(key, frame):
+                """textura da fonte crua do canal (1 por chave; so' re-sobe se o frame e' OUTRO objeto)."""
+                glActiveTexture(GL_TEXTURE0)                 # a fonte crua -> u_texture_0 dos shaders
+                st_ = src_tex.get(key)
+                if st_ is None:
+                    st_ = src_tex[key] = [glGenTextures(1), None]
+                    glBindTexture(GL_TEXTURE_2D, st_[0])
                     for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
                                    (GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR)):
                         glTexParameteri(GL_TEXTURE_2D, pn, pv)
-                    glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SUBJECT_DET, SUBJECT_DET, 0, GL_RGB, GL_UNSIGNED_BYTE,
-                                 np.repeat(sjm[..., None], 3, axis=2))
-                    sjt[1] = sjm
-                elif sjm is None:
-                    sjt = None
-                for oj, o in enumerate(b.get('shaders') or []):
-                    a = min(1.0, float(o.get('opacity', 0)))
-                    if o.get('off') or (sh_avail is not None and o['file'] not in sh_avail):
-                        a = 0
-                    rg = o.get('region')
-                    if rg == 'subject' and sjt is None:     # sem mascara (ainda): assunto vazio
-                        a = 0
-                    sk = ('fx', key, oj, o['file']) if live else None   # suavizacao: liga/desliga/opacidade viram fade
-                    a = sv(sk, a * fx_amt, 0.0)
-                    if o.get('kick'):                       # kick no efeito: opacidade x kick (batida = 1, decai ate 0)
-                        a *= state['kick']
-                    om = (o.get('mod') or {}).get('opacity')
-                    if om and a > 0.002:                    # MOVIMENTO na opacidade do atomo (pulsa, abaixa no kick...)
-                        a = _mod_total(a / max(fx_amt, 1e-3), om, state, trk_) * fx_amt
-                    h = layer_program(o['file']) if a > 0.002 else None
-                    if not h:                               # nao desenha: a corrente passa direto (o tap tambem)
-                        after_module(key, oj, o, lt['src'][si])
-                        continue
-                    chain = o.get('in') != 'src'           # le o resultado dos de antes; so' 'src' le a fonte crua (antes: sem 'in' = crua,
-                                                            # e a ultima peca cobria todas)
-                    if chain:                               # (sem 'in' = pilha antiga: le a fonte crua)
-                        blend_into(lt['chain'], lt['src'][si], lt['src'][si], 1.0, 0, flip=1, aout=2)   # A(st).a = a cobertura do fio
-                    fxv = o['fx'] if isinstance(o.get('fx'), dict) else (b.get('fx') or {}).get(o['file']) or {}   # forcas da ENTRADA
-                    a_tex = lt['chain'] if chain else raw
-                    seed = _atom_seed(o, key, oj)
-                    posts = _post_items(o, bindings)
-                    est = h[4]['estado']
-                    vals = None
-                    if est:                                 # ATOMO COM ESTADO: passos fixos no buffer 16F dele; o loop
-                        vals, stex = run_state(h, o, key, oj, fxv, sk, trk_, a_tex, seed, posts, live, bk, tframe, raw)
-                        posts = ()                          # (post) dele e' RETORNO, ja' rodou dentro de cada passo
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, WIDTH, HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, frame)
+                    st_[1] = frame
+                else:
+                    glBindTexture(GL_TEXTURE_2D, st_[0])
+                    if st_[1] is not frame:
+                        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, WIDTH, HEIGHT, GL_RGB, GL_UNSIGNED_BYTE, frame)
+                        st_[1] = frame
+                return st_[0]
+
+            def own_tex(k, store=None, rgba=False, near=False):
+                """textura RGB do tamanho da mistura em store[k] (padrao: own, as de trabalho da mascara), criada 1x.
+                rgba = no' do GRAFO (FIM de fileira, staging, saida); near = NEAREST como lt['src'] (staging: linear amolecia
+                a imagem ao encaixar no palco; o FIM fica linear e le a cor encaixada, u_snap)."""
+                store = own if store is None else store
+                if k not in store:
+                    store[k] = t = glGenTextures(1)
+                    glBindTexture(GL_TEXTURE_2D, t)
+                    filt = GL_NEAREST if near else GL_LINEAR
+                    for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
+                                   (GL_TEXTURE_MIN_FILTER, filt), (GL_TEXTURE_MAG_FILTER, filt)):
+                        glTexParameteri(GL_TEXTURE_2D, pn, pv)
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8 if rgba else GL_RGB, CMP_W, CMP_H, 0, GL_RGBA if rgba else GL_RGB, GL_UNSIGNED_BYTE, None)
+                return store[k]
+
+            def copy_flip(store, k, tex, pre=0):
+                """saida (orientacao GL) -> store[k] RGBA (cor + ALFA direto: o fio leva a transparencia), virada topo->baixo
+                como a fonte crua (quem le e' um shader). pre = tex e' PRE-multiplicada (staging/saida)."""
+                blend_into(own_tex(k, store, rgba=True), tex, tex, 1.0, 0, flip=1, pre=pre, aout=2)
+
+            def render_mix(pair, sc, frames, alpha, live):
+                """MISTURA de uma cena -> uma das texturas de `pair` (ping-pong), que e' devolvida: cada fonte
+                pela pilha dela, a imagem da cena e a calibracao por tela. sc = {overlays, bindings, pool,
+                grade}. live=False = a cena que SAI numa transicao: valores crus (sem suavizacao), sem previas."""
+                sv = smv if live else (lambda key, v, start=None: v)
+                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pair[0], 0)
+                glClear(GL_COLOR_BUFFER_BIT)
+                oi = 0
+                ovl, bindings = _graph(sc.get('overlays'), sc.get('bindings') or {})   # cena antiga = migrada; espelhos resolvidos
+                sh_avail = (sc.get('pool') or {}).get('shaders')   # disponiveis no set (None = todos)
+                src_auto = {_chkey(o) for o in ovl if o.get('auto')}
+                src_id = {_chkey(o): o.get('id') for o in ovl if o.get('id') and not o.get('kind')}
+                # raias que algum modulo le (ins): a saida delas fica guardada (lane_out); modulos que alguem le (ramo
+                # '@id', ins '@id'): a saida deles fica em tap_tex. Lido antes de rodar (LACO, ou mais acima na mesa) / 'fb'
+                # (a propria) = a do frame anterior — o atraso de 1 frame do feedback (LocalIn/LocalOut)
+                lane_w, tap_w, need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=live)
+                lane_want, tap_want = (lane_w, tap_w) if live else (set(), set())
+                if live:
+                    live_taps[0] = tap_want
+                sw = state.get('steps_want')            # dash v4: miniatura de cada modulo desse canal (so' enquanto pedida)
+                step_key = sw[0] if live and sw and time.time() - sw[1] < 1.5 and \
+                    time.perf_counter() - step_pv['t'] >= 1.0 / STEP_PV_HZ else None
+
+                no_want = _no_wants(sc) if live else set()
+
+                def grab_no(nid, tex):
+                    """SINAL DO NO' (no:<id>): brilho medio da saida dele, 0..1 -> state['no:<id>'] (~20 Hz, leitura assincrona)."""
+                    pv = no_pv.setdefault(nid, {'fbo': None, 'tex': None, 'wh': None, 't': 0.0})
+                    if time.perf_counter() - pv['t'] < 0.05:
+                        return
+                    pv['t'] = time.perf_counter()
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
+                    a_ = pv_grab(pv, 'no:' + nid, (0, 0, CMP_W, CMP_H), 32, 18)
+                    if a_ is not None:
+                        state['no:' + nid] = float((a_.astype(np.float32) @ np.float32([0.2126, 0.7152, 0.0722])).mean() / 255.0)
                     glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
+
+                def bind_inputs(o, a_tex, key, bk, tframe, ftex):
+                    """Entradas do item no programa ligado: rastreio, B/C (ins), a crua e A (u_texture_0 = a_tex)."""
+                    if uniforms['track']:                   # shader le o rastreio (olhos, rosto...) -> pede essa fonte
+                        _bind_track(uniforms, bk, tframe)
+                    ins = o.get('ins') or ()
+                    for i, (unit, loc) in enumerate(zip(INS_UNITS, uniforms['ins'])):
+                        if loc >= 0:                        # sem ligacao / raia sem saida guardada ainda = a fonte
+                            r = ins[i] if i < len(ins) else None
+                            glActiveTexture(GL_TEXTURE0 + unit)
+                            glBindTexture(GL_TEXTURE_2D, _ins_tex(r, key, lane_out, tap_tex, ftex))
+                    if uniforms['src'] >= 0:
+                        glActiveTexture(GL_TEXTURE0 + SRC_UNIT)
+                        glBindTexture(GL_TEXTURE_2D, ftex)
+                    glActiveTexture(GL_TEXTURE0)
+                    glBindTexture(GL_TEXTURE_2D, a_tex)
+
+                def bind_subject(bk, tframe, sjt):
+                    """ASSUNTO (U2-Net) em QUALQUER atomo que le u_subject (PLANO_CONVERSA §9.3: declarar, nao proibir): liga e pede."""
+                    if uniforms['subject_on'] < 0:
+                        return
+                    if tframe is not None:
+                        subject_want[bk] = (time.time(), tframe)
+                    glUniform1f(uniforms['subject_on'], 1.0 if sjt is not None else 0.0)
+                    glActiveTexture(GL_TEXTURE0 + SUBJ_UNIT)
+                    glBindTexture(GL_TEXTURE_2D, sjt[0] if sjt is not None else 0)
+                    glActiveTexture(GL_TEXTURE0)
+
+                def state_tex(w, h):
+                    t = glGenTextures(1)
+                    glBindTexture(GL_TEXTURE_2D, t)
+                    for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
+                                   (GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR)):
+                        glTexParameteri(GL_TEXTURE_2D, pn, pv)
+                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, w, h, 0, GL_RGBA, GL_FLOAT, None)
+                    return t
+
+                def clear_state(S):
+                    """limpar (ATOMO v2 §6): o motor zera o buffer — estado zerado = vazio (regra do atomo)."""
+                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    for t in S['tex']:
+                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0)
+                        glClear(GL_COLOR_BUFFER_BIT)
+
+                def run_state(h, o, key, oj, fxv, sk, trk_, a_tex, seed, rets, live, bk, tframe, ftex):
+                    """ATOMO COM ESTADO (v2 §6): buffer duplo 16F proprio; PASSO FIXO (passos a cada 1/60 s de relogio,
+                    acumulando a sobra, no maximo STATE_MAX_STEPS x por quadro); em cada passo o loop RETORNO (rets) age
+                    no que recircula e depois as fases do atomo (u_vista 0, u_fase 0..F-1). Eventos semear/limpar =
+                    contadores (o['estado'] = {semear: evento, limpar: evento} + /state-cmd). Devolve (knobs, textura)."""
+                    est = h[4]['estado']
+                    sid = o.get('id') or f'{key}|{oj}|{o["file"]}'
+                    sh_ = max(8, int(round(1080 * est['escala'])))   # linhas / 1080: a MESMA forma em qualquer saida
+                    sw_ = max(8, int(round(sh_ * CMP_W / max(1, CMP_H))))
+                    S = st_bufs.get(sid)
+                    if S is None or S['size'] != (sw_, sh_):
+                        if S:
+                            glDeleteTextures(S['tex'])
+                        S = st_bufs[sid] = {'size': (sw_, sh_), 'tex': [state_tex(sw_, sh_), state_tex(sw_, sh_)],
+                                            'cur': 0, 'acc': 1.0, 'ev': {}, 'f': -1, 'sem': False}
+                        clear_state(S)
+                    S['used'] = frame_n
                     use_program(h)
-                    set_uniforms(fxv, o.get('mod'), sk, trk_, seed=seed, vals=vals)
-                    bind_inputs(o, a_tex, key, bk, tframe, raw)
-                    bind_subject(bk, tframe, sjt)
-                    if est:                                 # VISTA do estado (u_vista = 1): o que vai pro fio
-                        glUniform1f(uniforms['vista'], 1.0)
-                        glActiveTexture(GL_TEXTURE0 + STATE_UNIT)
-                        glBindTexture(GL_TEXTURE_2D, stex)
-                        glActiveTexture(GL_TEXTURE0)
-                    glClear(GL_COLOR_BUFFER_BIT)
-                    glDrawArrays(GL_TRIANGLES, 0, 3)
-                    if est:
-                        glUniform1f(uniforms['vista'], 0.0)
-                    cur_l = lt['layer']
-                    tops = []                               # EM CIMA (PLANO_CONVERSA §2): ligados, com opacidade e programa
-                    for pj, pm in enumerate(posts):
-                        pk = ('post', key, oj, pm.get('id')) if live else None
-                        pa = sv(pk and pk + ('a',), min(1.0, float(pm.get('opacity', 1.0))) * fx_amt, 0.0)
-                        om = (pm.get('mod') or {}).get('opacity')
-                        if om and pa > 0.002:
-                            pa = _mod_total(pa / max(fx_amt, 1e-3), om, state, trk_) * fx_amt
-                        ph = layer_program(pm['file']) if pa > 0.002 else None
-                        if ph:
-                            tops.append((pj, pm, pk, pa, ph))
-                    stacked = bool(tops)
-                    if stacked and h[4].get('marca') == 'mudanca':   # a MARCA de um FILTRO: a saida dele onde mudou a entrada
+                    vals = set_uniforms(fxv, o.get('mod'), sk, trk_, seed=seed)
+                    if not live or S['f'] == frame_n:       # cena que sai / previa / 2a vez no quadro: so' mostra
+                        return vals, S['tex'][S['cur']]
+                    S['f'] = frame_n
+                    evs, man = state.get('ev') or {}, (state.get('st_cmd') or {}).get(o.get('_seed') or o.get('id')) or {}   # botao do original vale nos espelhos
+                    for op in ('semear', 'limpar'):
+                        src_ = (o.get('estado') or {}).get(op)
+                        c = (evs.get(src_, 0) if src_ else 0) + man.get(op, 0)
+                        if op not in S['ev']:
+                            S['ev'][op] = c                 # 1a vez: nao dispara pelo que ja' passou
+                        elif c != S['ev'][op]:
+                            S['ev'][op] = c
+                            if op == 'limpar':
+                                clear_state(S)
+                            else:
+                                S['sem'] = True
+                    P = est['passos']
+                    n, S['acc'] = _state_steps(S['acc'], sm_dt, P)
+                    if not n:
+                        return vals, S['tex'][S['cur']]
+                    sdt = 1.0 / (60.0 * P)
+                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    glViewport(0, 0, sw_, sh_)
+                    rprogs = [(r, rh) for r in rets if (rh := layer_program(r['file'])) and not rh[4]['estado']]
+                    rvals = {}
+                    for i in range(n):
+                        for j, (r, rh) in enumerate(rprogs):   # LOOP RETORNO: o que recircula passa por ele antes do passo
+                            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, S['tex'][1 - S['cur']], 0)
+                            use_program(rh)
+                            rvals[j] = set_uniforms(r.get('fx') or {}, r.get('mod'), ('ret', sid, r.get('id')) if sk else None, trk_,
+                                                    seed=_atom_seed(r, key, 100 + j), dt=sdt, res=(sw_, sh_), agl=1.0, vals=rvals.get(j))
+                            bind_inputs(r, S['tex'][S['cur']], key, bk, tframe, ftex)
+                            glClear(GL_COLOR_BUFFER_BIT)
+                            glDrawArrays(GL_TRIANGLES, 0, 3)
+                            S['cur'] = 1 - S['cur']
+                        use_program(h)
+                        set_uniforms(fxv, seed=seed, trk=trk_, dt=sdt, res=(sw_, sh_), vals=vals)
+                        bind_inputs(o, a_tex, key, bk, tframe, ftex)
+                        if uniforms['semear'] >= 0:
+                            glUniform1f(uniforms['semear'], 1.0 if S['sem'] else 0.0)
+                        S['sem'] = False
+                        for f in range(est['fases']):
+                            if uniforms['fase'] >= 0:
+                                glUniform1f(uniforms['fase'], float(f))
+                            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, S['tex'][1 - S['cur']], 0)
+                            glActiveTexture(GL_TEXTURE0 + STATE_UNIT)
+                            glBindTexture(GL_TEXTURE_2D, S['tex'][S['cur']])
+                            glActiveTexture(GL_TEXTURE0)
+                            glClear(GL_COLOR_BUFFER_BIT)
+                            glDrawArrays(GL_TRIANGLES, 0, 3)
+                            S['cur'] = 1 - S['cur']
+                    if uniforms['semear'] >= 0:
+                        glUniform1f(uniforms['semear'], 0.0)
+                    glViewport(0, 0, CMP_W, CMP_H)
+                    return vals, S['tex'][S['cur']]
+
+                def after_module(key, oj, o, tex):
+                    """depois de cada modulo (rodou ou nao): guarda o tap (ramo) e a miniatura do passo (dash v4)."""
+                    if live and o.get('id') in no_want:
+                        grab_no(o['id'], tex)
+                    if live and o.get('id') in tap_want:
+                        copy_flip(tap_tex, o['id'], tex)
+                    if key == step_key:
+                        pw = min(STEP_PV_W, CMP_W)
+                        glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
+                        a_ = pv_grab(step_pv, f'st:{oj}', (0, 0, CMP_W, CMP_H), pw, max(2, int(round(pw * CMP_H / max(1, CMP_W)))))
+                        if a_ is not None:
+                            steps_img[oj] = (a_.tobytes(), a_.shape[1], a_.shape[0])
                         glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        stack_into(lt['layer2'], 0, lt['layer'], inp=lt['src'][si])
-                        cur_l = lt['layer2']
-                    for pj, pm, pk, pa, ph in tops:         # cada um age na MARCA (a cor, o espaco, a memoria dela)
-                        alt = lt['layer2'] if cur_l == lt['layer'] else lt['layer']
+
+                def fx_preview(key, tex, straight=False):
+                    """miniatura do no' DEPOIS da pilha (/frame?which=fx), so' enquanto o dash pede. straight = tex tem alfa
+                    DIRETO (corrente): a miniatura e' ela sobre preto (o transparente aparece vazio, como na saida)."""
+                    fx_want = state.get('fx_want') or {}
+                    if live and time.time() - fx_want.get(key, 0) < 1.5 and time.perf_counter() - fx_pv['t'].get(key, 0) >= 1.0 / FX_PV_HZ:
+                        fx_pv['t'][key] = time.perf_counter()
+                        if straight:
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            blend_into(own_tex('pv', rgba=True), tex, tex, 1.0, 0, aout=4)
+                            tex = own['pv']
+                        try:
+                            pw = min(FX_PV_W, CMP_W)
+                            ph = max(2, int(round(pw * CMP_H / max(1, CMP_W))))
+                            glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
+                            a = pv_grab(fx_pv, 'fx:' + key, (0, 0, CMP_W, CMP_H), pw, ph)
+                            if a is not None:
+                                state.setdefault('fx_small', {})[key] = (a.tobytes(), a.shape[1], a.shape[0])
+                        except Exception as e:                  # sem blit: fica sem previa com efeito (o dash cai na crua)
+                            if not fx_pv.get('warned'):
+                                print('previa com efeitos indisponivel ->', e)
+                                fx_pv['warned'] = True
                         glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        blend_into(lt['chain'], cur_l, cur_l, 1.0, 0, flip=1, aout=2)   # a marca topo->baixo, com o alfa (como o atomo le A)
-                        pfx, pseed = pm.get('fx') or {}, _atom_seed(pm, key, 200 + pj)
-                        pvals = pst = None
-                        if ph[4]['estado']:                 # com MEMORIA em cima: o rastro da marca (Feedback = a linha deixa rastro)
-                            pvals, pst = run_state(ph, pm, key, oj, pfx, pk, trk_, lt['chain'], pseed, (), live, bk, tframe, raw)
+
+                row_trk = {}
+
+                def run_row(key, src_a, frame, ftex=None):
+                    """Um no' de FONTE/ATOMO (ou os atomos DEPOIS da mistura de um staging/saida, com ftex = a mistura virada):
+                    a pilha, a mascara da caixa e os taps. -> textura do resultado (RGBA, alfa DIRETO: a transparencia da fonte
+                    e o recorte da mascara ja' estao no alfa e seguem pelo fio) | None."""
+                    given = ftex is not None             # (os atomos DEPOIS da mistura: a crua deles e' a mistura)
+                    if ftex is not None:
+                        pass
+                    elif frame is None:                     # RAMO (fileira '@id'): a fonte e' a saida do modulo id
+                        ftex = tap_tex.get(re.sub(r'#\d+$', '', key)[1:])
+                        if not ftex:                        # o modulo ainda nao rodou (ou sumiu): fica de fora
+                            return None
+                    else:
+                        ftex = src_texture(key, frame)
+                    pid = re.sub(r'#\d+$', '', key)[1:] if (not given and frame is None) else None
+                    rb = bindings.get(key) or {}
+                    mk_on = pid is not None and len(rb.get('shaders') or ()) == 1   # no' de 1 atomo lendo outro no': UM SOBRE O OUTRO
+                    for i in (src_id.get(key), ((rb.get('shaders') or [{}])[0]).get('id')):
+                        mark_ok.discard(i)                  # (refeita abaixo se este no' e' de atomo)
+                    if mk_on:
+                        p_full = ftex                       # a saida inteira do de antes (o fundo de quem desenha)
+                        has_mk = pid in mark_ok
+                        p_fundo = mark_fundo.get(pid) if has_mk else None
+                        ftex = mark_tex[pid] if has_mk else ftex   # o atomo le SO' a marca do de antes (fonte/mistura: a imagem inteira)
+                    drew = False
+                    si = 0
+                    lv = (1.0, 0.0)
+                    steps_img = dict((state.get('steps_small') or {}).get('img') or {}) \
+                        if key == step_key and (state.get('steps_small') or {}).get('key') == key else {}
+                    if key in src_auto and frame is not None:   # AUTO-NIVEL: recalcula so' com frame NOVO (~30 Hz), ~1.5 s de suavizacao
+                        e = auto_lv.get(key)
+                        if e is None or e[1] is not frame:
+                            auto_lv[key] = e = [_auto_levels(frame, WIDTH, HEIGHT, e[0] if e else None, 0.03), frame]
+                        lv = e[0]
+                    al = alpha.get(key) if frame is not None else None   # imagem com transparencia (PNG): o alfa ENTRA na corrente
+                    if al is not None:
+                        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
+                        glBindTexture(GL_TEXTURE_2D, lt['mask'])
+                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+                        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, WIDTH, HEIGHT, 0, GL_RGB, GL_UNSIGNED_BYTE, al)
+                    blend_into(lt['src'][0], ftex, ftex, 1.0, 0, flip=1, lv=lv, mask=1 if al is not None else 0, aout=2)
+                    b = bindings.get(key) or {}
+                    mt = b.get('matte') or {}
+                    mt_items = [x for x in mt.get('items') or () if not x.get('off') and
+                                (sh_avail is None or x['file'] in sh_avail)]
+                    if mt_items:                            # MASCARA DA CAIXA: guarda a ENTRADA (passa fora da mascara)
+                        blend_into(own_tex('m_in', rgba=True), lt['src'][0], lt['src'][0], 1.0, 0, aout=2)
+                    # ASSUNTO: pilha com region (ou previa da mascara aberta) -> pede a mascara dessa fonte
+                    bk, tframe = _track_root(key, frame, src_id, bindings, frames)   # caixa que le outra: rastreia a FONTE de origem
+                    # A FONTE CRUA de um no' no meio da corrente = a fonte de VERDADE la' do comeco (antes era a entrada do proprio no':
+                    # Misturar/Deslocar/Mascara sem fio no B misturavam a imagem com ela mesma = nao faziam nada). A ENTRADA continua ftex.
+                    raw = src_texture(bk, tframe) if (not given and frame is None and tframe is not None) else ftex
+                    trk_ = row_trk[key] = _trk(bk, tframe)
+                    if tframe is not None and (any(o.get('region') for o in b.get('shaders') or []) or
+                                              time.time() - (state.get('mask_want') or {}).get(key, 0) < 1.5):
+                        subject_want[bk] = (time.time(), tframe)
+                    sjm, sjt = subject_mask.get(bk), subj_tex.get(bk)
+                    if sjm is not None and (sjt is None or sjt[1] is not sjm):
+                        if sjt is None:
+                            sjt = subj_tex[bk] = [glGenTextures(1), None]
+                        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
+                        glBindTexture(GL_TEXTURE_2D, sjt[0])
+                        for pn, pv in ((GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE), (GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE),
+                                       (GL_TEXTURE_MIN_FILTER, GL_LINEAR), (GL_TEXTURE_MAG_FILTER, GL_LINEAR)):
+                            glTexParameteri(GL_TEXTURE_2D, pn, pv)
+                        glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, SUBJECT_DET, SUBJECT_DET, 0, GL_RGB, GL_UNSIGNED_BYTE,
+                                     np.repeat(sjm[..., None], 3, axis=2))
+                        sjt[1] = sjm
+                    elif sjm is None:
+                        sjt = None
+                    for oj, o in enumerate(b.get('shaders') or []):
+                        a = min(1.0, float(o.get('opacity', 0)))
+                        if o.get('off') or (sh_avail is not None and o['file'] not in sh_avail):
+                            a = 0
+                        rg = o.get('region')
+                        if rg == 'subject' and sjt is None:     # sem mascara (ainda): assunto vazio
+                            a = 0
+                        sk = ('fx', key, oj, o['file']) if live else None   # suavizacao: liga/desliga/opacidade viram fade
+                        a = sv(sk, a * fx_amt, 0.0)
+                        if o.get('kick'):                       # kick no efeito: opacidade x kick (batida = 1, decai ate 0)
+                            a *= state['kick']
+                        om = (o.get('mod') or {}).get('opacity')
+                        if om and a > 0.002:                    # MOVIMENTO na opacidade do atomo (pulsa, abaixa no kick...)
+                            a = _mod_total(a / max(fx_amt, 1e-3), om, state, trk_) * fx_amt
+                        h = layer_program(o['file']) if a > 0.002 else None
+                        if not h:                               # nao desenha: a corrente passa direto (o tap tambem)
+                            after_module(key, oj, o, lt['src'][si])
+                            continue
+                        chain = o.get('in') != 'src'           # le o resultado dos de antes; so' 'src' le a fonte crua (antes: sem 'in' = crua,
+                                                                # e a ultima peca cobria todas)
+                        if chain:                               # (sem 'in' = pilha antiga: le a fonte crua)
+                            blend_into(lt['chain'], lt['src'][si], lt['src'][si], 1.0, 0, flip=1, aout=2)   # A(st).a = a cobertura do fio
+                        fxv = o['fx'] if isinstance(o.get('fx'), dict) else (b.get('fx') or {}).get(o['file']) or {}   # forcas da ENTRADA
+                        a_tex = lt['chain'] if chain else raw
+                        seed = _atom_seed(o, key, oj)
+                        posts = _post_items(o, bindings)
+                        est = h[4]['estado']
+                        vals = None
+                        if est:                                 # ATOMO COM ESTADO: passos fixos no buffer 16F dele; o loop
+                            vals, stex = run_state(h, o, key, oj, fxv, sk, trk_, a_tex, seed, posts, live, bk, tframe, raw)
+                            posts = ()                          # (post) dele e' RETORNO, ja' rodou dentro de cada passo
                         glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer3'], 0)
-                        use_program(ph)
-                        set_uniforms(pfx, pm.get('mod'), pk, trk_, seed=pseed, vals=pvals)
-                        bind_inputs(pm, lt['chain'], key, bk, tframe, raw)
+                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
+                        use_program(h)
+                        set_uniforms(fxv, o.get('mod'), sk, trk_, seed=seed, vals=vals)
+                        bind_inputs(o, a_tex, key, bk, tframe, raw)
                         bind_subject(bk, tframe, sjt)
-                        if pst is not None:
+                        if est:                                 # VISTA do estado (u_vista = 1): o que vai pro fio
                             glUniform1f(uniforms['vista'], 1.0)
                             glActiveTexture(GL_TEXTURE0 + STATE_UNIT)
-                            glBindTexture(GL_TEXTURE_2D, pst)
+                            glBindTexture(GL_TEXTURE_2D, stex)
                             glActiveTexture(GL_TEXTURE0)
                         glClear(GL_COLOR_BUFFER_BIT)
                         glDrawArrays(GL_TRIANGLES, 0, 3)
-                        if pst is not None:
+                        if est:
                             glUniform1f(uniforms['vista'], 0.0)
-                        stack_into(alt, 2 if ph[4].get('troca') else 1, cur_l, top=lt['layer3'], a=pa)   # quem desenha: DENTRO
-                        cur_l = alt
-                    mode = dash_server.LAYER_BLENDS.index(o['blend']) if o.get('blend') in dash_server.LAYER_BLENDS else 0
-                    um = 0
-                    if rg and sjt is not None:              # so' dentro (2) / fora (3) do assunto
-                        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
-                        glBindTexture(GL_TEXTURE_2D, sjt[0])
-                        um = 2 if rg == 'subject' else 3
-                    if mk_on and not h[4].get('troca'):   # QUEM DESENHA na corrente: a marca nova = o desenho, dentro da de baixo
-                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        stack_into(own_tex('mk_d', rgba=True), 3, lt['src'][si], top=cur_l, a=a)
-                        drew = True
-                    blend_into(lt['src'][1 - si], lt['src'][si], cur_l, a, mode, mask=um, mth=_subject_params(b), dith=1,
-                               aout=5 if h[4].get('troca') and not stacked else 3)   # com algo EM CIMA: a marca POR CIMA da entrada
-                    si = 1 - si
-                    after_module(key, oj, o, lt['src'][si])
-                if mt_items:                            # MASCARA DA CAIXA (Matte TOP): atomos de mascara leem a ENTRADA
-                    acc = None                          # e dao um cinza; 'e' = multiplica, 'ou' = o mais claro
-                    for mj, x in enumerate(mt_items):
-                        mh = layer_program(x['file'])
-                        if not mh:
-                            continue
-                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
-                        use_program(mh)
-                        set_uniforms(x.get('fx') or {}, x.get('mod'), ('mt', key, mj, x['file']) if live else None, trk_)
-                        for i, (unit, loc) in enumerate(zip(INS_UNITS, uniforms['ins'])):   # Luma: a mascara vem de OUTRA caixa
-                            if loc >= 0:
-                                r = (x.get('ins') or [None])[i] if i < len(x.get('ins') or ()) else None
-                                glActiveTexture(GL_TEXTURE0 + unit)
-                                glBindTexture(GL_TEXTURE_2D, _ins_tex(r, key, lane_out, tap_tex, raw))
-                        if uniforms['track']:               # Rosto, Olhos, Corpo, Maos, Objeto
-                            _bind_track(uniforms, bk, tframe)
-                        if uniforms['subject_on'] >= 0:
-                            if tframe is not None:
-                                subject_want[bk] = (time.time(), tframe)
-                            glUniform1f(uniforms['subject_on'], 1.0 if sjt is not None else 0.0)
-                            glActiveTexture(GL_TEXTURE0 + SUBJ_UNIT)
-                            glBindTexture(GL_TEXTURE_2D, sjt[0] if sjt is not None else 0)
-                        if uniforms['src'] >= 0:
-                            glActiveTexture(GL_TEXTURE0 + SRC_UNIT)
-                            glBindTexture(GL_TEXTURE_2D, raw)
-                        glActiveTexture(GL_TEXTURE0)
-                        glBindTexture(GL_TEXTURE_2D, ftex)
-                        glClear(GL_COLOR_BUFFER_BIT)
-                        glDrawArrays(GL_TRIANGLES, 0, 3)
-                        nxt = 'm_b' if acc == 'm_a' else 'm_a'
-                        if acc is None:
-                            blend_into(own_tex(nxt), lt['layer'], lt['layer'], 1.0, 0)
-                        else:
-                            blend_into(own_tex(nxt), own_tex(acc), lt['layer'], 1.0, 4 if mt.get('op') == 'ou' else 3)
-                        acc = nxt
-                    if acc:
-                        copy_flip(own, 'm', own_tex(acc))   # topo->baixo, como o u_mask do blend le
-                        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
-                        glBindTexture(GL_TEXTURE_2D, own['m'])
-                        if mt.get('cut'):                   # RECORTAR: fora fica transparente NO ALFA (segue pelo fio)
-                            blend_into(lt['src'][1 - si], lt['src'][si], lt['src'][si], 1.0, 0, mask=1, aout=2)
-                        else:                               # fora da mascara passa a ENTRADA da caixa
-                            blend_into(lt['src'][1 - si], own['m_in'], lt['src'][si], 1.0, 0, mask=1, aout=5)
+                        cur_l = lt['layer']
+                        tops = []                               # EM CIMA (PLANO_CONVERSA §2): ligados, com opacidade e programa
+                        for pj, pm in enumerate(posts):
+                            pk = ('post', key, oj, pm.get('id')) if live else None
+                            pa = sv(pk and pk + ('a',), min(1.0, float(pm.get('opacity', 1.0))) * fx_amt, 0.0)
+                            om = (pm.get('mod') or {}).get('opacity')
+                            if om and pa > 0.002:
+                                pa = _mod_total(pa / max(fx_amt, 1e-3), om, state, trk_) * fx_amt
+                            ph = layer_program(pm['file']) if pa > 0.002 else None
+                            if ph:
+                                tops.append((pj, pm, pk, pa, ph))
+                        stacked = bool(tops)
+                        if stacked and h[4].get('marca') == 'mudanca':   # a MARCA de um FILTRO: a saida dele onde mudou a entrada
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            stack_into(lt['layer2'], 0, lt['layer'], inp=lt['src'][si])
+                            cur_l = lt['layer2']
+                        for pj, pm, pk, pa, ph in tops:         # cada um age na MARCA (a cor, o espaco, a memoria dela)
+                            alt = lt['layer2'] if cur_l == lt['layer'] else lt['layer']
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            blend_into(lt['chain'], cur_l, cur_l, 1.0, 0, flip=1, aout=2)   # a marca topo->baixo, com o alfa (como o atomo le A)
+                            pfx, pseed = pm.get('fx') or {}, _atom_seed(pm, key, 200 + pj)
+                            pvals = pst = None
+                            if ph[4]['estado']:                 # com MEMORIA em cima: o rastro da marca (Feedback = a linha deixa rastro)
+                                pvals, pst = run_state(ph, pm, key, oj, pfx, pk, trk_, lt['chain'], pseed, (), live, bk, tframe, raw)
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer3'], 0)
+                            use_program(ph)
+                            set_uniforms(pfx, pm.get('mod'), pk, trk_, seed=pseed, vals=pvals)
+                            bind_inputs(pm, lt['chain'], key, bk, tframe, raw)
+                            bind_subject(bk, tframe, sjt)
+                            if pst is not None:
+                                glUniform1f(uniforms['vista'], 1.0)
+                                glActiveTexture(GL_TEXTURE0 + STATE_UNIT)
+                                glBindTexture(GL_TEXTURE_2D, pst)
+                                glActiveTexture(GL_TEXTURE0)
+                            glClear(GL_COLOR_BUFFER_BIT)
+                            glDrawArrays(GL_TRIANGLES, 0, 3)
+                            if pst is not None:
+                                glUniform1f(uniforms['vista'], 0.0)
+                            stack_into(alt, 2 if ph[4].get('troca') else 1, cur_l, top=lt['layer3'], a=pa)   # quem desenha: DENTRO
+                            cur_l = alt
+                        mode = dash_server.LAYER_BLENDS.index(o['blend']) if o.get('blend') in dash_server.LAYER_BLENDS else 0
+                        um = 0
+                        if rg and sjt is not None:              # so' dentro (2) / fora (3) do assunto
+                            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
+                            glBindTexture(GL_TEXTURE_2D, sjt[0])
+                            um = 2 if rg == 'subject' else 3
+                        if mk_on and not h[4].get('troca'):   # QUEM DESENHA na corrente: a marca nova = o desenho, dentro da de baixo
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            stack_into(own_tex('mk_d', rgba=True), 3, lt['src'][si], top=cur_l, a=a)
+                            drew = True
+                        blend_into(lt['src'][1 - si], lt['src'][si], cur_l, a, mode, mask=um, mth=_subject_params(b), dith=1,
+                                   aout=5 if h[4].get('troca') and not stacked else 3)   # com algo EM CIMA: a marca POR CIMA da entrada
                         si = 1 - si
-                if mk_on:                               # UM SOBRE O OUTRO: guarda marca + fundo; a saida = marca POR CIMA do fundo
-                    m_lt = own['mk_d'] if drew else lt['src'][si]
-                    fundo = p_full if drew else p_fundo
-                    ids_ = [i for i in (src_id.get(key), ((rb.get('shaders') or [{}])[0]).get('id')) if i]
-                    if live and any(i in tap_want for i in ids_):
-                        for i in ids_:
-                            copy_flip(mark_tex, i, m_lt)
-                            mark_fundo[i] = fundo
-                            mark_ok.add(i)
+                        after_module(key, oj, o, lt['src'][si])
+                    if mt_items:                            # MASCARA DA CAIXA (Matte TOP): atomos de mascara leem a ENTRADA
+                        acc = None                          # e dao um cinza; 'e' = multiplica, 'ou' = o mais claro
+                        for mj, x in enumerate(mt_items):
+                            mh = layer_program(x['file'])
+                            if not mh:
+                                continue
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
+                            use_program(mh)
+                            set_uniforms(x.get('fx') or {}, x.get('mod'), ('mt', key, mj, x['file']) if live else None, trk_)
+                            for i, (unit, loc) in enumerate(zip(INS_UNITS, uniforms['ins'])):   # Luma: a mascara vem de OUTRA caixa
+                                if loc >= 0:
+                                    r = (x.get('ins') or [None])[i] if i < len(x.get('ins') or ()) else None
+                                    glActiveTexture(GL_TEXTURE0 + unit)
+                                    glBindTexture(GL_TEXTURE_2D, _ins_tex(r, key, lane_out, tap_tex, raw))
+                            if uniforms['track']:               # Rosto, Olhos, Corpo, Maos, Objeto
+                                _bind_track(uniforms, bk, tframe)
+                            if uniforms['subject_on'] >= 0:
+                                if tframe is not None:
+                                    subject_want[bk] = (time.time(), tframe)
+                                glUniform1f(uniforms['subject_on'], 1.0 if sjt is not None else 0.0)
+                                glActiveTexture(GL_TEXTURE0 + SUBJ_UNIT)
+                                glBindTexture(GL_TEXTURE_2D, sjt[0] if sjt is not None else 0)
+                            if uniforms['src'] >= 0:
+                                glActiveTexture(GL_TEXTURE0 + SRC_UNIT)
+                                glBindTexture(GL_TEXTURE_2D, raw)
+                            glActiveTexture(GL_TEXTURE0)
+                            glBindTexture(GL_TEXTURE_2D, ftex)
+                            glClear(GL_COLOR_BUFFER_BIT)
+                            glDrawArrays(GL_TRIANGLES, 0, 3)
+                            nxt = 'm_b' if acc == 'm_a' else 'm_a'
+                            if acc is None:
+                                blend_into(own_tex(nxt), lt['layer'], lt['layer'], 1.0, 0)
+                            else:
+                                blend_into(own_tex(nxt), own_tex(acc), lt['layer'], 1.0, 4 if mt.get('op') == 'ou' else 3)
+                            acc = nxt
+                        if acc:
+                            copy_flip(own, 'm', own_tex(acc))   # topo->baixo, como o u_mask do blend le
+                            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_MASK)
+                            glBindTexture(GL_TEXTURE_2D, own['m'])
+                            if mt.get('cut'):                   # RECORTAR: fora fica transparente NO ALFA (segue pelo fio)
+                                blend_into(lt['src'][1 - si], lt['src'][si], lt['src'][si], 1.0, 0, mask=1, aout=2)
+                            else:                               # fora da mascara passa a ENTRADA da caixa
+                                blend_into(lt['src'][1 - si], own['m_in'], lt['src'][si], 1.0, 0, mask=1, aout=5)
+                            si = 1 - si
+                    if mk_on:                               # UM SOBRE O OUTRO: guarda marca + fundo; a saida = marca POR CIMA do fundo
+                        m_lt = own['mk_d'] if drew else lt['src'][si]
+                        fundo = p_full if drew else p_fundo
+                        ids_ = [i for i in (src_id.get(key), ((rb.get('shaders') or [{}])[0]).get('id')) if i]
+                        if live and any(i in tap_want for i in ids_):
+                            for i in ids_:
+                                copy_flip(mark_tex, i, m_lt)
+                                mark_fundo[i] = fundo
+                                mark_ok.add(i)
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                        if fundo is not None:
+                            blend_into(own_tex('mk_f', rgba=True), fundo, fundo, 1.0, 0, flip=1, aout=2)   # o fundo em orientacao GL
+                            blend_into(lt['src'][1 - si], own['mk_f'], m_lt, 1.0, 0, aout=3)
+                            si = 1 - si
+                        elif drew:
+                            blend_into(lt['src'][1 - si], m_lt, m_lt, 1.0, 0, aout=2)
+                            si = 1 - si
+                        for i in ids_[1:]:                  # quem le o ATOMO ('@id do atomo') tambem recebe a saida inteira
+                            if live and i in tap_want:
+                                copy_flip(tap_tex, i, lt['src'][si])
+                    if live and src_id.get(key) in tap_want:    # dash v5: alguem le o FIM desta caixa
+                        copy_flip(tap_tex, src_id[key], lt['src'][si])
+                    if live and src_id.get(key) in no_want:     # o FIM da caixa como sinal (no:<id da caixa>)
+                        grab_no(src_id[key], lt['src'][si])
+                    if key == step_key:
+                        state['steps_small'] = {'key': key, 'n': len(b.get('shaders') or []), 'img': steps_img}
+                        step_pv['t'] = time.perf_counter()
+                    if key in lane_want:                        # saida da raia, virada topo->baixo, pra quem le (ins)
+                        copy_flip(lane_out, key, lt['src'][si])
+                    fx_preview(key, lt['src'][si], straight=True)
+                    return lt['src'][si]
+
+                nst = node_tex.setdefault(pair[0], {})      # staging/saida DESTA mistura (viva, a que sai, a previa)
+                lay = lay_tex.setdefault(pair[0], {})
+                by_key = {_chkey(o): o for o in ovl}
+                row_ids = {o['id']: _chkey(o) for o in ovl if o.get('id') and not o.get('kind')}
+                ix = dash_data.graph_index(ovl, bindings)
+                lays = {row_ids[r] for o in ovl if o.get('kind') and _chkey(o) in need for L in o.get('layers') or ()
+                        if not L.get('off') and (r := str(L.get('from') or '')[1:]) in row_ids}
+
+                def bake(key, tex):
+                    """FIM de uma fileira que uma CAMADA le -> textura propria RGBA linear (cor + alfa: transparencia da fonte,
+                    recorte da mascara): o staging/saida mistura depois, na ordem DELE."""
+                    t = own_tex(key, lay, rgba=True)
                     glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                    if fundo is not None:
-                        blend_into(own_tex('mk_f', rgba=True), fundo, fundo, 1.0, 0, flip=1, aout=2)   # o fundo em orientacao GL
-                        blend_into(lt['src'][1 - si], own['mk_f'], m_lt, 1.0, 0, aout=3)
-                        si = 1 - si
-                    elif drew:
-                        blend_into(lt['src'][1 - si], m_lt, m_lt, 1.0, 0, aout=2)
-                        si = 1 - si
-                    for i in ids_[1:]:                  # quem le o ATOMO ('@id do atomo') tambem recebe a saida inteira
-                        if live and i in tap_want:
-                            copy_flip(tap_tex, i, lt['src'][si])
-                if live and src_id.get(key) in tap_want:    # dash v5: alguem le o FIM desta caixa
-                    copy_flip(tap_tex, src_id[key], lt['src'][si])
-                if live and src_id.get(key) in no_want:     # o FIM da caixa como sinal (no:<id da caixa>)
-                    grab_no(src_id[key], lt['src'][si])
-                if key == step_key:
-                    state['steps_small'] = {'key': key, 'n': len(b.get('shaders') or []), 'img': steps_img}
-                    step_pv['t'] = time.perf_counter()
-                if key in lane_want:                        # saida da raia, virada topo->baixo, pra quem le (ins)
-                    copy_flip(lane_out, key, lt['src'][si])
-                fx_preview(key, lt['src'][si], straight=True)
-                return lt['src'][si]
+                    blend_into(t, tex, tex, 1.0, 0, aout=2)
 
-            nst = node_tex.setdefault(pair[0], {})      # staging/saida DESTA mistura (viva, a que sai, a previa)
-            lay = lay_tex.setdefault(pair[0], {})
-            by_key = {_chkey(o): o for o in ovl}
-            row_ids = {o['id']: _chkey(o) for o in ovl if o.get('id') and not o.get('kind')}
-            ix = dash_data.graph_index(ovl, bindings)
-            lays = {row_ids[r] for o in ovl if o.get('kind') and _chkey(o) in need for L in o.get('layers') or ()
-                    if not L.get('off') and (r := str(L.get('from') or '')[1:]) in row_ids}
+                def layer_in(key, L):
+                    """CAMADA L do staging/saida key -> (textura, opacidade ja' suavizada/movida, modo, flip, pre, snap) | None."""
+                    ref = str(L.get('from') or '')[1:]
+                    k = ix.get(ref)
+                    if not k:
+                        return None
+                    flip = pre = snap = 0
+                    if (by_key.get(k) or {}).get('kind'):   # outro staging (laco: o do quadro anterior)
+                        src = nst.get(ref)
+                        t, pre = (src[src[3]] if src else None), 1
+                    elif row_ids.get(ref) == k:             # o FIM de uma fileira (cor + alfa)
+                        t, snap = lay.get(k), 1
+                    else:                                   # um atomo do meio (tap, topo->baixo)
+                        t, flip = tap_tex.get(ref), 1
+                    if t is None:
+                        return None
+                    a = sv(('lay', key, L['from']) if live else None, 0.0 if L.get('off') else min(1.0, float(L.get('opacity', 1.0))), 0.0)
+                    om = (L.get('mod') or {}).get('opacity')
+                    if om and a > 0.002:                    # MOVIMENTO na opacidade da camada (ducking: abaixa no kick)
+                        a = _mod_total(a, om, state, row_trk.get(k))
+                    if live:                                # CAIXA-PRETA: a opacidade que valeu (o mais aberto se a fonte aparece 2x)
+                        nm_ = os.path.basename(str(k))
+                        bb_lay[nm_] = max(bb_lay.get(nm_, 0.0), a)
+                        if L.get('off') and L.get('acao'):
+                            bb_acao[nm_] = next(iter(L['acao'].values()))
+                    if a <= 0.002:
+                        return None
+                    mode = dash_server.LAYER_BLENDS.index(L['blend']) if L.get('blend') in dash_server.LAYER_BLENDS else 0
+                    return t, a, mode, flip, pre, snap
 
-            def bake(key, tex):
-                """FIM de uma fileira que uma CAMADA le -> textura propria RGBA linear (cor + alfa: transparencia da fonte,
-                recorte da mascara): o staging/saida mistura depois, na ordem DELE."""
-                t = own_tex(key, lay, rgba=True)
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                blend_into(t, tex, tex, 1.0, 0, aout=2)
-
-            def layer_in(key, L):
-                """CAMADA L do staging/saida key -> (textura, opacidade ja' suavizada/movida, modo, flip, pre, snap) | None."""
-                ref = str(L.get('from') or '')[1:]
-                k = ix.get(ref)
-                if not k:
-                    return None
-                flip = pre = snap = 0
-                if (by_key.get(k) or {}).get('kind'):   # outro staging (laco: o do quadro anterior)
-                    src = nst.get(ref)
-                    t, pre = (src[src[3]] if src else None), 1
-                elif row_ids.get(ref) == k:             # o FIM de uma fileira (cor + alfa)
-                    t, snap = lay.get(k), 1
-                else:                                   # um atomo do meio (tap, topo->baixo)
-                    t, flip = tap_tex.get(ref), 1
-                if t is None:
-                    return None
-                a = sv(('lay', key, L['from']) if live else None, 0.0 if L.get('off') else min(1.0, float(L.get('opacity', 1.0))), 0.0)
-                om = (L.get('mod') or {}).get('opacity')
-                if om and a > 0.002:                    # MOVIMENTO na opacidade da camada (ducking: abaixa no kick)
-                    a = _mod_total(a, om, state, row_trk.get(k))
-                if live:                                # CAIXA-PRETA: a opacidade que valeu (o mais aberto se a fonte aparece 2x)
-                    nm_ = os.path.basename(str(k))
-                    bb_lay[nm_] = max(bb_lay.get(nm_, 0.0), a)
-                    if L.get('off') and L.get('acao'):
-                        bb_acao[nm_] = next(iter(L['acao'].values()))
-                if a <= 0.002:
-                    return None
-                mode = dash_server.LAYER_BLENDS.index(L['blend']) if L.get('blend') in dash_server.LAYER_BLENDS else 0
-                return t, a, mode, flip, pre, snap
-
-            def mix_node(o, key):
-                """STAGING / SAIDA: as camadas (opacidade, modo, lugar, movimento) numa textura PRE-MULTIPLICADA com a
-                cobertura no alfa (o vazio fica transparente: o staging entra como UMA camada em outro mixer), depois os
-                atomos DEPOIS da mistura. 3 texturas: a pronta do quadro anterior fica intacta (laco le ela)."""
-                e = nst.get(o['id'])
-                if e is None:
-                    e = nst[o['id']] = [own_tex(0, {}, rgba=True, near=True) for _ in range(3)] + [0]
-                cur, nxt = [i for i in range(3) if i != e[3]]
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, e[cur], 0)
-                glClear(GL_COLOR_BUFFER_BIT)            # (0, 0, 0, 0): nada = transparente
-                for L in o.get('layers') or ():
-                    q = layer_in(key, L)
-                    if q:
-                        blend_into(e[nxt], e[cur], q[0], q[1], q[2], flip=q[3], rect=_rect_uv(L.get('rect'), FULL_UV),
-                                   pre=q[4], snap=q[5], aout=1)
-                        cur, nxt = nxt, cur
-                if any(not x.get('off') for x in (bindings.get(key) or {}).get('shaders') or ()):   # ATOMOS DEPOIS DA MISTURA
-                    copy_flip(own, 'nx', e[cur], pre=1)  # a mistura (alfa direto: o vazio continua vazio) vira a "fonte" deles
-                    r = run_row(key, 1.0, None, ftex=own['nx'])
-                    if r:
-                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                        blend_into(e[nxt], r, r, 1.0, 0, aout=4)   # de volta PRE-multiplicada
-                        cur = nxt
-                else:
-                    fx_preview(key, e[cur])
-                e[3] = cur
-                if live and o['id'] in tap_want:        # um atomo le este staging ('@<id>')
-                    copy_flip(tap_tex, o['id'], e[cur], pre=1)
-                if live and o['id'] in no_want:
-                    grab_no(o['id'], e[cur])
-
-            fr = {k: (a, f) for k, a, f in frames}
-            has_fx = {k for k in by_key if k[:1] == '+' and any(not x.get('off') for x in (bindings.get(k) or {}).get('shaders') or ())}
-            for key in dash_data.graph_order(ovl, bindings)[0]:   # cada no' DEPOIS de quem ele le
-                o = by_key[key]
-                if o.get('kind'):
-                    if key in need and (o['kind'] == 'mix' or key in has_fx):
-                        mix_node(o, key)
-                elif key in fr:
-                    r = run_row(key, *fr[key])
-                    if r and key in lays:
-                        bake(key, r)
-            for k_ in [k_ for k_ in nst if k_ not in {o['id'] for o in ovl if o.get('kind')}]:
-                glDeleteTextures(nst.pop(k_)[:3])
-            for k_ in [k_ for k_ in lay if k_ not in lays]:
-                glDeleteTextures([lay.pop(k_)])
-            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-            for o in ovl:                               # SAIDAS no PALCO: cada uma no rect dela (ausente = o palco inteiro)
-                if o.get('kind') != 'out' or _chkey(o) not in need:
-                    continue
-                R = o.get('rect') or (0.0, 0.0, 1.0, 1.0)
-                ob = _rect_uv(R, cbox)                  # a saida na janela; a camada nao vaza dela
-                x0, y0 = max(ob[0], cbox[0]), max(ob[1], cbox[1])
-                clip = (x0, y0, max(1e-4, min(ob[0] + ob[2], cbox[0] + cbox[2]) - x0), max(1e-4, min(ob[1] + ob[3], cbox[1] + cbox[3]) - y0))
-                if _chkey(o) in has_fx:                 # atomos DEPOIS da mistura: a textura da saida, inteira
+                def mix_node(o, key):
+                    """STAGING / SAIDA: as camadas (opacidade, modo, lugar, movimento) numa textura PRE-MULTIPLICADA com a
+                    cobertura no alfa (o vazio fica transparente: o staging entra como UMA camada em outro mixer), depois os
+                    atomos DEPOIS da mistura. 3 texturas: a pronta do quadro anterior fica intacta (laco le ela)."""
                     e = nst.get(o['id'])
-                    if e:
-                        blend_into(pair[1 - oi], pair[oi], e[e[3]], 1.0, 0, rect=ob, clip=clip, scr=scr_uv, pre=1)
-                        oi = 1 - oi
-                    continue
-                for L in o.get('layers') or ():         # sem atomos: cada camada DIRETO no palco (a mascara amostrada no
-                    q = layer_in(_chkey(o), L)          # lugar final, como sempre foi — cena antiga sai igual)
-                    if not q:
-                        continue
-                    r = L.get('rect') or (0.0, 0.0, 1.0, 1.0)
-                    sr = (R[0] + r[0] * R[2], R[1] + r[1] * R[3], r[2] * R[2], r[3] * R[3])
-                    blend_into(pair[1 - oi], pair[oi], q[0], q[1], q[2], flip=q[3], rect=_rect_uv(sr, cbox), clip=clip, scr=scr_uv, pre=q[4], snap=q[5])
-                    oi = 1 - oi
-                if live and time.time() - (state.get('fx_want') or {}).get(_chkey(o), 0) < 1.5:
-                    mix_node(o, _chkey(o))              # previa do no' SAIDA = a imagem DELA sozinha (antes: o palco ate' aqui); so' enquanto o dash pede
-            # IMAGEM DA CENA (campo 'grade' do set; knobs no Palco do v2): o mesmo calibrar.frag na MISTURA
-            # da cena -> antes da transicao (cada cena cruza com a sua) e da calibracao do telao. Neutro = sem passe.
-            sg = sc.get('grade') or {}
-            sfx = (sg.get('fx') or {}) if sg.get('on', 1) else {}
-            sgh = layer_program(dash_server.GRADE_FRAG) if sfx else None
-            if sgh and any(abs(float(sfx.get(n, d)) - d) > 1e-4 for n, d in sgh[3].items()):
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pair[1 - oi], 0)
-                use_program(sgh)
-                set_uniforms(sfx, sk=('sg',) if live else None)
-                glUniform1i(uniforms['test'], 0)
-                glUniform1f(uniforms['dim'], 0.0)
-                glActiveTexture(GL_TEXTURE0)
-                glBindTexture(GL_TEXTURE_2D, pair[oi])
-                glClear(GL_COLOR_BUFFER_BIT)
-                glDrawArrays(GL_TRIANGLES, 0, 3)
-                oi = 1 - oi
-            # CALIBRACAO POR TELA (SCREENS[i]['grade'], dash v2 > Saida): igualar paineis diferentes.
-            # calibrar.frag na mistura inteira -> 'layer', e o blend so' deixa passar DENTRO da tela i
-            # (forma livre). As telas antes dela vao pra longe (sa.xy = 1e6) so' pra manter o indice i =
-            # a linha dela no u_poly. Antes da transicao (fixa por tela, os 2 lados ja' saem calibrados).
-            if scr_rects:
-                for i, t in enumerate(_valid_screens(scr_)):
-                    tfx = t[0].get('grade') or {}
-                    th = layer_program(dash_server.GRADE_FRAG) if tfx else None
-                    if not th or i >= len(scr_uv):
-                        continue
+                    if e is None:
+                        e = nst[o['id']] = [own_tex(0, {}, rgba=True, near=True) for _ in range(3)] + [0]
+                    cur, nxt = [i for i in range(3) if i != e[3]]
                     glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
-                    use_program(th)
-                    set_uniforms(tfx, sk=('scr', i) if live else None)
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, e[cur], 0)
+                    glClear(GL_COLOR_BUFFER_BIT)            # (0, 0, 0, 0): nada = transparente
+                    for L in o.get('layers') or ():
+                        q = layer_in(key, L)
+                        if q:
+                            blend_into(e[nxt], e[cur], q[0], q[1], q[2], flip=q[3], rect=_rect_uv(L.get('rect'), FULL_UV),
+                                       pre=q[4], snap=q[5], aout=1)
+                            cur, nxt = nxt, cur
+                    if any(not x.get('off') for x in (bindings.get(key) or {}).get('shaders') or ()):   # ATOMOS DEPOIS DA MISTURA
+                        copy_flip(own, 'nx', e[cur], pre=1)  # a mistura (alfa direto: o vazio continua vazio) vira a "fonte" deles
+                        r = run_row(key, 1.0, None, ftex=own['nx'])
+                        if r:
+                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                            blend_into(e[nxt], r, r, 1.0, 0, aout=4)   # de volta PRE-multiplicada
+                            cur = nxt
+                    else:
+                        fx_preview(key, e[cur])
+                    e[3] = cur
+                    if live and o['id'] in tap_want:        # um atomo le este staging ('@<id>')
+                        copy_flip(tap_tex, o['id'], e[cur], pre=1)
+                    if live and o['id'] in no_want:
+                        grab_no(o['id'], e[cur])
+
+                fr = {k: (a, f) for k, a, f in frames}
+                has_fx = {k for k in by_key if k[:1] == '+' and any(not x.get('off') for x in (bindings.get(k) or {}).get('shaders') or ())}
+                for key in dash_data.graph_order(ovl, bindings)[0]:   # cada no' DEPOIS de quem ele le
+                    o = by_key[key]
+                    if o.get('kind'):
+                        if key in need and (o['kind'] == 'mix' or key in has_fx):
+                            mix_node(o, key)
+                    elif key in fr:
+                        r = run_row(key, *fr[key])
+                        if r and key in lays:
+                            bake(key, r)
+                for k_ in [k_ for k_ in nst if k_ not in {o['id'] for o in ovl if o.get('kind')}]:
+                    glDeleteTextures(nst.pop(k_)[:3])
+                for k_ in [k_ for k_ in lay if k_ not in lays]:
+                    glDeleteTextures([lay.pop(k_)])
+                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                for o in ovl:                               # SAIDAS no PALCO: cada uma no rect dela (ausente = o palco inteiro)
+                    if o.get('kind') != 'out' or _chkey(o) not in need:
+                        continue
+                    R = o.get('rect') or (0.0, 0.0, 1.0, 1.0)
+                    ob = _rect_uv(R, cbox)                  # a saida na janela; a camada nao vaza dela
+                    x0, y0 = max(ob[0], cbox[0]), max(ob[1], cbox[1])
+                    clip = (x0, y0, max(1e-4, min(ob[0] + ob[2], cbox[0] + cbox[2]) - x0), max(1e-4, min(ob[1] + ob[3], cbox[1] + cbox[3]) - y0))
+                    if _chkey(o) in has_fx:                 # atomos DEPOIS da mistura: a textura da saida, inteira
+                        e = nst.get(o['id'])
+                        if e:
+                            blend_into(pair[1 - oi], pair[oi], e[e[3]], 1.0, 0, rect=ob, clip=clip, scr=scr_uv, pre=1)
+                            oi = 1 - oi
+                        continue
+                    for L in o.get('layers') or ():         # sem atomos: cada camada DIRETO no palco (a mascara amostrada no
+                        q = layer_in(_chkey(o), L)          # lugar final, como sempre foi — cena antiga sai igual)
+                        if not q:
+                            continue
+                        r = L.get('rect') or (0.0, 0.0, 1.0, 1.0)
+                        sr = (R[0] + r[0] * R[2], R[1] + r[1] * R[3], r[2] * R[2], r[3] * R[3])
+                        blend_into(pair[1 - oi], pair[oi], q[0], q[1], q[2], flip=q[3], rect=_rect_uv(sr, cbox), clip=clip, scr=scr_uv, pre=q[4], snap=q[5])
+                        oi = 1 - oi
+                    if live and time.time() - (state.get('fx_want') or {}).get(_chkey(o), 0) < 1.5:
+                        mix_node(o, _chkey(o))              # previa do no' SAIDA = a imagem DELA sozinha (antes: o palco ate' aqui); so' enquanto o dash pede
+                # IMAGEM DA CENA (campo 'grade' do set; knobs no Palco do v2): o mesmo calibrar.frag na MISTURA
+                # da cena -> antes da transicao (cada cena cruza com a sua) e da calibracao do telao. Neutro = sem passe.
+                sg = sc.get('grade') or {}
+                sfx = (sg.get('fx') or {}) if sg.get('on', 1) else {}
+                sgh = layer_program(dash_server.GRADE_FRAG) if sfx else None
+                if sgh and any(abs(float(sfx.get(n, d)) - d) > 1e-4 for n, d in sgh[3].items()):
+                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pair[1 - oi], 0)
+                    use_program(sgh)
+                    set_uniforms(sfx, sk=('sg',) if live else None)
                     glUniform1i(uniforms['test'], 0)
                     glUniform1f(uniforms['dim'], 0.0)
                     glActiveTexture(GL_TEXTURE0)
                     glBindTexture(GL_TEXTURE_2D, pair[oi])
                     glClear(GL_COLOR_BUFFER_BIT)
                     glDrawArrays(GL_TRIANGLES, 0, 3)
-                    far = ((1e6, 1e6, 1.0, 0.0), (0.0, 1.0, 0.0, 0.0))
-                    blend_into(pair[1 - oi], pair[oi], lt['layer'], 1.0, 0, clip=cbox, scr=[far] * i + [scr_uv[i]])
                     oi = 1 - oi
-            return pair[oi]
+                # CALIBRACAO POR TELA (SCREENS[i]['grade'], dash v2 > Saida): igualar paineis diferentes.
+                # calibrar.frag na mistura inteira -> 'layer', e o blend so' deixa passar DENTRO da tela i
+                # (forma livre). As telas antes dela vao pra longe (sa.xy = 1e6) so' pra manter o indice i =
+                # a linha dela no u_poly. Antes da transicao (fixa por tela, os 2 lados ja' saem calibrados).
+                if scr_rects:
+                    for i, t in enumerate(_valid_screens(scr_)):
+                        tfx = t[0].get('grade') or {}
+                        th = layer_program(dash_server.GRADE_FRAG) if tfx else None
+                        if not th or i >= len(scr_uv):
+                            continue
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
+                        use_program(th)
+                        set_uniforms(tfx, sk=('scr', i) if live else None)
+                        glUniform1i(uniforms['test'], 0)
+                        glUniform1f(uniforms['dim'], 0.0)
+                        glActiveTexture(GL_TEXTURE0)
+                        glBindTexture(GL_TEXTURE_2D, pair[oi])
+                        glClear(GL_COLOR_BUFFER_BIT)
+                        glDrawArrays(GL_TRIANGLES, 0, 3)
+                        far = ((1e6, 1e6, 1.0, 0.0), (0.0, 1.0, 0.0, 0.0))
+                        blend_into(pair[1 - oi], pair[oi], lt['layer'], 1.0, 0, clip=cbox, scr=[far] * i + [scr_uv[i]])
+                        oi = 1 - oi
+                return pair[oi]
 
-        bb_lay.clear()
-        bb_acao.clear()
-        mixed = render_mix(lt['out'], {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
-                                       'pool': state.get('pool'), 'grade': getattr(tuning, 'SCENE_GRADE', None)},
-                           src_frames, _alpha_now, True)
-        # PROTECAO DA SAIDA (Limiter; tuning.LIMITS; fase 0B 2026-12-03): mede a MISTURA a 16 px (leitura async, quase de
-        # graca; ANTES de transicao/master/protecao — o ganho nao entra na conta) e, com estrobo, SUAVIZA NO TEMPO
-        # (ANTIFLASH_SRC) em vez de escurecer tudo. O teto de brilho (bright < 1) continua no master (lim_g -> g_dim).
-        lim = getattr(tuning, 'LIMITS', None) or {}
-        if lim.get('on', 1):
-            try:
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mixed, 0)
-                img = pv_grab(lim_pv, 'lim', (0, 0, CMP_W, CMP_H), 16, max(2, int(round(16 * CMP_H / max(1, CMP_W)))))
-                if img is not None:
-                    luma_mix[0] = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
-                    lim_g[0] = limiter.step(time.monotonic(), luma_mix[0], float(lim.get('bright', 1.0)), bool(lim.get('flash', 1)),
-                                            int(lim.get('limiar', 3) or 3), lin=_luma_lin(img))
-                k_af = antiflash_k(limiter.suave, float(lim.get('forca', 0.8)), sm_dt)
-                if k_af < 0.999:
-                    if 'af0' not in own:                # textura nova (comeco, canvas mudou): o filtro comeca do quadro atual
-                        af_st['ok'] = False
-                    prv, nxt_ = own_tex('af%d' % af_st['i']), own_tex('af%d' % (1 - af_st['i']))
-                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nxt_, 0)
-                    _use_basic(af_prog)
-                    glUniform2f(af_u['u_res'], CMP_W, CMP_H)
-                    glUniform1f(af_u['u_k'], k_af if af_st['ok'] else 1.0)
-                    glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
-                    glBindTexture(GL_TEXTURE_2D, prv)
-                    glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
-                    glBindTexture(GL_TEXTURE_2D, mixed)
-                    glDrawArrays(GL_TRIANGLES, 0, 3)
-                    mixed, af_st['i'], af_st['ok'] = nxt_, 1 - af_st['i'], True
-                else:
-                    af_st['ok'] = False
-            except Exception as e:
-                if lim_pv.get('err') != str(e):
-                    print('protecao da saida ->', e)
-                    lim_pv['err'] = str(e)
-            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-        else:
-            lim_g[0], limiter.why, limiter.suave, af_st['ok'] = 1.0, '', 0.0, False
-        state['limit'] = {'g': round(lim_g[0], 2), 'why': limiter.why, 'suave': round(limiter.suave, 2),
-                          'piscadas': limiter.piscadas()}
-        for t_ in [t_ for t_ in tap_tex if t_ not in live_taps[0]]:   # modulo que ninguem mais le: solta o tap
-            glDeleteTextures([tap_tex.pop(t_)])
-        if frame_n % 120 == 0:   # ESTADO de atomo que saiu da cena (300 quadros sem uso): libera os buffers
-            for k_ in [k_ for k_, S_ in st_bufs.items() if frame_n - S_.get('used', 0) > 300]:
-                glDeleteTextures(st_bufs.pop(k_)['tex'])
-        mixed_from = render_mix(lt['old'], old, old_frames, old_alpha, False) if old else None
-        if cue:
-            try:
-                ctex = render_mix(lt['cue'], cue, cue_frames, cue_alpha, False)
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ctex, 0)
-                pw = min(FX_PV_W, CMP_W)
-                a = pv_grab(cue_pv, 'cue', (0, 0, CMP_W, CMP_H), pw, max(2, int(round(pw * CMP_H / max(1, CMP_W)))))
-                if a is not None:
-                    state['cue_small'] = (a.tobytes(), a.shape[1], a.shape[0])
-            except Exception as e:
-                if cue_pv.get('err') != str(e):
-                    print('previa da proxima cena ->', e)
-                    cue_pv['err'] = str(e)
-            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-        # PREVIA FORA DO AR (dash v4, POST /try): versoes da pilha de UM canal, uma por frame (rodizio), no par
-        # lt['cue'] (fora dos frames da previa da proxima cena); a saida nao muda. So' enquanto alguem le.
-        tr = state.get('try')
-        if tr and tr.get('v') and time.time() - tr.get('t', 0) < 1.5:
-            if not cue:
+            bb_lay.clear()
+            bb_acao.clear()
+            mixed = render_mix(lt['out'], {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
+                                           'pool': state.get('pool'), 'grade': getattr(tuning, 'SCENE_GRADE', None)},
+                               src_frames, _alpha_now, True)
+            # PROTECAO DA SAIDA (Limiter; tuning.LIMITS; fase 0B 2026-12-03): mede a MISTURA a 16 px (leitura async, quase de
+            # graca; ANTES de transicao/master/protecao — o ganho nao entra na conta) e, com estrobo, SUAVIZA NO TEMPO
+            # (ANTIFLASH_SRC) em vez de escurecer tudo. O teto de brilho (bright < 1) continua no master (lim_g -> g_dim).
+            lim = getattr(tuning, 'LIMITS', None) or {}
+            if lim.get('on', 1):
                 try:
-                    i = try_pv['i'] = (try_pv['i'] + 1) % len(tr['v'])
-                    row = next((o for o in state.get('overlays') or [] if _chkey(o) == tr['key']), None)
-                    if row:
-                        tsc = {'overlays': [dict({k: v for k, v in row.items() if k not in ('rect', 'blend', 'off')}, opacity=1.0)],
-                               'bindings': dict(state.get('bindings') or {}, **{tr['key']: tr['v'][i]}), 'pool': None, 'grade': None}
-                        t_alpha = {}
-                        ttex = render_mix(lt['cue'], tsc, _source_frames(tsc, t_alpha), t_alpha, False)
-                        glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ttex, 0)
-                        pw = min(FX_PV_W, CMP_W)
-                        a = pv_grab(try_pv, f'try:{i}', (0, 0, CMP_W, CMP_H), pw, max(2, int(round(pw * CMP_H / max(1, CMP_W)))))
-                        if a is not None:
-                            state.setdefault('try_small', {})[i] = (a.tobytes(), a.shape[1], a.shape[0])
-                except Exception as e:
-                    if try_pv.get('err') != str(e):
-                        print('previa fora do ar ->', e)
-                        try_pv['err'] = str(e)
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-        elif state.get('try_small'):
-            state.pop('try_small', None)
-        # CALIBRACAO DA SAIDA (tuning.OUTPUT_GRADE, shaders/calibrar.frag): ligada e fora do
-        # neutro (ou no padrao de teste) -> a imagem final (copia ou transicao) vai pra textura
-        # `final` e o calibrar.frag a desenha na tela. Neutro = caminho de sempre, sem passe extra.
-        # MASTER (dash v2, grade['master'] < 1) forca o passe mesmo com a calibracao desligada
-        # (ai com os knobs no neutro); vira u_dim = 1 - master no calibrar.frag.
-        grade = getattr(tuning, 'OUTPUT_GRADE', None) or {}
-        g_on = bool(grade.get('on', 1))
-        g_dim = 1.0 - min(1.0, max(0.0, float(grade.get('master', 1.0)))) * lim_g[0]   # x protecao (Limiter)
-        if (state.get('light_scan') or {}).get('run'):   # mapeando as luzes: telao preto (a camera so' ve o rig)
-            g_dim = 1.0
-        g_test = g_on and bool(grade.get('test'))
-        gh = layer_program(dash_server.GRADE_FRAG) if (g_on or g_dim > 1e-4) else None
-        gfx = (grade.get('fx') or {}) if g_on else {}
-        if gh and not (g_test or g_dim > 1e-4 or any(abs(float(gfx.get(n, d)) - d) > 1e-4
-                                                     for n, d in gh[3].items())):
-            gh = None
-        # calibrada: a transicao fica em textura e a calibracao desenha na tela. `final` = a imagem
-        # ANTES da calibracao.
-        # com telao, "a tela" desses passes e' a textura `canvas` (o palco pronto) e o OUTPUT_MAP a
-        # desenha no raster no fim
-        def to_screen():
-            if omap:
-                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['canvas'], 0)
-            else:
-                glBindFramebuffer(GL_FRAMEBUFFER, 0)
-
-        final = mixed
-        if scene_tr and gh:
-            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
-            final = lt['layer']
-        else:
-            to_screen()
-        if scene_tr:                                    # transicao de set: a cena que sai (VIVA) -> a nova
-            use_trans_program(scene_tr['prog'])
-            glUniform2f(tuni['res'], CMP_W, CMP_H)
-            glUniform1f(tuni['progress'], min(1.0, (time.perf_counter() - scene_tr['t0'])
-                                              / max(0.001, scene_tr['ms'] / 1000.0)))
-            glUniform1i(tuni['from'], LAYER_BLEND_UNIT_BASE)
-            glUniform1i(tuni['to'], LAYER_BLEND_UNIT_LAYER)
-            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
-            glBindTexture(GL_TEXTURE_2D, mixed_from if mixed_from is not None else mixed)
-            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
-            glBindTexture(GL_TEXTURE_2D, mixed)
-            glClear(GL_COLOR_BUFFER_BIT)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-        elif not gh:                                    # copia (modo 0, a=1) a saida pra tela
-            glClear(GL_COLOR_BUFFER_BIT)
-            _use_basic(blend_prog)
-            glUniform2f(blend_u['u_res'], CMP_W, CMP_H)
-            glUniform1f(blend_u['u_a'], 1.0)
-            glUniform1i(blend_u['u_mode'], 0)
-            glUniform1i(blend_u['u_flip'], 0)
-            glUniform1i(blend_u['u_use_mask'], 0)
-            glUniform4f(blend_u['u_rect'], *FULL_UV)
-            glUniform4f(blend_u['u_clip'], *FULL_UV)
-            glUniform1i(blend_u['u_nscr'], 0)
-            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
-            glBindTexture(GL_TEXTURE_2D, mixed)
-            glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
-            glBindTexture(GL_TEXTURE_2D, mixed)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-        if gh:                                          # final -> calibrar.frag -> tela
-            to_screen()
-            use_program(gh)
-            set_uniforms(gfx, sk=('og',))
-            glUniform1i(uniforms['test'], int(g_test))
-            glUniform1f(uniforms['dim'], g_dim)
-            glActiveTexture(GL_TEXTURE0)
-            glBindTexture(GL_TEXTURE_2D, final)
-            glClear(GL_COLOR_BUFFER_BIT)
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-        if omap:                                        # OUTPUT MAP: palco pronto -> blocos do raster (a janela)
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-            glViewport(0, 0, WIN_W, WIN_H)
-            glClear(GL_COLOR_BUFFER_BIT)
-            _use_basic(map_prog)
-            ba, bb, bc = _map_uniforms(scr_rects, omap[2])
-            glUniform2f(map_u['u_res'], WIN_W, WIN_H)
-            glUniform4f(map_u['u_box'], *_canvas_box(WIN_W, WIN_H, omap[0], omap[1]))
-            glUniform2f(map_u['u_rast'], omap[0], omap[1])
-            glUniform1i(map_u['u_nblk'], len(scr_rects))
-            glUniform4fv(map_u['u_ba'], len(scr_rects), ba)
-            glUniform4fv(map_u['u_bb'], len(scr_rects), bb)
-            glUniform4fv(map_u['u_bc'], len(scr_rects), bc)
-            _tn = time.time(); _mi = state.get('map_ident')   # (revisao geral P2) padrao de teste por bloco / identificar (dash_server.map_test)
-            glUniform1f(map_u['u_test'], 1.0 if (state.get('map_test') or 0) > _tn else 0.0)
-            glUniform1f(map_u['u_ident'], float(_mi[0]) if _mi and _mi[1] > _tn else -1.0)
-            glUniform1f(map_u['u_time'], _tn % 1000.0)
-            glActiveTexture(GL_TEXTURE0 + POLY_UNIT)
-            glBindTexture(GL_TEXTURE_2D, poly_tex[0])
-            glActiveTexture(GL_TEXTURE0 + OUTPUT_MAP_UNIT)
-            glBindTexture(GL_TEXTURE_2D, lt['canvas'])
-            glDrawArrays(GL_TRIANGLES, 0, 3)
-        glActiveTexture(GL_TEXTURE0)
-        state['output']['shader'] = f'{len(src_frames)} fonte(s)'
-
-        # Output Image (ver CLAUDE.md): mesmos medidores do Source Image, so que na imagem
-        # JA sintetizada — precisa ler antes do flip trocar o buffer. So' quando ligado
-        # (checkbox "calcular" na tab) e throttled, senao o glReadPixels (sincrono, espera
-        # a GPU) derruba o fps sozinho.
-        t_pv = time.perf_counter()
-        want_pv = time.time() - state.get('out_want', 0) < 1.5
-        if (tuning.OUT_ANALYSIS_ENABLED or want_pv) and t_pv - out_pv_t[0] >= 1.0 / OUT_PREVIEW_HZ:
-            out_pv_t[0] = t_pv
-            pw = OUT_PV_W if WIN_W > OUT_PV_W else WIN_W
-            ph = max(2, int(round(pw * WIN_H / max(1, WIN_W))))
-            small = None
-            try:
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
-                small = pv_grab(out_pv, 'out', (0, 0, WIN_W, WIN_H), pw, ph)
-            except Exception as e:                      # sem blit/PBO (driver velho): le inteira e reduz
-                if not out_pv.get('warned'):
-                    print('previa da saida: blit indisponivel, lendo a janela inteira ->', e)
-                    out_pv['warned'] = True
-                out_pv['wh'] = None
-                glBindFramebuffer(GL_FRAMEBUFFER, 0)
-                buf = glReadPixels(0, 0, WIN_W, WIN_H, GL_RGB, GL_UNSIGNED_BYTE)
-                st_ = max(1, -(-WIN_W // OUT_PV_W))
-                # OpenGL le de baixo pra cima — inverte pra topo->baixo (igual ao Source Image / ffmpeg)
-                small = np.frombuffer(buf, dtype=np.uint8).reshape(WIN_H, WIN_W, 3)[::st_, ::st_][::-1]
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-            if small is not None:
-                small = np.ascontiguousarray(small)
-                sh_, sw_ = small.shape[:2]
-                state['out_small'] = (small.tobytes(), sw_, sh_)
-            # analise da SAIDA (painel Imagem aberto + "analisar" ligado): numa thread — no loop GL era
-            # mais da metade do tempo de CPU dele (FFT, histogramas...) e roubava quadro
-            if small is not None and want_pv and tuning.OUT_ANALYSIS_ENABLED and t_pv - out_an_t[0] >= 1.0 / OUT_ANALYSIS_HZ:
-                out_an_t[0] = t_pv
-                out_an_q['job'] = (small, sw_, sh_)
-                out_an_q['ev'].set()
-
-        def read_canvas():
-            """liga o READ framebuffer no CANVAS pronto (o palco, sem o raster) e devolve a regiao (x0, y0,
-            x1, y1): com telao a textura `canvas`; sem, a janela no retangulo do canvas (sem as barras)."""
-            if omap:
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
-                glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['canvas'], 0)
-                return (0, 0, CMP_W, CMP_H)
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
-            return (int(round(cbox[0] * WIN_W)), int(round(cbox[1] * WIN_H)),
-                    int(round((cbox[0] + cbox[2]) * WIN_W)), int(round((cbox[1] + cbox[3]) * WIN_H)))
-
-        # CAIXA-PRETA (src/caixa_preta.py; fase 0B): a SAIDA pronta a 16 px (async) -> luminancia; a ~10 Hz junta cada
-        # multiplicador que pode escurecer e empurra no anel (barato: dicts pequenos). Escureceu sem culpado = retrato.
-        try:
-            img = pv_grab(out_lpv, 'outl', read_canvas(), 16, max(2, int(round(16 * FIT_H / max(1, FIT_W)))))
-            if img is not None:
-                luma_out[0] = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
-                out_acc[0] += luma_out[0]
-                out_acc[1] += 1
-        except Exception as e:
-            if out_lpv.get('err') != str(e):
-                print('caixa-preta (leitura) ->', e)
-                out_lpv['err'] = str(e)
-        glBindFramebuffer(GL_FRAMEBUFFER, 0)
-        # a leitura async devolve o quadro ANTERIOR: os multiplicadores vao no retrato DAQUELE quadro (cxp_snap), senao
-        # num estrobo a luz de um quadro casa com a opacidade de outro e o culpado sai errado
-        tb_ = time.monotonic()
-        try:
-            if cxp_snap[0] and cxp_snap[0][0] == frame_n - 1:
-                l_ = out_acc[0] / out_acc[1] if out_acc[1] else luma_out[0]
-                out_acc[:] = [0.0, 0]
-                r_ = cxp.push(tb_, l_, *cxp_snap[0][1:], mistura=luma_mix[0])
-                if r_:
-                    print('saida escureceu ->', r_['resumo'])
-                    state['escureceu'] = cxp.ultimo()
-                    state['escureceu_todos'] = cxp.todos()
-            cxp_snap[0] = None
-            if cxp.quer(tb_ + 0.02):
-                cxp_snap[0] = (frame_n, _entrada_luma(src_frames),
-                               _cxp_mult(grade, lim_g[0], scene_tr, bb_lay, (state.get('health') or {}).get('stale'),
-                                         {os.path.basename(str(k_)): e_[0] for k_, e_ in auto_lv.items() if e_ and e_[0]}, limiter.suave),
-                               _cxp_info(limiter, scene_tr, state, bb_acao))
-        except Exception as e:
-            cxp_snap[0] = None
-            if out_lpv.get('cerr') != str(e):
-                print('caixa-preta ->', e)
-                out_lpv['cerr'] = str(e)
-
-        # WEBCAM VIRTUAL (tuning.VCAM -> vcam_thread): o palco pronto (sem o raster do telao) encaixado num
-        # quadro 16:9 fixo com barras pretas, blit na GPU + PBO; a thread escreve o ultimo que ficou pronto
-        vc = dash_data.vcam_cfg(getattr(tuning, 'VCAM', None))
-        if vc['on'] and t_pv - vc_pv['t'] >= 1.0 / vc['fps']:
-            vc_pv['t'] = t_pv
-            try:
-                vw, vh = vc['w'], vc['h']
-                if vc_pv['wh'] != (vw, vh):
-                    if vc_pv['fbo'] is None:
-                        vc_pv['fbo'], vc_pv['tex'] = glGenFramebuffers(1), glGenTextures(1)
-                    glBindTexture(GL_TEXTURE_2D, vc_pv['tex'])
-                    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, vw, vh, 0, GL_RGB, GL_UNSIGNED_BYTE, None)
-                    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, vc_pv['fbo'])
-                    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vc_pv['tex'], 0)
-                    vc_pv['wh'] = (vw, vh)
-                sr = read_canvas()
-                sw, sh = max(1, sr[2] - sr[0]), max(1, sr[3] - sr[1])
-                k = min(vw / sw, vh / sh)
-                dw, dh = int(round(sw * k)), int(round(sh * k))
-                dx, dy = (vw - dw) // 2, (vh - dh) // 2
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, vc_pv['fbo'])
-                glClear(GL_COLOR_BUFFER_BIT)
-                glBlitFramebuffer(*sr, dx, dy, dx + dw, dy + dh, GL_COLOR_BUFFER_BIT, GL_LINEAR)
-                glBindFramebuffer(GL_READ_FRAMEBUFFER, vc_pv['fbo'])
-                a = read_async('vcam', vw, vh)
-                if a is not None:
-                    vcam_q['frame'] = a
-                    vcam_q['ev'].set()
-            except Exception as e:
-                if vc_pv.get('err') != str(e):
-                    print('webcam virtual (leitura) ->', e)
-                    vc_pv['err'] = str(e)
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-
-        # PREVIA DO CANVAS (vista Palco do dash: cada tela mostra a regiao dela): o palco pronto, sem o
-        # raster — com telao a textura `canvas`; sem, a janela no retangulo do canvas (sem as barras)
-        if time.time() - state.get('cv_want', 0) < 1.5 and t_pv - cv_pv['t'] >= 1.0 / OUT_PREVIEW_HZ:
-            cv_pv['t'] = t_pv
-            try:
-                k = min(1.0, CV_PV_MAX / max(1, FIT_W, FIT_H))
-                pw, ph = max(2, int(round(FIT_W * k))), max(2, int(round(FIT_H * k)))
-                sr = read_canvas()
-                a = pv_grab(cv_pv, 'cv', sr, pw, ph)
-                if a is not None:
-                    state['cv_small'] = (a.tobytes(), a.shape[1], a.shape[0])
-            except Exception as e:                      # sem blit: o Palco fica sem previa
-                if not cv_pv.get('warned'):
-                    print('previa do canvas indisponivel ->', e)
-                    cv_pv['warned'] = True
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-
-        # LUZES (tuning.LIGHTS, ver luzes.py): o canvas pronto (= o da previa cv) pequeno -> cor de cada
-        # zona -> brilho pelo som (♪, mesmo _mod_value dos knobs) x master -> Art-Net a LIGHTS['fps']
-        lcfg = getattr(tuning, 'LIGHTS', None) or {}
-        req = state.pop('light_scan_req', None)
-        if req and not (state.get('light_scan') or {}).get('run'):
-            state['light_scan'] = {'run': 1, 'prog': 0.0, 'txt': 'começando'}
-            threading.Thread(target=light_scan_thread, args=(req,), daemon=True).start()
-        if lcfg.get('on') and lcfg.get('fixtures') and not (state.get('light_scan') or {}).get('run') and t_pv - lt_pv['t'] >= 1.0 / max(1, min(60, int(lcfg.get('fps', 40)))):
-            lt_pv['t'] = t_pv
-            try:
-                pw = min(LIGHT_PV_W, FIT_W)
-                ph = max(2, int(round(pw * FIT_H / max(1, FIT_W))))
-                sr = read_canvas()
-                img = pv_grab(lt_pv, 'luz', sr, pw, ph)
-                if img is not None:
-                    lt_pv['tx'] = lt_pv['tx'] or luzes.Sender()
-                    unis = luzes.dmx_frame(img, lcfg['fixtures'], lambda fx: _mod_value(1.0, fx.get('mod'), state),
-                                           lt_pv['prev'], master=1.0 - g_dim, host=str(lcfg.get('host') or '255.255.255.255'),
-                                           key_rgb=(state.get('tempo') or {}).get('key_rgb'))
-                    lt_pv['tx'].send(unis)
-                    state['lights_live'] = [[int(c) for c in (lt_pv['prev'].get(i) or [(0, 0, 0)])[0]]
-                                            for i in range(len(lcfg['fixtures']))]   # 1a cor de cada aparelho (dash)
-            except Exception as e:                      # config torta / sem rede: o video nao para por causa da luz
-                if lt_pv.get('err') != str(e):
-                    print('luzes ->', e)
-                    lt_pv['err'] = str(e)
-            glBindFramebuffer(GL_FRAMEBUFFER, 0)
-
-        # GRADE (tuning.SCENE_QUANT vale pra TODA acao discreta): o que o dash pediu em /grid espera a proxima
-        # batida/compasso/frase; acao de fileira disparada por evento (o['acao'] = {liga, desliga}: nome do evento)
-        # ja' cai no tempo do evento e vai na hora. Aplicar = dash_server.grid_apply numa thread (grava disco).
-        pb_ = int(getattr(tuning, 'PHRASE_BARS', PHRASE_BARS) or PHRASE_BARS)
-        evs = state.get('ev') or {}
-        for o in state.get('overlays') or []:
-            for verb, name in (o.get('acao') or {}).items():   # a FONTE: proximo cartucho (fase 3); cena antiga: a caixa na SAIDA
-                ak = (o.get('id') or _chkey(o), verb)
-                c_ = evs.get(name, 0)
-                if ak in acao_mem and c_ > acao_mem[ak]:
-                    if verb == 'proximo':
-                        state.setdefault('grid_q', []).append({'op': 'src_next', 'key': _chkey(o), 'id': o.get('id'), 'dir': 1, 'unit': ''})
-                    elif verb == 'tocar':   # (12-08) o EVENTO no ▶ do video: recomeca na marca (= um POST /vid; o leitor ve no _apply_play)
-                        vg_ = state.setdefault('vgo', {})
-                        vg_[o.get('file')] = vg_.get(o.get('file'), 0) + 1
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, mixed, 0)
+                    img = pv_grab(lim_pv, 'lim', (0, 0, CMP_W, CMP_H), 16, max(2, int(round(16 * CMP_H / max(1, CMP_W)))))
+                    if img is not None:
+                        luma_mix[0] = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
+                        lim_g[0] = limiter.step(time.monotonic(), luma_mix[0], float(lim.get('bright', 1.0)), bool(lim.get('flash', 1)),
+                                                int(lim.get('limiar', 3) or 3), lin=_luma_lin(img))
+                    k_af = antiflash_k(limiter.suave, float(lim.get('forca', 0.8)), sm_dt)
+                    if k_af < 0.999:
+                        if 'af0' not in own:                # textura nova (comeco, canvas mudou): o filtro comeca do quadro atual
+                            af_st['ok'] = False
+                        prv, nxt_ = own_tex('af%d' % af_st['i']), own_tex('af%d' % (1 - af_st['i']))
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, nxt_, 0)
+                        _use_basic(af_prog)
+                        glUniform2f(af_u['u_res'], CMP_W, CMP_H)
+                        glUniform1f(af_u['u_k'], k_af if af_st['ok'] else 1.0)
+                        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
+                        glBindTexture(GL_TEXTURE_2D, prv)
+                        glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
+                        glBindTexture(GL_TEXTURE_2D, mixed)
+                        glDrawArrays(GL_TRIANGLES, 0, 3)
+                        mixed, af_st['i'], af_st['ok'] = nxt_, 1 - af_st['i'], True
                     else:
-                        state.setdefault('grid_q', []).append({'op': 'box_off', 'key': _chkey(o), 'unit': '',
-                                                               'off': int(verb == 'desliga' or (verb == 'alterna' and not o.get('off')))})
-                acao_mem[ak] = c_
-            for L in o.get('layers') or ():                    # grafo: a CAMADA de um staging/saida
-                for verb, name in (L.get('acao') or {}).items():
-                    ak = (_chkey(o), L.get('from'), verb)
-                    c_ = evs.get(name, 0)
-                    if ak in acao_mem and c_ > acao_mem[ak]:
-                        state.setdefault('grid_q', []).append({'op': 'layer_off', 'node': _chkey(o), 'from': L.get('from'), 'unit': '',
-                                                               'off': int(verb == 'desliga' or (verb == 'alterna' and not L.get('off')))})
-                    acao_mem[ak] = c_
-        for bk, bv in (state.get('bindings') or {}).items():   # (fase 3: EVENTO VIRA CABO) o ATOMO: o LIGA alterna, o seletor anda
-            for j, it in enumerate((bv or {}).get('shaders') or ()):
-                for verb, name in (it.get('acao') or {}).items():
-                    ak = (bk, it.get('id') or j, verb)
-                    c_ = evs.get(name, 0)
-                    if ak in acao_mem and c_ > acao_mem[ak]:
-                        if verb.startswith('opcao:'):
-                            state.setdefault('grid_q', []).append({'op': 'opt_next', 'key': bk, 'j': j, 'file': it.get('file'), 'n': verb[6:], 'unit': ''})
-                        else:
-                            state.setdefault('grid_q', []).append({'op': 'fx_off', 'key': bk, 'j': j, 'file': it.get('file'), 'unit': '',
-                                                                   'off': int(verb == 'desliga' or (verb == 'alterna' and not it.get('off')))})
-                    acao_mem[ak] = c_
-        gq = state.get('grid_q')
-        if gq:
-            nowm = time.monotonic()
-            for g in list(gq):
-                if 'at' not in g:
-                    g['at'] = tp_.next_boundary(nowm, g.get('unit') or '', pb_) if tp_ and g.get('unit') else None
-                if g['at'] is None or nowm >= g['at']:
-                    gq.remove(g)
-                    threading.Thread(target=dash_server.grid_apply, args=(g,), daemon=True).start()
-
-        # TROCA QUANTIZADA (tuning.SCENE_QUANT = 'beat' | 'bar'; '' = na hora): o pedido espera a proxima
-        # batida/'1' do compasso (ritmo.Tempo); sem tempo detectado, troca na hora. Pedido novo substitui.
-        pend = state.get('scene_pending')
-        if pend and pend.get('transition') and tp_ and 'at' not in pend:
-            pend['at'] = tp_.next_boundary(time.monotonic(), str(getattr(tuning, 'SCENE_QUANT', '') or ''), pb_)
-        if pend and pend.get('at') and time.monotonic() < pend['at']:
-            pend = None                         # ainda nao chegou a batida
-        elif pend and state.get('scene_pending') is pend:
-            state.pop('scene_pending', None)
-        if pend:
-            # a cena que SAI segue viva na transicao (render_mix com os dados dela + fontes abertas).
-            # ponytail: trocar NO MEIO de uma transicao larga a cena que ja' saia (corte nela); encadear
-            # 3 cenas = guardar uma lista de 'old' em vez de uma
-            old_sc = {'overlays': state.get('overlays'), 'bindings': state.get('bindings'), 'pool': state.get('pool'),
-                      'grade': getattr(tuning, 'SCENE_GRADE', None)} if pend.get('transition') else None
-            try:
-                dash_server.apply_scene(pend['name'], defer=True)   # memoria agora; disco numa thread (sem perder frame)
-                print('set ->', pend['name'])
-            except (KeyError, ValueError, OSError) as e:
-                print('set: nao aplicou', pend.get('name'), '->', e)
+                        af_st['ok'] = False
+                except Exception as e:
+                    if lim_pv.get('err') != str(e):
+                        print('protecao da saida ->', e)
+                        lim_pv['err'] = str(e)
+                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
             else:
-                tpath, tms = _resolve_transition(dash_server.scene_transition_name(pend['name'])) \
-                    if pend.get('transition') else (None, 0)
-                nb = float(getattr(tuning, 'TRANS_BEATS', 0) or 0)   # duracao em BATIDAS (0 = o ms do .glsl)
-                if tpath and nb > 0 and state.get('bpm'):
-                    tms = nb * 60000.0 / state['bpm']
-                prog_t = trans_program(tpath) if tpath else None
-                scene_tr = {'prog': prog_t, 'ms': tms, 't0': time.perf_counter(), 'old': old_sc,
-                            'nome': os.path.basename(tpath)} if prog_t and old_sc else None
-                if scene_tr:
-                    state['scene_from'] = old_sc        # _sync_overlays mantem as fontes dela abertas
+                lim_g[0], limiter.why, limiter.suave, af_st['ok'] = 1.0, '', 0.0, False
+            state['limit'] = {'g': round(lim_g[0], 2), 'why': limiter.why, 'suave': round(limiter.suave, 2),
+                              'piscadas': limiter.piscadas()}
+            for t_ in [t_ for t_ in tap_tex if t_ not in live_taps[0]]:   # modulo que ninguem mais le: solta o tap
+                glDeleteTextures([tap_tex.pop(t_)])
+            if frame_n % 120 == 0:   # ESTADO de atomo que saiu da cena (300 quadros sem uso): libera os buffers
+                for k_ in [k_ for k_, S_ in st_bufs.items() if frame_n - S_.get('used', 0) > 300]:
+                    glDeleteTextures(st_bufs.pop(k_)['tex'])
+            mixed_from = render_mix(lt['old'], old, old_frames, old_alpha, False) if old else None
+            if cue:
+                try:
+                    ctex = render_mix(lt['cue'], cue, cue_frames, cue_alpha, False)
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ctex, 0)
+                    pw = min(FX_PV_W, CMP_W)
+                    a = pv_grab(cue_pv, 'cue', (0, 0, CMP_W, CMP_H), pw, max(2, int(round(pw * CMP_H / max(1, CMP_W)))))
+                    if a is not None:
+                        state['cue_small'] = (a.tobytes(), a.shape[1], a.shape[0])
+                except Exception as e:
+                    if cue_pv.get('err') != str(e):
+                        print('previa da proxima cena ->', e)
+                        cue_pv['err'] = str(e)
+                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+            # PREVIA FORA DO AR (dash v4, POST /try): versoes da pilha de UM canal, uma por frame (rodizio), no par
+            # lt['cue'] (fora dos frames da previa da proxima cena); a saida nao muda. So' enquanto alguem le.
+            tr = state.get('try')
+            if tr and tr.get('v') and time.time() - tr.get('t', 0) < 1.5:
+                if not cue:
+                    try:
+                        i = try_pv['i'] = (try_pv['i'] + 1) % len(tr['v'])
+                        row = next((o for o in state.get('overlays') or [] if _chkey(o) == tr['key']), None)
+                        if row:
+                            tsc = {'overlays': [dict({k: v for k, v in row.items() if k not in ('rect', 'blend', 'off')}, opacity=1.0)],
+                                   'bindings': dict(state.get('bindings') or {}, **{tr['key']: tr['v'][i]}), 'pool': None, 'grade': None}
+                            t_alpha = {}
+                            ttex = render_mix(lt['cue'], tsc, _source_frames(tsc, t_alpha), t_alpha, False)
+                            glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ttex, 0)
+                            pw = min(FX_PV_W, CMP_W)
+                            a = pv_grab(try_pv, f'try:{i}', (0, 0, CMP_W, CMP_H), pw, max(2, int(round(pw * CMP_H / max(1, CMP_W)))))
+                            if a is not None:
+                                state.setdefault('try_small', {})[i] = (a.tobytes(), a.shape[1], a.shape[0])
+                    except Exception as e:
+                        if try_pv.get('err') != str(e):
+                            print('previa fora do ar ->', e)
+                            try_pv['err'] = str(e)
+                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+            elif state.get('try_small'):
+                state.pop('try_small', None)
+            # CALIBRACAO DA SAIDA (tuning.OUTPUT_GRADE, shaders/calibrar.frag): ligada e fora do
+            # neutro (ou no padrao de teste) -> a imagem final (copia ou transicao) vai pra textura
+            # `final` e o calibrar.frag a desenha na tela. Neutro = caminho de sempre, sem passe extra.
+            # MASTER (dash v2, grade['master'] < 1) forca o passe mesmo com a calibracao desligada
+            # (ai com os knobs no neutro); vira u_dim = 1 - master no calibrar.frag.
+            grade = getattr(tuning, 'OUTPUT_GRADE', None) or {}
+            g_on = bool(grade.get('on', 1))
+            g_dim = 1.0 - min(1.0, max(0.0, float(grade.get('master', 1.0)))) * lim_g[0]   # x protecao (Limiter)
+            if (state.get('light_scan') or {}).get('run'):   # mapeando as luzes: telao preto (a camera so' ve o rig)
+                g_dim = 1.0
+            g_test = g_on and bool(grade.get('test'))
+            gh = layer_program(dash_server.GRADE_FRAG) if (g_on or g_dim > 1e-4) else None
+            gfx = (grade.get('fx') or {}) if g_on else {}
+            if gh and not (g_test or g_dim > 1e-4 or any(abs(float(gfx.get(n, d)) - d) > 1e-4
+                                                         for n, d in gh[3].items())):
+                gh = None
+            # calibrada: a transicao fica em textura e a calibracao desenha na tela. `final` = a imagem
+            # ANTES da calibracao.
+            # com telao, "a tela" desses passes e' a textura `canvas` (o palco pronto) e o OUTPUT_MAP a
+            # desenha no raster no fim
+            def to_screen():
+                if omap:
+                    glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['canvas'], 0)
+                else:
+                    glBindFramebuffer(GL_FRAMEBUFFER, 0)
 
-        pygame.display.flip()
-        try:
-            fps_t = max(10, min(240, int(getattr(tuning, 'OUTPUT_FPS', 60) or 60)))
-        except (TypeError, ValueError):
-            fps_t = 60
-        # RITMO com prazo absoluto: o clock.tick do pygame conta em ms inteiros (16 em vez de 16,67 -> ~62 fps num
-        # monitor de 60 = um tranco a cada meio segundo). Dorme ate' perto do prazo e fecha o ultimo pedaco no relogio
-        # (o sleep do SO erra uns 0,1-1 ms). Atrasou mais de 1 quadro = recomeca daqui (sem rajada pra "recuperar").
-        per = 1.0 / fps_t
-        nxt = pace_t[0] + per
-        t_now = time.perf_counter()
-        work_ms[0] = work_ms[0] * 0.9 + min(1000.0, (t_now - pace_t[0]) * 1000.0) * 0.1   # (revisao geral R5) o TRABALHO do quadro, sem a espera do ritmo
-        if nxt < t_now - per:
-            nxt = t_now
-        if nxt - t_now > 0.0012:
-            time.sleep(nxt - t_now - 0.0008)
-        while time.perf_counter() < nxt:
-            pass
-        pace_t[0] = nxt
-        clock.tick()                            # so' registra (get_fps); sem limite aqui
-        frame_n += 1
-        if frame_n % 15 == 0:
-            state['output']['fps'] = round(clock.get_fps(), 1)
-            state['output']['ms'] = round(work_ms[0], 1)   # ms de trabalho por quadro (media); > 1000/alvo = nao da' conta
-            state['output']['fps_target'] = fps_t
-            # dims originais da midia ativa (botao "tamanho da mídia" no dash). So le o cache:
-            # _probe_dims ja rodou quando a midia abriu; ffprobe aqui travaria o render.
-            v = state['video']
-            dims = _dims_cache.get(v['path']) if v and v.get('mode') == 'media' else None
-            state['output']['media_dims'] = list(dims) if dims else None
-            at = state.get('audio_t')
-            state['health'] = {'audio_age': round(time.monotonic() - at, 1) if at else None,
-                               'audio_err': state.get('audio_err'), 'stale': _stale_sources()}
+            final = mixed
+            if scene_tr and gh:
+                glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['layer'], 0)
+                final = lt['layer']
+            else:
+                to_screen()
+            if scene_tr:                                    # transicao de set: a cena que sai (VIVA) -> a nova
+                use_trans_program(scene_tr['prog'])
+                glUniform2f(tuni['res'], CMP_W, CMP_H)
+                glUniform1f(tuni['progress'], min(1.0, (time.perf_counter() - scene_tr['t0'])
+                                                  / max(0.001, scene_tr['ms'] / 1000.0)))
+                glUniform1i(tuni['from'], LAYER_BLEND_UNIT_BASE)
+                glUniform1i(tuni['to'], LAYER_BLEND_UNIT_LAYER)
+                glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
+                glBindTexture(GL_TEXTURE_2D, mixed_from if mixed_from is not None else mixed)
+                glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
+                glBindTexture(GL_TEXTURE_2D, mixed)
+                glClear(GL_COLOR_BUFFER_BIT)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+            elif not gh:                                    # copia (modo 0, a=1) a saida pra tela
+                glClear(GL_COLOR_BUFFER_BIT)
+                _use_basic(blend_prog)
+                glUniform2f(blend_u['u_res'], CMP_W, CMP_H)
+                glUniform1f(blend_u['u_a'], 1.0)
+                glUniform1i(blend_u['u_mode'], 0)
+                glUniform1i(blend_u['u_flip'], 0)
+                glUniform1i(blend_u['u_use_mask'], 0)
+                glUniform4f(blend_u['u_rect'], *FULL_UV)
+                glUniform4f(blend_u['u_clip'], *FULL_UV)
+                glUniform1i(blend_u['u_nscr'], 0)
+                glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_BASE)
+                glBindTexture(GL_TEXTURE_2D, mixed)
+                glActiveTexture(GL_TEXTURE0 + LAYER_BLEND_UNIT_LAYER)
+                glBindTexture(GL_TEXTURE_2D, mixed)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+            if gh:                                          # final -> calibrar.frag -> tela
+                to_screen()
+                use_program(gh)
+                set_uniforms(gfx, sk=('og',))
+                glUniform1i(uniforms['test'], int(g_test))
+                glUniform1f(uniforms['dim'], g_dim)
+                glActiveTexture(GL_TEXTURE0)
+                glBindTexture(GL_TEXTURE_2D, final)
+                glClear(GL_COLOR_BUFFER_BIT)
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+            if omap:                                        # OUTPUT MAP: palco pronto -> blocos do raster (a janela)
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                glViewport(0, 0, WIN_W, WIN_H)
+                glClear(GL_COLOR_BUFFER_BIT)
+                _use_basic(map_prog)
+                ba, bb, bc = _map_uniforms(scr_rects, omap[2])
+                glUniform2f(map_u['u_res'], WIN_W, WIN_H)
+                glUniform4f(map_u['u_box'], *_canvas_box(WIN_W, WIN_H, omap[0], omap[1]))
+                glUniform2f(map_u['u_rast'], omap[0], omap[1])
+                glUniform1i(map_u['u_nblk'], len(scr_rects))
+                glUniform4fv(map_u['u_ba'], len(scr_rects), ba)
+                glUniform4fv(map_u['u_bb'], len(scr_rects), bb)
+                glUniform4fv(map_u['u_bc'], len(scr_rects), bc)
+                _tn = time.time(); _mi = state.get('map_ident')   # (revisao geral P2) padrao de teste por bloco / identificar (dash_server.map_test)
+                glUniform1f(map_u['u_test'], 1.0 if (state.get('map_test') or 0) > _tn else 0.0)
+                glUniform1f(map_u['u_ident'], float(_mi[0]) if _mi and _mi[1] > _tn else -1.0)
+                glUniform1f(map_u['u_time'], _tn % 1000.0)
+                glActiveTexture(GL_TEXTURE0 + POLY_UNIT)
+                glBindTexture(GL_TEXTURE_2D, poly_tex[0])
+                glActiveTexture(GL_TEXTURE0 + OUTPUT_MAP_UNIT)
+                glBindTexture(GL_TEXTURE_2D, lt['canvas'])
+                glDrawArrays(GL_TRIANGLES, 0, 3)
+            glActiveTexture(GL_TEXTURE0)
+            state['output']['shader'] = f'{len(src_frames)} fonte(s)'
+
+            # Output Image (ver CLAUDE.md): mesmos medidores do Source Image, so que na imagem
+            # JA sintetizada — precisa ler antes do flip trocar o buffer. So' quando ligado
+            # (checkbox "calcular" na tab) e throttled, senao o glReadPixels (sincrono, espera
+            # a GPU) derruba o fps sozinho.
+            t_pv = time.perf_counter()
+            want_pv = time.time() - state.get('out_want', 0) < 1.5
+            if (tuning.OUT_ANALYSIS_ENABLED or want_pv) and t_pv - out_pv_t[0] >= 1.0 / OUT_PREVIEW_HZ:
+                out_pv_t[0] = t_pv
+                pw = OUT_PV_W if WIN_W > OUT_PV_W else WIN_W
+                ph = max(2, int(round(pw * WIN_H / max(1, WIN_W))))
+                small = None
+                try:
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
+                    small = pv_grab(out_pv, 'out', (0, 0, WIN_W, WIN_H), pw, ph)
+                except Exception as e:                      # sem blit/PBO (driver velho): le inteira e reduz
+                    if not out_pv.get('warned'):
+                        print('previa da saida: blit indisponivel, lendo a janela inteira ->', e)
+                        out_pv['warned'] = True
+                    out_pv['wh'] = None
+                    glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                    buf = glReadPixels(0, 0, WIN_W, WIN_H, GL_RGB, GL_UNSIGNED_BYTE)
+                    st_ = max(1, -(-WIN_W // OUT_PV_W))
+                    # OpenGL le de baixo pra cima — inverte pra topo->baixo (igual ao Source Image / ffmpeg)
+                    small = np.frombuffer(buf, dtype=np.uint8).reshape(WIN_H, WIN_W, 3)[::st_, ::st_][::-1]
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                if small is not None:
+                    small = np.ascontiguousarray(small)
+                    sh_, sw_ = small.shape[:2]
+                    state['out_small'] = (small.tobytes(), sw_, sh_)
+                # analise da SAIDA (painel Imagem aberto + "analisar" ligado): numa thread — no loop GL era
+                # mais da metade do tempo de CPU dele (FFT, histogramas...) e roubava quadro
+                if small is not None and want_pv and tuning.OUT_ANALYSIS_ENABLED and t_pv - out_an_t[0] >= 1.0 / OUT_ANALYSIS_HZ:
+                    out_an_t[0] = t_pv
+                    out_an_q['job'] = (small, sw_, sh_)
+                    out_an_q['ev'].set()
+
+            def read_canvas():
+                """liga o READ framebuffer no CANVAS pronto (o palco, sem o raster) e devolve a regiao (x0, y0,
+                x1, y1): com telao a textura `canvas`; sem, a janela no retangulo do canvas (sem as barras)."""
+                if omap:
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                    glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, lt['canvas'], 0)
+                    return (0, 0, CMP_W, CMP_H)
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, 0)
+                return (int(round(cbox[0] * WIN_W)), int(round(cbox[1] * WIN_H)),
+                        int(round((cbox[0] + cbox[2]) * WIN_W)), int(round((cbox[1] + cbox[3]) * WIN_H)))
+
+            # CAIXA-PRETA (src/caixa_preta.py; fase 0B): a SAIDA pronta a 16 px (async) -> luminancia; a ~10 Hz junta cada
+            # multiplicador que pode escurecer e empurra no anel (barato: dicts pequenos). Escureceu sem culpado = retrato.
+            try:
+                img = pv_grab(out_lpv, 'outl', read_canvas(), 16, max(2, int(round(16 * FIT_H / max(1, FIT_W)))))
+                if img is not None:
+                    luma_out[0] = float((img[..., 0] * 0.2126 + img[..., 1] * 0.7152 + img[..., 2] * 0.0722).mean()) / 255.0
+                    out_acc[0] += luma_out[0]
+                    out_acc[1] += 1
+            except Exception as e:
+                if out_lpv.get('err') != str(e):
+                    print('caixa-preta (leitura) ->', e)
+                    out_lpv['err'] = str(e)
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            # a leitura async devolve o quadro ANTERIOR: os multiplicadores vao no retrato DAQUELE quadro (cxp_snap), senao
+            # num estrobo a luz de um quadro casa com a opacidade de outro e o culpado sai errado
+            tb_ = time.monotonic()
+            try:
+                if cxp_snap[0] and cxp_snap[0][0] == frame_n - 1:
+                    l_ = out_acc[0] / out_acc[1] if out_acc[1] else luma_out[0]
+                    out_acc[:] = [0.0, 0]
+                    r_ = cxp.push(tb_, l_, *cxp_snap[0][1:], mistura=luma_mix[0])
+                    if r_:
+                        print('saida escureceu ->', r_['resumo'])
+                        state['escureceu'] = cxp.ultimo()
+                        state['escureceu_todos'] = cxp.todos()
+                cxp_snap[0] = None
+                if cxp.quer(tb_ + 0.02):
+                    cxp_snap[0] = (frame_n, _entrada_luma(src_frames),
+                                   _cxp_mult(grade, lim_g[0], scene_tr, bb_lay, (state.get('health') or {}).get('stale'),
+                                             {os.path.basename(str(k_)): e_[0] for k_, e_ in auto_lv.items() if e_ and e_[0]}, limiter.suave),
+                                   _cxp_info(limiter, scene_tr, state, bb_acao))
+            except Exception as e:
+                cxp_snap[0] = None
+                if out_lpv.get('cerr') != str(e):
+                    print('caixa-preta ->', e)
+                    out_lpv['cerr'] = str(e)
+
+            # WEBCAM VIRTUAL (tuning.VCAM -> vcam_thread): o palco pronto (sem o raster do telao) encaixado num
+            # quadro 16:9 fixo com barras pretas, blit na GPU + PBO; a thread escreve o ultimo que ficou pronto
+            vc = dash_data.vcam_cfg(getattr(tuning, 'VCAM', None))
+            if vc['on'] and t_pv - vc_pv['t'] >= 1.0 / vc['fps']:
+                vc_pv['t'] = t_pv
+                try:
+                    vw, vh = vc['w'], vc['h']
+                    if vc_pv['wh'] != (vw, vh):
+                        if vc_pv['fbo'] is None:
+                            vc_pv['fbo'], vc_pv['tex'] = glGenFramebuffers(1), glGenTextures(1)
+                        glBindTexture(GL_TEXTURE_2D, vc_pv['tex'])
+                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, vw, vh, 0, GL_RGB, GL_UNSIGNED_BYTE, None)
+                        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, vc_pv['fbo'])
+                        glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, vc_pv['tex'], 0)
+                        vc_pv['wh'] = (vw, vh)
+                    sr = read_canvas()
+                    sw, sh = max(1, sr[2] - sr[0]), max(1, sr[3] - sr[1])
+                    k = min(vw / sw, vh / sh)
+                    dw, dh = int(round(sw * k)), int(round(sh * k))
+                    dx, dy = (vw - dw) // 2, (vh - dh) // 2
+                    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, vc_pv['fbo'])
+                    glClear(GL_COLOR_BUFFER_BIT)
+                    glBlitFramebuffer(*sr, dx, dy, dx + dw, dy + dh, GL_COLOR_BUFFER_BIT, GL_LINEAR)
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER, vc_pv['fbo'])
+                    a = read_async('vcam', vw, vh)
+                    if a is not None:
+                        vcam_q['frame'] = a
+                        vcam_q['ev'].set()
+                except Exception as e:
+                    if vc_pv.get('err') != str(e):
+                        print('webcam virtual (leitura) ->', e)
+                        vc_pv['err'] = str(e)
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+
+            # PREVIA DO CANVAS (vista Palco do dash: cada tela mostra a regiao dela): o palco pronto, sem o
+            # raster — com telao a textura `canvas`; sem, a janela no retangulo do canvas (sem as barras)
+            if time.time() - state.get('cv_want', 0) < 1.5 and t_pv - cv_pv['t'] >= 1.0 / OUT_PREVIEW_HZ:
+                cv_pv['t'] = t_pv
+                try:
+                    k = min(1.0, CV_PV_MAX / max(1, FIT_W, FIT_H))
+                    pw, ph = max(2, int(round(FIT_W * k))), max(2, int(round(FIT_H * k)))
+                    sr = read_canvas()
+                    a = pv_grab(cv_pv, 'cv', sr, pw, ph)
+                    if a is not None:
+                        state['cv_small'] = (a.tobytes(), a.shape[1], a.shape[0])
+                except Exception as e:                      # sem blit: o Palco fica sem previa
+                    if not cv_pv.get('warned'):
+                        print('previa do canvas indisponivel ->', e)
+                        cv_pv['warned'] = True
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+
+            # LUZES (tuning.LIGHTS, ver luzes.py): o canvas pronto (= o da previa cv) pequeno -> cor de cada
+            # zona -> brilho pelo som (♪, mesmo _mod_value dos knobs) x master -> Art-Net a LIGHTS['fps']
+            lcfg = getattr(tuning, 'LIGHTS', None) or {}
+            req = state.pop('light_scan_req', None)
+            if req and not (state.get('light_scan') or {}).get('run'):
+                state['light_scan'] = {'run': 1, 'prog': 0.0, 'txt': 'começando'}
+                threading.Thread(target=light_scan_thread, args=(req,), daemon=True).start()
+            if lcfg.get('on') and lcfg.get('fixtures') and not (state.get('light_scan') or {}).get('run') and t_pv - lt_pv['t'] >= 1.0 / max(1, min(60, int(lcfg.get('fps', 40)))):
+                lt_pv['t'] = t_pv
+                try:
+                    pw = min(LIGHT_PV_W, FIT_W)
+                    ph = max(2, int(round(pw * FIT_H / max(1, FIT_W))))
+                    sr = read_canvas()
+                    img = pv_grab(lt_pv, 'luz', sr, pw, ph)
+                    if img is not None:
+                        lt_pv['tx'] = lt_pv['tx'] or luzes.Sender()
+                        unis = luzes.dmx_frame(img, lcfg['fixtures'], lambda fx: _mod_value(1.0, fx.get('mod'), state),
+                                               lt_pv['prev'], master=1.0 - g_dim, host=str(lcfg.get('host') or '255.255.255.255'),
+                                               key_rgb=(state.get('tempo') or {}).get('key_rgb'))
+                        lt_pv['tx'].send(unis)
+                        state['lights_live'] = [[int(c) for c in (lt_pv['prev'].get(i) or [(0, 0, 0)])[0]]
+                                                for i in range(len(lcfg['fixtures']))]   # 1a cor de cada aparelho (dash)
+                except Exception as e:                      # config torta / sem rede: o video nao para por causa da luz
+                    if lt_pv.get('err') != str(e):
+                        print('luzes ->', e)
+                        lt_pv['err'] = str(e)
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+
+            # GRADE (tuning.SCENE_QUANT vale pra TODA acao discreta): o que o dash pediu em /grid espera a proxima
+            # batida/compasso/frase; acao de fileira disparada por evento (o['acao'] = {liga, desliga}: nome do evento)
+            # ja' cai no tempo do evento e vai na hora. Aplicar = dash_server.grid_apply numa thread (grava disco).
+            pb_ = int(getattr(tuning, 'PHRASE_BARS', PHRASE_BARS) or PHRASE_BARS)
+            evs = state.get('ev') or {}
+            for o in state.get('overlays') or []:
+                for verb, name in (o.get('acao') or {}).items():   # a FONTE: proximo cartucho (fase 3); cena antiga: a caixa na SAIDA
+                    ak = (o.get('id') or _chkey(o), verb)
+                    c_ = evs.get(name, 0)
+                    if ak in acao_mem and c_ > acao_mem[ak]:
+                        if verb == 'proximo':
+                            state.setdefault('grid_q', []).append({'op': 'src_next', 'key': _chkey(o), 'id': o.get('id'), 'dir': 1, 'unit': ''})
+                        elif verb == 'tocar':   # (12-08) o EVENTO no ▶ do video: recomeca na marca (= um POST /vid; o leitor ve no _apply_play)
+                            vg_ = state.setdefault('vgo', {})
+                            vg_[o.get('file')] = vg_.get(o.get('file'), 0) + 1
+                        else:
+                            state.setdefault('grid_q', []).append({'op': 'box_off', 'key': _chkey(o), 'unit': '',
+                                                                   'off': int(verb == 'desliga' or (verb == 'alterna' and not o.get('off')))})
+                    acao_mem[ak] = c_
+                for L in o.get('layers') or ():                    # grafo: a CAMADA de um staging/saida
+                    for verb, name in (L.get('acao') or {}).items():
+                        ak = (_chkey(o), L.get('from'), verb)
+                        c_ = evs.get(name, 0)
+                        if ak in acao_mem and c_ > acao_mem[ak]:
+                            state.setdefault('grid_q', []).append({'op': 'layer_off', 'node': _chkey(o), 'from': L.get('from'), 'unit': '',
+                                                                   'off': int(verb == 'desliga' or (verb == 'alterna' and not L.get('off')))})
+                        acao_mem[ak] = c_
+            for bk, bv in (state.get('bindings') or {}).items():   # (fase 3: EVENTO VIRA CABO) o ATOMO: o LIGA alterna, o seletor anda
+                for j, it in enumerate((bv or {}).get('shaders') or ()):
+                    for verb, name in (it.get('acao') or {}).items():
+                        ak = (bk, it.get('id') or j, verb)
+                        c_ = evs.get(name, 0)
+                        if ak in acao_mem and c_ > acao_mem[ak]:
+                            if verb.startswith('opcao:'):
+                                state.setdefault('grid_q', []).append({'op': 'opt_next', 'key': bk, 'j': j, 'file': it.get('file'), 'n': verb[6:], 'unit': ''})
+                            else:
+                                state.setdefault('grid_q', []).append({'op': 'fx_off', 'key': bk, 'j': j, 'file': it.get('file'), 'unit': '',
+                                                                       'off': int(verb == 'desliga' or (verb == 'alterna' and not it.get('off')))})
+                        acao_mem[ak] = c_
+            gq = state.get('grid_q')
+            if gq:
+                nowm = time.monotonic()
+                for g in list(gq):
+                    if 'at' not in g:
+                        g['at'] = tp_.next_boundary(nowm, g.get('unit') or '', pb_) if tp_ and g.get('unit') else None
+                    if g['at'] is None or nowm >= g['at']:
+                        gq.remove(g)
+                        threading.Thread(target=dash_server.grid_apply, args=(g,), daemon=True).start()
+
+            # TROCA QUANTIZADA (tuning.SCENE_QUANT = 'beat' | 'bar'; '' = na hora): o pedido espera a proxima
+            # batida/'1' do compasso (ritmo.Tempo); sem tempo detectado, troca na hora. Pedido novo substitui.
+            pend = state.get('scene_pending')
+            if pend and pend.get('transition') and tp_ and 'at' not in pend:
+                pend['at'] = tp_.next_boundary(time.monotonic(), str(getattr(tuning, 'SCENE_QUANT', '') or ''), pb_)
+            if pend and pend.get('at') and time.monotonic() < pend['at']:
+                pend = None                         # ainda nao chegou a batida
+            elif pend and state.get('scene_pending') is pend:
+                state.pop('scene_pending', None)
+            if pend:
+                # a cena que SAI segue viva na transicao (render_mix com os dados dela + fontes abertas).
+                # ponytail: trocar NO MEIO de uma transicao larga a cena que ja' saia (corte nela); encadear
+                # 3 cenas = guardar uma lista de 'old' em vez de uma
+                old_sc = {'overlays': state.get('overlays'), 'bindings': state.get('bindings'), 'pool': state.get('pool'),
+                          'grade': getattr(tuning, 'SCENE_GRADE', None)} if pend.get('transition') else None
+                try:
+                    dash_server.apply_scene(pend['name'], defer=True)   # memoria agora; disco numa thread (sem perder frame)
+                    print('set ->', pend['name'])
+                except (KeyError, ValueError, OSError) as e:
+                    print('set: nao aplicou', pend.get('name'), '->', e)
+                else:
+                    tpath, tms = _resolve_transition(dash_server.scene_transition_name(pend['name'])) \
+                        if pend.get('transition') else (None, 0)
+                    nb = float(getattr(tuning, 'TRANS_BEATS', 0) or 0)   # duracao em BATIDAS (0 = o ms do .glsl)
+                    if tpath and nb > 0 and state.get('bpm'):
+                        tms = nb * 60000.0 / state['bpm']
+                    prog_t = trans_program(tpath) if tpath else None
+                    scene_tr = {'prog': prog_t, 'ms': tms, 't0': time.perf_counter(), 'old': old_sc,
+                                'nome': os.path.basename(tpath)} if prog_t and old_sc else None
+                    if scene_tr:
+                        state['scene_from'] = old_sc        # _sync_overlays mantem as fontes dela abertas
+
+            lat_c = LAT['c']
+            if lat_c is not None:                   # MEDIDOR DE ATRASO (lat_thread): a saida vira preto/branco
+                glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                glClearColor(lat_c, lat_c, lat_c, 1.0)
+                glClear(GL_COLOR_BUFFER_BIT)
+                glClearColor(0.0, 0.0, 0.0, 0.0)
+            pygame.display.flip()
+            if lat_c is not None:
+                t_lat = time.monotonic()
+                if LAT['shown'] != lat_c:
+                    LAT['tc'], LAT['shown'] = t_lat, lat_c
+                if LAT['t1'] is not None and LAT['t2'] is None and LAT['snap'] >= LAT['t1']:
+                    LAT['t2'] = t_lat
+            try:
+                fps_t = max(10, min(240, int(getattr(tuning, 'OUTPUT_FPS', 60) or 60)))
+            except (TypeError, ValueError):
+                fps_t = 60
+            # RITMO com prazo absoluto: o clock.tick do pygame conta em ms inteiros (16 em vez de 16,67 -> ~62 fps num
+            # monitor de 60 = um tranco a cada meio segundo). Dorme ate' perto do prazo e fecha o ultimo pedaco no relogio
+            # (o sleep do SO erra uns 0,1-1 ms). Atrasou mais de 1 quadro = recomeca daqui (sem rajada pra "recuperar").
+            per = 1.0 / fps_t
+            nxt = pace_t[0] + per
+            t_now = time.perf_counter()
+            work_ms[0] = work_ms[0] * 0.9 + min(1000.0, (t_now - pace_t[0]) * 1000.0) * 0.1   # (revisao geral R5) o TRABALHO do quadro, sem a espera do ritmo
+            if nxt < t_now - per:
+                nxt = t_now
+            if nxt - t_now > 0.0012:
+                time.sleep(nxt - t_now - 0.0008)
+            while time.perf_counter() < nxt:
+                pass
+            pace_t[0] = nxt
+            clock.tick()                            # so' registra (get_fps); sem limite aqui
+            frame_n += 1
+            if frame_n % 15 == 0:
+                state['output']['fps'] = round(clock.get_fps(), 1)
+                state['output']['ms'] = round(work_ms[0], 1)   # ms de trabalho por quadro (media); > 1000/alvo = nao da' conta
+                state['output']['fps_target'] = fps_t
+                # dims originais da midia ativa (botao "tamanho da mídia" no dash). So le o cache:
+                # _probe_dims ja rodou quando a midia abriu; ffprobe aqui travaria o render.
+                v = state['video']
+                dims = _dims_cache.get(v['path']) if v and v.get('mode') == 'media' else None
+                state['output']['media_dims'] = list(dims) if dims else None
+                at = state.get('audio_t')
+                state['health'] = {'audio_age': round(time.monotonic() - at, 1) if at else None,
+                                   'audio_err': state.get('audio_err'), 'stale': _stale_sources()}
+        except Exception as ex:
+            if fail_msg != repr(ex) or time.monotonic() - fail_log > 10.0:   # o mesmo erro: no maximo 1 aviso a cada 10 s
+                fail_msg, fail_log = repr(ex), time.monotonic()
+                print('quadro com erro (largado; a saida segue no ultimo quadro bom):', flush=True)
+                traceback.print_exc()
+            fail_t = fail_t or time.monotonic()
+            if time.monotonic() - fail_t > FRAME_FAIL_S:
+                print(f'quadro com erro ha {FRAME_FAIL_S:.0f} s seguidos: fechando pro show.sh reabrir', flush=True)
+                raise
+            time.sleep(1.0 / 60)
+        else:
+            fail_t = None
 
     # da um instante pras threads daemon (audio_thread) notarem running=False e rodarem
     # seu "finally" (ex. sair da tela alternada) antes do processo sumir de baixo delas
@@ -6158,6 +6441,7 @@ def _selfcheck():
     _still_cache[key('default/a.png')] = np.full(FRAME_SIZE, 200, np.uint8)
     _still_cache[key('default/b.png')] = np.full(FRAME_SIZE, 0, np.uint8)
     _still_cache[key('S2/c.png')] = np.full(FRAME_SIZE, 255, np.uint8)
+    assert lat_stats([(50.0, 10.0), (70.0, 20.0)]) == {'ida': (60.0, 50.0, 70.0), 'volta': (15.0, 10.0, 20.0), 'total': (75.0, 60.0, 90.0)}
     comp = lambda: _composite(_source_frames())
     state['overlays'] = []
     assert _source_frames() == [] and int(comp().max()) == 0, 'nada marcado = preto'
@@ -6380,7 +6664,8 @@ def _selfcheck():
     _alpha_now.clear()
     for fr in ([('a', 1.0, fa)], [('a', 0.4, fa)], [('a', 1.0, fa), ('b', 0.5, fb)], [('a', 0.5, fa), ('b', 1.0, fb)],
                [('a', 0.3, fa), ('b', 1.0, fb), ('c', 0.7, fa)]):
-        assert np.array_equal(_composite(fr), slow(fr)), [(k, a) for k, a, _ in fr]
+        d_ = np.abs(_composite(fr).astype(int) - slow(fr)).max()
+        assert d_ <= len(fr), (d_, [(k, a) for k, a, _ in fr])   # cv2 arredonda diferente: ate' 1 nivel por camada
     assert _composite([('a', 1.0, fa)]) is fa, 'fonte opaca sozinha = o proprio frame, sem copia'
     print('native_synth composite self-check ok')
     st_ = {}

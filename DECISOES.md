@@ -150,6 +150,17 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
 
 **Cores:** imagem azul, sinal âmbar, evento verde; no ar verde, escolhido laranja, perigo vermelho.
 
+**Câmera pelo nome (2026-12-15, fora do painel: `tuning.py`):** `CAM_NAME = {'/dev/video0': 'C922'}` = a fonte que a cena chama de
+`webcam:/dev/video0` abre a câmera cujo nome contém "C922", no `/dev/videoN` em que ela estiver, a cada abertura (depois de uma queda
+do USB ela volta com outro número e é reencontrada). A identidade da fonte NÃO muda (cena, pilha, `SOURCE_FIT` seguem com
+`webcam:/dev/video0`). Só a fonte listada é redirecionada: uma 2ª câmera na mesma cena segue pelo caminho dela. Câmera com nome e
+AUSENTE = não abre outra no lugar (fica parada na saúde e tenta de novo com backoff). `CAM_NAME = 'C922'` = atalho pra fonte padrão.
+
+**↻ reabrir (2026-12-15, Equipamento › Saída, ao lado do monitor):** reabre a janela de saída no monitor escolhido mesmo com o
+pedido IGUAL ao de antes — o HDMI caiu e voltou e a imagem não está lá. Motivo do controle: o native só reabria quando o pedido
+MUDAVA, e depois da queda o pedido é o mesmo (antes o jeito era trocar de monitor e voltar). Mexer em monitor/tamanho/tela cheia segue
+sem reabrir à toa.
+
 ## Histórico (o comentário original do topo do dash5.html, inteiro)
 
 ```
@@ -931,3 +942,16 @@ remover o botão de velocidade do vídeo".
   invertidos antigos refazem uma vez). Pausa com 🔊 = o ffmpeg morre (parado no pipe, o `-re` correria pra alcançar depois) e renasce no
   ponto. Medido (clipe com o nº do quadro no brilho): pausa parada e retomada do ponto, ▶ pausado = o quadro da marca; com 🔊 o ffmpeg
   novo leva ~0,3 s pro 1º quadro (o `-re`). REBATER segue sem nada disso (já vai e volta).
+    2026-12-15 (revisao do caminho da imagem, antes do show de 18/12): CAMERA PELO NOME. A cena aponta pra 'webcam:/dev/video0' e nesta
+    maquina o video0 e' a webcam do notebook; o leitor reabria sempre o mesmo caminho. Escolhido: CAM_NAME no tuning.py = {id da fonte:
+    pedaco do nome} (plat.find_cam / pick_cam), resolvido em native _cam_device a CADA abertura do ffmpeg. Por fonte e nao um nome
+    global: um nome global mandaria TODA fonte de camera pra C922 (a 2a camera da cena seria sequestrada e as duas brigariam pelo
+    mesmo device); a identidade da fonte (_video_from_id / _chkey / chave do _ovl) fica como esta', so' o device que o ffmpeg abre
+    muda. Recusado o "sem achar, vale o caminho de hoje" quando ha' nome: com a C922 fora, cair no /dev/video0 abria a webcam do
+    notebook no telao e, como ela entrega frame, o leitor nunca mais procurava a C922 — camera ausente = caminho que nao abre, o
+    ffmpeg morre e o backoff tenta de novo ate' ela voltar. Sem CAM_NAME pra fonte = tudo como antes. Testes: plat.py (pick_cam),
+    tests/leitor.py camera_pelo_nome_args e camera_volta_com_outro_numero.
+  - 2026-12-15 — "↻ reabrir" na Saida: /output com again=1 → set_output marca state['output_force'], o laco GL reabre a janela mesmo
+    com output_req == out_cfg (o HDMI caiu e voltou: o pedido e' o mesmo e nada reabria). O carimbo NAO entra no output_req (nao vai
+    pro tuning nem pro SSE). Recolocar sozinho quando o HDMI volta = BACKLOG (precisa vigiar o xrandr fora do laco GL). Testes:
+    tests/quadros.py reabre (pedido igual nao reabre; com again reabre 1x e a imagem e' a mesma), dash_gestos t6_saida_reabrir.
