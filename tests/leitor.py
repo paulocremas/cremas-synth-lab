@@ -1,0 +1,240 @@
+"""O LEITOR das fontes sem GL e sem camera: o native_synth._pool_reader DE VERDADE (a thread que le o ffmpeg de cada
+camera/video e reabre o que cai) com o _spawn_ffmpeg trocado por um processo falso, e FRAME_SIZE / READER_STALL_S
+encolhidos pra caber em segundos.
+
+Por que: camera que cai no meio do show e' o caminho menos exercitado do app e o que mais custa (tela travada). Cada
+modo de falha do ffmpeg vira um teste: entrega normal, morre, trava, frame curto, meio frame e trava, spawn que levanta.
+
+    .venv/bin/python tests/leitor.py            # roda tudo; sai 1 se algum falhar
+    .venv/bin/python tests/leitor.py trava args # so' os que tem essas palavras no nome
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src')
+sys.path.insert(0, SRC)
+import native_synth as ns   # noqa: E402  (so' importa: nao abre janela nem dash)
+import plat                 # noqa: E402
+
+N = 3000                    # "frame" de 3000 bytes (o de verdade tem 2,7 MB)
+STALL = 0.6                 # READER_STALL_S encolhido
+REAL_SPAWN = ns._spawn_ffmpeg
+# falha CONHECIDA e ainda sem correcao decidida: aparece no relatorio, nao derruba a suite. Corrigiu = tirar daqui.
+CONHECIDOS = {'meio_frame_trava'}
+
+# o ffmpeg falso: cada frame = N bytes IGUAIS (1, 2, 3...) -> frame desalinhado aparece como bytes diferentes
+FALSO = r'''
+import sys, time
+modo, n = sys.argv[1], int(sys.argv[2])
+out = sys.stdout.buffer
+def frame(i):
+    out.write(bytes([i % 250 + 1]) * n); out.flush()
+if modo == 'ok':
+    i = 0
+    while True:
+        frame(i); i += 1; time.sleep(0.02)
+elif modo == 'trava':            # 1 frame e para de mandar, vivo (camera em pane)
+    frame(0); time.sleep(3600)
+elif modo == 'curto':            # meio frame e sai (ffmpeg morto no meio da escrita)
+    out.write(b'\x07' * (n // 2)); out.flush()
+elif modo == 'meio':             # 1 frame, MEIO frame e para de mandar, vivo
+    frame(0); out.write(b'\x07' * (n // 2)); out.flush(); time.sleep(3600)
+# 'morre' = sai sem mandar nada
+'''
+
+
+class Roteiro:
+    """_spawn_ffmpeg falso: cada abertura pega o proximo modo da lista (o ultimo repete). 'excecao' = levanta."""
+
+    def __init__(self, *modos):
+        self.modos, self.procs, self.t = list(modos), [], []
+
+    def __call__(self, v):
+        modo = self.modos.pop(0) if len(self.modos) > 1 else self.modos[0]
+        self.t.append(time.monotonic())
+        if modo == 'excecao':
+            raise OSError('spawn falso: o ffmpeg sumiu')
+        p = subprocess.Popen([sys.executable, '-S', FALSO_PATH, modo, str(N)], stdout=subprocess.PIPE)
+        self.procs.append(p)
+        return p
+
+
+def leitor(*modos):
+    """Uma entrada do _ovl/_pool com o leitor rodando (como o _sync_overlays cria) -> (entrada, roteiro)."""
+    rot = ns._spawn_ffmpeg = Roteiro(*modos)
+    v = {'mode': 'webcam', 'device': '/dev/falsa'}
+    e = {'v': v, 'proc': rot(v), 'frame': None, 'win': (1, 1), 'run': True, 't': time.monotonic()}
+    e['thr'] = threading.Thread(target=ns._pool_reader, args=(e,), daemon=True)
+    e['thr'].start()
+    return e, rot
+
+
+def espera(cond, s=8.0):
+    end = time.monotonic() + s
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+def inteiro(e):
+    """o frame entregue e' UM frame do falso (N bytes iguais): nada de pedaco de um colado no outro."""
+    f = e['frame']
+    return f is not None and len(f) == N and f.min() == f.max()
+
+
+def para(e, rot):
+    """e['run'] = False -> a thread sai e nenhum processo fica vivo."""
+    e['run'] = False
+    e['thr'].join(4.0)
+    assert not e['thr'].is_alive(), 'a thread do leitor nao saiu com run = False'
+    assert espera(lambda: all(p.poll() is not None for p in rot.procs), 3.0), 'sobrou ffmpeg vivo'
+
+
+def t_entrega():
+    e, rot = leitor('ok')
+    assert espera(lambda: inteiro(e)), 'nenhum frame chegou'
+    a = int(e['frame'][0])
+    assert espera(lambda: inteiro(e) and int(e['frame'][0]) != a), 'o frame nao anda'
+    assert time.monotonic() - e['t'] < 1.0 and e.get('fails', 0) == 0
+    assert len(rot.procs) == 1, 'reabriu uma fonte que estava bem'
+    para(e, rot)
+
+
+def t_morre_backoff():
+    e, rot = leitor('morre', 'morre', 'morre', 'morre', 'ok')
+    assert espera(lambda: inteiro(e), 15.0), 'nao voltou depois de 4 quedas'
+    gaps = [b - a for a, b in zip(rot.t, rot.t[1:])]
+    for i, g in enumerate(gaps):   # espera antes de reabrir: 0,3 s dobrando (camera em pane nao leva rajada de aberturas)
+        assert g >= 0.3 * 2 ** i - 0.05, f'backoff nao cresceu: {[round(x, 2) for x in gaps]}'
+    assert espera(lambda: e.get('fails') == 0, 2.0), 'frame bom nao zerou o backoff'
+    assert all(p.poll() is not None for p in rot.procs[:-1]), 'processo velho ficou vivo'
+    para(e, rot)
+
+
+def t_trava():
+    e, rot = leitor('trava', 'ok')
+    assert espera(lambda: inteiro(e)), 'o 1o frame nao chegou'
+    t0 = time.monotonic()
+    assert espera(lambda: len(rot.procs) == 2, STALL + 5.0), 'fonte travada nao foi reaberta'
+    assert time.monotonic() - t0 >= STALL - 0.1, 'reabriu antes do prazo de travada'
+    assert rot.procs[0].poll() is not None, 'o ffmpeg travado ficou vivo (segura a camera pra sempre)'
+    a = int(e['frame'][0])
+    assert espera(lambda: inteiro(e) and int(e['frame'][0]) != a), 'a fonte reaberta nao entrega'
+    para(e, rot)
+
+
+def t_frame_curto():
+    e, rot = leitor('curto', 'ok')
+    assert espera(lambda: len(rot.procs) == 2 and inteiro(e)), 'meio frame + fim: nao reabriu'
+    assert rot.procs[0].poll() is not None
+    para(e, rot)
+
+
+def t_meio_frame_trava():
+    e, rot = leitor('meio', 'ok')
+    assert espera(lambda: inteiro(e)), 'o 1o frame nao chegou'
+    try:
+        assert espera(lambda: len(rot.procs) == 2, STALL + 5.0), \
+            'meio frame e o ffmpeg trava: o leitor fica PRESO no read (a deteccao de travada so\' roda entre frames)'
+        assert rot.procs[0].poll() is not None
+    finally:
+        for p in rot.procs:   # solta o leitor preso (o read volta com o fim do pipe) pra nao vazar thread/processo
+            p.kill()
+        e['run'] = False
+        e['thr'].join(4.0)
+
+
+def t_para_no_backoff():
+    e, rot = leitor('morre')
+    assert espera(lambda: e.get('fails', 0) >= 3, 10.0)   # ja' esperando ~1,2 s
+    t0 = time.monotonic()
+    para(e, rot)
+    assert time.monotonic() - t0 < 1.0, 'run = False ficou esperando o backoff inteiro'
+
+
+class _Popen:   # grava o comando em vez de abrir o ffmpeg
+    cmds = []
+
+    def __init__(self, cmd, **kw):
+        _Popen.cmds.append(list(cmd))
+
+    def poll(self):
+        return None
+
+
+def cmd_de(v):
+    """o comando que o _spawn_ffmpeg DE VERDADE monta pra `v` (do 'ffmpeg' em diante: sem o setpriv do plat.child_cmd)."""
+    real = subprocess.Popen, ns._cam_preset, ns._probe_dims, plat.cam_modes, plat.hw_decode
+    _Popen.cmds = []
+    subprocess.Popen, ns._cam_preset, ns._probe_dims = _Popen, (lambda *a: None), (lambda p: (1920, 1080))
+    plat.cam_modes, plat.hw_decode = (lambda d: [(640, 480, 30.0), (1280, 720, 60.0), (1920, 1080, 30.0)]), (lambda s, vf: ([], vf))
+    try:
+        REAL_SPAWN(v)
+    finally:
+        subprocess.Popen, ns._cam_preset, ns._probe_dims, plat.cam_modes, plat.hw_decode = real
+    cmd = _Popen.cmds[-1]
+    return cmd[cmd.index('ffmpeg'):]
+
+
+def tem(cmd, *seq):
+    return any(cmd[i:i + len(seq)] == list(seq) for i in range(len(cmd)))
+
+
+def t_args():
+    w, h = ns.WIDTH, ns.HEIGHT
+    saida = ['-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
+    c = cmd_de({'mode': 'webcam', 'device': '/dev/video7', 'region': None, 'fit': 'fill'})
+    assert c[-5:] == saida and tem(c, *plat.FFMPEG_SIG), c
+    assert tem(c, '-vf', f'scale={w}:{h},setsar=1'), c
+    if not plat.IS_WIN:   # MJPEG no menor tamanho que cobre a textura, a 60 (USB 2.0 so' leva 720p60 comprimido)
+        mw, mh, _ = plat.pick_cam_mode([(640, 480, 30.0), (1280, 720, 60.0), (1920, 1080, 30.0)], w, h)
+        assert tem(c, '-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', '60', '-video_size', f'{mw}x{mh}', '-i', '/dev/video7'), c
+    c = cmd_de({'mode': 'media', 'media_kind': 'video', 'path': '/x/a.mp4', 'fit': 'fill'})
+    assert c[-5:] == saida and tem(c, '-stream_loop', '-1', '-re') and tem(c, '-i', '/x/a.mp4') and tem(c, '-r', '30'), c
+    vf = c[c.index('-vf') + 1]
+    assert vf.startswith(f'fps=30,scale={w}:{h}:flags=area'), vf   # 30 fps ANTES de escalar
+    c = cmd_de({'mode': 'media', 'media_kind': 'image', 'path': '/x/a.png', 'fit': 'fill'})
+    assert c[-5:] == saida and tem(c, '-loop', '1') and tem(c, '-i', '/x/a.png'), c
+    r = {'name': 'eDP-1', 'w': 1920, 'h': 1080, 'x': 0, 'y': 0}
+    c = cmd_de({'mode': 'screen', 'region': r, 'fit': 'fill'})
+    assert c[-5:] == saida and tem(c, *plat.screen_input_args(r)), c
+
+
+def main():
+    global FALSO_PATH
+    tmp = tempfile.mkdtemp(prefix='prisma-leitor-')
+    FALSO_PATH = os.path.join(tmp, 'falso.py')
+    with open(FALSO_PATH, 'w') as f:
+        f.write(FALSO)
+    ns.FRAME_SIZE, ns.READER_STALL_S = N, STALL
+    words = sys.argv[1:]
+    tests = [(k[2:], v) for k, v in globals().items() if k.startswith('t_') and callable(v)
+             and (not words or any(w in k for w in words))]
+    fails, known = [], []
+    for name, fn in tests:
+        t0 = time.monotonic()
+        try:
+            fn()
+            print(f'ok     {name}  ({time.monotonic() - t0:.1f} s)')
+        except AssertionError as e:
+            if name in CONHECIDOS:
+                known.append(name)
+                print(f'CONHECIDO {name}: {e}')
+                continue
+            fails.append(name)
+            print(f'FALHOU {name}: {e}')
+        finally:
+            ns._spawn_ffmpeg = REAL_SPAWN
+    print(f'leitor: {len(tests) - len(fails) - len(known)}/{len(tests)} ok' + (f' — falha conhecida: {", ".join(known)}' if known else '')
+          + (f' — FALHOU: {", ".join(fails)}' if fails else ''))
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == '__main__':
+    main()

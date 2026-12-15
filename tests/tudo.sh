@@ -17,6 +17,7 @@ roda src/dash_server.py
 roda src/telao_sim.py --selfcheck
 roda packaging/updater.py
 roda packaging/check_imports.py
+roda tests/leitor.py
 if [ "${1:-}" = "--lento" ]; then
   roda src/native_synth.py --selfcheck
   echo "== tests/dash_gestos.py (gestos; alguns falham as vezes so' na suite: rode o que falhou sozinho)"
