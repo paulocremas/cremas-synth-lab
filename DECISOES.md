@@ -72,6 +72,11 @@ do USB ela volta com outro número e é reencontrada). A identidade da fonte NÃ
 `webcam:/dev/video0`). Só a fonte listada é redirecionada: uma 2ª câmera na mesma cena segue pelo caminho dela. Câmera com nome e
 AUSENTE = não abre outra no lugar (fica parada na saúde e tenta de novo com backoff). `CAM_NAME = 'C922'` = atalho pra fonte padrão.
 
+**↻ reabrir (2026-12-15, Equipamento › Saída, ao lado do monitor):** reabre a janela de saída no monitor escolhido mesmo com o
+pedido IGUAL ao de antes — o HDMI caiu e voltou e a imagem não está lá. Motivo do controle: o native só reabria quando o pedido
+MUDAVA, e depois da queda o pedido é o mesmo (antes o jeito era trocar de monitor e voltar). Mexer em monitor/tamanho/tela cheia segue
+sem reabrir à toa.
+
 ## Histórico (o comentário original do topo do dash5.html, inteiro)
 
 ```
@@ -427,3 +432,7 @@ AUSENTE = não abre outra no lugar (fica parada na saúde e tenta de novo com ba
     notebook no telao e, como ela entrega frame, o leitor nunca mais procurava a C922 — camera ausente = caminho que nao abre, o
     ffmpeg morre e o backoff tenta de novo ate' ela voltar. Sem CAM_NAME pra fonte = tudo como antes. Testes: plat.py (pick_cam),
     tests/leitor.py camera_pelo_nome_args e camera_volta_com_outro_numero.
+  - 2026-12-15 — "↻ reabrir" na Saida: /output com again=1 → set_output marca state['output_force'], o laco GL reabre a janela mesmo
+    com output_req == out_cfg (o HDMI caiu e voltou: o pedido e' o mesmo e nada reabria). O carimbo NAO entra no output_req (nao vai
+    pro tuning nem pro SSE). Recolocar sozinho quando o HDMI volta = BACKLOG (precisa vigiar o xrandr fora do laco GL). Testes:
+    tests/quadros.py reabre (pedido igual nao reabre; com again reabre 1x e a imagem e' a mesma), dash_gestos t6_saida_reabrir.

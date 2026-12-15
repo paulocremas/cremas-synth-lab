@@ -583,6 +583,8 @@ def set_output(cfg):
     if req['monitor'] == dash_data.PIN_MON:   # por cima do PRISMA: onde o dash mediu (painel PROGRAMA ou canto da janela dele)
         req['fullscreen'], req['pin'] = False, dash_data.norm_pin(cfg.get('pin'))
     state['output_req'] = req
+    if cfg.get('again'):   # REABRIR mesmo com o pedido IGUAL (botao "reabrir" do dash): o HDMI caiu e voltou, o gerenciador de
+        state['output_force'] = True   # janelas largou a saida em outro monitor e pedir o mesmo de novo nao fazia nada
 
 
 def pick_window(title=None):
@@ -4466,7 +4468,8 @@ def main():
                         state['output'].update(pos=[nx, ny])
                     except (ImportError, pygame.error, AttributeError):
                         pass
-            if state['output_req'] != out_cfg:
+            force_ = state.pop('output_force', False)   # set_output(again): reabre com o pedido igual
+            if state['output_req'] != out_cfg or force_:
                 out_cfg = dict(state['output_req'])
                 (WIN_W, WIN_H, out_pos, out_mode, vbo, tex, tex_prev,
                  sim_vel, sim_density, sim_pressure, sim_vort, sim_div, sim_fbo, fumaca_tex) = open_window(out_cfg)

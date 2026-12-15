@@ -176,7 +176,7 @@ class Native:
             self.porta = s.getsockname()[1]
         self.log, self.falha = os.path.join(tmp, 'native.log'), os.path.join(tmp, 'falha')
         env = dict(os.environ, PRISMA_HIDDEN='1', PRISMA_NO_BROWSER='1', PRISMA_PV_W='480', QUADROS_PORTA=str(self.porta),
-                   QUADROS_FALHA=self.falha)
+                   QUADROS_FALHA=self.falha, PYTHONUNBUFFERED='1')   # log na hora: as provas contam linhas dele
         env.pop('PRISMA_LAT', None)
         self.p = subprocess.Popen([sys.executable, os.path.join(tmp, 'src', 'quadros_roda.py')], cwd=tmp, env=env,
                                   stdout=open(self.log, 'w'), stderr=subprocess.STDOUT)
@@ -281,7 +281,20 @@ def prova_reabre(nat):
         png(os.path.join(onde, 'reabre.antes.png'), antes)
         png(os.path.join(onde, 'reabre.depois.png'), depois)
         return [f'reabre: a cena mudou depois de reabrir a janela — {d}  -> {onde}/reabre.depois.png']
-    return []
+    # HDMI que cai e volta: pedir a MESMA saida de novo nao reabre (o dash manda pedido igual a toda hora: nao pode piscar);
+    # com again (botao "reabrir") reabre, e a cena volta igual
+    aberturas = lambda: open(nat.log, errors='replace').read().count('saida: janela')
+    n, igual = aberturas(), {'monitor': '', 'fullscreen': False, 'w': 1280, 'h': 720}
+    nat.post('/output', igual)
+    time.sleep(0.6)
+    if aberturas() != n:
+        return ['reabre: pedido de saida IGUAL ao atual reabriu a janela (piscaria a cada pedido repetido)']
+    nat.post('/output', dict(igual, again=1))
+    time.sleep(0.6)
+    if aberturas() != n + 1:
+        return [f'reabre: pedido igual COM again nao reabriu a janela ({aberturas() - n} aberturas): HDMI que volta fica sem imagem']
+    d = difere(antes, nat.parado('cv'))
+    return [f'reabre: a cena mudou depois do reabrir com again — {d}'] if d else []
 
 
 def prova_quadro_falha(nat):

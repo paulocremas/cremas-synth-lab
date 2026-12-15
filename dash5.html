@@ -1682,6 +1682,7 @@
         <div class="box"><div class="bh"><b>Janela de saída</b></div>
           <div class="outbar">
             <label>monitor <select class="inp" id="out-mon"></select></label>
+            <button class="btn sm" id="out-again" title="reabre a janela de saída no monitor escolhido — o HDMI caiu e voltou e a imagem não está lá">↻ reabrir</button>
             <label>tamanho <input type="number" class="inp num" id="out-w" min="160" step="10">×<input type="number" class="inp num" id="out-h" min="120" step="10"></label>
             <button class="btn sm" id="out-fitmedia" disabled>= mídia</button>
             <button class="btn" id="out-full">tela cheia</button></div>
@@ -6111,14 +6112,17 @@ function pinBox(){   // o lugar em px de TELA: o painel PROGRAMA ou a area da pa
 function pinSpec(){   // aspecto = o do PALCO (telas); sem palco, 16:9 (o da janela fixada se alimentaria dela mesma)
   const st = canvasOf();
   return { box: pinBox(), onde: pinCfg.onde, tam: pinCfg.tam, aspect: st ? +(st.cw / Math.max(1, st.ch)).toFixed(4) : 16 / 9 }; }
-function sendOutput(){
+function sendOutput(again){   // again === true (botao ↻ reabrir): o native reabre a janela mesmo com o pedido igual ao de agora
   outTouched = now();
   const pin = $('#out-mon').value === PIN_MON ? pinSpec() : null;
   pinSent = pin ? JSON.stringify(pin) : '';
   fetch('/output', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ monitor: $('#out-mon').value, fullscreen: pin ? false : outFull, w: +$('#out-w').value || 0, h: +$('#out-h').value || 0, ...(pin ? { pin } : {}) }) });
+    body: JSON.stringify({ monitor: $('#out-mon').value, fullscreen: pin ? false : outFull, w: +$('#out-w').value || 0, h: +$('#out-h').value || 0, ...(pin ? { pin } : {}), ...(again === true ? { again: 1 } : {}) }) });
   renderPinBar();
 }
+// HDMI que cai e volta: a janela fica onde o gerenciador de janelas largou. Escolher o MESMO monitor de novo nao dispara
+// 'change' no <select> (e o native ignorava pedido igual) — o botao manda o pedido igual com again.
+$('#out-again').onclick = () => sendOutput(true);
 function renderPinBar(){
   const on = $('#out-mon').value === PIN_MON; $('#out-pin').hidden = !on; $('#out-full').disabled = on;
   if (on) $('#out-w').disabled = $('#out-h').disabled = true;
