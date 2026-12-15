@@ -1367,8 +1367,27 @@ def _reopen(e):
             print(f'fonte {_video_label(e["v"])}: nao abriu ({type(ex).__name__}: {ex}) — tentando de novo')
 
 
+_readers = []   # entradas com leitor vivo (o vigia olha todas, tambem as que ja' sairam do _ovl/_pool)
+
+
+def _watch_readers():
+    """VIGIA do leitor preso DENTRO de um frame: o ffmpeg entregou meio frame e travou -> o read do _pool_reader bloqueia
+    pra sempre (a deteccao de travada dele so' roda ENTRE frames): a fonte nunca reabre e, fechada, o ffmpeg preso
+    segue segurando a camera. Leitura parada ha' mais que READER_STALL_S = mata o ffmpeg: o read volta com o fim do pipe
+    e o caminho normal (backoff + reabrir) assume. Roda a cada volta do video_thread (matar ESPERA o processo sair:
+    nunca do loop GL)."""
+    now = time.monotonic()
+    for e in list(_readers):
+        t = e.get('reading')
+        if t and now - t > READER_STALL_S:
+            e['reading'] = None
+            print(f'fonte {_video_label(e["v"])}: travou no meio de um frame — reabrindo')
+            _kill(e['proc'])
+
+
 def _pool_reader(e):
     last = time.monotonic()
+    _readers.append(e)
     while e['run'] and running:
         p = e['proc']
         try:
@@ -1385,7 +1404,9 @@ def _pool_reader(e):
                     _reopen(e)
                 last = time.monotonic()
             continue
+        e['reading'] = time.monotonic()       # pro vigia (_watch_readers): o read que nao volta
         f = read_exact(p.stdout, FRAME_SIZE)
+        e['reading'] = None
         if f is not None:
             e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho. ANTES do frame: quem ve o frame novo le a hora dele (lat_thread)
             e['frame'] = np.frombuffer(f, dtype=np.uint8)
@@ -1397,6 +1418,7 @@ def _pool_reader(e):
             if e['run'] and running:
                 _reopen(e)
             last = time.monotonic()
+    _readers.remove(e)
     _kill(e['proc'])
 
 
@@ -2013,6 +2035,7 @@ def video_thread(mode, region=None, device=None):
             # `finally` la' embaixo fecha TODAS as fontes e a saida ficava sem nenhuma ate' reabrir o app. Avisa (1x por
             # erro), espera e tenta de novo — inclusive a sincronia que falhou no meio.
             try:
+                _watch_readers()
                 # pool: reconstroi quando muda set / lista de video / tamanho de janela / os flags
                 sig = (getattr(tuning, 'MEDIA_SET', 'default'), (FIT_W, FIT_H),
                        getattr(tuning, 'VIDEO_POOL', 0), getattr(tuning, 'VIDEO_POOL_MAX', 4), tuple(sorted(_tray_files())),

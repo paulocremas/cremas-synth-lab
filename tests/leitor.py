@@ -26,14 +26,15 @@ import plat                 # noqa: E402
 N = 3000                    # "frame" de 3000 bytes (o de verdade tem 2,7 MB)
 STALL = 0.6                 # READER_STALL_S encolhido
 REAL_SPAWN = ns._spawn_ffmpeg
-# falha CONHECIDA e ainda sem correcao decidida: aparece no relatorio, nao derruba a suite. Corrigiu = tirar daqui.
-CONHECIDOS = {'meio_frame_trava'}
 
 # o ffmpeg falso: cada frame = N bytes IGUAIS (1, 2, 3...) -> frame desalinhado aparece como bytes diferentes
 FALSO = r'''
-import sys, time
+import os, sys, time
 modo, n = sys.argv[1], int(sys.argv[2])
 out = sys.stdout.buffer
+def dorme(pai=os.getppid()):     # "trava": fica vivo sem mandar nada — mas nao sobrevive ao teste (orfao seguraria o terminal)
+    while os.getppid() == pai:
+        time.sleep(0.2)
 def frame(i):
     out.write(bytes([i % 250 + 1]) * n); out.flush()
 if modo == 'ok':
@@ -41,11 +42,11 @@ if modo == 'ok':
     while True:
         frame(i); i += 1; time.sleep(0.02)
 elif modo == 'trava':            # 1 frame e para de mandar, vivo (camera em pane)
-    frame(0); time.sleep(3600)
+    frame(0); dorme()
 elif modo == 'curto':            # meio frame e sai (ffmpeg morto no meio da escrita)
     out.write(b'\x07' * (n // 2)); out.flush()
 elif modo == 'meio':             # 1 frame, MEIO frame e para de mandar, vivo
-    frame(0); out.write(b'\x07' * (n // 2)); out.flush(); time.sleep(3600)
+    frame(0); out.write(b'\x07' * (n // 2)); out.flush(); dorme()
 elif modo == 'cai':              # entrega e cai (o cabo USB soltou)
     for i in range(5):
         frame(i); time.sleep(0.02)
@@ -67,7 +68,7 @@ class Roteiro:
         self.t.append(time.monotonic())
         if modo == 'excecao':
             raise OSError('spawn falso: o ffmpeg sumiu')
-        p = subprocess.Popen([sys.executable, '-S', FALSO_PATH, modo, str(N)], stdout=subprocess.PIPE)
+        p = subprocess.Popen([sys.executable, '-S', FALSO_PATH, modo, str(N)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.procs.append(p)
         return p
 
@@ -157,25 +158,49 @@ CAM = 'webcam:/dev/falsa'
 CENA = [{'file': CAM, 'opacity': 1.0, 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@c1'}]}]
 
 
+class VideoThread:
+    """o video_thread DE VERDADE com a cena CENA (a camera como camada viva) e o ffmpeg falso do roteiro: a 1a abertura
+    e' a fonte selecionada (fechada assim que a camada abre), as seguintes sao da camada."""
+
+    def __init__(self, *modos):
+        self.rot = ns._spawn_ffmpeg = Roteiro(*modos)
+
+    def __enter__(self):
+        ns.state['overlays'], ns.state['bindings'], ns.tuning.VIDEO_POOL, ns.MEDIA_DIR = CENA, {}, 0, TMP
+        self.thr = threading.Thread(target=ns.video_thread, args=('webcam', None, '/dev/falsa'), daemon=True)
+        self.thr.start()
+        return self
+
+    def __exit__(self, *exc):
+        ns.running = False
+        self.thr.join(6.0)
+        ns.running, ns.state['overlays'] = True, []
+        if exc[0] is None:
+            assert not self.thr.is_alive(), 'o video_thread nao saiu'
+            assert not ns._ovl and espera(lambda: all(p.poll() is not None for p in self.rot.procs), 3.0), 'sobrou fonte aberta ao sair'
+
+
 def t_video_thread_levanta():
     """uma volta do video_thread que LEVANTA (aqui: abrir a camada viva) nao fecha as fontes nem mata a thread: antes o
     `finally` esvaziava o _ovl/_pool e a saida ficava sem fonte nenhuma ate' reabrir o app."""
-    rot = ns._spawn_ffmpeg = Roteiro('ok', 'excecao', 'ok')   # 1a = a fonte selecionada; 2a = a camada (levanta); depois abre
-    ns.state['overlays'], ns.state['bindings'], ns.tuning.VIDEO_POOL, ns.MEDIA_DIR = CENA, {}, 0, TMP
-    thr = threading.Thread(target=ns.video_thread, args=('webcam', None, '/dev/falsa'), daemon=True)
-    thr.start()
-    try:
-        assert espera(lambda: len(rot.t) >= 2), 'o video_thread nao tentou abrir a camada'
+    with VideoThread('ok', 'excecao', 'ok') as vt:
+        assert espera(lambda: len(vt.rot.t) >= 2), 'o video_thread nao tentou abrir a camada'
         assert espera(lambda: CAM in ns._ovl and inteiro(ns._ovl[CAM]), 6.0), 'depois da volta com erro a camada nao abriu'
-        assert thr.is_alive()
+        assert vt.thr.is_alive()
         f = ns._ovl[CAM]['frame']
         assert espera(lambda: ns.state['frame'] is not f and len(ns.state['frame']) == N), 'a fonte selecionada nao segue a camada'
-    finally:
-        ns.running = False
-        thr.join(5.0)
-        ns.running, ns.state['overlays'] = True, []
-    assert not thr.is_alive(), 'o video_thread nao saiu'
-    assert not ns._ovl and espera(lambda: all(p.poll() is not None for p in rot.procs), 3.0), 'sobrou fonte aberta ao sair'
+
+
+def t_meio_frame_trava():
+    """o ffmpeg entrega MEIO frame e trava: o read do leitor bloqueia pra sempre (a deteccao de travada so' roda entre
+    frames). O vigia (_watch_readers, a cada volta do video_thread) mata o ffmpeg preso e o leitor reabre."""
+    with VideoThread('ok', 'meio', 'ok') as vt:
+        assert espera(lambda: CAM in ns._ovl and inteiro(ns._ovl[CAM])), 'o 1o frame nao chegou'
+        e = ns._ovl[CAM]
+        assert espera(lambda: len(vt.rot.procs) == 3, STALL + 6.0), 'leitor PRESO no meio do frame: a fonte nunca reabriu'
+        assert espera(lambda: vt.rot.procs[1].poll() is not None, 3.0), 'o ffmpeg preso ficou vivo (segura a camera)'
+        a = int(e['frame'][0])
+        assert espera(lambda: inteiro(e) and int(e['frame'][0]) != a), 'a fonte reaberta nao entrega'
 
 
 def t_saude_sem_leitor():
@@ -197,20 +222,6 @@ def t_saude_sem_leitor():
         ns._ovl.clear(); ns._no_reader.clear()
 
 
-def t_meio_frame_trava():
-    e, rot = leitor('meio', 'ok')
-    assert espera(lambda: inteiro(e)), 'o 1o frame nao chegou'
-    try:
-        assert espera(lambda: len(rot.procs) == 2, STALL + 5.0), \
-            'meio frame e o ffmpeg trava: o leitor fica PRESO no read (a deteccao de travada so\' roda entre frames)'
-        assert rot.procs[0].poll() is not None
-    finally:
-        for p in rot.procs:   # solta o leitor preso (o read volta com o fim do pipe) pra nao vazar thread/processo
-            p.kill()
-        e['run'] = False
-        e['thr'].join(4.0)
-
-
 def t_para_no_backoff():
     e, rot = leitor('morre')
     assert espera(lambda: e.get('fails', 0) >= 3, 10.0)   # ja' esperando ~1,2 s
@@ -226,7 +237,8 @@ class Audio:
     def __enter__(self):
         self.path = ns.TUNING_PATH = os.path.join(TMP, 'tuning.py')
         self.bom = open(self.path, encoding='utf-8').read()
-        self.real, ns._spawn_parec = ns._spawn_parec, lambda dev: subprocess.Popen([sys.executable, '-S', FALSO_PATH, 'som', '0'], stdout=subprocess.PIPE)
+        self.real, ns._spawn_parec = ns._spawn_parec, lambda dev: subprocess.Popen([sys.executable, '-S', FALSO_PATH, 'som', '0'], stdout=subprocess.PIPE,
+                                                                              stderr=subprocess.DEVNULL)
         ns.state.pop('audio_t', None)
         self.thr = threading.Thread(target=ns.audio_thread, args=('falso',), daemon=True)
         self.thr.start()
@@ -383,23 +395,18 @@ def main():
     words = sys.argv[1:]
     tests = [(k[2:], v) for k, v in globals().items() if k.startswith('t_') and callable(v)
              and (not words or any(w in k for w in words))]
-    fails, known = [], []
+    fails = []
     for name, fn in tests:
         t0 = time.monotonic()
         try:
             fn()
             print(f'ok     {name}  ({time.monotonic() - t0:.1f} s)')
         except AssertionError as e:
-            if name in CONHECIDOS:
-                known.append(name)
-                print(f'CONHECIDO {name}: {e}')
-                continue
             fails.append(name)
             print(f'FALHOU {name}: {e}')
         finally:
             ns._spawn_ffmpeg = REAL_SPAWN
-    print(f'leitor: {len(tests) - len(fails) - len(known)}/{len(tests)} ok' + (f' — falha conhecida: {", ".join(known)}' if known else '')
-          + (f' — FALHOU: {", ".join(fails)}' if fails else ''))
+    print(f'leitor: {len(tests) - len(fails)}/{len(tests)} ok' + (f' — FALHOU: {", ".join(fails)}' if fails else ''))
     sys.exit(1 if fails else 0)
 
 
