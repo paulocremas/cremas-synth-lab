@@ -125,6 +125,13 @@ def run(audio, fails):
             depois = [t for tr, t in pts if tf + 0.5 < tr < tf + 2.0]
             check(bool(depois) and all(2.9 <= t <= 5.2 for t in depois) and depois[-1] > depois[0] + 0.5,
                   f'o EVENTO no ▶ levou o video pra marca (3,0 s) e ele segue tocando dali: depois do pad {[round(t, 2) for t in depois[::6]]}')
+        # (12-09) o LUGAR ATUAL (agulha / knob MIDI): /vid {t} leva pra la' e SEGUE TOCANDO (a marca nao muda)
+        post('/vid', {'file': VID, 't': 0.75})
+        ts = time.time()
+        sk = [q[0] for _, q in vpos_stream(1.2)]   # (clipe de 6 s: mais que isso da' a volta)
+        tard = [t for t in sk[len(sk) // 2:]]
+        check(bool(tard) and all(4.4 <= t <= 6.0 for t in tard) and tard[-1] > tard[0] + 0.3,
+              f'/vid {{t: 0.75}} leva o video pra 4,5 s e ele segue tocando: {[round(t, 2) for t in sk[::6]]}')
         bad = [ln for ln in open(os.path.join(tmp, 'native.log'), encoding='utf-8', errors='replace') if 'invariantes ->' in ln or 'Traceback' in ln]
         check(not bad, f'sem erro/invariante no log do motor: {bad[:2]}')
     finally:

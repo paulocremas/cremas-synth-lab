@@ -5647,8 +5647,24 @@ function vidRev(key){ const o = rowOf(key); if (!o) return; const lk = vidLock(k
   if (o.rev) delete o.rev; else o.rev = 1; mesa('o'); midiLeds(true); }
 function vidPau(key){ const o = rowOf(key); if (!o) return; const lk = vidLock(key); if (lk) return toast(lk);
   if (o.pausa) delete o.pausa; else o.pausa = 1; mesa('o'); midiLeds(true); }
-function vidPos(file){   // [t (s, sentido normal), duracao, invertido, preparando, pausado] AGORA (anda entre um SSE e outro) | null
+// (12-09, pedido: "integrar o MIDI com o lugar atual do video; o ponto atual manipulavel tambem, arrastando") o LUGAR ATUAL: pegar a
+// AGULHA na barra (o resto da barra = a marca) ou o knob MIDI (vpos:, absoluto com pegada) -> POST /vid {file, t}: o motor vai pra la' e
+// SEGUE TOCANDO dali (decisao do usuario; pausado segue pausado, no quadro novo). Ate' 10 pedidos/s + o ultimo ao parar; a agulha segue
+// a mao na hora (VSEEK por cima do vpos ate' o motor alcancar).
+const VSEEK = {};   // arquivo -> {v, t, tm, until}
+function vidSeek(key, v, end){ const o = rowOf(key); if (!o || vidLock(key)) return; v = Math.round(clamp01(v) * 1e4) / 1e4;
+  const f = o.file, q = VSEEK[f] || (VSEEK[f] = { t: -1e9 }), t = performance.now();
+  q.v = v; q.until = t + 700; clearTimeout(q.tm);
+  const send = () => { q.t = performance.now(); q.until = q.t + 700; post('/vid', { file: f, t: q.v }).catch(e => toast('vídeo: ' + e, 'err')); };
+  if (end || t - q.t > 100) send(); else q.tm = setTimeout(send, 100 - (t - q.t)); }
+function vidFails(vp){   // (12-09, pedido: "o botao de reverse nao funciona" — recusava em silencio) o motor nao conseguiu inverter (vpos[5] = o
+  // motivo): avisa e APAGA o ◀ (apertar de novo tenta de novo)
+  for (const [f, q] of Object.entries(vp || {})){ if (!q || !q[5]) continue;
+    const os_ = lastOverlays.filter(o => o.file === f && o.rev); if (!os_.length) continue;
+    os_.forEach(o => delete o.rev); mesa('o'); midiLeds(true); toast('não deu pra inverter: ' + q[5], 'err'); } }
+function vidPos(file){   // [t (s, sentido normal), duracao, invertido, preparando (% pronto), pausado] AGORA (anda entre um SSE e outro) | null
   const q = lastVpos[file]; if (!q || !q[1]) return null;
+  const S = VSEEK[file]; if (S && performance.now() < S.until) return [S.v * q[1], q[1], q[2], q[3], q[4]];   // (arrastando a agulha)
   const dt = (performance.now() - vposT) / 1000, d = q[1], t = q[0] + (q[4] ? 0 : (q[2] ? -dt : dt) * (dt < 1 ? 1 : 0));
   return [((t % d) + d) % d, d, q[2], q[3], q[4]]; }
 const tFmt = s => Math.floor(s / 60) + ':' + (s % 60).toFixed(1).padStart(4, '0');
@@ -8406,7 +8422,7 @@ function process(stateOnly){
   syncKnobs(d.knobs); syncDyn(d.band_tweaks);
   if (d.inputs && d.inputs.audio && now() - selTouched.audio >= TOUCH_MS){ const s = $('#sel-audio'); if (s.value !== d.inputs.audio && [...s.options].some(o => o.value === d.inputs.audio)) s.value = d.inputs.audio; }
   syncCue(d.cue); syncMacros(d.macros);
-  lastVpos = d.vpos || {}; vposT = performance.now();   // (12-08) onde cada video esta' (a barra anda sozinha entre um e outro)
+  lastVpos = d.vpos || {}; vposT = performance.now(); vidFails(lastVpos);   // (12-08) onde cada video esta' (a barra anda sozinha entre um e outro)
   mvLive = d.mv || {}; mvFreeze = d.mv_freeze || 0; syncMv(); renderMvList(); syncPend(d.grid);
   renderBoxes(); renderCtl();   // registram os controles pro MIDI (so' refazem se a estrutura mudou)
   lastAudio = d.audio;
@@ -8647,18 +8663,23 @@ G6 = (() => {
     const sg = on ? -1 : 1; g.strokeStyle = on ? '#ffc46b' : '#e6e9ed'; g.lineWidth = 1.7; g.lineJoin = 'round'; g.lineCap = 'round';
     g.beginPath(); g.moveTo(bx - 9, by + 4 * sg); g.lineTo(bx - 5, by + 4 * sg); g.lineTo(bx - 2, by - 5 * sg); g.quadraticCurveTo(bx + 1, by + 3 * sg, bx + 9, by + 4 * sg); g.stroke();
     g.lineJoin = 'miter'; g.lineCap = 'butt'; }
+  function vbarNeedle(n, c, w){   // o ponteiro pega a AGULHA (o lugar atual) da barra? (~10 px de tolerancia: touchpad) — na bandeirinha da marca, a marca
+    const P = vidPos((rowOf(c.key) || {}).file); if (!P) return false;
+    const X0 = n.x + c.x0, L = c.x1 - c.x0, hx = X0 + L * P[0] / P[1], mx = X0 + L * clamp01(c.get()), tol = Math.max(5, 10 / cam.z), cy = n.y + c.y;
+    if (Math.abs(w[0] - hx) > tol) return false;
+    return !(Math.abs(w[0] - mx) <= tol && w[1] < cy - 2); }
   function drawVbar(n, c, x, y){   // (12-08) a BARRA do video: o trilho, o que ja' tocou, a agulha (onde esta') e a MARCA ambar (de onde o ▶ toca)
-    const o = rowOf(c.key) || {}, P = vidPos(o.file), lk = c.lock(), X0 = n.x + c.x0, X1 = n.x + c.x1, L = X1 - X0, ini = clamp01(c.get()), held = act && act.kind === 'vbar' && act.c === c;
+    const o = rowOf(c.key) || {}, P = vidPos(o.file), lk = c.lock(), X0 = n.x + c.x0, X1 = n.x + c.x1, L = X1 - X0, ini = clamp01(c.get()), held = act && act.kind === 'vbar' && act.c === c, nh = act && act.kind === 'vneedle' && act.c === c;
     g.globalAlpha = lk ? 0.4 : 1;
     g.fillStyle = '#0d0f12'; rr(g, X0 - 3, y - 4, L + 6, 8, 4); g.fill(); g.strokeStyle = '#ffffff1a'; g.lineWidth = 1; g.stroke();
     if (P){ const u = P[0] / P[1], hx = X0 + L * u;
       g.fillStyle = P[2] ? '#5aa9e655' : '#ffffff2e'; rr(g, P[2] ? hx : X0 - 2, y - 2, P[2] ? X1 + 2 - hx : hx - X0 + 2, 4, 2); g.fill();   // tocado (invertido: o que falta pro comeco)
-      g.fillStyle = P[2] ? '#8cc8ff' : '#f2f4f5'; rr(g, hx - 1.2, y - 6, 2.4, 12, 1.2); g.fill(); }   // a AGULHA
+      const nw = nh ? 2 : 1.2; g.fillStyle = P[2] ? '#8cc8ff' : '#f2f4f5'; rr(g, hx - nw, y - 6 - (nh ? 2 : 0), nw * 2, 12 + (nh ? 4 : 0), nw); g.fill(); }   // a AGULHA (segurada: mais grossa)
     const mx = X0 + L * ini; g.fillStyle = '#f0a23a';   // a MARCA: bandeirinha em cima + o fio
     g.fillRect(mx - 0.8, y - 7, 1.6, 14); g.beginPath(); g.moveTo(mx - 5, y - 8); g.lineTo(mx + 5, y - 8); g.lineTo(mx, y - 2); g.closePath(); g.fill();
-    if ((held || (P && P[3])) && cam.z > 0.35){ const t = P && P[3] ? 'preparando o inverso…' : tFmt(ini * (P ? P[1] : 0)) + (P ? ' / ' + tFmt(P[1]) : '');
-      g.font = '700 10px system-ui'; const tw = g.measureText(t).width + 10, tx = held ? Math.max(X0 + tw / 2, Math.min(X1 - tw / 2, mx)) : n.x + c.x;
-      g.fillStyle = '#16181bee'; rr(g, tx - tw / 2, y - 26, tw, 15, 4); g.fill(); g.fillStyle = held ? '#ffc46b' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, tx, y - 18.5);
+    if ((held || nh || (P && P[3])) && cam.z > 0.35){ const t = nh && P ? tFmt(P[0]) + ' / ' + tFmt(P[1]) : P && P[3] && !held ? 'preparando o inverso… ' + P[3] + '%' : tFmt(ini * (P ? P[1] : 0)) + (P ? ' / ' + tFmt(P[1]) : '');
+      g.font = '700 10px system-ui'; const ax = nh && P ? X0 + L * P[0] / P[1] : mx, tw = g.measureText(t).width + 10, tx = held || nh ? Math.max(X0 + tw / 2, Math.min(X1 - tw / 2, ax)) : n.x + c.x;
+      g.fillStyle = '#16181bee'; rr(g, tx - tw / 2, y - 26, tw, 15, 4); g.fill(); g.fillStyle = held ? '#ffc46b' : nh ? '#f2f4f5' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, tx, y - 18.5);
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
     g.globalAlpha = 1; }
   function drawVbtn(n, c, x, y){   // (12-08) ▶ da marca (pisca ao apertar) · ◀ inverter / ⏸ pausa (ligada = ambar; inverso preparando = pisca)
@@ -8701,6 +8722,9 @@ G6 = (() => {
           const get = () => (rowOf(key) || {}).ini || 0;
           n.ctrls.push({ kind: 'vbar', x: B.x + B.w / 2, y: B.y + B.h / 2, bw: B.w, bh: B.h, x0: B.x + 6, x1: B.x + B.w - 6, lid: 'vini:' + oid, key, lock, get });
           reg('vini:' + oid, { kind: 'cont', get, set: k => { if (!lock()){ vidIni(key, k); IO_OVL.live(); } }, commit: () => IO_OVL.commit(), label: nt + ' · marca do ▶' });
+          n.ctrls[n.ctrls.length - 1].plid = 'vpos:' + oid;   // (12-09) a AGULHA da barra = o lugar atual (MIDI learn clicando nela)
+          reg('vpos:' + oid, { kind: 'cont', get: () => { const P = vidPos((rowOf(key) || {}).file); return P ? P[0] / P[1] : 0; },
+            set: k => vidSeek(key, k), label: nt + ' · lugar atual (arrasta o vídeo)' });
           n.ctrls.push({ kind: 'vgo', x: HL.play[0], y: HL.play[1], bw: 28, bh: 28, lid: 'vgo:' + oid, key, lock, fire: () => vidGo(key) });
           reg('vgo:' + oid, { kind: 'trig', fire: () => vidGo(key), get: () => 0, label: nt + ' · ▶ da marca' });
           const on = () => !!(rowOf(key) || {}).rev;
@@ -9952,7 +9976,7 @@ G6 = (() => {
     if (p && p.kind === 'evj'){ evHand = { ev: p.ev, a: p.at, ptr: world(e), hot: null, sp: [sx, sy] }; act = { kind: 'evc', sx, sy, moved: false }; return; }   // do jack QUADRADO: cabo de evento
     if (p && p.kind === 'ewire'){ selEv = p.l; dirty = true; return void (act = { kind: 'none' }); }
     if (p && p.kind === 'ctrl'){
-      if (MIDI.learn && (p.c.id || p.c.lid)){ learnArm(p.c.id || p.c.lid); dirty = true; return; }
+      if (MIDI.learn && (p.c.id || p.c.lid)){ learnArm(p.c.kind === 'vbar' && vbarNeedle(p.n, p.c, world(e)) ? p.c.plid : p.c.id || p.c.lid); dirty = true; return; }
       if (p.c.kind === 'fader' && p.c.md && !p.c.md.pausa){ pointAt(p.c.md.id, 'ligado a um alterador: a faixa muda NO alterador (puxe o jack pra soltar)'); return void (act = { kind: 'none' }); }
       if (p.c.kind === 'cvj' && !p.c.md){ toast('jack do alterador: puxe um cabo do jack de um alterador até aqui'); return void (act = { kind: 'none' }); }
       if ((p.c.kind === 'notch' || p.c.kind === 'rot') && !p.c.md){ act = { kind: 'opt', c: p.c, n: p.n, sx, sy, ly: e.clientY, acc: 0, moved: false, shift: e.shiftKey }; return; }   // ESCOLHA: arrastar = entalhes
@@ -9968,6 +9992,8 @@ G6 = (() => {
         cvHand = { c: k, a: [k.x + k.out[0], k.y + k.out[1]], ptr: world(e), picked: new Map(), hot: null, from, col: handCol(v_ ? v_.col : k.col, 'cv') };
         wireDrag = 'cv'; act = { kind: 'cv', sx, sy, moved: false }; return; }
       if ((p.c.kind === 'vbar' || p.c.kind === 'vgo' || p.c.kind === 'vpau' || p.c.kind === 'vrev') && p.c.lock()){ toast(p.c.lock()); return void (act = { kind: 'none' }); }
+      if (p.c.kind === 'vbar' && vbarNeedle(p.n, p.c, world(e))){ act = { kind: 'vneedle', c: p.c, n: p.n };   // (12-09) a AGULHA: o lugar atual
+        vidSeek(p.c.key, (world(e)[0] - p.n.x - p.c.x0) / (p.c.x1 - p.c.x0)); return; }
       if (p.c.kind === 'vbar'){ act = { kind: 'vbar', c: p.c, n: p.n }; activeDrag = p.c.lid; IO_OVL.touch();   // (12-08) a MARCA: pula pro ponto e segue; Ctrl = do comeco
         vidIni(p.c.key, e.ctrlKey || e.metaKey ? 0 : (world(e)[0] - p.n.x - p.c.x0) / (p.c.x1 - p.c.x0)); IO_OVL.live(); return; }
       if (p.c.kind === 'knob' || p.c.kind === 'fader') return turnStart(e, p.n, p.c);
@@ -10028,6 +10054,7 @@ G6 = (() => {
     if (act.kind === 'turn') return turnMove(e);
     if (act.kind === 'rng') return rangeMove(e);
     if (act.kind === 'maof'){ macroV[act.i] = r3(maoFv(act.m, act.i, world(e)[1])); IO_MACRO.live(); dirty = true; return; }
+    if (act.kind === 'vneedle'){ const c = act.c; vidSeek(c.key, (world(e)[0] - act.n.x - c.x0) / (c.x1 - c.x0)); dirty = true; return; }
     if (act.kind === 'vbar'){ const c = act.c; vidIni(c.key, (world(e)[0] - act.n.x - c.x0) / (c.x1 - c.x0)); IO_OVL.touch(); IO_OVL.live(); return; }
     if (act.kind === 'maop' || act.kind === 'bbtn') return;
     if (act.kind === 'bknob'){ const v = r3(clamp01(act.v0 + (act.y0 - e.clientY) / 160)), E = act.E; E.set(act.id, b => { b[E.K[act.k]] = v; }, false); dirty = true; return; }   // pra cima = mais
@@ -10061,6 +10088,7 @@ G6 = (() => {
     if (!act) return; const a = act; act = null;
     if (a.kind === 'maof'){ activeDrag = ''; IO_MACRO.commit(); dirty = true; return; }   // MAO: o fader grava ao soltar
     if (a.kind === 'vbar'){ activeDrag = ''; IO_OVL.commit(); return; }   // (12-08) a marca do video grava ao soltar
+    if (a.kind === 'vneedle'){ const c = a.c, S = VSEEK[(rowOf(c.key) || {}).file]; if (S) vidSeek(c.key, S.v, true); return; }   // (o ultimo ponto, sem esperar)
     if (a.kind === 'maop'){ dirty = true; return; }
     if (a.kind === 'bbtn'){ dirty = true; return; }   // (soltar = btnPress: o pointerup da janela, em qualquer lugar)
     if (a.kind === 'bknob'){ activeDrag = ''; a.E.set(a.id, () => {}, true); dirty = true; return; }

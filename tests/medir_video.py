@@ -59,15 +59,57 @@ for audio in (0, 1):
     e['req'] = (False, 4.0); time.sleep(0.5); qs = quadro(e['frame'])
     ok(118 <= qs <= 120 + 20, f'{tag}: busca no 4,0 s ({qs}; esperado ~120-135)')
     e['run'] = False; time.sleep(0.3); N._kill(e['proc'])
-# o invertido com som
-out = N._rev_path(clip)
-if os.path.exists(out): os.unlink(out)
-N._render_rev(clip, out)
-pr = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'csv=p=0', out], capture_output=True, text=True).stdout.split()
-ok(any(x.startswith('audio') for x in pr) and any(x.startswith('video') for x in pr), f'invertido tem video E som: {pr}')
-raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', out, '-vf', N._fit_vf('fill', 64, 48), '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], capture_output=True).stdout
-qs_ = [quadro(raw[i:i + N.FRAME_SIZE]) for i in range(0, 3 * N.FRAME_SIZE, N.FRAME_SIZE)]
-ok(qs_[0] >= 176 and qs_[1] < qs_[0], f'invertido comeca do fim e anda pra tras: {qs_}')
+# o invertido com som, EM PEDACOS (12-09): clipe de 12 s com o NUMERO do quadro em binario (9 listras: imune a compressao; o brilho
+# 1 nivel por quadro nao separa o crf 21 de um quadro repetido) = 3 pedacos de 5 s; a lista anda 359, 358, ... 0 sem pular nem repetir
+binc = D + '/bin.mp4'
+subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'lavfi', '-i', "color=c=black:s=144x32:r=30:d=12,format=gray,geq=lum='255*mod(floor(N/pow(2,floor(X/16))),2)'",
+                '-f', 'lavfi', '-i', 'sine=f=440:d=12', '-c:v', 'libx264', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', binc], check=True)
+def dec(lst, ss=0.0):
+    raw = subprocess.run(['ffmpeg', '-loglevel', 'error', '-ss', f'{ss:.3f}', '-f', 'concat', '-safe', '0', '-i', lst, '-vf', 'format=gray',
+                          '-f', 'rawvideo', '-'], capture_output=True).stdout
+    n, out = 144 * 32, []
+    for i in range(0, len(raw) - n + 1, n):
+        a_ = np.frombuffer(raw[i:i + n], np.uint8).reshape(32, 144)
+        out.append(sum(1 << k for k in range(9) if a_[:, k * 16 + 4:k * 16 + 12].mean() > 128))
+    return out
+d = N._rev_path(binc)
+shutil.rmtree(d, ignore_errors=True)
+_orig_piece = N._rev_render_piece
+def _devagar(path, j, k):   # os outros pedacos atrasam: a lista PARCIAL (so' o do ponto pronto) fica visivel pro teste
+    if k != 2:
+        time.sleep(1.5)
+    _orig_piece(path, j, k)
+N._rev_render_piece = _devagar
+t0 = time.monotonic()
+N._rev_job(binc, 11.5)   # o ponto 11,5 s = o ultimo pedaco primeiro
+while N._rev_pick(binc, 0.5) is None and time.monotonic() - t0 < 30:
+    time.sleep(0.05)
+pk = N._rev_pick(binc, 0.5)
+ok(pk is not None and abs(pk[1] - 0.5) < 0.01, f'o pedaco do ponto fica pronto e ja\' toca: {pk and pk[1:]} em {time.monotonic() - t0:.1f} s')
+ok(pk is not None and pk[2], 'so\' o pedaco do ponto pronto = lista PARCIAL')
+if pk and pk[2]:
+    qp = dec(pk[0], pk[1])
+    ok(qp[:2] == [344, 343], f'lista parcial no ponto: {qp[:2]} (esperado 344, 343)')
+while N._rev_job(binc) is not None and time.monotonic() - t0 < 30:
+    time.sleep(0.05)
+N._rev_render_piece = _orig_piece
+full = os.path.join(d, 'todos.txt')
+ok(os.path.isfile(full), 'todos os pedacos prontos -> todos.txt')
+qs_ = dec(full)
+ok(qs_ == list(range(359, -1, -1)), f'invertido inteiro = os 360 quadros de tras pra frente, emendas inclusive ({len(qs_)}; {qs_[:2]}..{qs_[148:152]}..{qs_[-2:]})')
+pr = subprocess.run(['ffprobe', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', full, '-show_entries', 'stream=codec_type', '-of', 'csv=p=0'], capture_output=True, text=True).stdout.split()
+ok('audio' in pr and 'video' in pr, f'invertido tem video E som: {pr}')
+q2 = dec(full, 6.0)   # busca no tempo invertido 6,0 s = quadro 359 - 180 (no meio do 2o pedaco)
+ok(q2[:1] == [179], f'busca na lista: 6,0 s do invertido = quadro 179 ({q2[:1]})')
+# falha chega com MOTIVO (arquivo que nao e' video)
+bad = D + '/ruim.mp4'
+open(bad, 'wb').write(b'nada')
+jb = N._rev_job(bad)
+ok(jb is not None and jb['st'] == 'fail' and jb['why'], f'falha com motivo: {jb and jb.get("why")}')
+st = N._rev_state(bad, 0.0)
+ok(st[0] is False and st[2], f'_rev_state da falha: {st}')
+N._rev_forget(bad)
+ok(bad not in N._rev_jobs, 'apagar o ◀ esquece a falha (apertar de novo tenta de novo)')
 print('falhas:', len(falhas))
 shutil.rmtree(D, ignore_errors=True)
 sys.exit(1 if falhas else 0)

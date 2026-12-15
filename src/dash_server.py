@@ -3085,10 +3085,18 @@ def _r_btn(raw, path, base):
 
 
 @rota('/vid')   # TOCAR DO PONTO (2026-12-08): {file} = o video recomeca na marca (OVERLAYS[].ini) -> state['vgo'][file] += 1 (o native ve a mudanca)
-def _r_vid(raw, path, base):
-    f = str(_j(raw).get('file') or '').replace('\\', '/')
+def _r_vid(raw, path, base):   # (12-09) {file, t: 0..1} = o LUGAR ATUAL vai pra t (arrastar a agulha / knob MIDI): state['vseek'][file] = [n, t]
+    b = _j(raw)
+    f = str(b.get('file') or '').replace('\\', '/')
     if not f or '..' in f or f.startswith('/') or ':' in f:
         raise ValueError('video invalido')
+    if b.get('t') is not None:
+        t = float(b['t'])
+        if not 0.0 <= t <= 1.0:
+            raise ValueError('t fora de 0..1')
+        sk = _state.setdefault('vseek', {})
+        sk[f] = [(sk.get(f) or [0])[0] + 1, t]
+        return b'{}'
     n = _state.setdefault('vgo', {})
     n[f] = n.get(f, 0) + 1
     return b'{}'
@@ -4639,6 +4647,12 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _vs = globals()['_state']; globals()['_state'] = {}
     _r_vid(b'{"file": "a.mp4"}', '/vid', None); _r_vid(b'{"file": "a.mp4"}', '/vid', None)
     assert _state['vgo'] == {'a.mp4': 2}, ('/vid = um disparo a mais', _state)
+    _r_vid(b'{"file": "a.mp4", "t": 0.25}', '/vid', None); _r_vid(b'{"file": "a.mp4", "t": 0.5}', '/vid', None)
+    assert _state['vseek'] == {'a.mp4': [2, 0.5]} and _state['vgo'] == {'a.mp4': 2}, ('/vid {t} = o LUGAR (nao o ▶)', _state)
+    try:
+        _r_vid(b'{"file": "a.mp4", "t": 1.5}', '/vid', None); assert False, '/vid: t fora de 0..1'
+    except ValueError:
+        pass
     try:
         _r_vid(b'{"file": "../x"}', '/vid', None); assert False, '/vid: caminho de fora'
     except ValueError:

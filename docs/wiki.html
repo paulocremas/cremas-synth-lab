@@ -256,7 +256,7 @@
 </article>
 
 <!-- ===================================================== IMAGEM -->
-<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor bandeja ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som">
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor bandeja ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som agulha lugar atual arrastar scrub">
   <div class="crumb">Imagem</div>
   <h1>Fontes</h1>
   <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas é um
@@ -272,10 +272,14 @@
     <li>O módulo de fonte mostra a imagem crua. A bandeja embaixo guarda as outras; <b>▶▶</b> = a próxima.</li>
     <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
     <li><b>Barra do vídeo</b> (só vídeo e GIF animado), embaixo da tela: a agulha mostra onde ele está; a <b>marca</b> âmbar é de onde
-      o <b>▶</b> toca — arraste ou clique na barra pra marcar; Ctrl+clique = do começo. <b>▶</b> (ao lado da tela) = recomeça na marca.
+      o <b>▶</b> toca — arraste ou clique na barra pra marcar; Ctrl+clique = do começo. <b>Pegar a agulha</b> (a risca branca) e arrastar
+      leva o vídeo pra outro lugar: ele segue tocando dali (pausado, mostra o quadro e segue pausado). <b>▶</b> (ao lado da tela) = recomeça na marca.
       <b>⏸</b> = pausa (liga/desliga): congela no quadro de agora. <b>◀</b> = inverter (liga/desliga): o vídeo passa a andar de trás pra
-      frente dali mesmo. Os quatro aceitam MIDI (um knob move a marca). O <b>▶</b> apertado (mão ou MIDI) também tira a pausa.
-      Na 1ª vez que inverte um vídeo o PRISMA prepara a versão invertida (a tecla pisca uns segundos). O vídeo do som (🔊) também tem
+      frente dali mesmo. Todos aceitam MIDI: um knob move a marca, outro o lugar atual (no aprender MIDI, clique na agulha pro lugar e
+      no resto da barra pra marca). O <b>▶</b> apertado (mão ou MIDI) também tira a pausa.
+      Na 1ª vez que inverte um vídeo o PRISMA prepara a versão invertida em pedaços de 5 s, começando pelo lugar onde o vídeo está:
+      em uns 5 s já inverte dali, e o resto fica pronto sozinho (a barra mostra o %; vídeo de 27 min ≈ uns minutos). Se não der (disco
+      cheio, arquivo com defeito), aparece o motivo e o ◀ apaga. O vídeo do som (🔊) também tem
       tudo isso: o som pula pra marca, pausa e inverte junto. Só o com "rebater" não tem.</li>
     <li>Um <a href="#eventos">evento</a> ligado no <b>▶</b> recomeça o vídeo na marca a cada evento ("a cada kick, do refrão"). Pausado,
       ele só leva pra marca e mostra aquele quadro: a pausa que você pôs manda.</li>
@@ -300,8 +304,17 @@
       <code>state['vgo']</code> (o evento: <code>acao.tocar</code>, o motor soma no mesmo contador); pausa = o leitor para de ler (com 🔊
       o ffmpeg morre e renasce no ponto: parado no pipe, o <code>-re</code> correria pra alcançar);
       <code>native._apply_play</code> pede ao leitor um ffmpeg novo (<code>e['req']</code>) com <code>-ss</code> SEM laço (no fim recomeça
-      do 0 em laço; com <code>-ss T</code> + <code>-stream_loop</code> o laço volta errado) ou o arquivo invertido em cache
-      (<code>_rev_source</code>, <code>~/.cache/prisma/reverso</code>; ≤ 120 s, resolução cai com a duração: <code>REV_RAM</code>).</li>
+      do 0 em laço; com <code>-ss T</code> + <code>-stream_loop</code> o laço volta errado) ou o invertido em cache.</li>
+    <li>Invertido (12/2026): o <code>reverse</code> do ffmpeg segura na RAM tudo o que inverte, então cada pedaço de
+      <code>REV_PIECE_S</code> (5 s, ≤ 1280×720, som FLAC) vira um arquivo (<code>~/.cache/prisma/reverso/&lt;hash&gt;/p00012.mkv</code>),
+      <code>REV_JOBS</code> de cada vez, a partir do pedaço do lugar atual (<code>_rev_job</code>). O vídeo invertido é uma LISTA do concat
+      do ffmpeg com os pedaços de trás pra frente (<code>_rev_pick</code>): com o pedaço do ponto pronto já toca (lista parcial; no fim o
+      leitor pede a continuação), com todos = <code>todos.txt</code> em laço. Falha → <code>vpos[5]</code> = o motivo (o dash avisa e apaga o ◀);
+      preparando → <code>vpos[3]</code> = % pronto. Cache &gt; <code>REV_CACHE_GB</code> apaga os mais velhos. Medida: <code>tests/medir_inverso.py</code>.</li>
+    <li>▶ liso (12/2026): PRONTIDÃO = um 2º ffmpeg parado na marca com o 1º quadro na mão (<code>_play_prep</code>, nasce no leitor:
+      <code>--pdeathsig</code> mata o filho quando a thread que o criou termina); o ▶ só troca. Só sem 🔊. Medida: <code>tests/medir_play.py</code>.</li>
+    <li>Lugar atual (12/2026): agulha ou knob MIDI <code>vpos:</code> → <code>POST /vid {file, t}</code> → <code>state['vseek']</code> → o leitor
+      busca ali no sentido de agora; buscas seguidas esperam o 1º quadro da anterior (arrastando, senão nenhuma mostrava quadro).</li>
     <li>A textura só é refeita se o quadro é OUTRO objeto (<code>is</code>) — é isso que segura os 60 fps.</li>
     <li>Bandeja: <code>o.tray</code>, <code>srcGo</code>/<code>srcStep</code>; servidor <code>/grid</code> <code>src_set|src_next</code> → <code>src_swap</code>.</li>
   </ul></details>

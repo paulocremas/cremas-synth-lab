@@ -2876,6 +2876,95 @@ def t6_video_pausa_evento(c):
 
 
 @v6
+def t6_video_inverter_falha(c):
+    """/v6 (2026-12-09, pedido: "o botao de reverse nao funciona" — o motor recusava video > 120 s com um print so' no console e o ◀
+    ficava aceso sem fazer nada): o motor manda o MOTIVO no vpos[5] -> o dash AVISA ("nao deu pra inverter: ...") e APAGA o ◀ (no
+    servidor tambem: apertar de novo tenta de novo); preparando, a barra mostra o % pronto"""
+    vf = c.js("const m = lastMedia.find(m => m.kind === 'video' && !m.bounce); return m ? m.file : null")
+    assert vf, 'o teste precisa de um video na galeria (media/)'
+    c.js("warpOK = false; const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox(" + json.dumps(vf) + ", [40, n + 120]); return 1")
+    time.sleep(0.8)
+    key = c.js("return chKey(lastOverlays[lastOverlays.length - 1])")
+    K = json.dumps(key)
+    oid = c.js(f"return rowOf({K}).id")
+    c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); G6.frameBox(n.x - 40, n.y - 60, n.x + n.w + 40, n.y + n.h + 40); return 1")
+    time.sleep(1.0)
+    c.js("const t = document.getElementById('toast'); t.style.pointerEvents = 'none'; t.className = ''; return 1")
+    at = lambda kind: c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === '{kind}'); return G6.scr(n.x + v.x, n.y + v.y)")
+    import dash_server as _ds
+    srv = lambda f: [o.get(f) for o in _ds._current_overlays() if (o.get('id') or '') == oid]
+    c.click(*at('vrev'))
+    time.sleep(0.6)
+    assert c.js(f"return rowOf({K}).rev ?? null") == 1 and srv('rev') == [1], f"o ◀ liga (e vai pro servidor): {srv('rev')}"
+    _ds._state['vpos'] = {vf: [30.0, 1636.5, 0, 37, 0, '']}   # o motor preparando (37% pronto)
+    time.sleep(1.0)
+    r = c.js(f"const P = vidPos(rowOf({K}).file); return P && P[3]")
+    assert r == 37, f'preparando: o dash recebe o % pronto: {r}'
+    _ds._state['vpos'] = {vf: [30.0, 1636.5, 0, 0, 0, 'pouco disco (0.2 GB livres; precisa ~1.1 GB)']}
+    time.sleep(1.2)
+    t = c.js("return document.getElementById('toast').textContent")
+    assert 'não deu pra inverter' in t and 'pouco disco' in t, f'a falha chega com o motivo: {t!r}'
+    assert c.js(f"return rowOf({K}).rev ?? null") is None and srv('rev') == [None], f"o ◀ apaga (no servidor tambem): {srv('rev')}"
+    assert c.js(f"return CTRL['vrev:' + {json.dumps(oid)}].get()") == 0, 'MIDI learn no ◀: o LED apaga'
+    _ds._state['vpos'] = {}
+    c.js(f"removeRow({K}); sendOverlays(true); return 1")
+    time.sleep(0.5)
+
+
+@v6
+def t6_video_lugar_atual(c):
+    """/v6 (2026-12-09, pedido: "integrar o MIDI com o ponto de partida e com o lugar atual do video; o controle do ponto atual deve ser
+    manipulavel tambem, arrastando"; decisoes: segue TOCANDO dali, pegar a AGULHA = o lugar, o resto da barra = a marca, knob absoluto):
+    arrastar a agulha manda /vid {t} (o lugar, nao a marca); clicar longe dela move a MARCA (nao o lugar); o knob MIDI vpos: manda o
+    lugar; no MIDI learn, clicar na agulha arma vpos:, no resto da barra vini:"""
+    vf = c.js("const m = lastMedia.find(m => m.kind === 'video' && !m.bounce); return m ? m.file : null")
+    assert vf, 'o teste precisa de um video na galeria (media/)'
+    c.js("warpOK = false; const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox(" + json.dumps(vf) + ", [40, n + 120]); return 1")
+    time.sleep(0.8)
+    key = c.js("return chKey(lastOverlays[lastOverlays.length - 1])")
+    K = json.dumps(key)
+    oid = c.js(f"return rowOf({K}).id")
+    c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}); G6.frameBox(n.x - 40, n.y - 60, n.x + n.w + 40, n.y + n.h + 40); return 1")
+    time.sleep(1.0)
+    c.js("const t = document.getElementById('toast'); t.style.pointerEvents = 'none'; t.className = ''; return 1")
+    import dash_server as _ds
+    _ds._state['vpos'] = {vf: [25.0, 100.0, 0, 0, 1, '']}   # o motor: parado (pausado) em 25% — a agulha fica quieta pro teste
+    _ds._state.pop('vseek', None)
+    time.sleep(1.0)
+    bar = lambda u: c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === 'vbar'); "
+                         f"return G6.scr(n.x + v.x0 + (v.x1 - v.x0) * {u}, n.y + v.y)")
+    ini0 = c.js(f"return rowOf({K}).ini ?? 0")
+    x0, y0 = bar(0.25)
+    x1, y1 = bar(0.75)
+    c.drag([(x0 + 2, y0), (x1, y1)])   # pega a agulha (2 px ao lado: o tremido do touchpad) e arrasta
+    time.sleep(0.5)
+    sk = (_ds._state.get('vseek') or {}).get(vf)
+    assert sk and abs(sk[1] - 0.75) < 0.02, f'arrastar a AGULHA manda o lugar atual (/vid t): {sk}'
+    assert c.js(f"return rowOf({K}).ini ?? 0") == ini0, 'e nao mexe na marca'
+    n1 = sk[0]
+    c.click(*bar(0.5))   # longe da agulha: a MARCA
+    time.sleep(0.5)
+    assert abs((c.js(f"return rowOf({K}).ini ?? 0")) - 0.5) < 0.02, 'clicar longe da agulha move a MARCA'
+    assert (_ds._state.get('vseek') or {}).get(vf, [0])[0] == n1, 'e nao o lugar atual'
+    c.js(f"CTRL['vpos:' + {json.dumps(oid)}].set(0.3); return 1")
+    time.sleep(0.5)
+    sk = (_ds._state.get('vseek') or {}).get(vf)
+    assert sk and abs(sk[1] - 0.3) < 0.01, f'o knob MIDI vpos: manda o lugar atual: {sk}'
+    c.js("setLearn(true); return 1")
+    time.sleep(0.6)   # (a agulha volta pro que o motor diz: 25%)
+    c.click(*bar(0.25))
+    a1 = c.js("return MIDI.armed")
+    c.click(*bar(0.6))
+    a2 = c.js("return MIDI.armed")
+    c.js("MIDI.armed = null; setLearn(false); return 1")
+    assert a1 == 'vpos:' + oid and a2 == 'vini:' + oid, f'MIDI learn: a agulha arma o lugar, o resto da barra a marca: {a1}, {a2}'
+    _ds._state['vpos'] = {}
+    _ds._state.pop('vseek', None)
+    c.js(f"removeRow({K}); sendOverlays(true); return 1")
+    time.sleep(0.5)
+
+
+@v6
 def t6_midi_mesmo_botao(c):
     """/v6 (2026-12-08, pedido: "ser possivel selecionar o mesmo botao do midi para mais de um elemento"): aprender uma tecla que ja' tem
     alvo SOMA (nao troca); a tecla dispara todos; cada alvo segue com UMA tecla (aprender outra tira dela); cena + global somam; tirar

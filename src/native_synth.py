@@ -15,6 +15,7 @@ import importlib
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -1280,7 +1281,7 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
     morta' a gente detecta por poll/timeout, e o teardown do pool cospe broken-pipe a toa.
     paced=True (video SEM audio no _pool_reader): sem -re — quem marca o ritmo e' o leitor, na VELOCIDADE
     da fonte; o ffmpeg espera no pipe cheio. ss/rev (TOCAR DO PONTO / INVERTER, so' paced): comeca em ss s do arquivo (sem -stream_loop:
-    com os dois o laco volta pra lugares errados — o leitor recomeca do 0 no fim) | toca o arquivo INVERTIDO (_rev_source)."""
+    com os dois o laco volta pra lugares errados — o leitor recomeca do 0 no fim) | toca o video INVERTIDO (_rev_pick: a lista dos pedacos; nao pronto = pra frente)."""
     if v['mode'] == 'screen':
         r = v['region']
         cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *plat.screen_input_args(r),
@@ -1289,24 +1290,31 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
         vf = _fit_vf(v.get('fit', 'fill'), *(_probe_dims(v['path']) or (0, 0)))
         if v.get('media_kind') == 'video':  # loop infinito, em tempo real
             src = _bounce_source(v['path']) if v.get('bounce') else v['path']
-            if rev and paced and not v.get('bounce'):   # (12-08) com 🔊 tambem: o invertido leva o som de tras pra frente (_render_rev)
-                src = _rev_source(v['path']) or src
+            inp, part = None, False
+            if rev and paced and not v.get('bounce'):   # (12-08) com 🔊 tambem: o invertido leva o som de tras pra frente
+                pk = _rev_pick(v['path'], ss)   # (12-09) a LISTA dos pedacos invertidos; ss vira o ponto DENTRO dela
+                if pk:
+                    src, ss, part = pk
+                    inp = ['-f', 'concat', '-safe', '0', '-i', src]
+            inp = inp or ['-i', src]
+            loop = [] if (paced and ss > 0.04) or part else ['-stream_loop', '-1']   # (lista parcial: sem laco, o leitor pede a continuacao)
             pz = paced and not v.get('audio')   # (12-08, medido) sem -ss o 1o laco pulava ~0,5 s (o fps=30 + o atraso do B-frame); -ss 0 + laco = do
             seek = ['-ss', f'{ss:.3f}' if ss > 0.04 else '0'] if pz else ['-ss', f'{ss:.3f}'] if paced and ss > 0.04 else []   # quadro 0, voltando
             # no 0. -ss T + laco volta pra lugar errado: a busca vai SEM laco. Com 🔊 (12-08): so' a BUSCA (o -ss vale pro video E o som)
-            hw, vf = ([], vf) if src.lower().endswith('.gif') else plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da (GIF: CPU)
+            hw, vf = ([], vf) if src.lower().endswith(('.gif', '.txt')) else plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da (GIF e os pedacos invertidos .txt, 720p: CPU)
             if vf.startswith('scale='):        # escala na CPU: 'area' = media de caixa (reduz sem serrilhar, mais barata que o bicubico)
                 head, _, rest = vf.partition(',')
                 vf = head + ':flags=area' + (',' + rest if rest else '')
             vf = 'fps=30,' + vf                # 30 fps ANTES de escalar: video de 60 escalava o dobro e o -r jogava metade fora
-            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *([] if paced and ss > 0.04 else ['-stream_loop', '-1']), *seek, *([] if paced and not v.get('audio') else ['-re']), *hw,
-                   '-i', src, '-map', '0:v:0', '-vf', vf, '-r', '30', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
+            cmd = ['ffmpeg', '-loglevel', 'error', *_FAST_IN, *loop, *seek, *([] if paced and not v.get('audio') else ['-re']), *hw,
+                   *inp, '-map', '0:v:0', '-vf', vf, '-r', '30', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-']
             if v.get('audio') and plat.IS_WIN:   # sem pass_fds no Windows: 2o ffmpeg so' pro audio
                 p = subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 p.audio_proc = subprocess.Popen(plat.child_cmd(
-                    ['ffmpeg', '-loglevel', 'error', *([] if paced and ss > 0.04 else ['-stream_loop', '-1']), *seek, '-re', '-i', src, '-map', '0:a:0',
+                    ['ffmpeg', '-loglevel', 'error', *loop, *seek, '-re', *inp, '-map', '0:a:0',
                      '-ac', '1', '-ar', '44100', '-f', 's16le', '-']), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
                 p.audio = p.audio_proc.stdout
+                p.rev_part = part
                 return p
             if v.get('audio'):  # fonte de audio (🔊 na mesa): 2a saida, PCM no pipe p.audio
                 rfd, wfd = os.pipe()
@@ -1314,8 +1322,10 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
                 p = subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, pass_fds=(wfd,))
                 os.close(wfd)
                 p.audio = os.fdopen(rfd, 'rb')
+                p.rev_part = part
                 return p
             p = subprocess.Popen(plat.child_cmd(cmd), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            p.rev_part = part
             if src == v['path'] and v.get('bounce'):  # rebate ainda renderizando: lembra do proc
                 procs = _media_procs.setdefault(v['path'], set())
                 procs.difference_update({q for q in procs if q.poll() is not None})
@@ -1506,8 +1516,7 @@ def _reopen(e):
     leitor morria ali e a fonte nunca mais voltava. Agora o processo velho fica — morto: o leitor ve o fim do pipe,
     espera mais (o backoff cresce) e tenta de novo."""
     try:
-        e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
-        e['ss'], e['n'] = 0.0, 0
+        _reader_spawn(e, e.get('rev', False), 0.0)
         e.pop('err', None)
     except Exception as ex:
         if e.get('err') != str(ex):   # sem repetir no log a cada tentativa
@@ -1533,22 +1542,94 @@ def _watch_readers():
             _kill(e['proc'])
 
 
+def _reader_spawn(e, rev, ss):
+    """ffmpeg novo do leitor no ponto `ss` (no sentido `rev`). Invertido sem o pedaco desse ponto pronto (12-09): toca PRA FRENTE do
+    mesmo lugar (e['rev'] falso: o _apply_play pede o invertido de novo quando o pedaco fica pronto)"""
+    d = e.get('dur') or 0
+    if rev and d and not _rev_pick(e['v']['path'], ss):
+        rev, ss = False, max(0.0, d - ss)
+    e['proc'] = _spawn_ffmpeg(e['v'], paced=True, ss=ss, rev=rev)
+    e['rev'], e['ss'], e['n'] = rev, ss, 0
+    e['spawn_t'] = time.monotonic()
+
+
+def _play_prep(e, key):
+    """(12-09, pedido: "ao dar play no video ele da' uma pequena travada, quero play lisinho") PRONTIDAO: um 2o ffmpeg ja' parado no
+    ponto do proximo ▶ (`key` = (invertido, ss) = a marca no sentido de agora), com o 1o quadro LIDO (na mao) e o 2o esperando no pipe.
+    O ▶ so' troca de leitor (_pool_reader) — sem ela, a imagem congelava a busca + a abertura do decodificador (~0,4 s em 1080p; medido:
+    tests/medir_play.py). So' video sem 🔊 (o -re do com som correria pra alcancar o tempo parado). key None = sem prontidao.
+    Aqui so' o PEDIDO: quem cria o ffmpeg e' o leitor (_prep_spawn), thread LONGA — o --pdeathsig mata o filho quando a THREAD que o
+    criou termina (nascido numa thread curta, ele morria logo depois do 1o quadro)."""
+    pr = e.get('prep')
+    if (pr and pr['key'] == key) or e.get('prep_want', 0) == key:
+        return
+    e['prep'] = None
+    if pr and pr.get('proc'):
+        threading.Thread(target=_kill, args=(pr['proc'],), daemon=True).start()
+    if key is None or not _paced(e['v']):
+        e.pop('prep_want', None)
+        return
+    if key[0] and not _rev_pick(e['v']['path'], key[1]):   # (o invertido desse ponto ainda nao existe)
+        e.pop('prep_want', None)
+        return
+    e['prep_want'] = key
+
+
+def _prep_spawn(e):
+    """(no leitor) nasce a prontidao pedida; o 1o quadro e' lido numa thread curta (ler pode; criar nao)"""
+    key = e.pop('prep_want', None)
+    if key is None:
+        return
+    try:
+        p = _spawn_ffmpeg(e['v'], paced=True, ss=key[1], rev=key[0])
+    except OSError:
+        return
+    pr = {'key': key, 'proc': p, 'frame': None}
+    e['prep'] = pr
+
+    def le():
+        f = read_exact(p.stdout, FRAME_SIZE)
+        if f is None or e.get('prep') is not pr or not e['run']:
+            pr['dead'] = 1
+            _kill(p)
+            return
+        pr['frame'] = np.frombuffer(f, dtype=np.uint8)   # (por ultimo: o leitor so' usa com o quadro na mao)
+    threading.Thread(target=le, daemon=True).start()
+
+
 def _pool_reader(e):
     last = time.monotonic()
     pos, tp = 1.0, last   # pos = quadros devidos (anda 30 por segundo); 1 quadro lido = 1 a menos
     _readers.append(e)
     while e['run'] and running:
-        req = e.pop('req', None)
+        if e.get('prep_want') is not None and 'req' not in e:
+            _prep_spawn(e)
+        req = e.get('req')
+        if req is not None and not e.get('n') and time.monotonic() - e.get('spawn_t', 0) < 0.5:
+            req = None   # (12-09) a busca anterior ainda nao deu quadro: espera ela (arrastando, uma busca por passo = nenhum quadro nunca)
+        elif req is not None:
+            e.pop('req', None)
         if req is not None:   # TOCAR DO PONTO / INVERTER: ffmpeg novo no ponto (o quadro velho fica na tela ate' o 1o novo)
             rev, ss = req
             old = e['proc']
-            e['proc'] = _spawn_ffmpeg(e['v'], paced=True, ss=ss, rev=rev)
-            e['rev'], e['ss'], e['n'] = rev, ss, 0
+            pr = e.get('prep')
+            if pr and pr['key'] == (rev, ss) and pr['frame'] is not None and pr['proc'].poll() is None:   # a PRONTIDAO: troca, sem esperar
+                e['prep'] = None
+                e['proc'], e['rev'], e['ss'], e['n'] = pr['proc'], rev, ss, 1
+                e['frame'] = pr['frame']
+                e['t'] = time.monotonic()
+                pr['proc'].nframes = 1
+                pos = 0.0   # (o quadro da marca acabou de entrar: o proximo daqui a 1/30 s)
+                peek = 0
+            else:
+                _reader_spawn(e, rev, ss)
+                pos, peek = 1.0, 1
             threading.Thread(target=_kill, args=(old,), daemon=True).start()   # (_kill espera ate' 1,5 s: fora do leitor)
-            pos = 1.0
             tp = last = time.monotonic()
             if e.get('pausa'):   # pausado: vai pro ponto e MOSTRA esse quadro (um so'), segue pausado
-                e['hold'], e['peek'] = (rev, ss), 1
+                e['hold'], e['peek'] = (rev, ss), peek
+                if not peek:
+                    e.pop('peek', None)
                 e.pop('parado', None)
             continue
         if e.get('pausa') and not e.get('peek'):   # PAUSA (12-08): congela no quadro de agora
@@ -1605,9 +1686,13 @@ def _pool_reader(e):
                 e['parado'] = 1
         elif e['run'] and running:
             _kill(p)
+            if getattr(p, 'rev_part', False) and e.get('n') and e.get('dur'):   # (12-09) fim da lista PARCIAL do invertido: continua dali
+                nxt = e.get('ss', 0.0) + e['n'] / VEL_FPS                        # (com os pedacos que ficaram prontos; no fim, do comeco)
+                _reader_spawn(e, True, nxt if nxt < e['dur'] - 0.05 else 0.0)
+                last = time.monotonic()
+                continue
             if e.get('ss', 0.0) > 0.04 and e.get('n'):   # a BUSCA (sem laco) chegou no fim: recomeca do 0, agora em laco, sem esperar
-                e['proc'] = _spawn_ffmpeg(e['v'], paced=True, rev=e.get('rev', False))
-                e['ss'], e['n'] = 0.0, 0
+                _reader_spawn(e, e.get('rev', False), 0.0)
                 last = time.monotonic()
                 continue
             _reader_backoff(e)
@@ -1616,6 +1701,9 @@ def _pool_reader(e):
             last = time.monotonic()
     _readers.remove(e)
     _kill(e['proc'])
+    pr = e.pop('prep', None)
+    if pr and pr.get('proc'):
+        _kill(pr['proc'])
 
 
 # --- MEDIDOR DE ATRASO (PRISMA_LAT=N, N medidas): a camera APONTADA pra tela de saida. A saida pisca preto -> branco
@@ -1780,72 +1868,247 @@ def _probe_dur(path):
 # --- TOCAR DO PONTO / INVERTER (2026-12-08, pedido: "o botao da play no video a partir do momento que foi setado — uma barra de progresso
 # pra marcar; ao lado um botao de inverter o sentido, toggle, o video inverte da parte que esta'"; a VELOCIDADE saiu). Por ARQUIVO (o
 # leitor e' por arquivo: a mesma fonte 2x segue o 1o canal). OVERLAYS[].ini = a marca (0..1 da duracao), .rev = de tras pra frente;
-# POST /vid {file} -> state['vgo'][file] += 1 = recomeca na marca, no sentido de agora. INVERTER = tocar um arquivo INVERTIDO
-# pre-renderizado (cache, como o rebate: o reverse do ffmpeg segura o clipe na RAM -> REV_MAX_S, e a resolucao cai com a duracao —
-# REV_RAM bytes de quadros) a partir do ponto espelhado. Enquanto renderiza, toca pra frente (vpos: preparando = 1).
-REV_MAX_S = 120
-REV_RAM = 450e6
+# POST /vid {file} -> state['vgo'][file] += 1 = recomeca na marca, no sentido de agora. INVERTER = tocar o video INVERTIDO pre-renderizado
+# (cache) a partir do ponto espelhado.
+# (12-09, pedido: "o botao de reverse nao funciona" — os videos de 3, 5 e 27 min passavam do limite de 120 s e a recusa era so' um print)
+# EM PEDACOS: o `reverse` do ffmpeg segura na RAM todos os quadros do que inverte, entao cada PEDACO de REV_PIECE_S s vira um arquivo
+# invertido (p00012.mkv, ate' 1280x720: as texturas do motor nao passam disso; som em FLAC, sem o buraco de inicio do AAC entre pedacos),
+# REV_JOBS de cada vez, A PARTIR DO PEDACO DO PONTO ATUAL e descendo (e' o que o invertido toca primeiro). O video invertido = uma LISTA
+# do concat do ffmpeg com os pedacos de tras pra frente: o 1o pedaco pronto ja' toca (lista parcial; no fim dela o leitor pede a
+# continuacao) e com todos prontos a lista inteira (todos.txt) entra em laco. Falha (disco, ffmpeg) -> vpos[5] = o motivo (o dash avisa e
+# apaga o ◀). Enquanto o pedaco do ponto nao fica pronto, toca pra frente (vpos[3] = % pronto).
+REV_PIECE_S = 5.0     # 150 quadros 720p = ~210 MB de quadros na RAM do reverse (medido: ~0,5 GB por ffmpeg com o x264)
+REV_JOBS = 3          # pedacos ao mesmo tempo (12 nucleos: ~2,5 s por 10 s de 1080p, cada)
+REV_MAX_WH = (1280, 720)
+REV_CACHE_GB = 12.0   # o cache dos invertidos (~0,6 GB por 10 min de video) apaga os mais velhos ao passar disso
 REV_DIR = os.path.join(os.path.dirname(BOUNCE_DIR), 'reverso')
-_rev_jobs = {}  # caminho -> 'busy' | 'fail'
+_rev_jobs = {}  # caminho -> {'st': 'busy'|'fail', 'why', 'n', 'ok': set, 'doing': set, 'want': pedaco, 'dir', 'dur', 'wh'}
+_rev_lock = threading.Lock()
 
 
 def _rev_path(path):
+    """a PASTA do invertido de `path` (pedacos + todos.txt)"""
     import hashlib
     st = os.stat(path)
-    key = f'{os.path.abspath(path)}|{st.st_mtime_ns}|{st.st_size}|{REV_RAM}|rev2'   # rev2 (12-08): o invertido leva o SOM (areverse)
-    return os.path.join(REV_DIR, hashlib.sha1(key.encode()).hexdigest()[:16] + '.mp4')
+    key = f'{os.path.abspath(path)}|{st.st_mtime_ns}|{st.st_size}|{REV_PIECE_S}|{REV_MAX_WH}|rev3'   # rev3 (12-09): em pedacos
+    return os.path.join(REV_DIR, hashlib.sha1(key.encode()).hexdigest()[:16])
 
 
-def _rev_size(w0, h0, dur):
-    """(w, h) do invertido: <= 1920x1080, <= o original, e os quadros todos (yuv420 = 1,5 B/px) cabem em REV_RAM"""
-    px = REV_RAM / 1.5 / max(1.0, dur * VEL_FPS)
-    k = min(1.0, 1920 / w0, 1080 / h0, (px / (w0 * h0)) ** 0.5)
+def _rev_size(w0, h0):
+    """(w, h) do invertido: <= REV_MAX_WH e <= o original, aspecto mantido, par"""
+    k = min(1.0, REV_MAX_WH[0] / max(w0, h0) if w0 >= h0 else REV_MAX_WH[0] / h0, REV_MAX_WH[1] / min(w0, h0))
     return max(2, int(w0 * k) // 2 * 2), max(2, int(h0 * k) // 2 * 2)
 
 
-def _render_rev(path, out):
-    try:
-        dur = _probe_dur(path)
-        if not dur or dur > REV_MAX_S:
-            raise ValueError(f'duracao {dur}s fora de (0.1, {REV_MAX_S}]s')
-        w, h = _rev_size(*(_probe_dims(path) or (1280, 720)), dur)
-        os.makedirs(REV_DIR, exist_ok=True)
-        tmp = out + '.part.mp4'
-        # (12-08, pedido: "marca/inverter no video com 🔊") o som vai junto, de tras pra frente (areverse: ~10 MB/min na RAM, pouco perto
-        # do video); o som fica do TAMANHO do video ANTES de inverter (apad + atrim): trilha mais curta/comprida desalinharia o invertido
-        aud = ['-map', '0:v:0', '-map', '0:a:0', '-af', f'apad=whole_dur={dur:.3f},atrim=end={dur:.3f},areverse', '-c:a', 'aac', '-b:a', '192k'] \
-            if _has_audio(path) else ['-an']
-        subprocess.run(plat.child_cmd(['ffmpeg', '-y', '-loglevel', 'error', '-i', path, '-vf', f'fps=30,scale={w}:{h},setsar=1,reverse',
-                                       *aud, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-g', '15', '-pix_fmt', 'yuv420p', tmp]),
-                       check=True, timeout=900)
-        os.replace(tmp, out)
-        _rev_jobs.pop(path, None)
-        print('invertido pronto:', os.path.basename(path))
-    except (subprocess.SubprocessError, ValueError, OSError) as ex:
-        _rev_jobs[path] = 'fail'
-        print(f'inverter falhou ({os.path.basename(path)}): {ex}')
+def _rev_piece_name(d, k):
+    return os.path.join(d, f'p{k:05d}.mkv')
 
 
-def _rev_source(path):
-    """o arquivo invertido de `path` se pronto | None (e dispara o render 1x, numa thread)"""
+def _rev_trim_cache(keep):
+    """cache > REV_CACHE_GB: apaga as pastas mais velhas (menos `keep`)"""
     try:
-        out = _rev_path(path)
+        ds = [os.path.join(REV_DIR, x) for x in os.listdir(REV_DIR)]
     except OSError:
-        return None
-    if os.path.isfile(out):
-        return out
-    if path not in _rev_jobs:
-        _rev_jobs[path] = 'busy'
-        print('inverter: preparando', os.path.basename(path), '...')
-        threading.Thread(target=_render_rev, args=(path, out), daemon=True).start()
+        return
+    def size(d):
+        try:
+            return sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d)) if os.path.isdir(d) else os.path.getsize(d)
+        except OSError:
+            return 0
+    ds = sorted(((os.path.getmtime(d), d, size(d)) for d in ds if os.path.exists(d)))
+    tot = sum(s for _, _, s in ds)
+    for _, d, s in ds:
+        if tot <= REV_CACHE_GB * 1e9:
+            break
+        if d != keep:
+            shutil.rmtree(d, ignore_errors=True) if os.path.isdir(d) else os.unlink(d)
+            tot -= s
+
+
+def _rev_render_piece(path, j, k):
+    """inverte o pedaco k (o arquivo de [k*P, (k+1)*P)) em p{k}.mkv; True = pronto"""
+    a = k * REV_PIECE_S
+    ln = min(REV_PIECE_S, j['dur'] - a)
+    nq = max(1, int(round(ln * VEL_FPS)))   # quadros EXATOS (sem o trim saia 1 a mais: 164 pedacos = 5 s de desalinho)
+    w, h = j['wh']
+    out = _rev_piece_name(j['dir'], k)
+    tmp = out + '.part.mkv'
+    aud = ['-map', '0:a:0', '-af', f'apad=whole_dur={ln:.3f},atrim=end={ln:.3f},areverse', '-c:a', 'flac', '-sample_fmt', 's16'] if j['audio'] else ['-an']
+    r = subprocess.run(plat.child_cmd(['ffmpeg', '-y', '-loglevel', 'error', '-ss', f'{a:.3f}', '-t', f'{ln:.3f}', '-i', path, '-map', '0:v:0',
+                                       '-vf', f'fps=30,trim=end_frame={nq},scale={w}:{h}:flags=area,setsar=1,reverse', *aud,
+                                       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '21', '-g', '15', '-pix_fmt', 'yuv420p', tmp]),
+                       stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=300)
+    if r.returncode or not os.path.isfile(tmp) or os.path.getsize(tmp) < 1000:
+        raise OSError((r.stderr or b'').decode('utf-8', 'replace').strip().splitlines()[-1:] and
+                      (r.stderr or b'').decode('utf-8', 'replace').strip().splitlines()[-1] or f'ffmpeg saiu com {r.returncode}')
+    os.replace(tmp, out)
+
+
+def _rev_next(j):
+    """o proximo pedaco a fazer: do `want` descendo ate' o 0, depois do ultimo descendo ate' o want (o que o invertido toca primeiro)"""
+    n, w = j['n'], min(j['n'] - 1, max(0, j['want']))
+    for k in list(range(w, -1, -1)) + list(range(n - 1, w, -1)):
+        if k not in j['ok'] and k not in j['doing']:
+            return k
     return None
+
+
+def _rev_finish(path, j):
+    lst = os.path.join(j['dir'], 'todos.txt')
+    with open(lst + '.part', 'w', encoding='utf-8') as f:
+        f.writelines(f"file '{os.path.basename(_rev_piece_name(j['dir'], i))}'\n" for i in range(j['n'] - 1, -1, -1))
+    os.replace(lst + '.part', lst)
+    with _rev_lock:
+        _rev_jobs.pop(path, None)
+    print(f'invertido pronto: {os.path.basename(path)} ({j["n"]} pedaços, {time.monotonic() - j["t0"]:.0f} s)')
+
+
+def _rev_worker(path, j):
+    while running:
+        fin = False
+        with _rev_lock:
+            if j['st'] != 'busy':
+                return
+            if len(j['ok']) >= j['n']:
+                if j.get('fin'):
+                    return
+                j['fin'] = fin = True
+            else:
+                k = _rev_next(j)
+                if k is None:
+                    return
+                j['doing'].add(k)
+        if fin:
+            try:
+                _rev_finish(path, j)
+            except OSError as ex:
+                with _rev_lock:
+                    j['st'], j['why'] = 'fail', f'cache: {ex}'[:200]
+            return
+        try:
+            _rev_render_piece(path, j, k)
+        except (subprocess.SubprocessError, OSError) as ex:
+            with _rev_lock:
+                j['doing'].discard(k)
+                j['tries'] = j.get('tries', 0) + 1
+                if j['tries'] > 2:   # (3 falhas: desiste, com o motivo — o dash avisa)
+                    j['st'], j['why'] = 'fail', f'o ffmpeg falhou no pedaço {k} ({ex})'[:200]
+                    print(f'inverter falhou ({os.path.basename(path)}): {j["why"]}')
+            continue
+        with _rev_lock:
+            j['doing'].discard(k)
+            j['ok'].add(k)
+
+
+def _rev_job(path, want_t=None):
+    """o trabalho de inverter `path` (comeca se preciso; want_t = o ponto, s no sentido normal, que deve ficar pronto primeiro) |
+    None = ja' pronto (todos.txt). Falha fica no job (st 'fail') ate' _rev_forget."""
+    d = _rev_path(path)
+    if os.path.isfile(os.path.join(d, 'todos.txt')):
+        return None
+    with _rev_lock:
+        j = _rev_jobs.get(path)
+        if j is None:
+            dur = _probe_dur(path)
+            j = {'st': 'busy', 'why': '', 'dir': d, 'dur': dur or 0, 'ok': set(), 'doing': set(), 'want': 0, 't0': time.monotonic()}
+            _rev_jobs[path] = j
+            if not dur:
+                j['st'], j['why'] = 'fail', 'não deu pra ler a duração do vídeo'
+                return j
+            j['n'] = max(1, int(math.ceil(dur / REV_PIECE_S - 1e-6)))
+            j['wh'] = _rev_size(*(_probe_dims(path) or (1280, 720)))
+            j['audio'] = _has_audio(path)
+            need = dur * 0.06e6 * (1 + 2 * bool(j['audio']))   # ~0,06 MB/s de video 720p crf 21 (+ o FLAC)
+            try:
+                os.makedirs(d, exist_ok=True)
+                for f in os.listdir(d):   # o que ja' ficou pronto antes (o app fechou no meio) vale
+                    if f.startswith('p') and f.endswith('.mkv') and not f.endswith('.part.mkv'):
+                        j['ok'].add(int(f[1:6]))
+                _rev_trim_cache(d)
+                free = shutil.disk_usage(d).free
+            except (OSError, ValueError) as ex:
+                j['st'], j['why'] = 'fail', f'cache: {ex}'[:200]
+                return j
+            if free < need * 1.5:
+                j['st'], j['why'] = 'fail', f'pouco disco ({free / 1e9:.1f} GB livres; precisa ~{need / 1e9:.1f} GB)'
+                return j
+            print(f'inverter: preparando {os.path.basename(path)} ({j["n"]} pedaços de {REV_PIECE_S:g} s, {j["wh"][0]}x{j["wh"][1]})...')
+        if want_t is not None and j['st'] == 'busy':
+            j['want'] = min(j['n'] - 1, max(0, int(want_t / REV_PIECE_S)))
+        if j['st'] == 'busy' and j.get('workers', 0) < REV_JOBS and len(j['ok']) + len(j['doing']) < j['n']:
+            for _ in range(REV_JOBS - j.get('workers', 0)):
+                j['workers'] = j.get('workers', 0) + 1
+                def run(j=j):
+                    try:
+                        _rev_worker(path, j)
+                    finally:
+                        with _rev_lock:
+                            j['workers'] -= 1
+                threading.Thread(target=run, daemon=True).start()
+    if j['st'] == 'busy' and len(j['ok']) >= j['n'] and not j.get('fin'):   # (pedacos todos de antes: so' falta a lista)
+        threading.Thread(target=_rev_worker, args=(path, j), daemon=True).start()
+    return j
+
+
+def _rev_forget(path):
+    """o ◀ apagou: esquece a FALHA (apertar de novo tenta de novo); o que esta' renderizando segue"""
+    with _rev_lock:
+        if (_rev_jobs.get(path) or {}).get('st') == 'fail':
+            _rev_jobs.pop(path, None)
+
+
+def _rev_pick(path, ss):
+    """de onde tocar o invertido no ponto `ss` (s no tempo INVERTIDO): (lista do concat, -ss nela, parcial?) | None = o pedaco desse
+    ponto ainda nao esta' pronto. Parcial = os pedacos prontos seguidos a partir do ponto (o leitor pede a continuacao no fim)."""
+    d = _rev_path(path)
+    full = os.path.join(d, 'todos.txt')
+    if os.path.isfile(full):
+        return full, ss, False
+    j = _rev_job(path, None)
+    if j is None:
+        return (full, ss, False) if os.path.isfile(full) else None
+    if j['st'] != 'busy' or not j.get('n'):
+        return None
+    dur = j['dur']
+    T = max(0.0, min(dur, dur - ss))   # o ponto no sentido normal
+    k = min(j['n'] - 1, int(T / REV_PIECE_S - 1e-9) if T > 0 else 0)
+    with _rev_lock:
+        j['want'] = k
+        ok = set(j['ok'])
+    if k not in ok:
+        return None
+    ks = []
+    i = k
+    while i >= 0 and i in ok:
+        ks.append(i)
+        i -= 1
+    lst = os.path.join(d, f'parcial{k}.txt')
+    with open(lst + '.part', 'w', encoding='utf-8') as f:
+        f.writelines(f"file '{os.path.basename(_rev_piece_name(d, i))}'\n" for i in ks)
+    os.replace(lst + '.part', lst)
+    b = min(dur, (k + 1) * REV_PIECE_S)   # o fim (normal) do pedaco k = o comeco dele no invertido
+    return lst, max(0.0, b - T), True
+
+
+def _rev_state(path, t_now):
+    """(o ◀ pode tocar agora no ponto t_now (normal)?, % pronto, motivo da falha | '')"""
+    full = os.path.join(_rev_path(path), 'todos.txt')
+    if os.path.isfile(full):
+        return True, 0, ''
+    j = _rev_job(path, t_now)
+    if j is None:
+        return True, 0, ''
+    if j['st'] == 'fail':
+        return False, 0, j['why'] or 'falhou'
+    k = min(j['n'] - 1, max(0, int(t_now / REV_PIECE_S - 1e-9) if t_now > 0 else 0))
+    return k in j['ok'], max(1, int(100 * len(j['ok']) / j['n'])), ''
 
 
 def _apply_play():
     """(laco do video_thread) a marca, o disparo (/vid) e o inverter de cada fonte -> pedidos pros leitores (e['req']); a posicao
     de cada video -> state['vpos'] (o dash desenha a barra)"""
     ovs = [o for o in state.get('overlays') or () if isinstance(o, dict)]
-    go, vpos = state.get('vgo') or {}, {}
+    go, vpos, sks = state.get('vgo') or {}, {}, state.get('vseek') or {}
     for d in (_pool, _ovl):
         for path, e in list(d.items()):
             v = e.get('v') or {}
@@ -1862,20 +2125,41 @@ def _apply_play():
                 continue
             e['pausa'] = bool(o.get('pausa'))
             want = bool(o.get('rev'))
-            busy = False
-            if want and not _rev_source(path):
-                busy, want = _rev_jobs.get(path) == 'busy', False
             n = int(go.get(rel, 0))
             e.setdefault('go', n)   # leitor novo: nao dispara o que ja' foi
+            pct, why = 0, ''
+            if want:   # (12-09) o pedaco do ponto (a marca, se o ▶ veio agora) pronto? senao toca pra frente e mostra o % / o motivo
+                Tq = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur)) if n != e['go'] else (_vid_t(e) or 0.0)
+                ok, pct, why = _rev_state(path, Tq)
+                if not ok and (why or not e.get('rev')):   # (ja' tocando invertido: segue — a lista parcial pede a continuacao sozinha)
+                    want = False
+                if ok:
+                    pct = 0
+            else:
+                _rev_forget(path)   # (◀ apagado: a falha some; apertar de novo tenta de novo)
+            sk = sks.get(rel) or [0, 0.0]
+            e.setdefault('seek', sk[0])
+            if sk[0] != e['seek']:   # (12-09, pedido: "o controle do ponto atual manipulavel, arrastando") o LUGAR ATUAL: vai pra la' no
+                e['seek'] = sk[0]    # sentido de agora e SEGUE TOCANDO dali (decisao do usuario; pausado: mostra o quadro e segue pausado)
+                Ts = max(0.0, min(dur - 0.05, float(sk[1]) * dur))
+                rv = bool(e.get('rev'))
+                e['req'] = (rv, round(dur - Ts if rv else Ts, 3))
+            Tm = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur))
+            mk = (want, round(dur - Tm if want else Tm, 3))   # o pedido do ▶ (a marca no sentido de agora)
             if 'req' not in e:
                 if n != e['go']:
                     e['go'] = n
-                    T = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur))
-                    e['req'] = (want, dur - T if want else T)
+                    e['req'] = mk
                 elif want != bool(e.get('rev')):
                     T = _vid_t(e) or 0.0
                     e['req'] = (want, max(0.0, dur - T) if want else T)
-            vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(busy), int(e['pausa'])]   # (pausado: a agulha para)
+            if o and 'req' not in e:   # (12-09) a PRONTIDAO no ponto do proximo ▶ (marca parada 0,3 s: arrastando nao nasce um ffmpeg por passo)
+                if e.get('prep_k') != mk:
+                    e['prep_k'], e['prep_t'] = mk, time.monotonic()
+                elif time.monotonic() - e['prep_t'] > 0.3:
+                    _play_prep(e, mk)
+            vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(pct), int(e['pausa']), why]
+            # [t, dur, invertido, preparando o inverso = % pronto (0 = nao), pausado (a agulha para), motivo de o inverter ter falhado]
     state['vpos'] = vpos
 
 

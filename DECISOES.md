@@ -955,3 +955,28 @@ remover o botão de velocidade do vídeo".
     com output_req == out_cfg (o HDMI caiu e voltou: o pedido e' o mesmo e nada reabria). O carimbo NAO entra no output_req (nao vai
     pro tuning nem pro SSE). Recolocar sozinho quando o HDMI volta = BACKLOG (precisa vigiar o xrandr fora do laco GL). Testes:
     tests/quadros.py reabre (pedido igual nao reabre; com again reabre 1x e a imagem e' a mesma), dash_gestos t6_saida_reabrir.
+
+### 2026-12-09 — vídeo: inverter vídeo longo, ▶ liso, lugar atual arrastável e no MIDI (handoff 12-09 itens 1–3, pedidos do usuário)
+- **INVERTER EM PEDAÇOS** ("o botão de reverse não funciona": os vídeos de 3, 5 e 27 min passavam do limite de 120 s e a recusa era um
+  `print`). O `reverse` do ffmpeg segura na RAM tudo o que inverte → cada pedaço de 5 s (`REV_PIECE_S`, ≤ 1280×720 = o teto das texturas
+  do motor, som FLAC: o AAC deixaria um buraquinho em cada emenda) vira um arquivo, 3 de cada vez (`REV_JOBS`), A PARTIR DO PEDAÇO DO
+  LUGAR ATUAL e descendo (o que o invertido toca primeiro). O invertido é uma LISTA do concat do ffmpeg (sem juntar num arquivo: não
+  dobra o disco); com o pedaço do ponto pronto já toca (lista parcial, o leitor pede a continuação no fim). Cada pedaço corta os quadros
+  EXATOS antes do `reverse` (sem isso saía 1 quadro a mais: 164 pedaços = 5 s de desalinho). Conferido com o nº do quadro em binário:
+  os 360 quadros de um clipe de 12 s exatos de trás pra frente, emendas inclusive (`tests/medir_video.py`).
+  Medido (`tests/medir_inverso.py`, vídeos reais, 1080p): 3 min → ponto em 4,8 s, tudo em 60 s, 0,15 GB; 5 min (60 fps) → 4,1 s / 87 s /
+  0,19 GB; **27 min → 2,7 s / 5 min 46 s / 1,0 GB**; pico de RAM ~1,9 GB (os 3 ffmpeg). Cache > `REV_CACHE_GB` (12) apaga os mais velhos.
+- **A FALHA APARECE**: `vpos[5]` = o motivo (disco sem espaço, ffmpeg que falha 3× num pedaço, duração ilegível) → o dash avisa "não deu
+  pra inverter: …" e APAGA o ◀ (no servidor também); apertar de novo tenta de novo. Preparando: `vpos[3]` = % pronto (a barra mostra).
+  Teste `t6_video_inverter_falha`.
+- **▶ LISO** ("dá uma pequena travada"): PRONTIDÃO = um 2º ffmpeg já parado na marca (no sentido de agora) com o 1º quadro na mão; o ▶
+  só troca de leitor e nasce a próxima. Nasce 0,3 s depois da marca parar (arrastando a marca não nasce um por passo). Quem cria o ffmpeg
+  é o LEITOR (thread longa): nascido numa thread curta, o `--pdeathsig` matava a prontidão logo depois do 1º quadro (achado medindo:
+  2–3 quadros e um buraco de ~140 ms). **Só sem 🔊** — com som o `-re` correria pra alcançar o tempo parado no pipe; o vídeo com 🔊 segue
+  como antes (busca a cada ▶).
+- **LUGAR ATUAL** ("integrar o MIDI com o ponto de partida e o lugar atual; o ponto atual manipulável arrastando"). Perguntado ao
+  usuário: arrastando, o vídeo **segue tocando dali** (pausado segue pausado, no quadro novo); na barra, **pegar a agulha = o lugar**
+  (~10 px de tolerância; o resto da barra = a marca, como antes; na bandeirinha da marca, a marca); knob MIDI **absoluto com pegada**
+  (`vpos:`; no MIDI learn, clicar na agulha arma o lugar, no resto da barra a marca). `POST /vid {file, t}` → `state['vseek']`; até
+  10 pedidos/s + o último ao soltar; buscas seguidas esperam o 1º quadro da anterior (senão, arrastando, nenhuma mostrava quadro).
+  A agulha segue a mão na hora (`VSEEK`). Teste `t6_video_lugar_atual`.
