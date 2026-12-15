@@ -99,7 +99,7 @@ LEITOR: `tests/leitor.py` = `_pool_reader` real com ffmpeg falso, sem GL. QUADRO
 = o native INTEIRO desenhando cenas fixas, pixel a pixel contra o commit anterior (referência em `tests/.quadros/`, fora do git).
 GESTOS: `tests/dash_gestos.py [palavra]` (CDP, porta 8799) — todo bug de usabilidade vira teste; rodar antes de entregar mudança no dash5;
 recusa rodar se a 9333 tem navegador órfão (matar pelo PID: `pkill -f prisma-gestos-` mata o próprio shell); alguns falham só na suíte. Medir o dash: `tests/medir_dash.py`. Fotos:
-`tests/estetica.py`, `tests/paineis_foto.py`, `tests/tela_foto.py`. Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`.
+`tests/estetica.py`, `tests/paineis_foto.py`, `tests/tela_foto.py`. TELÃO: `tests/ficha_hdmi.py` (grava EDID/modos/fps/som/protetor em `~/prisma-telao/`; `confere` no dia). Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`.
 Testes que gravam usam `tuning_path` temporário (e dão flush antes de devolver). Rodar o native do repo migra o `src/tuning.py` do repo;
 porta 8765 pode ser o prisma aberto; arrastar no dash do app aberto GRAVA no `tuning.py` vivo — backup antes.
 
