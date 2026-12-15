@@ -364,7 +364,8 @@ def cam_modes(device):
     except (OSError, subprocess.SubprocessError):
         err = ''
     v = parse_cam_modes(err)
-    _cam_fmt[device] = (time.monotonic(), v)
+    if v:   # vazio NAO fica guardado: sonda que falhou (camera reconectando) parecia "sem MJPEG" por 30 s e a camera voltava crua, a ~10 fps
+        _cam_fmt[device] = (time.monotonic(), v)
     return v
 
 
@@ -881,6 +882,7 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
                                                              '-video_size', '1280x720', '-i', '/dev/video77']
         assert '-input_format' not in cam_input_args('/dev/video78', 640, 480), 'sem MJPEG (virtual) = nao forca'
         assert cam_name('/nao/existe') == '' and cam_controls('/nao/existe', {'gain': 1}) == ['gain']
+    assert cam_modes('/nao/existe') == [] and '/nao/existe' not in _cam_fmt, 'sonda que falhou nao fica no cache'
     _cam_fmt['Cam'] = (time.monotonic(), parse_cam_modes(ds))
     if IS_WIN:
         assert cam_input_args('Cam', 1280, 720)[-6:] == ['-video_size', '1280x720', '-framerate', '60', '-i', 'video=Cam']

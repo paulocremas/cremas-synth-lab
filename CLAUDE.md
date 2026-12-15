@@ -56,6 +56,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Webcam virtual** (`tuning.VCAM`, `/vcam`): `read_canvas` → `vcam_q` → `vcam_thread` → `plat.VCam` (v4l2loopback `card_label=PRISMA`,
   fora do `list_cams`; Windows `pyvirtualcam`). Luzes: `src/luzes.py` (Art-Net, `LIGHTS`).
 - Testar o native: SEMPRE em segundo plano com a webcam e `PRISMA_HIDDEN=1`; `PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL.
+- **Atraso câmera → saída**: `PRISMA_LAT=N` (`lat_thread`, câmera apontada pra tela: a saída pisca e o leitor vê; imprime ida + volta e
+  fecha; sem ver a tela mede só a volta). Medido 2026-12-14: `VIDEO_POOL` decodificando vídeo fora da cena derruba a saída (5 fps).
+- **Show**: `./show.sh --monitor <HDMI>` reabre o native se ele cair (exceção no loop GL fecha o app); log `~/prisma-show.log`.
 - Câmera: MJPEG no menor tamanho que cobre a textura, a 60 (`plat.cam_input_args` ← `cam_modes`, probe cacheado; sem MJPEG =
   virtual, não força). Textura de TODA fonte = `CONTENT_RES` (1280×720; muda só reabrindo). `CAM_PRESET` (pedaço do nome da câmera →
   controles v4l2, `plat.cam_controls`, automáticos primeiro, nomes velhos/novos do kernel) entra ao abrir a câmera e quando MUDA no tuning.

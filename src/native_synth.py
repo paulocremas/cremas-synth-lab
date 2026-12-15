@@ -1343,8 +1343,8 @@ def _pool_reader(e):
             continue
         f = read_exact(p.stdout, FRAME_SIZE)
         if f is not None:
+            e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho. ANTES do frame: quem ve o frame novo le a hora dele (lat_thread)
             e['frame'] = np.frombuffer(f, dtype=np.uint8)
-            e['t'] = last = time.monotonic()   # saude (_stale_sources): fonte parada = frame velho
             e['fails'] = 0
             p.nframes = getattr(p, 'nframes', 0) + 1   # relogio do video (-r 30) pro audio_thread alinhar
         elif e['run'] and running:
@@ -1354,6 +1354,118 @@ def _pool_reader(e):
                 e['proc'] = _spawn_ffmpeg(e['v'])
             last = time.monotonic()
     _kill(e['proc'])
+
+
+# --- MEDIDOR DE ATRASO (PRISMA_LAT=N, N medidas): a camera APONTADA pra tela de saida. A saida pisca preto -> branco
+# (loop GL, logo antes do flip) e esta thread ve o brilho subir no quadro que o leitor da camera entrega. Duas partes:
+#   ida   = flip do branco -> quadro claro chega no leitor   (tela/telao + camera + USB + ffmpeg + pipe)
+#   volta = quadro chega no leitor -> flip do quadro GL que o usou   (espera do ritmo + render)
+# ida + volta = da luz real ate' o pixel. A cena segue renderizando por baixo (o custo dela conta). Sai ao terminar.
+LAT = {'c': None, 'shown': None, 'tc': 0.0, 'snap': 0.0, 't1': None, 't2': None}   # c = cor forcada (None = desligado)
+
+
+def lat_stats(rows):
+    """[(ida, volta)] em ms -> {'ida'|'volta'|'total': (media, menor, pior)}."""
+    cols = {'ida': [a for a, _ in rows], 'volta': [b for _, b in rows], 'total': [a + b for a, b in rows]}
+    return {k: (sum(v) / len(v), min(v), max(v)) for k, v in cols.items()}
+
+
+def lat_thread(n):
+    global running
+
+
+    def fim(msg):
+        global running
+        print('latencia:', msg, flush=True)
+        LAT['c'] = None
+        running = False
+
+    def cam():
+        return next((e for k, e in list(_ovl.items()) if k.startswith('webcam:') and e.get('frame') is not None), None)
+    end = time.monotonic() + 30
+    while running and not cam() and time.monotonic() < end:
+        time.sleep(0.1)
+    e = cam()
+    if not e:
+        return fim('nenhuma camera viva na mesa (a cena precisa de uma fonte webcam)')
+    seen = [None]
+
+    def nxt(timeout):
+        """espera o PROXIMO quadro da camera -> (brilho 0..255, hora em que chegou no leitor) | None"""
+        end = time.monotonic() + timeout
+        while running and time.monotonic() < end:
+            f = e['frame']
+            if f is not seen[0]:
+                seen[0] = f
+                return float(f[::997].mean()), e['t']   # ~2800 amostras espalhadas: barato, fora do loop GL
+            time.sleep(0.0005)
+
+    def cor(c):
+        """poe a cor na saida -> hora do 1o flip com ela"""
+        LAT['c'] = c
+        end = time.monotonic() + 2
+        while running and LAT['shown'] != c and time.monotonic() < end:
+            time.sleep(0.0005)
+        return LAT['tc']
+
+    def nivel(c, secs):
+        cor(c)
+        time.sleep(secs)
+        v = [x[0] for x in (nxt(0.5) for _ in range(8)) if x]
+        return sum(v) / len(v) if v else 0.0
+
+    def volta(t1):
+        """quadro que chegou no leitor em t1 -> ms ate' o flip do quadro GL que o usou | None"""
+        LAT['t2'] = None
+        LAT['t1'] = t1
+        end = time.monotonic() + 1
+        while running and LAT['t2'] is None and time.monotonic() < end:
+            time.sleep(0.0005)
+        t2, LAT['t1'] = LAT['t2'], None
+        return (t2 - t1) * 1000.0 if t2 is not None else None
+    preto = nivel(0.0, 3.0)                          # preset da camera (1 s depois de abrir) + exposicao assentar
+    cor(1.0)                                         # branco = o PICO logo depois da virada (auto-exposicao compensa em ~1 s)
+    end = time.monotonic() + 0.6
+    branco = max([x[0] for x in iter(lambda: nxt(0.2) if time.monotonic() < end else None, None)] or [0.0])
+    rows = []
+    if branco - preto < 6:
+        print(f'latencia: a camera nao ve a tela piscar (preto {preto:.0f}, branco {branco:.0f} de 255): aponte ela pra saida. '
+              'Medindo so\' a VOLTA (quadro no leitor -> flip).', flush=True)
+        cor(0.0)
+        for _ in range(n):
+            time.sleep(0.05 + float(np.random.random()) * 0.1)
+            r = nxt(1.0)
+            v = volta(r[1]) if r else None
+            if v is not None:
+                rows.append(v)
+        if not rows:
+            return fim('nenhuma medida valeu')
+        return fim(f'{len(rows)} medidas, saida a {state["output"].get("fps", "?")} fps (alvo {getattr(tuning, "OUTPUT_FPS", 60)}, '
+                   f'trabalho {state["output"].get("ms", "?")} ms/quadro)\n  volta  media {sum(rows) / len(rows):6.1f}  menor {min(rows):6.1f}  pior {max(rows):6.1f} ms')
+    for _ in range(n):
+        cor(0.0)
+        time.sleep(0.5 + float(np.random.random()) * 0.4)      # fase ao acaso contra os quadros da camera e da tela
+        r = nxt(1.0)
+        while r and r[0] > preto + 0.15 * (branco - preto):   # ainda claro da piscada anterior (auto-exposicao)
+            r = nxt(1.0)
+        t0 = cor(1.0)
+        r = nxt(1.5)
+        while r and not (r[0] >= preto + 0.3 * (branco - preto) and r[1] > t0):
+            r = nxt(1.5) if time.monotonic() - t0 < 1.5 else None
+        if not r:
+            print('latencia: medida perdida (o brilho nao subiu em 1,5 s)', flush=True)
+            continue
+        v = volta(r[1])
+        if v is not None:
+            rows.append(((r[1] - t0) * 1000.0, v))
+            print(f'latencia {len(rows):2d}: ida {rows[-1][0]:6.1f}  volta {rows[-1][1]:5.1f}  total {sum(rows[-1]):6.1f} ms', flush=True)
+    if not rows:
+        return fim('nenhuma medida valeu')
+    st = lat_stats(rows)
+    print(f'latencia: {len(rows)} medidas, saida a {state["output"].get("fps", "?")} fps (alvo {getattr(tuning, "OUTPUT_FPS", 60)}, trabalho {state["output"].get("ms", "?")} ms/quadro), '
+          f'contraste {branco - preto:.0f}/255\n'
+          + '\n'.join(f'  {k:6s} media {a:6.1f}  menor {b:6.1f}  pior {c:6.1f} ms' for k, (a, b, c) in st.items()), flush=True)
+    fim('fim')
 
 
 def _tray_files():
@@ -4083,6 +4195,8 @@ def main():
         threading.Thread(target=track_thread, args=(kind,), daemon=True).start()
     threading.Thread(target=subject_thread, daemon=True).start()
     threading.Thread(target=vcam_thread, daemon=True).start()
+    if os.environ.get('PRISMA_LAT'):   # medidor de atraso camera -> saida (camera apontada pra tela); sai ao terminar
+        threading.Thread(target=lat_thread, args=(max(1, int(os.environ['PRISMA_LAT'])),), daemon=True).start()
     dash_server.start(state, tuning, TUNING_PATH, lambda: running,
                       audio_source=audio_src, video_mode='screen' if args.screen else 'webcam',
                       on_inputs=list_inputs, on_set_input=set_input, on_set_output=set_output,
@@ -4293,6 +4407,7 @@ def main():
         state['output']['comp'] = [CMP_W, CMP_H]
         state['output']['map'] = [omap[0], omap[1], sum(1 for b in omap[2] if b)] if omap else None   # telao: raster + blocos
         src_frames = _source_frames()             # fontes MARCADAS com frame pronto (a saida)
+        LAT['snap'] = time.monotonic()            # medidor de atraso: quando este quadro GL pegou os frames das fontes
         # mistura na CPU (so' pra fumaca / analise / cor dominante): refeita so' se alguma fonte
         # trouxe frame novo (ou mudou opacidade/alpha/ordem). Igual = mesma tex/tex_prev de antes,
         # e o "frame anterior" da deteccao de movimento nao anda (senao a 60 fps com fonte a 30
@@ -5591,7 +5706,19 @@ def main():
                 if scene_tr:
                     state['scene_from'] = old_sc        # _sync_overlays mantem as fontes dela abertas
 
+        lat_c = LAT['c']
+        if lat_c is not None:                   # MEDIDOR DE ATRASO (lat_thread): a saida vira preto/branco
+            glBindFramebuffer(GL_FRAMEBUFFER, 0)
+            glClearColor(lat_c, lat_c, lat_c, 1.0)
+            glClear(GL_COLOR_BUFFER_BIT)
+            glClearColor(0.0, 0.0, 0.0, 0.0)
         pygame.display.flip()
+        if lat_c is not None:
+            t_lat = time.monotonic()
+            if LAT['shown'] != lat_c:
+                LAT['tc'], LAT['shown'] = t_lat, lat_c
+            if LAT['t1'] is not None and LAT['t2'] is None and LAT['snap'] >= LAT['t1']:
+                LAT['t2'] = t_lat
         try:
             fps_t = max(10, min(240, int(getattr(tuning, 'OUTPUT_FPS', 60) or 60)))
         except (TypeError, ValueError):
@@ -5756,6 +5883,7 @@ def _selfcheck():
     _still_cache[key('default/a.png')] = np.full(FRAME_SIZE, 200, np.uint8)
     _still_cache[key('default/b.png')] = np.full(FRAME_SIZE, 0, np.uint8)
     _still_cache[key('S2/c.png')] = np.full(FRAME_SIZE, 255, np.uint8)
+    assert lat_stats([(50.0, 10.0), (70.0, 20.0)]) == {'ida': (60.0, 50.0, 70.0), 'volta': (15.0, 10.0, 20.0), 'total': (75.0, 60.0, 90.0)}
     comp = lambda: _composite(_source_frames())
     state['overlays'] = []
     assert _source_frames() == [] and int(comp().max()) == 0, 'nada marcado = preto'
