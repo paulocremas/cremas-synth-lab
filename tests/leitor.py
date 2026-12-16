@@ -236,6 +236,47 @@ def t_para_no_backoff():
     assert time.monotonic() - t0 < 1.0, 'run = False ficou esperando o backoff inteiro'
 
 
+def t_proxima_cena():
+    """a PROXIMA marcada: o video dela abre e PARA no 1o quadro (nada de CPU); com o GO ele anda do ponto em que estava, sem reabrir,
+    mesmo com a PROXIMA solta um instante antes de a cena nova entrar; quem ninguem mais usa fecha."""
+    rot = ns._spawn_ffmpeg = Roteiro('ok')
+    mid = lambda n: {'file': f'default/{n}.mp4', 'kind': 'video', 'name': n}
+    real_it, guarda = ns._overlay_items, {k: ns.state.get(k) for k in ('scene_cue', 'scene_cue_sc', 'scene_cue_t', 'scene_pending', 'overlays', 'video')}
+    no_ar = [mid('a')]
+    ns._overlay_items = lambda chans=False, scene=None: [(m, 1.0) for m in (no_ar if scene is None else scene['itens'])]
+    pa, pb = (ns._media_v(mid(n))['path'] for n in 'ab')
+    try:
+        ns.state.update(overlays=[], video={}, scene_from=None)
+        ns._sync_overlays()
+        assert set(ns._ovl) == {pa} and not ns._ovl[pa]['espera']
+        ns.state.update(scene_cue='B', scene_cue_sc={'itens': [mid('b')], 'overlays': []}, scene_cue_t=time.monotonic())
+        ns._sync_overlays()
+        assert set(ns._ovl) == {pa}, 'a PROXIMA abriu na hora: o BANK passando por 5 cenas abriria 5 ffmpeg'
+        time.sleep(ns.PROX_S + 0.05)
+        ns._sync_overlays()
+        b = ns._ovl[pb]
+        assert b['espera'] and espera(lambda: b['frame'] is not None), 'o video da PROXIMA nao abriu'
+        time.sleep(0.5)
+        assert b['n'] == 1 and time.monotonic() - b['t'] < 0.3, ('esperando: so\' o 1o quadro, e nao conta como travado', b['n'])
+        for k in ('scene_cue', 'scene_cue_sc', 'scene_cue_t'):   # GO: a PROXIMA some ANTES de a cena nova entrar na mesa
+            ns.state.pop(k)
+        assert ns._sync_overlays() is True and ns._ovl.get(pb) is b, 'o GO fechou o video que ia entrar'
+        no_ar[:] = [mid('b')]
+        ns._sync_overlays()
+        assert ns._ovl[pb] is b and not b['espera'] and espera(lambda: b['n'] > 5, 2.0), 'no ar, o video nao andou'
+        time.sleep(ns.SOLTA_S)
+        assert ns._sync_overlays() is False and set(ns._ovl) == {pb}, 'o video da cena que saiu seguiu aberto'
+        assert len(rot.procs) == 2, 'abriu video a mais'
+    finally:
+        ns._overlay_items = real_it
+        for e in ns._ovl.values():
+            e['run'] = False
+        ns._ovl.clear()
+        for k, v in guarda.items():
+            ns.state.pop(k, None) if v is None else ns.state.__setitem__(k, v)
+    assert espera(lambda: all(p.poll() is not None for p in rot.procs), 4.0), 'sobrou ffmpeg vivo'
+
+
 def t_som_blocos():
     """o audio_thread le o som em pedacos e ESPIA entre os blocos: mesmo assim o Tempo recebe TODO bloco de 1024, em ordem, sem pular
     nem repetir (pular distorce o BPM), e cada bumbo sobe o contador de batidas no maximo o que ja' subia."""

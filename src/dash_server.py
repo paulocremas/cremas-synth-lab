@@ -2062,9 +2062,16 @@ def _persist_scene(name, sc, path, gen):
             print('cena: troca nao gravou no tuning.py ->', e)
 
 
+def _cena_fora_do_ar(name):
+    """a cena `name` como o native le uma que nao esta' na mesa: {overlays, bindings, pool, grade}"""
+    sc = _find_scene(name)
+    return {'overlays': _norm_overlays(sc.get('sources') or []), 'bindings': _norm_bindings(sc.get('bindings') or {}),
+            'pool': _norm_pool(sc.get('pool')), 'grade': sc.get('grade') or {}}
+
+
 def set_cue(name=None, step=0):
     """PROXIMA cena (preview, sem ir pro ar): por nome, ou step +-1 na ordem da lista (encoder MIDI; parte
-    da proxima ou, sem ela, da ativa). '' = limpa. O native abre as fontes dela (aquecimento) e desenha a
+    da proxima ou, sem ela, da ativa). '' = limpa. O native abre os VIDEOS dela, parados no 1o quadro, e desenha a
     previa quando pedida (state['scene_cue_sc']). Devolve o nome (ou '')."""
     names = _scene_order()
     if step and names:
@@ -2077,9 +2084,8 @@ def set_cue(name=None, step=0):
         _state.pop('scene_cue', None)
         _state.pop('scene_cue_sc', None)
         return ''
-    sc = _find_scene(name)
-    _state['scene_cue_sc'] = {'overlays': _norm_overlays(sc.get('sources') or []), 'bindings': _norm_bindings(sc.get('bindings') or {}),
-                              'pool': _norm_pool(sc.get('pool')), 'grade': sc.get('grade') or {}}
+    _state['scene_cue_sc'] = _cena_fora_do_ar(name)
+    _state['scene_cue_t'] = time.monotonic()   # (o native abre os videos dela so' se ela ficar marcada um instante)
     _state['scene_cue'] = name
     return name
 
@@ -2109,7 +2115,7 @@ def request_scene(name):
     _find_scene(name)
     grid_flush()   # a acao por evento da cena que SAI vai pro disco antes da troca (F2)
     if _state is not None and _state.get('gl_running'):
-        _state['scene_pending'] = {'name': name, 'transition': True}
+        _state['scene_pending'] = {'name': name, 'transition': True, 'sc': _cena_fora_do_ar(name)}   # (sc: esperando a batida, os videos ja' abrem)
     else:
         apply_scene(name)
     return name

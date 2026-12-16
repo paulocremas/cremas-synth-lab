@@ -7,6 +7,7 @@ carimba a hora e a cor do centro de CADA quadro que sai. Cinco caminhos:
             chega num gravador de referencia de baixa latencia no MESMO monitor
   camera    um ffmpeg de mentira (no PATH) entrega quadros carimbados a 60 fps -> 1o flip com cada quadro
   troca     trocar o arquivo de uma fonte (/grid src_set): pedido -> 1o quadro do video novo, e quanto tempo ficou PRETO
+  go        a PROXIMA cena marcada, com outro video (GO): CPU dos ffmpeg esperando, pedido -> 1o quadro do video novo, e o CPU depois
   carga     camera + 2 videos 1080p + atomos: fps, tremido, ms de trabalho, CPU do motor e dos ffmpeg
   parada    a camera sozinha no ar, com a galeria cheia de videos que NAO aparecem: o CPU gasto a toa
 
@@ -77,7 +78,7 @@ while True:
 '''
 SINK = 'prisma_medir'
 CENAS_N = {'controle': 25, 'som': 14, 'troca': 5}
-ALL = ('controle', 'som', 'camera', 'troca', 'carga', 'parada')
+ALL = ('controle', 'som', 'camera', 'troca', 'go', 'carga', 'parada')
 
 
 def ff(*a):
@@ -269,6 +270,44 @@ def m_troca(M):
         d = np.diff(q['t'], append=q['t'][-1])
         preto.append(float(d[q['c'].max(axis=1) < 40].sum()) * 1e3)
     return {'troca de fonte: pedido -> novo': novo, 'troca de fonte: tela preta': preto}
+
+
+def m_go(M):
+    """duas cenas, cada uma com o seu video; corte seco (a transicao esconderia a hora do 1o quadro). No fim, uma troca COM
+    transicao: passados 3 s dela, o video da cena que saiu ainda gasta?"""
+    for nome, f in (('ga', 'va.mp4'), ('gb', 'vb.mp4')):
+        M.mesa([dict(IMG(f, 's' + nome)), Q.saida('@s' + nome)])
+        time.sleep(1.0)
+        M.n.post('/scene-new', {'name': nome})
+        M.n.post('/scene-transition', {'name': nome, 'transition': 'none'})
+    time.sleep(1.5)
+
+    def gasto(seg=2.0):
+        k0, t0 = {p: cpu(p) for p in filhos(M.n.p.pid)}, time.monotonic()
+        time.sleep(seg)
+        return sum(max(0.0, cpu(p) - v) for p, v in k0.items()) / (time.monotonic() - t0) * 100
+    so, marcada, novo, preto = [gasto()], [], [], []
+    for i in range(6):
+        ch, nome = ((0, 'ga'), (1, 'gb'))[i % 2]
+        M.n.post('/cue', {'name': nome})
+        time.sleep(1.5)
+        marcada.append(gasto())
+        t0 = time.monotonic()
+        M.n.post('/cue', {'take': 1})
+        time.sleep(1.5)
+        q = M.quadros(t0, t0 + 1.5)
+        ok = q['c'][:, ch] > 150
+        if ok.any():
+            novo.append((q['t'][np.argmax(ok)] - t0) * 1e3)
+        d = np.diff(q['t'], append=q['t'][-1])
+        preto.append(float(d[q['c'].max(axis=1) < 40].sum()) * 1e3)
+    M.n.post('/scene-transition', {'name': 'ga', 'transition': 'dip_black.glsl'})
+    M.n.post('/cue', {'name': 'ga'})
+    time.sleep(1.5)
+    M.n.post('/cue', {'take': 1})
+    time.sleep(4.0)
+    return {'go: CPU dos ffmpeg, so a cena no ar %': so, 'go: CPU dos ffmpeg com a PROXIMA marcada %': marcada, 'go: pedido -> video novo': novo,
+            'go: tela preta': preto, 'go: CPU dos ffmpeg depois da transicao %': [gasto()]}
 
 
 def _carga(M, seg, nome):

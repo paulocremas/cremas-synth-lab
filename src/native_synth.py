@@ -1694,6 +1694,11 @@ def _pool_reader(e):
                     e.pop('peek', None)
                 e.pop('parado', None)
             continue
+        if e.get('espera') and e.get('n') and 'req' not in e:   # PROXIMA cena: o 1o quadro esta' na mao; o ffmpeg dorme no pipe cheio ate' o GO
+            time.sleep(0.02)
+            e['t'] = tp = last = time.monotonic()   # (esperar de proposito nao e' travar)
+            pos = 1.0
+            continue
         if e.get('pausa') and not e.get('peek'):   # PAUSA (12-08): congela no quadro de agora
             if e.get('hold') is None:
                 d_ = e.get('dur') or 0
@@ -2381,14 +2386,31 @@ def _overlay_items(chans=False, scene=None):
     return out
 
 
+PROX_S = 0.25   # a PROXIMA tem que ficar marcada isso pra os videos dela abrirem (BANK passando por 5 cenas nao abre 5 ffmpeg)
+SOLTA_S = 0.5   # video que ninguem mais usa fecha depois disso (o GO solta a PROXIMA um instante antes de a cena nova entrar na mesa)
+
+
+def _cena_chegando():
+    """(chave, cena) da que vai entrar: a troca pedida que espera a batida, ou a PROXIMA marcada ha' PROX_S; (None, None) sem nenhuma."""
+    pend = state.get('scene_pending') or {}
+    if pend.get('sc'):
+        return ('vai', pend.get('name')), pend['sc']
+    cu = state.get('scene_cue_sc')
+    if cu and time.monotonic() - state.get('scene_cue_t', 0.0) >= PROX_S:
+        return ('prox', state.get('scene_cue'), state.get('scene_cue_t')), cu
+    return None, None
+
+
 def _sync_overlays():
-    """Alinha _ovl com as camadas atuais (idempotente) e aquece o cache das imagens."""
+    """Alinha _ovl com as camadas atuais (idempotente) e aquece o cache das imagens. A cena que vai entrar (_cena_chegando): so' os
+    VIDEOS dela abrem, e param no 1o quadro (e['espera']) sem gastar CPU; camera e video com 🔊 so' no ar. Devolve True se ficou algo
+    por fechar (SOLTA_S): chamar de novo."""
     win = (FIT_W, FIT_H)
     want = {}
     apath = _audio_media()
     fr = state.get('scene_from')          # cena que SAI numa transicao: as fontes dela seguem abertas
-    cu = state.get('scene_cue_sc')        # PROXIMA cena (preview): as fontes dela ja' abrem (aquecimento)
-    for m, _ in _overlay_items() + (_overlay_items(scene=fr) if fr else []) + (_overlay_items(scene=cu) if cu else []):
+    cu = _cena_chegando()[1]              # a PROXIMA: os videos dela ja' abrem
+    for m, _ in _overlay_items() + (_overlay_items(scene=fr) if fr else []):
         if isinstance(m, str) and m.startswith('@'):   # ramo: le um modulo, nao abre nada
             continue
         if _is_live(m):
@@ -2403,18 +2425,38 @@ def _sync_overlays():
                 want[v['path']] = v
         else:
             _decode_still(v)                  # ~100ms na 1a vez; depois e' cache
+    no_ar = set(want) | {(state.get('video') or {}).get('path')}   # (a fonte SELECIONADA tambem anda: a previa dela le daqui)
+    com_som = {o.get('file') for o in (cu or {}).get('overlays') or () if o.get('audio')}
+    for m, _ in _overlay_items(scene=cu) if cu else ():
+        if isinstance(m, str) or m.get('file') in com_som:   # (com 🔊 o ffmpeg e' outro, com o pipe do som: abriria duas vezes)
+            continue
+        v = _media_v(m)
+        if v['media_kind'] != 'video':
+            _decode_still(v)
+        else:
+            want.setdefault(v['path'], v)
+    falta, agora = False, time.monotonic()
     for path, e in list(_ovl.items()):
-        if path not in want or e['win'] != win or e['v'] != want[path]:
-            e['run'] = False
-            _ovl.pop(path, None)
+        if path in want and e['win'] == win and e['v'] == want[path]:
+            e.pop('solta', None)
+            continue
+        if path not in want and e['win'] == win and _paced(e['v']) and agora - e.setdefault('solta', agora) < SOLTA_S:
+            falta = True
+            continue
+        e['run'] = False
+        _ovl.pop(path, None)
     for path, v in want.items():
-        if path not in _ovl:
-            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic()}
+        if path in _ovl:
+            _ovl[path]['espera'] = path not in no_ar
+        else:
+            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic(),
+                 'espera': path not in no_ar}
             e['thr'] = threading.Thread(target=_pool_reader, args=(e,), daemon=True)
             e['thr'].start()
             _ovl[path] = e
             print('camada +', _video_label(v))
     state['audio_media'] = apath if apath in _ovl else None   # audio_thread troca de fonte ao ver isso
+    return falta
 
 
 SRC_STALE_S = 2.0   # fonte da mistura sem frame novo por isso = parada (saude no dash)
@@ -2685,8 +2727,9 @@ def video_thread(mode, region=None, device=None):
                              for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
                 osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
                         tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
-                        tuple((state.get('pool') or {}).get('sources') or ()))
-                _apply_play()
+                        tuple((state.get('pool') or {}).get('sources') or ()),
+                        _cena_chegando()[0], bool(state.get('scene_from')))   # (sem estes dois: a PROXIMA nunca abria antes do GO, e a
+                _apply_play()                                                 # cena que saiu numa transicao seguia decodificando)
                 if osig != ovl_sig:
                     ovl_sig = osig
                     # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
@@ -2694,7 +2737,8 @@ def video_thread(mode, region=None, device=None):
                             _video_id(cur) in {m for m, _ in _overlay_items() if _is_live(m)}:
                         _kill(proc)
                         proc = None
-                    _sync_overlays()
+                    if _sync_overlays():
+                        ovl_sig = None   # video saindo: volta pra fechar
 
                 win_moved = (cur.get('mode') == 'media' or cur.get('fit') == 'fit') and (FIT_W, FIT_H) != cur_win
 
