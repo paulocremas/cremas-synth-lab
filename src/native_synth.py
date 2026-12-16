@@ -3449,12 +3449,9 @@ def audio_thread(device):
     band_peaks = {name: 1e-6 for name, _, _ in fine_bands}  # auto-gain: teto recente de cada banda
     band_long = {}   # pico de longo prazo (piso do teto: faixa vazia nao amplifica o proprio ruido)
     cal = None         # CALIBRAR SILENCIO em andamento (o maior de cada medida ate' t1)
-    kick_baseline = 0.0
-    kick_long = 1e-6   # PICO de LONGO prazo do grave cru (o piso do kick: KICK_FLOOR x isso)
-    kick_env = 0.0
-    kick_decay_dynamic = tuning.KICK_DECAY  # ate a 1a batida ter intervalo medido, usa o fixo
-    kick_chunk_count = 0
-    kick_last_hit_chunk = 0
+    kick = ritmo.Kick(tuning.KICK_DECAY)   # batida no grave (ritmo.py): um update por bloco + a espiada entre eles
+    abuf, abuf_de = bytearray(), None      # o que ja' chegou do parec e ainda nao fechou um bloco (abuf_de = de qual processo)
+    samples = np.zeros(chunk_samples, np.float32)
     amp_slow = 0.0   # media do amp nos ultimos ~10 s (referencia do crescendo, u_build)
     monitor_frame = [0]
     # estado entre throttles pro image_dash_data (auto-gain de pico + deltas de movimento/cor)
@@ -3474,6 +3471,27 @@ def audio_thread(device):
     ataques = {n: ritmo.Ataque(*ataque_hz(n), refr={'chimbal': 0.05}.get(n, 0.08),
                                piso=getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)) for n in dash_data.ATAQUE_FAIXAS}
     state['ataques'] = {n: 0 for n in ataques}
+
+    def piso_silencio():
+        # CALIBRAR SILENCIO (tuning.SILENCIO, dash_data.norm_silencio): o piso de ruido medido; sem ele valem os fixos
+        sil = getattr(tuning, 'SILENCIO', None) or {}
+        fonte = state.get('audio_media') or state.get('audio_source') or ''
+        return ({} if sil.get('fonte') and sil['fonte'] != fonte else sil), fonte   # calibrado em OUTRA fonte de audio: o ruido dela nao vale aqui
+
+    def espiada(resto):
+        """o bloco de 1024 ainda nao fechou: olha a janela que termina na amostra MAIS NOVA (2026-12-16). So' ADIANTA o kick
+        (Kick.espia); BPM, tom, secao, ataques e niveis seguem so' nos blocos inteiros."""
+        novo = np.frombuffer(bytes(resto[:len(resto) // 2 * 2]), dtype=np.int16).astype(np.float32) / 32768.0
+        x = np.concatenate([samples[len(novo):], novo])
+        sp = np.abs(np.fft.rfft(x * window))
+        sil, _ = piso_silencio()
+        amp = min(1.0, float(np.sqrt(np.mean(x ** 2))) * tuning.AMP_SCALE)
+        if kick.espia(float(sp[bass_bins].mean()), amp >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), tuning,
+                      getattr(tuning, 'KICK_FLOOR', KICK_FLOOR), float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM) \
+                and 'kick' not in (getattr(tuning, 'BANDS_OFF', None) or ()):
+            state['beats'] += 1.0
+            if not any(c.get('output') == 'kick' and c.get('src') for c in tuning.CHANNELS[:MAX_CHANNELS]):   # (canal no lugar do kick: manda ele)
+                state['kick'] = 1.0
     try:
         while running:
             # hot-reload do tuning.py — mesmo esquema do image.frag, so que pro lado Python:
@@ -3528,7 +3546,7 @@ def audio_thread(device):
                 for k in band_peaks:  # auto-gain nao herda o teto da fonte anterior
                     band_peaks[k] = 1e-6
                 band_long.clear()
-                kick_baseline, kick_long = 0.0, 1e-6
+                kick.reset()
                 grave.reset()
                 for a_ in ataques.values():   # pico longo/limiar da fonte velha nao valem pra nova (o contador continua)
                     a_.prev, a_.thr, a_.long = None, 0.0, 1e-6
@@ -3599,7 +3617,15 @@ def audio_thread(device):
                 # VIGIA: le so' quando ha dado (select). Sem nada por PAREC_STALL_S = travado:
                 # reinicia. Enquanto espera, o loop volta pro topo (reload do tuning.py segue vivo)
                 # e os medidores caem pra zero em vez de congelar no ultimo valor.
-                if not plat.readable(proc.stdout, 0.25):
+                # O som chega em pedacos de ~941 amostras (um por quantum do PipeWire): guarda (abuf) ate' fechar o bloco de
+                # 1024 e, enquanto nao fecha, a ESPIADA. Le direto do fd: o buffer do Python esconderia dados do select.
+                if abuf_de is not proc:                # parec novo: o resto do velho nao cola no dele
+                    abuf_de = proc
+                    abuf.clear()
+                if len(abuf) >= chunk_bytes:           # chegou mais de um bloco de uma vez
+                    data = bytes(abuf[:chunk_bytes])
+                    del abuf[:chunk_bytes]
+                elif not plat.readable(proc.stdout, 0.25):
                     stall_t = stall_t or time.monotonic()
                     if time.monotonic() - stall_t >= PAREC_STALL_S:
                         print(f'audio: sem dados ha {PAREC_STALL_S:.0f}s — reiniciando o parec ({cur_src})')
@@ -3609,10 +3635,21 @@ def audio_thread(device):
                     data = bytes(chunk_bytes)          # silencio: os medidores descem em vez de travar
                 else:
                     stall_t = 0.0
-                    data = read_exact(proc.stdout, chunk_bytes)
+                    try:
+                        veio = os.read(proc.stdout.fileno(), 65536)
+                    except (OSError, ValueError):
+                        veio = b''
                     state['audio_t'] = time.monotonic()   # saude do dash: audio_age
-                    if data is not None:
+                    if veio:
                         state.pop('audio_err', None)
+                        abuf += veio
+                        if len(abuf) < chunk_bytes:
+                            espiada(abuf)
+                            continue
+                        data = bytes(abuf[:chunk_bytes])
+                        del abuf[:chunk_bytes]
+                    else:
+                        data = None
                 if data is None:
                     if not running:
                         break
@@ -3676,11 +3713,7 @@ def audio_thread(device):
             # porque agora controlam uniforms de verdade (u_subbass..u_air). "level" ja
             # vem 0..1 (relativo ao pico ENTRE as 8 bandas, auto-calibrado, sem escala
             # manual por banda) — so falta suavizar igual as outras.
-            # CALIBRAR SILENCIO (tuning.SILENCIO, dash_data.norm_silencio): o piso de ruido medido; sem ele valem os fixos
-            sil = getattr(tuning, 'SILENCIO', None) or {}
-            fonte_ = state.get('audio_media') or state.get('audio_source') or ''
-            if sil.get('fonte') and sil['fonte'] != fonte_:   # calibrado em OUTRA fonte de audio: o ruido dela nao vale aqui
-                sil = {}
+            sil, fonte_ = piso_silencio()
             sil_amp = max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM)
             state['sil_amp'] = sil_amp
             named_levels = named_band_levels(spec_mix, grave.freqs, fine_bands, band_peaks, band_peakdecay, band_long, sil.get('bands'))
@@ -3704,40 +3737,15 @@ def audio_thread(device):
                 # continua calculado (auto-gain/attack-release nao perdem o fio quando reativa)
                 state[k] = dash_data.band_gate(smooth[k], gate.get(k)) if (k not in FINE_BAND_KEYS or tuning.BANDS_ENABLED) and k not in off else 0.0
 
-            kick_chunk_count += 1
-            kick_hit_now = False
-            # bass_raw (sem teto) em vez de raw['bass'] (clampado em 1.0) — com o clamp, se
-            # o grave ficar forte por uns segundos o kick_baseline sobe a ponto do limiar
-            # (baseline*THRESHOLD) passar de 1.0, ficando matematicamente impossivel de bater
-            kick_baseline = kick_baseline * 0.95 + bass_raw * 0.05
-            # PISO (2026-11-19): so' o "X vezes a media recente" nao basta — em silencio a media desce ate' o CHIADO e
-            # qualquer ruido passa de 2.1x. Agora o kick tambem precisa (a) ter som (amp >= SILENCE_AMP, o mesmo "a musica
-            # parou" dos eventos) e (b) o grave passar de KICK_FLOOR do pico de LONGO prazo dele (~5 min de memoria, como
-            # o BAND_FLOOR das faixas): a musica parou -> o chiado fica muito abaixo do kick que ela tinha.
-            kick_long = max(bass_raw, kick_long * BAND_LONG_DECAY, 1e-6)
-            kick_floor_ok = (raw['amp'] >= sil_amp and bass_raw >= getattr(tuning, 'KICK_FLOOR', KICK_FLOOR) * kick_long
-                             and bass_raw > float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM)
-            # aquecimento: so nos primeiros KICK_WARMUP_CHUNKS o baseline ainda nao
-            # representa o "chao" de verdade (comeca em 0.0) — sem isso, qualquer som logo
-            # no inicio dispara falso positivo. So acontece uma vez, no começo do programa.
-            if kick_chunk_count > tuning.KICK_WARMUP_CHUNKS and kick_floor_ok and bass_raw > kick_baseline * tuning.KICK_THRESHOLD:
-                # decay adaptativo: mede quantos chunks se passaram desde a ULTIMA batida e
-                # recalcula o decay pra o envelope cair ate KICK_FADE_FLOOR nesse intervalo
-                # (musica rapida decai rapido, lenta decai devagar) — so depois da 2a batida
-                # em diante, a 1a nao tem intervalo pra medir ainda
-                interval_chunks = kick_chunk_count - kick_last_hit_chunk
-                kick_last_hit_chunk = kick_chunk_count
-                if interval_chunks > 1:
-                    target_chunks = interval_chunks * tuning.KICK_DECAY_FRACTION
-                    raw_decay = tuning.KICK_FADE_FLOOR ** (1.0 / max(target_chunks, 1.0))
-                    kick_decay_dynamic = min(tuning.KICK_DECAY_MAX, max(tuning.KICK_DECAY_MIN, raw_decay))
-                kick_env = 1.0
-                kick_hit_now = True
-                if 'kick' not in off:
-                    state['beats'] += 1.0   # u_beats: contador de batidas (shader da 1 passo por batida)
-            else:
-                kick_env *= kick_decay_dynamic
-            state['kick'] = 0.0 if 'kick' in off else kick_env
+            # bass_raw (sem teto), nao raw['bass'] (preso em 1.0): com o teto, um grave forte por uns segundos levava a media a um
+            # limiar impossivel de bater. PISO (2026-11-19): so' o "X vezes a media recente" nao basta — em silencio a media desce
+            # ate' o CHIADO e qualquer ruido passa de 2.1x. O kick tambem precisa (a) ter som (amp >= SILENCE_AMP, o mesmo "a musica
+            # parou" dos eventos) e (b) passar de KICK_FLOOR do pico de LONGO prazo do grave (~5 min de memoria, como o BAND_FLOOR).
+            kick_hit_now, kick_novo = kick.update(bass_raw, raw['amp'] >= sil_amp, tuning, getattr(tuning, 'KICK_FLOOR', KICK_FLOOR),
+                                                  float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM, BAND_LONG_DECAY)
+            if kick_novo and 'kick' not in off:
+                state['beats'] += 1.0   # u_beats: contador de batidas (shader da 1 passo por batida)
+            state['kick'] = 0.0 if 'kick' in off else kick.env
             # ATAQUES por faixa (ritmo.Ataque): caixa, chimbal, golpe — eventos dos alteradores; com som + ATAQUE_FLOOR
             snd_ok = raw['amp'] >= sil_amp
             for n_, a_ in ataques.items():
@@ -3803,7 +3811,7 @@ def audio_thread(device):
                              for name, mag, lvl in named_levels]  # grave->agudo (ordem freq_bands())
                 state['audio_dash'] = dash_data.audio_dash_data(
                     bands_raw, amp_raw, raw['amp'], state['amp'], smoothing_used['amp'],
-                    state['kick'], kick_decay_dynamic, smooth_spectrum, grave.freqs,
+                    state['kick'], kick.decay, smooth_spectrum, grave.freqs,
                     band_lohi=[(lo, hi) for _, lo, hi in fine_bands])  # tint + cinza nos buracos
 
                 arr_s = frame_downsample(state.get('frame_comp', state['frame']), WIDTH, HEIGHT) \
@@ -3820,6 +3828,8 @@ def audio_thread(device):
                 if arr_s is not None:
                     for k_, v_ in dash_data.img_mod_levels(state['image']).items():   # knob modulado pela IMAGEM
                         state[k_] = state.get(k_, 0.0) * 0.5 + v_ * 0.5          # ponytail: ~14 Hz, meia suavizacao
+            if not media and 1 < len(abuf) < chunk_bytes and not stall_t:   # sobrou um pedaco do bloco seguinte: ja' olha ele
+                espiada(abuf)
     finally:
         for q in (proc, listen):
             if q:

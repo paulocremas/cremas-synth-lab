@@ -209,6 +209,61 @@ class Ataque:
         return hit
 
 
+ESPIA_MARGEM = 1.1   # a espiada do Kick exige 10% a mais que o bloco (medido em 6 musicas: com 1.0 a contagem subia 3-25%; com 1.1, 1-2%)
+
+
+class Kick:
+    """KICK (batida no grave): o grave CRU do bloco passa de KICK_THRESHOLD x a media recente dele -> envelope 1.0 que decai no
+    tempo da musica. update() = um BLOCO de 1024 amostras (a media, o pico longo e o decaimento so' andam aqui).
+    espia() (2026-12-16) = o grave da janela que termina na amostra MAIS NOVA, entre um bloco e outro, contra a media CONGELADA:
+    o som chega em pedacos de ~941 amostras e o bloco so' fecha com 1024, entao o ataque esperava ate' a chegada seguinte (21 ms).
+    Ela so' ADIANTA a batida: o bloco que vem nao conta a mesma de novo. T = tuning (KICK_*)."""
+
+    def __init__(self, decay=0.9):
+        self.base, self.long = 0.0, 1e-6    # media recente; PICO de longo prazo (o piso: KICK_FLOOR x isso)
+        self.env, self.decay = 0.0, decay   # decay: ate' a 1a batida ter intervalo medido, o fixo
+        self.n = self.last = 0
+        self.hit = False                    # o ultimo bloco bateu
+        self.ja = False                     # a espiada ja' contou a batida do bloco que vem
+
+    def reset(self):
+        """fonte de som nova: a media e o pico da velha nao valem"""
+        self.base, self.long, self.ja = 0.0, 1e-6, False
+
+    def _passa(self, raw, base, longo, T, ok, piso, ruido, k=1.0):
+        # aquecimento (KICK_WARMUP_CHUNKS): no comeco do programa a media ainda nao representa o "chao" da musica
+        return self.n > T.KICK_WARMUP_CHUNKS and ok and raw >= piso * longo and raw > ruido and raw > base * T.KICK_THRESHOLD * k
+
+    def _bateu(self, n, T):
+        # decay adaptativo: quantos blocos desde a ULTIMA batida -> o envelope cai ate' KICK_FADE_FLOOR nesse intervalo
+        # (musica rapida decai rapido, lenta devagar); a 1a batida nao tem intervalo pra medir
+        gap, self.last = n - self.last, n
+        if gap > 1:
+            d = T.KICK_FADE_FLOOR ** (1.0 / max(gap * T.KICK_DECAY_FRACTION, 1.0))
+            self.decay = min(T.KICK_DECAY_MAX, max(T.KICK_DECAY_MIN, d))
+        self.env = 1.0
+
+    def update(self, raw, ok, T, piso, ruido=0.0, long_decay=0.99995):
+        """um bloco -> (bateu neste bloco, batida NOVA: a espiada ainda nao tinha contado)"""
+        self.n += 1
+        self.base = self.base * 0.95 + raw * 0.05
+        self.long = max(raw, self.long * long_decay, 1e-6)
+        self.hit, ja, self.ja = self._passa(raw, self.base, self.long, T, ok, piso, ruido), self.ja, False
+        if self.hit and not ja:
+            self._bateu(self.n, T)
+        elif not self.hit:
+            self.env *= self.decay
+        return self.hit or ja, self.hit and not ja
+
+    def espia(self, raw, ok, T, piso, ruido=0.0):
+        """a janela mais nova, no meio do bloco que vem -> True = batida nova agora"""
+        if self.hit or self.ja or not self._passa(raw, self.base * 0.95 + raw * 0.05, max(raw, self.long), T, ok, piso, ruido, ESPIA_MARGEM):
+            return False
+        self.ja = True
+        self._bateu(self.n + 1, T)
+        return True
+
+
 SECOES = ('intro', 'sobe', 'drop', 'pausa')
 
 
@@ -410,6 +465,32 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
     for i in range(int(fps * 3)):
         so.update(400 + i / fps, np.abs(np.fft.rfft(rng.normal(0, 0.0005, hop) * win)), fq)
     assert so.n == n1, 'calibrado: o chiado nao conta'
+    # KICK: bumbos de 60 Hz chegando em pedacos de 941 amostras. A espiada ADIANTA (nunca atrasa), conta a mesma batida UMA vez e,
+    # desligada, e' bloco a bloco o detector de sempre; silencio nao espia nada
+    class KT: KICK_THRESHOLD, KICK_WARMUP_CHUNKS, KICK_FADE_FLOOR, KICK_DECAY_FRACTION, KICK_DECAY_MIN, KICK_DECAY_MAX = 2.1, 38, 0.15, 0.6, 0.54, 0.95
+    xk = rng.normal(0, 0.0005, rate * 40)
+    ons = [int(rate * (2 + i * 0.5137)) for i in range(70)]
+    tk = np.arange(int(rate * 0.12)) / rate
+    for a in ons:
+        xk[a:a + len(tk)] += 0.85 * np.sin(2 * np.pi * 60 * tk + 0.6) * np.exp(-tk * 18)
+    grv = lambda e: float(np.abs(np.fft.rfft(xk[e - hop:e] * win))[fq < 150].mean())
+    def kicks(espia):
+        k_, nb, out = Kick(), 0, []
+        for c in range(1, len(xk) // 941):
+            while (nb + 1) * hop <= c * 941:
+                nb += 1
+                if k_.update(grv(nb * hop), True, KT, 0.15)[1]:
+                    out.append(c)
+            if espia and c * 941 > nb * hop > 0 and k_.espia(grv(c * 941), True, KT, 0.15):
+                out.append(c)
+        return out, k_
+    (k0, _), (k1, kk) = kicks(False), kicks(True)
+    ini = lambda ks: [next(c for c in ks if c * 941 > a) for a in ons]     # a chegada que contou cada bumbo
+    ad = [a - b for a, b in zip(ini(k0), ini(k1))]
+    assert min(ad) >= 0 and sum(ad) >= 0.25 * len(ad), ('a espiada adianta, nunca atrasa', ad)
+    assert abs(len(k1) - len(k0)) <= 0.03 * len(k0), ('a mesma batida nao conta duas vezes', len(k0), len(k1))
+    kk.hit = kk.ja = False
+    assert not kk.espia(grv(hop), True, KT, 0.15) and not kk.espia(1e9, False, KT, 0.15), 'chiado / sem som: a espiada nao dispara'
     t2 = Tempo(fps); [t2.tap(10.0 + i * 0.5) for i in range(4)]   # 120 BPM
     t2.scale(0.5); assert abs(t2.bpm - 60) < 1e-6 and t2.manual, 'x2 / /2'
     t2.one(20.0); assert abs(t2.phase(20.0)[1]) < 1e-9, "'1' = comeco do compasso"

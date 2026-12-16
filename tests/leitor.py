@@ -30,7 +30,7 @@ REAL_SPAWN = ns._spawn_ffmpeg
 # o ffmpeg falso: cada frame = N bytes IGUAIS (1, 2, 3...) -> frame desalinhado aparece como bytes diferentes
 FALSO = r'''
 import os, sys, time
-modo, n = sys.argv[1], int(sys.argv[2])
+modo, n = sys.argv[1], int(sys.argv[2]) if sys.argv[2].isdigit() else 0
 out = sys.stdout.buffer
 def dorme(pai=os.getppid()):     # "trava": fica vivo sem mandar nada — mas nao sobrevive ao teste (orfao seguraria o terminal)
     while os.getppid() == pai:
@@ -53,6 +53,12 @@ elif modo == 'cai':              # entrega e cai (o cabo USB soltou)
 elif modo == 'som':              # o parec falso: silencio em blocos de 1024 amostras
     while True:
         out.write(bytes(2048)); out.flush(); time.sleep(0.02)
+elif modo == 'pedacos':          # o parec falso com o PCM de um arquivo, em pedacos tortos (como o PipeWire: ~941 amostras; e byte impar)
+    pcm, i, k = open(sys.argv[2], 'rb').read(), 0, 0
+    while i < len(pcm):
+        m = (1882, 1881, 1883, 500, 3764, 5646)[k % 6]
+        out.write(pcm[i:i + m]); out.flush(); i += m; k += 1; time.sleep(0.004)
+    dorme()
 # 'morre' = sai sem mandar nada
 '''
 
@@ -228,6 +234,42 @@ def t_para_no_backoff():
     t0 = time.monotonic()
     para(e, rot)
     assert time.monotonic() - t0 < 1.0, 'run = False ficou esperando o backoff inteiro'
+
+
+def t_som_blocos():
+    """o audio_thread le o som em pedacos e ESPIA entre os blocos: mesmo assim o Tempo recebe TODO bloco de 1024, em ordem, sem pular
+    nem repetir (pular distorce o BPM), e cada bumbo sobe o contador de batidas no maximo o que ja' subia."""
+    import numpy as np
+    rate, rng = 44100, np.random.default_rng(5)
+    x, t = rng.normal(0, 0.0005, 1024 * 300), np.arange(5000) / rate
+    ons = list(range(1024 * 60 + 333, len(x) - 6000, 17011))
+    for a in ons:
+        x[a:a + 5000] += 0.85 * np.sin(2 * np.pi * 60 * t + 0.6) * np.exp(-t * 18)
+    pcm = (np.clip(x, -1, 1) * 32767).astype('<i2')
+    arq = os.path.join(TMP, 'som.pcm')
+    pcm.tofile(arq)
+    vistos, real_up, real_sp, espiadas = [], ns.ritmo.Tempo.update, ns._spawn_parec, []
+    real_es = ns.ritmo.Kick.espia
+    ns.ritmo.Tempo.update = lambda self, t_, sp: (vistos.append(np.array(sp)), real_up(self, t_, sp))[1]
+    ns.ritmo.Kick.espia = lambda self, *a: (espiadas.append(1), real_es(self, *a))[1]
+    ns._spawn_parec = lambda dev: subprocess.Popen([sys.executable, '-S', FALSO_PATH, 'pedacos', arq], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    ns.state['beats'] = 0.0
+    thr = threading.Thread(target=ns.audio_thread, args=('falso',), daemon=True)
+    try:
+        thr.start()
+        assert espera(lambda: len(vistos) >= 300, 15.0), f'so {len(vistos)} blocos de 300 chegaram no Tempo'
+        bat = ns.state['beats']
+    finally:
+        ns.running = False
+        thr.join(4.0)
+        ns.running, ns.ritmo.Tempo.update, ns._spawn_parec, ns.ritmo.Kick.espia = True, real_up, real_sp, real_es
+    assert not thr.is_alive(), 'o audio_thread nao saiu'
+    w = np.hanning(1024)
+    for i in range(300):
+        esp = np.abs(np.fft.rfft(pcm[i * 1024:(i + 1) * 1024].astype(np.float32) / 32768.0 * w))
+        assert np.allclose(vistos[i], esp, atol=1e-6), f'o bloco {i} que o Tempo recebeu nao e\' o {i}o bloco do som'
+    assert len(espiadas) > 100, 'ninguem espiou entre os blocos'
+    assert len(ons) <= bat <= len(ons) * 6, (len(ons), bat)
 
 
 class Audio:
