@@ -794,8 +794,10 @@ def spawn_audio(device):
     # stderr num ARQUIVO, nao num pipe: ninguem le o pipe enquanto o parec vive, e se ele enche
     # (64 KB de avisos) o parec trava pra sempre sem morrer — o audio "sumia" do nada.
     errf = tempfile.TemporaryFile()
+    # 20 ms (2026-12-16; era 50): com 50 o som chegava em blocos de 42 ms (ate' 85); com 20, um por quantum do PipeWire (21 ms, cravado).
+    # Menos que isso nao ganha (o quantum manda) e num notebook fraco pediria um quantum menor pra placa.
     p = subprocess.Popen(['parec', '--device=' + device, '--format=s16le', '--rate=44100',
-                          '--channels=1', '--latency-msec=50'], stdout=subprocess.PIPE, stderr=errf)
+                          '--channels=1', '--latency-msec=20'], stdout=subprocess.PIPE, stderr=errf)
     p.errf = errf
     return p
 
