@@ -1727,6 +1727,15 @@ var G6 = null;   // o canvas dos modulos e' o JOGO (bloco G6, no fim). O canvas 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const now = () => performance.now();
+// AO VIVO NA BORDA (2026-12-16, pedido: "diminua o delay"): o 1o movimento sai NA HORA (antes todo pedido esperava 40 ms) e os seguintes a
+// cada AO_VIVO_MS, o ultimo sempre. O envio vai numa microtarefa: leva o valor do fim do gesto, e o commit do mesmo gesto corta o que sobrou.
+const AO_VIVO_MS = 25;
+function aoVivo(envia){
+  let t = null, ult = -1e9;
+  const vai = () => { t = null; ult = now(); queueMicrotask(envia); };
+  return { manda(){ if (t !== null) return; const d = ult + AO_VIVO_MS - now(); if (d <= 0) vai(); else t = setTimeout(vai, d); },
+    corta(){ clearTimeout(t); t = null; } };
+}
 const clamp01 = v => Math.max(0, Math.min(1, +v || 0));
 const TOUCH_MS = 600;   // guard por TEMPO contra o eco do SSE (CLAUDE.md: sync entre abas)
 const NS = 'http://www.w3.org/2000/svg', SVGNS = NS;
@@ -3163,10 +3172,10 @@ if (Object.keys(MIDI.map).length || Object.keys(MIDI.scenes).length) midiInit();
 // =====================================================================================
 // SAIDA: master + efeitos + blackout (OUTPUT_GRADE), calibracoes (telao, cena, por tela)
 // =====================================================================================
-let lastGrade = { on: 1, test: 0, fx: {} }, gradeDefaults = {}, gradeTouched = 0, gradeT = null, gradeEls = {};
-function sendGrade(save){ gradeTouched = now(); clearTimeout(gradeT); gradeT = null; post('/output-grade', { grade: lastGrade, save }).catch(() => {}); }
+let lastGrade = { on: 1, test: 0, fx: {} }, gradeDefaults = {}, gradeTouched = 0, gradeEls = {}; const gradeV = aoVivo(() => sendGrade(false));
+function sendGrade(save){ gradeTouched = now(); gradeV.corta(); post('/output-grade', { grade: lastGrade, save }).catch(() => {}); }
 const IO_GRADE = { touch(){ gradeTouched = now(); },
-  live(){ gradeTouched = now(); if (!gradeT) gradeT = setTimeout(() => { gradeT = null; sendGrade(false); }, 40); },
+  live(){ gradeTouched = now(); gradeV.manda(); },
   commit: () => sendGrade(true) };
 const masterVal = () => lastGrade.master ?? 1;
 const fxamtVal = () => lastGrade.fxamt ?? 1;
@@ -3224,10 +3233,10 @@ $('#grade-on').onchange = () => { lastGrade.on = $('#grade-on').checked ? 1 : 0;
 $('#grade-test').onchange = () => { lastGrade.test = $('#grade-test').checked ? 1 : 0; sendGrade(true); };
 $('#grade-reset').onclick = () => { lastGrade.fx = {}; syncGrade(); sendGrade(true); };
 // IMAGEM DA CENA (SCENE_GRADE = campo 'grade' da cena ativa): mesmos knobs, na mistura da cena
-let lastSGrade = { on: 1, fx: {} }, sgTouched = 0, sgT = null, sgEls = {};
-function sendSGrade(save){ sgTouched = now(); clearTimeout(sgT); sgT = null; post('/scene-grade', { grade: lastSGrade, save }).catch(() => {}); }
+let lastSGrade = { on: 1, fx: {} }, sgTouched = 0, sgEls = {}; const sgV = aoVivo(() => sendSGrade(false));
+function sendSGrade(save){ sgTouched = now(); sgV.corta(); post('/scene-grade', { grade: lastSGrade, save }).catch(() => {}); }
 const IO_SGRADE = { touch(){ sgTouched = now(); },
-  live(){ sgTouched = now(); if (!sgT) sgT = setTimeout(() => { sgT = null; sendSGrade(false); }, 40); },
+  live(){ sgTouched = now(); sgV.manda(); },
   commit: () => sendSGrade(true) };
 const sgVal = n => n in lastSGrade.fx ? lastSGrade.fx[n] : (gradeDefaults[n] ?? 1);
 function renderSGrade(){
@@ -3257,9 +3266,9 @@ fetch('/output-grade').then(r => r.json()).then(d => { gradeDefaults = d.default
 // Fileira '@id' = RAMO: nasce da saida do modulo id (native: tap). Grupo = modulos seguidos com o mesmo grp.
 // =====================================================================================
 let lastShaderList = [], lastManifests = {}, lastFxDefaults = {}, lastMeta = {};
-let lastBindings = {}, lastSelected = '', bindT = null, bindTouched = 0;
+let lastBindings = {}, lastSelected = '', bindTouched = 0; const bindV = aoVivo(() => sendBindings(false));
 let lastMedia = [], mediaTouched = 0, lastAudioMedia = '', lastBounceBusy = [];
-let lastOverlays = [], ovlT = null;
+let lastOverlays = []; const ovlV = aoVivo(() => sendOverlays(false));
 let lastPool = null, poolTouched = 0;
 let lastVideoInputs = [], lastSourceFit = {}, fitTouched = 0, lastAudioSources = [];
 const selTouched = { audio: 0, src: 0 };
@@ -3719,7 +3728,7 @@ function dropEmptyNode(key){   // no' de efeito que ficou sem atomo (atomo movid
   healRemove(o); return true;
 }
 function sendBindings(save){ if (save){ if (graphFix()) postOverlays(true); gcPost(); pushUndo(); } postBindings(save); }
-function sendBindingsLive(){ bindTouched = now(); if (!bindT) bindT = setTimeout(() => { bindT = null; sendBindings(false); }, 40); }
+function sendBindingsLive(){ bindTouched = now(); bindV.manda(); }
 // A MESA NUM PEDIDO (revisao de design, fase 5, stress): camadas e pilhas mudadas no MESMO gesto (mesmo trecho de codigo) vao JUNTAS na
 // /mesa, numa microtarefa — em dois pedidos o servidor, o motor e as outras abas viam a mesa pela METADE entre eles (cabo pra no' que
 // ainda nao existia, pilha na chave velha). O conteudo e' o do momento do envio (o mais novo).
@@ -3729,8 +3738,8 @@ function mesaEnvia(k, save){
   queueMicrotask(() => { const body = { save: mesaQ.save }; if (mesaQ.o) body.overlays = lastOverlays; if (mesaQ.b) body.bindings = lastBindings;
     mesaQ.o = mesaQ.b = mesaQ.save = mesaQ.on = false; post('/mesa', body).catch(() => {}); });
 }
-function postOverlays(save){ mediaTouched = now(); clearTimeout(ovlT); ovlT = null; mesaEnvia('o', save); }
-function postBindings(save){ bindTouched = now(); clearTimeout(bindT); bindT = null; mesaEnvia('b', save); }
+function postOverlays(save){ mediaTouched = now(); ovlV.corta(); mesaEnvia('o', save); }
+function postBindings(save){ bindTouched = now(); bindV.corta(); mesaEnvia('b', save); }
 // "A MESA MUDOU" (revisao de design 4b, 2026-12-05): UM jeito de mandar o que mudou e redesenhar — eram ~40 copias de 3 a 8 comandos
 // em 17 variacoes. envia: 'o' = camadas, 'b' = pilhas, na ordem dada ('' = so' redesenha); ctl = o popover tambem; mv = e o painel
 // de movimentos. (Variacao que nao e' exatamente isto ficou escrita por extenso: nao mudar comportamento numa refatoracao.)
@@ -3740,7 +3749,7 @@ function mesa(envia, { ctl = 0, mv = 0 } = {}){
   renderBoxes(); if (ctl) renderCtl(); if (mv) renderMvList();
 }
 function sendOverlays(save){ if (save){ if (graphFix()) postBindings(true); pushUndo(); } postOverlays(save); }
-function sendOverlaysLive(){ mediaTouched = now(); if (!ovlT) ovlT = setTimeout(() => { ovlT = null; sendOverlays(false); }, 40); }
+function sendOverlaysLive(){ mediaTouched = now(); ovlV.manda(); }
 const KNOB_BIND = { touch(){ bindTouched = now(); }, live: () => sendBindingsLive(), commit: () => sendBindings(true) };
 const IO_OVL = { touch(){ mediaTouched = now(); }, live: () => sendOverlaysLive(), commit: () => sendOverlays(true) };
 // DESFAZER POR CENA + REFAZER (revisao geral C4, 2026-11-27): trocar de cena GUARDA a pilha dela (UNDO_BY) e traz a da cena nova (antes: zerava);
@@ -6181,9 +6190,9 @@ function renderTempo(t){
   for (const id of ['#m-sw', '#tp-sw2']) $(id).style.background = t.key ? col : '';
 }
 // MACROS M1..M4: fonte de modulacao (um fader move todo knob ligado a ele, cada um na sua faixa)
-let macroV = [0, 0, 0, 0], macroTouched = -1e9, macroT = null;
-const macroSend = save => { macroTouched = now(); clearTimeout(macroT); macroT = null; post('/macros', { v: macroV, save }).catch(() => {}); };
-const IO_MACRO = { touch(){ macroTouched = now(); }, live(){ macroTouched = now(); if (!macroT) macroT = setTimeout(() => { macroT = null; macroSend(false); }, 40); },
+let macroV = [0, 0, 0, 0], macroTouched = -1e9; const macroV_ = aoVivo(() => macroSend(false));
+const macroSend = save => { macroTouched = now(); macroV_.corta(); post('/macros', { v: macroV, save }).catch(() => {}); };
+const IO_MACRO = { touch(){ macroTouched = now(); }, live(){ macroTouched = now(); macroV_.manda(); },
   commit: () => macroSend(true) };
 const macroEls = [0, 1, 2, 3].map(i => fader({ id: 'macro:' + (i + 1), label: 'M' + (i + 1), mlabel: 'macro M' + (i + 1), dflt: 0, io: IO_MACRO,
   get: () => macroV[i], set: v => { macroV[i] = Math.round(v * 1000) / 1000; },

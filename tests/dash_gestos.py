@@ -763,6 +763,22 @@ def t6_uma_fonte_um_arquivo(c):
 
 
 
+@v6
+def t6_ao_vivo_na_borda(c):
+    """/v6 (2026-12-16, pedido: "diminua o delay"): mexer num knob manda o 1o valor NA HORA (antes esperava 40 ms), depois no maximo um pedido a
+    cada ~25 ms, e o ULTIMO valor sempre chega"""
+    r = c.js("""const of = window.fetch, t = [], vs = []; window.fetch = (u, o) => { if (u === '/mesa'){ t.push(performance.now()); vs.push(o.body); }
+        return Promise.resolve(new Response('{}', { status: 200 })); };
+      const k = Object.keys(lastBindings).find(k => (lastBindings[k].shaders || []).length), it = lastBindings[k].shaders[0], fx0 = it.fx, t0 = performance.now();
+      try { for (let i = 0; i <= 40; i++){ it.fx = { ...fx0, _t: i }; sendBindingsLive(); await new Promise(r => setTimeout(r, 5)); }
+        const fim = performance.now(); await new Promise(r => setTimeout(r, 60)); it.fx = fx0;
+        return { p: t[0] - t0, n: t.length, dur: fim - t0, gap: Math.min(...t.slice(1).map((x, i) => x - t[i])), ult: vs[vs.length - 1].includes('"_t":40') };
+      } finally { window.fetch = of; it.fx = fx0; }""")
+    assert r['p'] < 8, f"o 1o valor esperou {r['p']:.1f} ms pra sair"
+    assert r['gap'] > 18 and r['n'] <= r['dur'] / 25 + 3, f'pedidos demais: {r}'
+    assert r['ult'], f'o ultimo valor nao foi: {r}'
+
+
 def _evt(c, pred):   # um ALVO de evento (G6.evTargets) na tela
     p = c.js(f"const t = G6.evTargets().find(t => {pred}); return t ? G6.scr(t.at[0], t.at[1]) : null")
     assert p, f'sem alvo de evento: {pred}'
