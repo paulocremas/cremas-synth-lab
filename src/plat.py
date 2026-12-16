@@ -581,32 +581,46 @@ def screen_input_args(r):
 
 _VAAPI = ['-hwaccel', 'vaapi', '-hwaccel_output_format', 'vaapi']
 _HWAUTO = ['-hwaccel', 'auto']
-_hw_ok = {}   # (arquivo, modo) -> a GPU decodificou 1 frame dele (testa 1x por arquivo)
+_hw_ok = {}   # (formato ou arquivo, modo) -> a GPU decodificou de verdade (testa 1x)
 
 
-def _hw_probe(path, args, vf):
+def _hw_probe(path, args, vf, key=None, gpu=False):
+    """o ffmpeg decodifica 1 quadro de `path` com `args`? gpu=True exige que o quadro tenha VINDO DA PLACA: um modo pedido pelo nome que
+    nao sabe o codec cai calado na CPU (ou entrega quadro quebrado, h264 4:4:4 no vdpau) e mesmo assim sai com codigo 0."""
     k = (path, args[1])
+    if key and _hw_ok.get((key, args[1])):   # so' o SUCESSO vale pro formato: um arquivo estragado nao manda os outros pra CPU
+        return True
     if k not in _hw_ok:
         try:
-            _hw_ok[k] = subprocess.run(
-                ['ffmpeg', '-loglevel', 'error', *args, '-i', path, '-frames:v', '1', *(['-vf', vf] if vf else []),
-                 '-f', 'null', '-'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0
+            r = subprocess.run(
+                ['ffmpeg', '-hide_banner', '-nostdin', '-loglevel', 'verbose' if gpu else 'error', *args, '-i', path, '-frames:v', '3' if gpu else '1',
+                 *(['-vf', vf] if vf else []), '-an', '-f', 'null', '-'], stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE if gpu else subprocess.DEVNULL, timeout=5)
+            log = (r.stderr or b'').decode(errors='replace')
+            _hw_ok[k] = r.returncode == 0 and (not gpu or (('pixfmt:nv12' in log or 'pixfmt:p010' in log) and 'failed' not in log.lower()))
         except (OSError, subprocess.TimeoutExpired):
             _hw_ok[k] = False
+    if key and _hw_ok[k]:
+        _hw_ok[(key, args[1])] = True
     return _hw_ok[k]
 
 
-def hw_decode(path, vf):
+def hw_decode(path, vf, key=None):
     """(args de ENTRADA, -vf) pra decodificar um VIDEO na GPU. 1o: VAAPI (Linux Intel/AMD) = decode E escala
-    la, so' o frame ja pequeno volta. 2o: `-hwaccel auto` (NVIDIA = cuda/vdpau, Windows = d3d11va/dxva2,
-    Mac = videotoolbox) = so' o decode na GPU, a escala segue na CPU — 1080p60 h264 numa RTX 3060: ~4x menos
-    CPU que o software. Testa 1 frame do arquivo antes (codec que a GPU nao tem = erro); falhou = ([], vf)."""
+    la, so' o frame ja pequeno volta. 2o (Linux, 2026-12-16): vdpau e cuda PELO NOME = so' o decode na GPU. Medido numa RTX 3060, 1080p: o
+    `auto` escolhia o cuda (abre em ~305 ms; vdpau ~150) e no AV1 caia na CPU (108% contra 41%). 3o: `-hwaccel auto` (Windows =
+    d3d11va/dxva2, Mac = videotoolbox). Testa antes com o proprio arquivo; falhou = ([], vf).
+    key = o FORMATO do video (codec, perfil, pixels, tamanho): o teste de um vale pra todos do mesmo formato."""
     head, _, rest = vf.partition(',')
     if not IS_WIN and head.startswith('scale=') and os.path.exists('/dev/dri/renderD128'):
         gvf = f'scale_vaapi={head[6:]},hwdownload,format=nv12' + (',' + rest if rest else '')
-        if _hw_probe(path, _VAAPI, gvf):
+        if _hw_probe(path, _VAAPI, gvf, key):
             return _VAAPI, gvf
-    return (_HWAUTO, vf) if _hw_probe(path, _HWAUTO, None) else ([], vf)
+    if sys.platform.startswith('linux'):
+        for m in ('vdpau', 'cuda'):
+            if _hw_probe(path, ['-hwaccel', m], None, key, gpu=True):
+                return ['-hwaccel', m], vf
+    return (_HWAUTO, vf) if _hw_probe(path, _HWAUTO, None, key) else ([], vf)
 
 
 # ---------------------------------------------------------------- audio (Windows: WASAPI)

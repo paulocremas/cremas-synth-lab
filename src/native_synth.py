@@ -740,6 +740,7 @@ def read_exact(stream, n):
 
 
 _dims_cache = {}
+_fmt_cache = {}   # arquivo -> (codec, perfil, pixels, largura, altura): o teste da GPU (plat.hw_decode) vale por FORMATO
 
 
 def _probe_dims(path):
@@ -748,10 +749,12 @@ def _probe_dims(path):
         try:
             out = subprocess.check_output(
                 ['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
-                 'stream=width,height', '-of', 'csv=p=0:s=x', path],
-                stderr=subprocess.DEVNULL, timeout=5).decode().strip()
-            w, h = (int(x) for x in out.split('x')[:2])
+                 'stream=codec_name,profile,width,height,pix_fmt', '-of', 'default=nw=1', path],
+                stderr=subprocess.DEVNULL, timeout=5).decode()
+            d = dict(x.split('=', 1) for x in out.splitlines() if '=' in x)
+            w, h = int(d['width']), int(d['height'])
             _dims_cache[path] = (w, h) if w and h else None
+            _fmt_cache[path] = tuple(d.get(k, '') for k in ('codec_name', 'profile', 'pix_fmt', 'width', 'height'))
         except (subprocess.SubprocessError, ValueError, OSError):
             _dims_cache[path] = None
     return _dims_cache[path]
@@ -1360,7 +1363,7 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
             pz = paced and not v.get('audio')   # (12-08, medido) sem -ss o 1o laco pulava ~0,5 s (o fps=30 + o atraso do B-frame); -ss 0 + laco = do
             seek = ['-ss', f'{ss:.3f}' if ss > 0.04 else '0'] if pz else ['-ss', f'{ss:.3f}'] if paced and ss > 0.04 else []   # quadro 0, voltando
             # no 0. -ss T + laco volta pra lugar errado: a busca vai SEM laco. Com 🔊 (12-08): so' a BUSCA (o -ss vale pro video E o som)
-            hw, vf = ([], vf) if src.lower().endswith(('.gif', '.txt')) else plat.hw_decode(src, vf)   # GPU decodifica (+ escala, com VAAPI) quando da (GIF e os pedacos invertidos .txt, 720p: CPU)
+            hw, vf = ([], vf) if src.lower().endswith(('.gif', '.txt')) else plat.hw_decode(src, vf, _fmt_cache.get(src))   # GPU decodifica (+ escala, com VAAPI) quando da (GIF e os pedacos invertidos .txt, 720p: CPU)
             if vf.startswith('scale='):        # escala na CPU: 'area' = media de caixa (reduz sem serrilhar, mais barata que o bicubico)
                 head, _, rest = vf.partition(',')
                 vf = head + ':flags=area' + (',' + rest if rest else '')
@@ -1523,7 +1526,8 @@ def prewarm_media():
         if not os.path.isfile(p):
             continue
         if m.get('kind') == 'video':
-            _probe_dims(p)
+            if _probe_dims(p) and not p.lower().endswith('.gif'):   # (12-16) e o teste da GPU, por formato: a 1a troca nao paga ele
+                plat.hw_decode(p, _fit_vf('fill', *_probe_dims(p)), _fmt_cache.get(p))
         else:
             _decode_still({'path': p, 'fit': 'fit' if m.get('fit') == 'fit' else 'fill'})
 

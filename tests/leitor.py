@@ -299,7 +299,7 @@ def cmd_de(v):
     real = subprocess.Popen, ns._cam_preset, ns._probe_dims, plat.cam_modes, plat.hw_decode
     _Popen.cmds = []
     subprocess.Popen, ns._cam_preset, ns._probe_dims = _Popen, (lambda *a: None), (lambda p: (1920, 1080))
-    plat.cam_modes, plat.hw_decode = (lambda d: [(640, 480, 30.0), (1280, 720, 60.0), (1920, 1080, 30.0)]), (lambda s, vf: ([], vf))
+    plat.cam_modes, plat.hw_decode = (lambda d: [(640, 480, 30.0), (1280, 720, 60.0), (1920, 1080, 30.0)]), (lambda s, vf, key=None: ([], vf))
     try:
         REAL_SPAWN(v)
     finally:
