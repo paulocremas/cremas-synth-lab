@@ -5361,7 +5361,9 @@ def main():
             # release proprio; suavizar de novo so' atrasaria a reacao). Master/blackout tambem nao (seguranca).
             sm_dt = now_t - sm_last[0]
             sm_last[0] = now_t
-            tau = max(0.0, float(getattr(tuning, 'PARAM_SMOOTH_MS', 80) or 0)) / 1000.0
+            # (2026-12-16) PARAM_SMOOTH_MS = o tempo ate' CHEGAR (95% = 3 constantes), como diz o tuning.py; ate' aqui era a propria
+            # constante: 80 ms viravam 240 e o knob parecia de borracha (medido: 193 ms ate' 90%).
+            tau = max(0.0, float(getattr(tuning, 'PARAM_SMOOTH_MS', 80) or 0)) / 3000.0
             if scene_tr:   # MORPH: na transicao os parametros da cena nova andam do valor antigo ao novo nela toda
                 tau = max(tau, scene_tr['ms'] / 3000.0)    # (~95% do caminho no fim: 3 constantes de tempo)
             k_sm = 1.0 if tau <= 0 else 1.0 - math.exp(-max(0.0, sm_dt) / tau)
