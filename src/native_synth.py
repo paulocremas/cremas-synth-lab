@@ -2901,9 +2901,10 @@ class GraveLongo:
     def reset(self):
         self.buf[:] = 0.0
 
-    def mix(self, spectrum):
-        """espectro curto do chunk -> o combinado (nos self.freqs)."""
-        longo = np.abs(np.fft.rfft(self.buf * self.win)) * self.k
+    def mix(self, spectrum, novo=()):
+        """espectro curto do chunk -> o combinado (nos self.freqs). novo = amostras depois do anel (a espiada), sem guardar."""
+        buf = np.concatenate([self.buf[len(novo):], novo]) if len(novo) else self.buf
+        longo = np.abs(np.fft.rfft(buf * self.win)) * self.k
         return np.concatenate([longo[self.lo], np.asarray(spectrum)[self.hi]])
 
 
@@ -3445,6 +3446,7 @@ def audio_thread(device):
     dash_server_mtime = os.path.getmtime(DASH_SERVER_PATH)
     dash_data_mtime = os.path.getmtime(DASH_DATA_PATH)
     smooth = {'amp': 0.0, 'bass': 0.0, 'mid': 0.0, 'treble': 0.0, **{k: 0.0 for k in FREQ_BAND_UNIFORM.values()}}
+    alto = {}                      # o nivel que a ESPIADA adiantou: sem ele, o bloco seguinte podia cair de uma vez (tremia o agudo)
     smoothing_used = dict(smooth)  # ultimo smoothing (attack ou release) aplicado em cada chave
     band_peaks = {name: 1e-6 for name, _, _ in fine_bands}  # auto-gain: teto recente de cada banda
     band_long = {}   # pico de longo prazo (piso do teto: faixa vazia nao amplifica o proprio ruido)
@@ -3478,19 +3480,62 @@ def audio_thread(device):
         fonte = state.get('audio_media') or state.get('audio_source') or ''
         return ({} if sil.get('fonte') and sil['fonte'] != fonte else sil), fonte   # calibrado em OUTRA fonte de audio: o ruido dela nao vale aqui
 
+    def faixas_crus(x, spectrum, mix, peaks, longs, sil):
+        """as medidas CRUAS (0..1) de uma janela: {amp, bass, mid, treble, subbass..air} + os named_levels (peaks/longs = o auto-ganho)"""
+        raw = {'amp': min(1.0, float(np.sqrt(np.mean(x ** 2))) * tuning.AMP_SCALE),   # RMS do sinal (-1..1)
+               'bass': min(1.0, float(spectrum[bass_bins].mean()) * tuning.BASS_SCALE),
+               'mid': min(1.0, float(spectrum[mid_bins].mean()) * tuning.MID_SCALE),
+               'treble': min(1.0, float(spectrum[treble_bins].mean()) * tuning.TREBLE_SCALE)}
+        # faixas finas (Sub-bass..Air): ja' vem 0..1, relativas ao pico DA PROPRIA faixa (auto-ganho) — so' falta suavizar
+        named = named_band_levels(mix, grave.freqs, fine_bands, peaks, band_peakdecay, longs, sil.get('bands'))
+        raw.update((FREQ_BAND_UNIFORM[name], level) for name, _, level in named)
+        return raw, named
+
+    def anda(k, v, q=1.0):
+        """o nivel `k` suavizado um passo na direcao de v (q = a fracao de um bloco que passou) -> (novo, o fator usado).
+        release/attack POR FAIXA: cada fina tem o seu (popup da faixa), 'amp' tem o AMP_*, bass/mid/treble caem no global.
+        attack (subindo) = release x ratio, sempre mais rapido."""
+        release = band_release.get(k, tuning.SMOOTHING)
+        fator = release * band_attack.get(k, tuning.ATTACK_RATIO) if v > smooth[k] else release
+        c = fator if q == 1.0 else max(0.0, fator) ** q
+        return smooth[k] * c + v * (1 - c), fator
+
+    def no_ar(k, v, off, gate):
+        """o que o shader/♪ le: com o botao da faixa (off) e o LIMIAR dela (gate). BANDS_ENABLED=0 so' cala aqui (o smooth segue)"""
+        return dash_data.band_gate(v, gate.get(k)) if (k not in FINE_BAND_KEYS or tuning.BANDS_ENABLED) and k not in off else 0.0
+
+    def off_gate():
+        # faixas DESLIGADAS no dash (botao na coluna, tuning.BANDS_OFF: nomes + 'kick') = 0 pro shader/♪
+        # LIMIAR por faixa (coluna do mixer, tuning.BAND_GATE[nome] = {th, m}): ativa = gate, teto = limite (dash_data.band_gate)
+        return ({FREQ_BAND_UNIFORM.get(n, n) for n in getattr(tuning, 'BANDS_OFF', None) or ()},
+                {FREQ_BAND_UNIFORM.get(n, n): g for n, g in (getattr(tuning, 'BAND_GATE', None) or {}).items()})
+
+    def grupos():
+        # GRUPOS de faixas (dash_data.SOUND_GROUPS): grave/medio/agudo = a MAIS FORTE das finas de cada um (ja' com gate/off)
+        for g_, ks_ in dash_data.SOUND_GROUPS.items():
+            state[g_] = max(state.get(k_, 0.0) for k_ in ks_)
+
     def espiada(resto):
-        """o bloco de 1024 ainda nao fechou: olha a janela que termina na amostra MAIS NOVA (2026-12-16). So' ADIANTA o kick
-        (Kick.espia); BPM, tom, secao, ataques e niveis seguem so' nos blocos inteiros."""
+        """o bloco de 1024 ainda nao fechou: olha a janela que termina na amostra MAIS NOVA (2026-12-16). So' ADIANTA: o kick
+        (Kick.espia) e os niveis que SOBEM (nada do que o bloco acumula muda: o proximo bloco refaz a conta inteira dele). BPM, tom,
+        secao, ataques e calibrar seguem so' nos blocos inteiros."""
         novo = np.frombuffer(bytes(resto[:len(resto) // 2 * 2]), dtype=np.int16).astype(np.float32) / 32768.0
         x = np.concatenate([samples[len(novo):], novo])
         sp = np.abs(np.fft.rfft(x * window))
         sil, _ = piso_silencio()
-        amp = min(1.0, float(np.sqrt(np.mean(x ** 2))) * tuning.AMP_SCALE)
-        if kick.espia(float(sp[bass_bins].mean()), amp >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), tuning,
+        off, gate = off_gate()
+        canal = {c.get('output') for c in tuning.CHANNELS[:MAX_CHANNELS] if c.get('output') and c.get('src')}   # (canal no lugar da variavel: manda ele)
+        raw, _ = faixas_crus(x, sp, grave.mix(sp, novo), dict(band_peaks), dict(band_long), sil)
+        for k, v in raw.items():
+            if k not in canal and v > smooth[k]:
+                alto[k] = max(alto.get(k, 0.0), anda(k, v, len(novo) / chunk_samples)[0])
+                state[k] = no_ar(k, max(smooth[k], alto[k]), off, gate)
+        grupos()
+        if kick.espia(float(sp[bass_bins].mean()), raw['amp'] >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), tuning,
                       getattr(tuning, 'KICK_FLOOR', KICK_FLOOR), float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM) \
-                and 'kick' not in (getattr(tuning, 'BANDS_OFF', None) or ()):
+                and 'kick' not in off:
             state['beats'] += 1.0
-            if not any(c.get('output') == 'kick' and c.get('src') for c in tuning.CHANNELS[:MAX_CHANNELS]):   # (canal no lugar do kick: manda ele)
+            if 'kick' not in canal:
                 state['kick'] = 1.0
     try:
         while running:
@@ -3700,42 +3745,16 @@ def audio_thread(device):
                               'key': key.name(), 'key_conf': round(key.conf, 2), 'key_rgb': list(ritmo.key_rgb(key.tonic, key.minor, km))}
             smooth_spectrum = smooth_spectrum * tuning.SMOOTHING + spec_mix * (1 - tuning.SMOOTHING)
             bass_raw = float(spectrum[bass_bins].mean())
-            mid_raw = float(spectrum[mid_bins].mean())
-            treble_raw = float(spectrum[treble_bins].mean())
             amp_raw = float(np.sqrt(np.mean(samples ** 2)))  # RMS do sinal normalizado (-1..1), sem escala
-            raw = {
-                'amp': min(1.0, amp_raw * tuning.AMP_SCALE),
-                'bass': min(1.0, bass_raw * tuning.BASS_SCALE),
-                'mid': min(1.0, mid_raw * tuning.MID_SCALE),
-                'treble': min(1.0, treble_raw * tuning.TREBLE_SCALE),
-            }
-            # faixas finas (Sub-bass..Air) — todo chunk, nao so no throttle do monitor,
-            # porque agora controlam uniforms de verdade (u_subbass..u_air). "level" ja
-            # vem 0..1 (relativo ao pico ENTRE as 8 bandas, auto-calibrado, sem escala
-            # manual por banda) — so falta suavizar igual as outras.
             sil, fonte_ = piso_silencio()
             sil_amp = max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM)
             state['sil_amp'] = sil_amp
-            named_levels = named_band_levels(spec_mix, grave.freqs, fine_bands, band_peaks, band_peakdecay, band_long, sil.get('bands'))
-            # faixas DESLIGADAS no dash (botao na coluna, tuning.BANDS_OFF: nomes + 'kick') = 0 pro shader/♪
-            off = {FREQ_BAND_UNIFORM.get(n, n) for n in getattr(tuning, 'BANDS_OFF', None) or ()}
-            # LIMIAR por faixa (coluna do mixer, tuning.BAND_GATE[nome] = {th, m}): ativa = gate, teto = limite (dash_data.band_gate)
-            gate = {FREQ_BAND_UNIFORM.get(n, n): g for n, g in (getattr(tuning, 'BAND_GATE', None) or {}).items()}
-            for name, _, level in named_levels:
-                raw[FREQ_BAND_UNIFORM[name]] = level
+            raw, named_levels = faixas_crus(samples, spectrum, spec_mix, band_peaks, band_long, sil)
+            off, gate = off_gate()
             for k in smooth:
-                # release/attack POR FAIXA: cada uma das 8 finas tem o seu (popup da faixa),
-                # 'amp' tem o AMP_*, bass/mid/treble caem no SMOOTHING/ATTACK_RATIO global.
-                # attack (subindo) = release*ratio, sempre mais rapido — por isso o "smooth"
-                # na tela muda sozinho em vez de travar num numero fixo.
-                release = band_release.get(k, tuning.SMOOTHING)
-                attack = release * band_attack.get(k, tuning.ATTACK_RATIO)
-                s = attack if raw[k] > smooth[k] else release
-                smoothing_used[k] = s
-                smooth[k] = smooth[k] * s + raw[k] * (1 - s)
-                # BANDS_ENABLED=0 so silencia o que alimenta o shader/dash ("final"); smooth[k]
-                # continua calculado (auto-gain/attack-release nao perdem o fio quando reativa)
-                state[k] = dash_data.band_gate(smooth[k], gate.get(k)) if (k not in FINE_BAND_KEYS or tuning.BANDS_ENABLED) and k not in off else 0.0
+                smooth[k], smoothing_used[k] = anda(k, raw[k])
+                alto[k] = alto.get(k, 0.0) * band_release.get(k, tuning.SMOOTHING)   # (o que a espiada adiantou desce no ritmo da faixa)
+                state[k] = no_ar(k, max(smooth[k], alto[k]), off, gate)
 
             # bass_raw (sem teto), nao raw['bass'] (preso em 1.0): com o teto, um grave forte por uns segundos levava a media a um
             # limiar impossivel de bater. PISO (2026-11-19): so' o "X vezes a media recente" nao basta — em silencio a media desce
@@ -3773,9 +3792,7 @@ def audio_thread(device):
                         res['quando'], res['fonte'] = time.strftime('%Y-%m-%d %H:%M'), fonte_
                         threading.Thread(target=dash_server.save_silencio, args=(res,), daemon=True).start()
                         state['cal'] = {'on': 0, 'ok': 1, 'msg': 'calibrado: ruído %.3f' % res['amp']}
-            # GRUPOS de faixas (dash_data.SOUND_GROUPS): grave/medio/agudo = a MAIS FORTE das finas de cada um (ja' com gate/off)
-            for g_, ks_ in dash_data.SOUND_GROUPS.items():
-                state[g_] = max(state.get(k_, 0.0) for k_ in ks_)
+            grupos()
             # u_build (0..1) = CRESCENDO, a memoria que o shader nao tem: sobe devagar (~20 s ate 1)
             # enquanto o som segura perto da media dos ultimos ~10 s e cai rapido (~1.5 s) quando a
             # musica baixa (break/silencio). Efeito que "vai crescendo" le daqui.
