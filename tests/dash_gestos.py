@@ -743,38 +743,23 @@ SRCN = "G6.scene.nodes.find(n => n.kind === 'src' && rowOf(n.key) && rowOf(n.key
 
 
 @v6
-def t6_fonte_cartucho(c):
-    """/v6 (fase 2): a FONTE e' um LEITOR com BANDEJA de cartuchos embaixo da tela — Shift + tecla de avancar = o proximo na hora;
-    clique num cartucho = ele entra (sem BPM a grade nao segura); Ctrl+clique tira da bandeja; o que toca nao sai; a corrente fica"""
+def t6_uma_fonte_um_arquivo(c):
+    """/v6 (2026-12-16, pedido: "no source da' pra selecionar mais de um video, nao quero isso: sempre um unico video"): a fonte tem UMA tecla
+    embaixo da tela (trocar a fonte), sem bandeja nem ▶▶; trocar SUBSTITUI (nada fica guardado na camada) e a corrente que le ela fica;
+    uma cena de antes, com bandeja, abre so' com a fonte que toca"""
     key, its, sid = c.js("""const n = G6.scene.nodes.find(n => n.kind === 'src'); return [n.key, srcItems().map(x => x[0]), ensureRowId(rowOf(n.key))]""")
-    alts = ([f for f in its if f != key] + ['default/_teste_cartucho_a.png', 'default/_teste_cartucho_b.png'])[:2]   # (o ambiente pode ter 1 midia so')
-    reader = c.js(f"""window.SID = {json.dumps(sid)}; const o = rowOf({json.dumps(key)}); o.tray = [o.file, ...{json.dumps(alts)}]; sendOverlays(true); cvSig = ''; renderBoxes(); return 1""")
+    other = next((f for f in its if f != key), 'default/_teste_outra.png')   # (o ambiente pode ter 1 midia so')
+    c.js(f"window.SID = {json.dumps(sid)}; const o = rowOf({json.dumps(key)}); o.tray = [o.file, {json.dumps(other)}]; sendOverlays(true); cvSig = ''; renderBoxes(); return 1")
     time.sleep(0.6)
+    kinds = c.js(f"return {SRCN}.ctrls.map(c => c.kind)")
+    assert kinds.count('addc') == 1 and not {'cart', 'adv'} & set(kinds), f'a fonte devia ter so\' a tecla de trocar: {kinds}'
     readers = c.js(f"return G6.scene.wires.filter(w => w.a.key === {SRCN}.key).length")
-    assert c.js(f"return {SRCN}.ctrls.filter(c => c.kind === 'cart').length") == 3, 'a bandeja nao mostra os 3 cartuchos'
-    adv = scr(c, f"(n => (c => [n.x + c.x, n.y + c.y])(n.ctrls.find(c => c.kind === 'adv')))({SRCN})")
-    c.mods = 8
-    c.click(*adv)
-    c.mods = 0
+    c.js(f"srcGo({SRCN}.key, {json.dumps(other)}, true); return 1")
     time.sleep(0.6)
-    assert c.js(f"return rowById(SID).file") == alts[0], f'a tecla de avancar nao trocou pro proximo: {c.js("return rowById(SID).file")}'
-    assert c.js(f"return G6.scene.wires.filter(w => w.a.key === {SRCN}.key).length") == readers, 'trocar o cartucho mexeu na corrente'
-    third = scr(c, f"(n => (c => [n.x + c.x, n.y + c.y])(n.ctrls.filter(c => c.kind === 'cart')[2]))({SRCN})")
-    c.click(*third)
-    time.sleep(0.6)
-    assert c.js("return rowById(SID).file") == alts[1], 'clique no cartucho nao fez ele entrar'
-    cur = scr(c, f"(n => (c => [n.x + c.x, n.y + c.y])(n.ctrls.filter(c => c.kind === 'cart')[2]))({SRCN})")
-    c.mods = 2
-    c.click(*cur)   # o que toca: fica
-    c.mods = 0
-    time.sleep(0.4)
-    assert c.js("return trayOf(rowById(SID)).length") == 3, 'Ctrl+clique tirou o cartucho que esta tocando'
-    first = scr(c, f"(n => (c => [n.x + c.x, n.y + c.y])(n.ctrls.filter(c => c.kind === 'cart')[0]))({SRCN})")
-    c.mods = 2
-    c.click(*first)
-    c.mods = 0
-    time.sleep(0.5)
-    assert c.js("return trayOf(rowById(SID)).length") == 2, 'Ctrl+clique nao tirou o cartucho da bandeja'
+    assert c.js("return rowById(SID).file") == other, 'trocar a fonte nao trocou o arquivo'
+    assert c.js(f"return G6.scene.wires.filter(w => w.a.key === {SRCN}.key).length") == readers, 'trocar a fonte mexeu na corrente'
+    h_, w_ = c.js(f"const q = {SRCN}.ctrls.find(c => c.kind === 'addc'); return [q.bh, q.bw]")
+    assert h_ >= 24 and w_ >= 120, f'a tecla de trocar e\' pequena demais pro touchpad: {w_}x{h_}'
 
 
 
@@ -787,7 +772,7 @@ def _evt(c, pred):   # um ALVO de evento (G6.evTargets) na tela
 @v6
 def t6_evento_cabo(c):
     """/v6 (fase 3): RELOGIO E SOM = os eventos como jacks QUADRADOS. Clique no jack + clique no LIGA = liga/desliga a cada kick; arrastar
-    do jack ate' o gatilho de um alterador = ele dispara nesse evento (o knob que ele move tambem); no ▶▶ da fonte = troca de cartucho;
+    do jack ate' o gatilho de um alterador = ele dispara nesse evento (o knob que ele move tambem);
     num seletor = a proxima opcao; clique no cabo de evento + Delete tira; Esc cancela o cabo na mao"""
     c.js("warpOK = false; return 1")
     k = c.js(f"const n = {NK('Contornar')}; applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return n.key")
@@ -818,12 +803,6 @@ def t6_evento_cabo(c):
     time.sleep(0.6)
     r = c.js(f"const s = ctlStore()[0].mod.sinal, m = stackOf({json.dumps(k)})[0].mod[knobsOf(stackOf({json.dumps(k)})[0].file)[0]]; return [s.modo, s.ev.src, m.ev.src]")
     assert r == ['disparo', 'batida', 'batida'], f'o alterador (e o knob dele) nao passou a disparar na batida: {r}'
-    sk = c.js("return G6.scene.nodes.find(n => n.kind === 'src').key")
-    c.click(*scr(c, "G6.evJack(6)"))   # frase -> o leitor da fonte
-    time.sleep(0.3)
-    c.click(*_evt(c, f"t.t === 'adv' && t.key === {json.dumps(sk)}"))
-    time.sleep(0.5)
-    assert c.js(f"return (rowOf({json.dumps(sk)}).acao || {{}}).proximo") == 'frase', 'o leitor da fonte nao ficou ligado na frase'
     has_opt = c.js("return G6.evTargets().some(t => t.t === 'opt')")
     if has_opt:
         okey, on = c.js("const t = G6.evTargets().find(t => t.t === 'opt'); return [t.key, t.n]")
@@ -2083,14 +2062,14 @@ def t6_inverter_alterador(c):
 
 @v6
 def t6_trocar_fonte(c):
-    """/v6 (2026-11-26, pedido: "trocar a fonte de algo que ja' existe direto no canvas"): o "+" no fim da bandeja abre ali a lista de
-    fontes (a que toca marcada); escolher outra = o leitor passa a tocar ela (e ela entra na bandeja); Esc fecha"""
+    """/v6 (2026-11-26, pedido: "trocar a fonte de algo que ja' existe direto no canvas"): a tecla TROCAR embaixo da tela abre ali a lista de
+    fontes (a que toca marcada); escolher outra = ela entra no LUGAR da que estava; Esc fecha"""
     ADD = f"(n => {{ const q = n.ctrls.find(c => c.kind === 'addc'); return [n.x + q.x, n.y + q.y]; }})({SRC})"
     c.click(*scr(c, ADD))
     time.sleep(0.4)
     r = c.js("const l = document.querySelector('.nmenu.wh-list'); return l ? [l.querySelector('.nm-h').textContent, l.querySelectorAll('.nm-it').length, l.querySelectorAll('.nm-it.cur').length] : null")
     n_src, has = c.js(f"return [srcItems().length, srcItems().some(x => x[0] === rowOf({SRC}.key).file)]")
-    assert r and r[0] == 'trocar a fonte' and r[1] == n_src and r[2] == (1 if has else 0), f'o "+" devia abrir a lista de TODAS as fontes ({n_src}), a que toca marcada ({has}): {r}'
+    assert r and r[0] == 'trocar a fonte' and r[1] == n_src and r[2] == (1 if has else 0), f'a tecla TROCAR devia abrir a lista de TODAS as fontes ({n_src}), a que toca marcada ({has}): {r}'
     if r[1] - r[2] >= 1:
         sid, f0 = c.js(f"const o = rowOf({SRC}.key); return [o.id, o.file]")
         c.js("tpCfg.quant = ''; return 1")
@@ -2099,7 +2078,6 @@ def t6_trocar_fonte(c):
         time.sleep(0.6)
         f1 = c.js(f"return rowById({json.dumps(sid)}).file")
         assert f1 != f0, 'escolher outra fonte nao trocou o leitor'
-        assert c.js(f"return trayOf(rowById({json.dumps(sid)})).includes({json.dumps(f0)})"), 'a fonte de antes devia ficar na bandeja'
     else:
         print("      (nenhuma outra fonte no ambiente: a troca em si nao foi testada)")
         c.key('Escape')

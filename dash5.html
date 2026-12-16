@@ -2622,13 +2622,14 @@ const midiKeyOf = id => (Object.entries(midiMapAll()).find(([, a]) => a.includes
 MIDI.gone = [];
 function midiAlvoExiste(id){
   const p = String(id).split(':');
+  if (p[0] === 'src') return false;   // (2026-12-16) a tecla ▶▶ da bandeja, que saiu
   if (p[0] === 'bar'){ p.pop(); const sid = p.pop(), key = p.slice(1).join(':'); return !!rowOf(mkBase(key)) && stackOf(key).some(s => String(s.id || 0) === sid); }   // (a pilha fica nos bindings ate' o gc: vale a fileira)
   if (p[0] === 'lay' || p[0] === 'row'){ for (const o of lastOverlays) if (o.kind) for (const L of o.layers || []){ const src = nodeKeyOfRef(L.from);
     if ((o.id === 'o1' && src ? 'row:' + src : `lay:${chKey(o)}:${L.from}`) === id) return true; } return false; }
   return true; }
 function midiPoda(){
   const L = MIDI.scenes[activeScene] || {}; let mud = false;
-  for (const [k, v] of Object.entries(L)) for (const id of asIds(v)) if (/^(bar|lay|row):/.test(id) && !midiAlvoExiste(id)){ MIDI.gone.push({ sc: activeScene, k, id }); midiDel(L, k, id); mud = true; }
+  for (const [k, v] of Object.entries(L)) for (const id of asIds(v)) if (/^(bar|lay|row|src):/.test(id) && !midiAlvoExiste(id)){ MIDI.gone.push({ sc: activeScene, k, id }); midiDel(L, k, id); mud = true; }
   MIDI.gone = MIDI.gone.filter(g => { if (g.sc !== activeScene || !midiAlvoExiste(g.id)) return true;
     const M = midiLayerMap('scene', true); if (g.k in M || g.k in MIDI.map || midiKeyOf(g.id)) return false;   // reatribuido: fica o novo
     midiAdd(M, g.k, g.id); mud = true; return false; });
@@ -3363,13 +3364,13 @@ const CTL_KEY = '~ctl', CTL_W = 190, CTL_H = 128, CTL_WV = CTL_W, CTL_HV = CTL_H
 const ctlStore = () => stackOf(CTL_KEY);
 // EVENTO VIRA CABO (plano fase 3, 2026-11-26): o modulo RELOGIO E SOM (pilha EV_KEY '~ev', so' lugar) tem os EVENTOS como jacks QUADRADOS.
 // O cabo de evento mora no DESTINO (o motor ja' le assim): atomo.acao = {alterna: ev} (o LIGA) | {'opcao:<knob>': ev} (o seletor anda);
-// fonte.acao.proximo = ev (o leitor troca o cartucho); camada.acao.alterna = ev (o olho do mixer); alterador = mod.sinal disparo com ev.src;
+// fonte.acao.tocar = ev (o ▶ do video); camada.acao.alterna = ev (o olho do mixer); alterador = mod.sinal disparo com ev.src;
 // knob = um alterador 'pulsa' nesse evento (o knob PULA de "de" pra "ate'"). O tipo vem de quem manda; a leitura, de quem recebe.
 const EV_KEY = '~ev', EV_JACKS = [['kick', 'kick'], ['caixa', 'caixa'], ['chimbal', 'chimbal'], ['golpe', 'golpe'], ['batida', 'batida'], ['compasso', 'compasso'], ['frase', 'frase']];
 const evStore = () => stackOf(EV_KEY);
 let lastEvc = {};
 function newEvm(xy){ binding(EV_KEY, true).shaders.push({ file: 'ev', opacity: 1, id: 'e' + rid(), xy: snapXY(xy) }); mesa('b');
-  toast('relógio e som: clique num jack quadrado e depois no LIGA, num seletor, no ▶▶ de uma fonte, num alterador ou num knob'); }
+  toast('relógio e som: clique num jack quadrado e depois no LIGA, num seletor, no ▶ de um vídeo, num alterador ou num knob'); }
 // MAO (REPAGINADA 2026-11-27, a pergunta das macros: "viram o modulo MAO"): UM modulo (pilha MAO_KEY '~mao', so' lugar) com os 4 FADERS M1-M4
 // (sinal 0..1 = as macros de sempre, /macros e MIDI 'macro:N') e os 4 PADS (evento pad:N, /grid op ev). Cada fader e' o CORPO de um movimento:
 // um controlador na pilha CTL_KEY com id fixo (mao-m1..4, sinal {b: ['mN']}) que NAO se desenha sozinho — o jack dele e as faixas de/ate' moram
@@ -4180,7 +4181,7 @@ const boxW = key => { { const L = hzLayout(key); if (L) return L.W; } return mir
 // AREA UTIL = o gabinete menos o bisel da familia (forma: o sulco duplo) e 8 px de folga (regra do VCV: um polegar entre pecas); todo
 // controle e jack, com a sombra e o rotulo, cabe nela (teste t6_dentro_do_relevo). Altura = a coluna mais alta; largura = a soma das
 // colunas (sem sobra). Grade de 4 px. Texto >= 10 px, sempre em plaqueta.
-const HZ = { PAD: 8, TRAY_H: 36, PLAY_W: 36, VBAR_H: 16, BEV: { forma: 18 }, BEV0: 2, RAD: { forma: 24, geometria: 8, distorcao: 22 }, RAD0: 18,
+const HZ = { PAD: 8, SWAP_H: 24, PLAY_W: 36, VBAR_H: 16, BEV: { forma: 18 }, BEV0: 2, RAD: { forma: 24, geometria: 8, distorcao: 22 }, RAD0: 18,
   JR: 11, LBL: 15, JCELL: 44, FW: 22, FJ: 30, RAIL_W: 36, SCR_W: 184, MIX_SCR_W: 168, OUT_W: 36, GAP: 12, KW: 72, KR: 24, KJ: 12, KRING: 30, NAME_H: 22, ROW_H: 44,
   NAME_FONT: '700 12px system-ui, sans-serif', LBL_FONT: '600 10px system-ui, sans-serif' };
 const g4 = v => Math.round(v / 4) * 4, g4u = v => Math.ceil(v / 4) * 4, f4 = v => Math.floor(v / 4) * 4;   // f4 = deslocamento DENTRO da area util (nunca passa)
@@ -4210,12 +4211,12 @@ function hzLayout(key){
   }
   const s = stackOf(key)[0], sw = HZ.SCR_W, sh = scrH(sw), sx = I + HZ.RAIL_W + 8;
   const jackCell = (p, cx, top) => ({ p, x: cx, y: top + HZ.LBL + 3 + HZ.JR });   // rotulo EM CIMA, o jack embaixo
-  if (src){   // [másc] [nome em cima da tela (+ a BARRA do video) + a BANDEJA de cartuchos embaixo dela] ([▶ ◀]) [OUT] — nome comprido de video nao estica o modulo
+  if (src){   // [másc] [nome em cima da tela (+ a BARRA do video) + a tecla TROCAR embaixo dela] ([▶ ◀]) [OUT] — nome comprido de video nao estica o modulo
     const vid = ((lastMedia.find(m => m.file === o.file) || {}).kind === 'video'), VW = vid ? HZ.PLAY_W : 0, BH = vid ? HZ.VBAR_H + 6 : 0;   // (12-08) so' video/GIF animado
-    const TR = HZ.TRAY_H, ch = HZ.NAME_H + 4 + sh + BH + 8 + TR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP + VW, H);
+    const TR = HZ.SWAP_H, ch = HZ.NAME_H + 4 + sh + BH + 8 + TR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP + VW, H);
     const W = g4u(sx + sw + HZ.GAP + VW + HZ.OUT_W + I), sy_ = ty + HZ.NAME_H + 4, px = sx + sw + HZ.GAP + VW / 2 - 4;
     return { kind: 'src', fam, I, W, H, scr: { x: sx, y: sy_, w: sw, h: sh }, name: { x: sx, y: ty, w: sw - 20 - numW }, num: [sx + sw - 16, ty + 11], r1: null,
-      tray: { x: sx, y: sy_ + sh + BH + 8, w: sw, h: TR },   // o LEITOR (fase 2): os cartuchos + a tecla de avancar
+      swap: { x: sx, y: sy_ + sh + BH + 8, w: sw, h: TR },   // TROCAR A FONTE (2026-12-16: uma fonte = UM arquivo; a bandeja saiu)
       vbar: vid ? { x: sx, y: sy_ + sh + 6, w: sw, h: HZ.VBAR_H } : null,   // a BARRA do video: onde esta' + a MARCA do ▶
       play: vid ? [px, g4(sy_ + sh / 2) - 32, g4(sy_ + sh / 2) + 32, g4(sy_ + sh / 2)] : null,   // ▶ da marca (em cima) · ◀ inverter (embaixo) · ⏸ pausa (no meio)
       rail: [jackCell('m', I + HZ.RAIL_W / 2, g4(H / 2) - (HZ.LBL + 3 + HZ.JR))], rows: [], out: oc.out, tab: oc.tab, knobs: [], wide: null, liveLed: [sx + sw - 6, ty + 11] };
@@ -4480,7 +4481,7 @@ function renderBoxes(){
   if (knobHeld){ renderLater = true; return; }   // segurando um knob: redesenha ao soltar
   autoPlace(false); syncCtls(false);
   const rows = rowsTopDown(), live = liveKeys();
-  const sig = JSON.stringify([mode, [...live].sort(), rows.map(o => [chKey(o), o.file || '', o.kind || '', o.id || '', o.fold || 0, o.xy, o.nome || '', o.n || 0, o.rect || 0, (o.tray || []).join('|'),
+  const sig = JSON.stringify([mode, [...live].sort(), rows.map(o => [chKey(o), o.file || '', o.kind || '', o.id || '', o.fold || 0, o.xy, o.nome || '', o.n || 0, o.rect || 0,
       (o.layers || []).map(L => [L.from, L.off || 0, L.blend || '', (L.mod || {}).opacity ? ((L.mod.opacity.pausa) ? 2 : 1) : 0])]),
     rows.map(o => { const k = chKey(o), m = matteOf(k) || {};
       return [stackOf(k).map(s => [s.file, s.off || 0, s.in || '', s.ins || [], s.id || '', s.espelho || '', (s.pub || []).length, Object.entries(s.mod || {}).map(([n, m]) => n + (m.pausa ? '‖' : '') + modIcon(m) + (m.nome || '') + (m.id || '')).join(), s.post || []]),
@@ -4890,7 +4891,7 @@ function wheelSectors(){
     ic: atomIcon(f), go: xy => looseNode(xy, prepItems([{ file: f }])) })) });   // MASCARA = NO' (solto; no fio viraria imagem cinza)
   for (const [fg, fl] of FAMS)   // ALTERADORES = o ANEL DE DENTRO (2026-11-19): uma fatia por FAMILIA (de onde vem o sinal); fora = o que a imagem atravessa
     S.push({ id: 'ctl:' + fg, l: fl, ic: FAM_IC[fg], ring: 'in', items: () => [...(fg === 'relogio' ? [{ t: 'relógio e som (eventos)', ic: 'tempo', go: xy => newEvm(xy),
-      d: 'os EVENTOS como jacks quadrados (kick, caixa, chimbal, golpe, batida, compasso, frase): ligue no LIGA, num seletor, no ▶▶ de uma fonte, num alterador ou num knob' }] : []),
+      d: 'os EVENTOS como jacks quadrados (kick, caixa, chimbal, golpe, batida, compasso, frase): ligue no LIGA, num seletor, no ▶ de um vídeo, num alterador ou num knob' }] : []),
       ...(fg === 'mao' ? [{ t: 'MÃO (macros e pads)', ic: 'macro', go: xy => newMao(xy),
         d: '4 faders M1–M4 (jack redondo: cada um mexe os knobs ligados, na faixa de cada um) e 4 pads (jack quadrado: um evento a cada toque) · MIDI learn' }] : []),
       ...ctlItems().filter(c => c.g === fg).map(c => ({ t: c.name, d: c.desc, ic: c.icon,
@@ -5586,43 +5587,26 @@ function newBox(file, xy){
   lastOverlays.push(ov); ensurePool('sources', file);
   sendOverlays(true); setSel(chKey(ov), -1, true);
 }
-function setBoxSource(key, file){   // fonte solta EM CIMA de uma caixa: entra na BANDEJA e passa a tocar (na hora; a pilha fica)
+function setBoxSource(key, file){   // fonte solta EM CIMA de uma caixa: entra no lugar da que esta' la' (na hora; a pilha fica)
   const nk = srcGo(key, file, true); if (nk) setSel(nk, -1, true);
 }
-// LEITOR DE CARTUCHOS (plano fase 2, 2026-11-26: "trocar a fonte num clique", "troca de disquete"): a fonte tem uma BANDEJA (o.tray, ate' 8)
-// mostrada embaixo da tela dela. Clique num cartucho = ele entra; a tecla ▶▶ = o proximo; os dois caem na GRADE (batida/compasso) e
-// Shift = na hora; Ctrl+clique = tira da bandeja. Na hora = aqui mesmo (renameRowKey); na grade = /grid src_set | src_next (o servidor troca
-// na fronteira: src_swap). Soltar uma fonte da roda no leitor = entra na bandeja e toca.
-const trayOf = o => { if (!o) return []; const t = (o.tray || []).filter(Boolean); return o.file && !isTapKey(o.file) && !t.includes(o.file) ? [o.file, ...t] : t; };
+// UMA FONTE = UM ARQUIVO (2026-12-16, pedido: "no source da' pra selecionar mais de um video, nao quero isso: sempre um unico video"). A
+// BANDEJA de cartuchos (o.tray, a tecla ▶▶, o evento 'proximo') saiu. Trocar = SUBSTITUIR: a tecla TROCAR embaixo da tela abre ALI a lista
+// de todas as fontes (cameras, telas, midia; procurar digitando), ou soltar uma fonte da roda em cima do modulo. Com GRADE ligada espera a
+// batida (/grid src_set: o servidor troca na fronteira, src_swap). A corrente que le a fonte fica.
 function srcGo(key, f, now){
   const o = rowOf(key); if (!o || isTapKey(o.file)) return null;
   if (o.file === f) return key;
-  if (now || !onGrid()){ const t = trayOf(o); o.tray = (t.includes(f) ? t : [...t, f]).slice(-8);
-    const nk = renameRowKey(o, f); ensurePool('sources', f); mesa('ob'); return nk; }
-  post('/grid', { op: 'src_set', key, id: o.id, file: f }).then(() => toast(`${srcLabel(f)} entra ${GRID_TXT[tpCfg.quant] || ''} · Shift = na hora`)).catch(e => toast('fonte: ' + e, 'err'));
+  if (now || !onGrid()){ const nk = renameRowKey(o, f); ensurePool('sources', f); mesa('ob'); return nk; }
+  post('/grid', { op: 'src_set', key, id: o.id, file: f }).then(() => toast(`${srcLabel(f)} entra ${GRID_TXT[tpCfg.quant] || ''}`)).catch(e => toast('fonte: ' + e, 'err'));
   return key;
 }
-function srcStep(key, now){
-  const o = rowOf(key); if (!o) return; const t = trayOf(o);
-  if (t.length < 2) return toast('bandeja com um cartucho só — solte fontes da roda (Fontes) em cima deste leitor');
-  if (now || !onGrid()) return srcGo(key, t[(t.indexOf(o.file) + 1) % t.length], true);
-  post('/grid', { op: 'src_next', key, id: o.id, dir: 1 }).then(() => toast(`próximo cartucho ${GRID_TXT[tpCfg.quant] || ''} · Shift = na hora`)).catch(e => toast('fonte: ' + e, 'err'));
-}
-// TROCAR A FONTE NO CANVAS (2026-11-26, pedido: "trocar a fonte de algo que ja' existe direto no canvas"): o "+" no fim da bandeja abre ALI a
-// lista de todas as fontes (cameras, telas, midia; procurar digitando); escolher = toca agora (com GRADE ligada, espera a batida) e entra
-// na bandeja (fica um clique pra voltar). Tambem: soltar uma fonte da roda em cima do leitor.
 function srcPick(key, e){
   const o = rowOf(key); if (!o) return; let L = null; const arm = popup(() => [L && L.el]);
   const items = srcItems().map(([f, ic, n, k]) => ({ t: n, d: k + (f === o.file ? ' · tocando' : ''), ic, cur: f === o.file, f }));
   L = floatList((e ? e.clientX : innerWidth / 2) + 14, (e ? e.clientY : innerHeight / 2) - 60, 'trocar a fonte', items, it => { closeWheel(); srcGo(key, it.f, false); });
   arm(); L.q.focus();
 }
-function trayDrop(key, f){
-  const o = rowOf(key); if (!o) return; const t = trayOf(o);
-  if (f === o.file) return toast('o cartucho que está tocando fica — troque antes de tirar');
-  o.tray = t.filter(x => x !== f); mesa('o'); toast(`${srcLabel(f)} saiu da bandeja (Ctrl+Z volta)`);
-}
-const srcKindOf = f => /^webcam:/.test(f) ? 'camera' : /^screen:/.test(f) ? 'tela' : ((lastMedia.find(m => m.file === f) || {}).kind === 'video' ? 'video' : 'imagem');
 // TOCAR DO PONTO + INVERTER (2026-12-08, pedido: "o botao da play no video em uma parte da duracao escolhida — algo pra arrastar e
 // escolher a parte, como a barra de progresso de um player, marcando de onde o botao da' play; ao lado um botao de inverter o sentido,
 // tambem toggle, que inverte da parte que esta'; pode remover o botao de velocidade"): so' video/GIF animado. A BARRA embaixo da tela =
@@ -8539,7 +8523,6 @@ G6 = (() => {
         for (const [v, ev] of Object.entries(s.acao || {})){
           const c = v.startsWith('opcao:') ? n.ctrls.find(q => (q.kind === 'rot' || q.kind === 'notch') && q.kn && q.kn.n === v.slice(6)) : n.ctrls.find(q => q.kind === 'led');
           if (c) L.push({ ev, at: P(c), del: { t: v.startsWith('opcao:') ? 'opt' : 'led', key: n.key, v } }); } }
-      if (n.kind === 'src' && (o.acao || {}).proximo){ const c = n.ctrls.find(q => q.kind === 'adv'); if (c) L.push({ ev: o.acao.proximo, at: P(c), del: { t: 'adv', key: n.key } }); }
       if (n.kind === 'src' && (o.acao || {}).tocar){ const c = n.ctrls.find(q => q.kind === 'vgo'); if (c) L.push({ ev: o.acao.tocar, at: P(c), del: { t: 'vgo', key: n.key } }); }   // (12-08) o EVENTO no ▶ do video
       if (o.kind) (o.layers || []).forEach((Ly, i) => { const ev = (Ly.acao || {}).alterna || (Ly.acao || {}).liga || (Ly.acao || {}).desliga; if (!ev) return;
         const c = n.ctrls.find(q => q.kind === 'eye' && q.layerIdx === i); if (c) L.push({ ev, at: P(c), del: { t: 'eye', key: n.key, i } }); }); }
@@ -8554,7 +8537,6 @@ G6 = (() => {
       for (const c of n.ctrls){ const at = [n.x + c.x, n.y + c.y];
         if (c.kind === 'led' && n.an) T.push({ t: 'led', key: n.key, at, lbl: 'LIGA' });
         else if ((c.kind === 'rot' || c.kind === 'notch') && n.an && c.kn) T.push({ t: 'opt', key: n.key, n: c.kn.n, at, lbl: knobLabel(c.kn.n) });
-        else if (c.kind === 'adv') T.push({ t: 'adv', key: n.key, at, lbl: 'próximo' });
         else if (c.kind === 'vgo' && !c.lock()) T.push({ t: 'vgo', key: n.key, at, lbl: '▶ da marca' });
         else if (c.kind === 'eye' && c.layerIdx != null) T.push({ t: 'eye', key: n.key, i: c.layerIdx, at, lbl: 'entra/sai' });
         else if (c.kind === 'knob' && n.an && c.kn && !c.md) T.push({ t: 'knob', key: n.key, n: c.kn.n, at, lbl: knobLabel(c.kn.n) }); } }
@@ -8568,7 +8550,6 @@ G6 = (() => {
     else if (t.t === 'led' || t.t === 'opt'){ const s = stackOf(t.key)[0]; if (!s) return; s.acao = Object.assign({}, s.acao);
       if (t.t === 'led'){ delete s.acao.liga; delete s.acao.desliga; s.acao.alterna = ev; } else s.acao['opcao:' + t.n] = ev;
       sendBindings(true); toast(t.t === 'led' ? `${fxName(s.file)} liga/desliga a cada ${nm}` : `${knobLabel(t.n)} de ${fxName(s.file)}: a próxima opção a cada ${nm}`); }
-    else if (t.t === 'adv'){ const o = rowOf(t.key); if (!o) return; o.acao = Object.assign({}, o.acao, { proximo: ev }); sendOverlays(true); toast(`a fonte troca de cartucho a cada ${nm}`); }
     else if (t.t === 'vgo'){ const o = rowOf(t.key); if (!o) return; o.acao = Object.assign({}, o.acao, { tocar: ev }); sendOverlays(true); toast(`o vídeo volta pra marca a cada ${nm}`); }
     else if (t.t === 'eye'){ const o = rowOf(t.key), L = o && (o.layers || [])[t.i]; if (!L) return; L.acao = { alterna: ev }; sendOverlays(true); toast(`entrada ${t.i + 1}: entra/sai a cada ${nm}`); }
     else if (t.t === 'ctl'){ const j = ctlStore().findIndex(c => c.id === t.id); if (j < 0) return;
@@ -8580,7 +8561,7 @@ G6 = (() => {
     if (!d) return;
     if (d.t === 'led' || d.t === 'opt'){ const s = stackOf(d.key)[0]; if (!s || !s.acao) return; if (d.t === 'led'){ delete s.acao.alterna; delete s.acao.liga; delete s.acao.desliga; } else delete s.acao[d.v];
       if (!Object.keys(s.acao).length) delete s.acao; sendBindings(true); }
-    else if (d.t === 'adv' || d.t === 'vgo'){ const o = rowOf(d.key); if (o && o.acao){ delete o.acao[d.t === 'adv' ? 'proximo' : 'tocar']; if (!Object.keys(o.acao).length) delete o.acao; sendOverlays(true); } }
+    else if (d.t === 'vgo'){ const o = rowOf(d.key); if (o && o.acao){ delete o.acao.tocar; if (!Object.keys(o.acao).length) delete o.acao; sendOverlays(true); } }
     else if (d.t === 'eye'){ const o = rowOf(d.key), L = o && (o.layers || [])[d.i]; if (L){ delete L.acao; sendOverlays(true); } }
     else if (d.t === 'ctl') return toast('o alterador em disparo sempre ouve um evento — ligue outro jack nele pra trocar, ou mude o modo no painel dele');
     toast('cabo de evento tirado (Ctrl+Z volta)'); mesa(''); dirty = true;
@@ -8625,35 +8606,6 @@ G6 = (() => {
       if (evHand.hot && z > 0.3){ const t = evHand.hot; g.font = '700 11px system-ui'; const tw = g.measureText(t.lbl).width + 10; g.fillStyle = EVCOL; rr(g, t.at[0] - tw / 2, t.at[1] - 30, tw, 16, 4); g.fill(); g.fillStyle = '#06140d'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t.lbl, t.at[0], t.at[1] - 21.5); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; } }
   }
 
-  // ---------- LEITOR DE CARTUCHOS (fase 2): os cartuchos da bandeja + a tecla ▶▶ (MIDI: src:<id>:next) ----------
-  function trayCtrls(n, key, o, T){
-    const tr = trayOf(o), aw = 30, pw = 22, gap = 4, nn = Math.max(1, tr.length), cw = Math.max(18, Math.min(54, Math.floor((T.w - aw - pw - 10 - gap * nn) / nn)));
-    tr.forEach((f, i) => n.ctrls.push({ kind: 'cart', x: T.x + i * (cw + gap) + cw / 2, y: T.y + T.h / 2, bw: cw, bh: T.h, file: f, sk: srcKindOf(f),
-      on: () => (rowOf(key) || {}).file === f, fire: (sh, e) => e && (e.ctrlKey || e.metaKey) ? trayDrop(key, f) : srcGo(key, f, sh) }));
-    n.ctrls.push({ kind: 'addc', x: T.x + tr.length * (cw + gap) + pw / 2, y: T.y + T.h / 2, bw: pw, bh: T.h, fire: (sh, e) => srcPick(key, e) });   // o "+": TROCAR A FONTE (a lista ali)
-    const id = 'src:' + (o.id || key) + ':next';
-    n.ctrls.push({ kind: 'adv', x: T.x + T.w - aw / 2, y: T.y + T.h / 2, bw: aw, bh: T.h, lid: id, fire: sh => srcStep(key, sh) });   // (lid: o MIDI learn arma; id seria knob)
-    reg(id, { kind: 'trig', fire: () => srcStep(key, false), get: () => 0, label: nodeTitle(key) + ' · próximo cartucho' });
-  }
-  const THUMB = new Map();   // file -> {img, t}: o ROTULO do cartucho = a propria imagem (/thumb; camera/tela renovam a cada 4 s)
-  function thumbOf(f){ const t = performance.now(), live = /^(webcam|screen):/.test(f); let q = THUMB.get(f);
-    if (!q){ q = { img: null, t: -1e9, busy: false }; THUMB.set(f, q); }
-    if (!q.busy && (q.t < 0 || (live && t - q.t > 4000))){ q.busy = true; q.t = t; const im = new Image();
-      im.onload = () => { q.img = im; q.busy = false; }; im.onerror = () => { q.busy = false; q.t = live ? t : 1e12; }; im.src = '/thumb?src=' + encodeURIComponent(f) + (live ? '&t=' + Math.round(t) : ''); }
-    return q.img; }
-  const CART = { video: ['#2b2723', '#4a423a'], imagem: ['#ece8df', '#cfc9bc'], camera: ['#1d2a33', '#36505f'], tela: ['#24272c', '#454b54'] };
-  function drawCart(c, x, y, z){   // o CARTUCHO: fita (video), slide (imagem), lente (camera), janela (tela); o rotulo = a imagem; o que toca acende
-    const on = c.on(), w = c.bw, h = c.bh, x0 = x - w / 2, y0 = y - h / 2, [body, edge] = CART[c.sk] || CART.video, pend = (G6.pend || []).some(q => q.op === 'src_set' && q.file === c.file);
-    g.globalAlpha = on ? 1 : 0.82; g.fillStyle = body; rr(g, x0, y0 + (on ? 2 : 0), w, h - 2, 4); g.fill(); g.strokeStyle = on ? '#e0a23a' : edge; g.lineWidth = on ? 2 : 1; g.stroke();
-    const iw = w - 6, ih = h - (c.sk === 'video' ? 13 : 8), ix = x0 + 3, iy = y0 + 3 + (on ? 2 : 0), im = z > 0.25 ? thumbOf(c.file) : null;
-    if (im && im.width){ const s = Math.max(iw / im.width, ih / im.height), sw = iw / s, sh = ih / s; g.save(); rr(g, ix, iy, iw, ih, 2); g.clip(); g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, ix, iy, iw, ih); g.restore(); }
-    else { g.fillStyle = edge; rr(g, ix, iy, iw, ih, 2); g.fill(); }
-    if (c.sk === 'video'){ g.fillStyle = edge; for (const fx of [0.32, 0.68]){ g.beginPath(); g.arc(x0 + w * fx, y0 + h - 5 + (on ? 2 : 0), 2.5, 0, 7); g.fill(); } }   // os dois carreteis
-    if (c.sk === 'camera'){ g.strokeStyle = '#9fb7c6'; g.lineWidth = 1.5; g.beginPath(); g.arc(ix + iw / 2, iy + ih / 2, Math.min(iw, ih) / 2 - 1, 0, 7); g.stroke(); }   // a lente
-    if (on){ g.fillStyle = '#f0b44a'; g.beginPath(); g.arc(x0 + w - 5, y0 + 6, 2.6, 0, 7); g.fill(); }   // LED: este esta' tocando
-    if (pend){ g.setLineDash([4, 3]); g.strokeStyle = '#ff9d52'; g.lineWidth = 2; rr(g, x0 - 2, y0 - 2, w + 4, h + 4, 5); g.stroke(); g.setLineDash([]); }   // esperando a grade
-    g.globalAlpha = 1;
-  }
   function drawInv(c, on){   // a tecla INVERTER do alterador: o desenho de um envelope — normal SOBE e cai; invertido (acesa, ambar) DESCE e volta
     const bx = c.x + c.L.inv[0], down = act && act.kind === 'press' && act.c && act.c.cid === c.id, by = c.y + c.L.inv[1] + (down ? 1 : 0), w = 28, hh = 18;
     if (on && !tema.leve){ g.save(); g.shadowColor = '#f0a23a88'; g.shadowBlur = 10 * cam.z * dpr; }
@@ -8696,13 +8648,6 @@ G6 = (() => {
     else { g.fillStyle = fl ? '#ffc46b' : '#f0a23a'; g.fillRect(x - 7, cy - 6, 2, 12); g.fillStyle = fl ? '#ffc46b' : '#e6e9ed';   // |▶ = da MARCA (o fio ambar)
       g.beginPath(); g.moveTo(x - 3, cy - 6); g.lineTo(x + 6, cy); g.lineTo(x - 3, cy + 6); g.closePath(); g.fill(); }
     g.globalAlpha = 1; }
-  function drawAdv(c, x, y){   // a tecla ▶▶ (proximo cartucho)
-    const x0 = x - c.bw / 2, y0 = y - c.bh / 2, down = act && act.kind === 'press' && act.c === c;
-    g.fillStyle = down ? '#1a1d21' : '#2b2f35'; rr(g, x0, y0 + (down ? 2 : 0), c.bw, c.bh - 2, 5); g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1; g.stroke();
-    g.fillStyle = '#e6e9ed'; const cy = y + (down ? 1 : -1), s = 5;
-    for (const dx of [-5, 2]){ g.beginPath(); g.moveTo(x + dx, cy - s); g.lineTo(x + dx + 6, cy); g.lineTo(x + dx, cy + s); g.closePath(); g.fill(); }
-  }
-
   // ---------- CENA: quem existe e onde (refeita so' quando a estrutura muda: o mesmo cvSig do dash5) ----------
   function build(){
     for (const id of Object.keys(CTRL)) if (/^(row|rowon|sel|bar|lay):/.test(id)) delete CTRL[id];   // (= renderBoxes) os de agora entram abaixo
@@ -8717,7 +8662,7 @@ G6 = (() => {
         n.L = HL; n.G = { sx: HL.scr.x, sy: HL.scr.y, sw: HL.scr.w, sh: HL.scr.h, ny: HL.name.y };   // (n.G: a tela, pra previa)
         for (const r_ of HL.rail) n.ports[r_.p] = [r_.x, r_.y];
         if (HL.out) n.ports.out = HL.out;
-        if (n.kind === 'src' && HL.tray) trayCtrls(n, key, o, HL.tray);   // o LEITOR (fase 2)
+        if (n.kind === 'src' && HL.swap){ const T = HL.swap; n.ctrls.push({ kind: 'addc', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, fire: (sh, e) => srcPick(key, e) }); }   // TROCAR A FONTE (a lista ali)
         if (n.kind === 'src' && HL.vbar){ const oid = o.id || key, B = HL.vbar, nt = nodeTitle(key), lock = () => vidLock(key);   // (12-08) VIDEO: a barra, ▶ da marca, ◀ inverter
           const get = () => (rowOf(key) || {}).ini || 0;
           n.ctrls.push({ kind: 'vbar', x: B.x + B.w / 2, y: B.y + B.h / 2, bw: B.w, bh: B.h, x0: B.x + 6, x1: B.x + B.w - 6, lid: 'vini:' + oid, key, lock, get });
@@ -9230,13 +9175,13 @@ G6 = (() => {
       led(x, y, 9, '#ec4a3f', off ? 0 : 1, '#4f1b1b'); }   // (acabamento) vidro aceso com halo; desligado = vidro escuro
     else if (c.kind === 'eye'){ const on = c.on(); g.fillStyle = on ? '#3fd08f' : '#3a3f44'; g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill();
       if (!on){ g.strokeStyle = '#9aa0a8'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 6, y + 6); g.lineTo(x + 6, y - 6); g.stroke(); } }
-    else if (c.kind === 'cart') drawCart(c, x, y, z);
-    else if (c.kind === 'adv') drawAdv(c, x, y);
     else if (c.kind === 'vbar') drawVbar(n, c, x, y);
     else if (c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') drawVbtn(n, c, x, y);
-    else if (c.kind === 'addc'){ const down = act && act.kind === 'press' && act.c === c, x0 = x - c.bw / 2, y0 = y - c.bh / 2 + (down ? 1 : 0);   // o ENCAIXE vazio: trocar/por outra fonte
-      g.setLineDash([3, 3]); g.strokeStyle = '#8a929b'; g.lineWidth = 1.2; rr(g, x0 + 1, y0 + 1, c.bw - 2, c.bh - 4, 4); g.stroke(); g.setLineDash([]);
-      g.strokeStyle = '#d6dade'; g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 5, y0 + c.bh / 2 - 1); g.lineTo(x + 5, y0 + c.bh / 2 - 1); g.moveTo(x, y0 + c.bh / 2 - 6); g.lineTo(x, y0 + c.bh / 2 + 4); g.stroke(); g.lineCap = 'butt'; }
+    else if (c.kind === 'addc'){ const down = act && act.kind === 'press' && act.c === c, x0 = x - c.bw / 2, y0 = y - c.bh / 2 + (down ? 1 : 0);   // a tecla TROCAR A FONTE
+      g.fillStyle = down ? '#1a1d21' : '#2b2f35'; rr(g, x0, y0, c.bw, c.bh - 1, 5); g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1; g.stroke();
+      if (!down){ g.fillStyle = '#ffffff14'; g.fillRect(x0 + 3, y0 + 1, c.bw - 6, 1); }
+      const cy = y0 + c.bh / 2; g.fillStyle = '#e6e9ed'; g.font = OPT_FONT; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('trocar a fonte', x - 6, cy, c.bw - 34);
+      g.beginPath(); g.moveTo(x0 + c.bw - 19, cy - 3); g.lineTo(x0 + c.bw - 9, cy - 3); g.lineTo(x0 + c.bw - 14, cy + 3); g.closePath(); g.fill(); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
     else if (c.kind === 'btn' && (c.sty === 'S1' || c.sty === 'S2')){ const on = c.on(), bx = x - c.bw / 2, by = y - c.bh / 2;   // a OPCAO (plaqueta): a escolhida ACENDE
       g.fillStyle = on ? '#1d2024' : '#ffffffb3'; rr(g, bx, by, c.bw, c.bh, 4); g.fill(); g.strokeStyle = on ? '#000' : '#0003'; g.lineWidth = 1; g.stroke();
       const col = c.md ? cableColor(wireSig({ t: 'cv', key: n.key, j: 0, n: c.kn.n, mid: c.md.id || null })) : '#ffb347';
@@ -9364,7 +9309,6 @@ G6 = (() => {
         const G = n.G, s = n.an ? stackOf(n.key)[0] : null;
         if (n.an && n.L) liveSkin(n, tema.leve || n.an.off ? 0 : t);   // o que ANDA no gabinete (arco-iris, agulha do VU); leve/desligado = parado
         if (G && !n.fold && G.sw * z > 12){ const pv = preview(n.key, G.sw * z * dpr); if (pv) g.drawImage(pv, n.x + G.sx + TV_BZ, n.y + G.sy + TV_BZ, G.sw - 2 * TV_BZ, G.sh - 2 * TV_BZ); }
-        if (n.L && n.L.tray && !n.fold){ const T = n.L.tray; g.fillStyle = '#0e1012'; rr(g, n.x + T.x - 3, n.y + T.y - 3, T.w + 6, T.h + 6, 6); g.fill(); }   // o vao da BANDEJA (fase 2)
         if (!n.fold) for (const c of n.ctrls) drawCtrl(n, c, z);   // VIVOS: liga, fader, knobs, olho (o valor de agora)
         if (s && !n.fold){ /* (o liga/fader/knobs do atomo: drawCtrl) */
         } else if (n.L && n.L.liveLed) led(n.x + n.L.liveLed[0], n.y + n.L.liveLed[1], 5, '#3fd08f', n.live ? 1 : 0, '#23302a');   // (acabamento) no ar = LED com halo
@@ -9662,7 +9606,7 @@ G6 = (() => {
         for (const p of ['a', 'b', 'm']){ const q = n.ports[p] ? inAt(n, p, 0) : null; if (q && near(wx, wy, q[0], q[1], r)) return { kind: 'in', n, port: p, idx: 0, at: q }; }
         for (let k = 0; k < n.ports.L.length; k++){ const q = [n.x + n.ports.L[k][0], n.y + n.ports.L[k][1]]; if (near(wx, wy, q[0], q[1], r)) return { kind: 'in', n, port: 'L', idx: n.Lidx[k], at: q }; }
         for (const c of n.ctrls){ const cx = n.x + c.x, cy = n.y + c.y;   // CONTROLES: knob, fader, liga, olho
-          if (c.kind === 'fader' && c.vert ? inRect(wx, wy, cx - 11, n.y + c.y0 - 9, 22, c.y1 - c.y0 + 18) : c.kind === 'fader' ? inRect(wx, wy, n.x + c.x0 - 9, n.y + c.y - 11, c.x1 - c.x0 + 18, 22) : (c.kind === 'btn' || c.kind === 'cart' || c.kind === 'adv' || c.kind === 'addc' || c.kind === 'vbar' || c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') ? inRect(wx, wy, cx - Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)) / 2, cy - Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z)) / 2, Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)), Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z))) : c.kind === 'notch' ? inRect(wx, wy, n.x + c.x0 - 12, cy - 12, c.x1 - c.x0 + 24, 24) : near(wx, wy, cx, cy, Math.max(c.r, Math.min(c.r + 6, 12 / cam.z))))
+          if (c.kind === 'fader' && c.vert ? inRect(wx, wy, cx - 11, n.y + c.y0 - 9, 22, c.y1 - c.y0 + 18) : c.kind === 'fader' ? inRect(wx, wy, n.x + c.x0 - 9, n.y + c.y - 11, c.x1 - c.x0 + 18, 22) : (c.kind === 'btn' || c.kind === 'addc' || c.kind === 'vbar' || c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') ? inRect(wx, wy, cx - Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)) / 2, cy - Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z)) / 2, Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)), Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z))) : c.kind === 'notch' ? inRect(wx, wy, n.x + c.x0 - 12, cy - 12, c.x1 - c.x0 + 24, 24) : near(wx, wy, cx, cy, Math.max(c.r, Math.min(c.r + 6, 12 / cam.z))))
             return { kind: 'ctrl', n, c, kn: c.kn, at: [c.kind === 'fader' ? wx : cx, cy], zone: (c.kind === 'knob' && KSTYLE === 'A' || c.kind === 'rot') && near(wx, wy, cx, cy, Math.min(HZ.KR - 6, Math.max(HZ.KJ, 12 / cam.z))) ? 'jack' : null }; }
       }
       if (inRect(wx, wy, n.x, n.y, n.w, n.h)) return { kind: 'node', n };
@@ -10094,7 +10038,7 @@ G6 = (() => {
     if (a.kind === 'bknob'){ activeDrag = ''; a.E.set(a.id, () => {}, true); dirty = true; return; }
     if (a.kind === 'fknob'){ activeDrag = ''; if (a.r != null) ekSet(a.id, a.t, null, true); dirty = true; return; }
     if (a.kind === 'evc'){ if (!evHand) return; if (!a.moved){ evHand.sticky = true; dirty = true;
-        toast('cabo de evento na mão: clique no LIGA, num seletor, no ▶▶ de uma fonte, num alterador ou num knob · Esc cancela'); return; }
+        toast('cabo de evento na mão: clique no LIGA, num seletor, no ▶ de um vídeo, num alterador ou num knob · Esc cancela'); return; }
       return evFinish(e); }
     if (a.kind === 'turn') return turnEnd(a);
     if (a.kind === 'rng') return rangeEnd(a);

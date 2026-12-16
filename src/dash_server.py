@@ -1392,7 +1392,7 @@ def _ev_ok(v):   # nome de EVENTO valido: o vocabulario + o COMPARADOR de um alt
 
 
 def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
-    return k in ('liga', 'desliga', 'alterna', 'proximo', 'tocar') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
+    return k in ('liga', 'desliga', 'alterna', 'tocar') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
 
 
 
@@ -1448,10 +1448,6 @@ def _norm_overlays(items, dedupe=True):
                 o['gname'] = str(it['gname'])[:40]
         if it.get('auto'):  # fonte com AUTO-NIVEL (native _auto_levels: faixa estavel na troca de camera/luz)
             o['auto'] = 1
-        if isinstance(it.get('tray'), list):   # BANDEJA de cartuchos da fonte (plano fase 2): as fontes que o leitor troca num clique
-            tr = [str(x).replace('\\', '/').lstrip('/') for x in it['tray'] if x and isinstance(x, str) and '..' not in x][:8]
-            if tr:
-                o['tray'] = list(dict.fromkeys(tr))
         if it.get('audio') and not aud:   # 🔊 video = fonte de audio no lugar do PulseAudio (so' 1)
             o['audio'], aud = 1, True
         try:                # TOCAR DO PONTO (2026-12-08; a VELOCIDADE saiu): ini = a marca na barra do video (0..1 da duracao); 0 = ausente
@@ -1481,7 +1477,7 @@ def _norm_overlays(items, dedupe=True):
             pass
         ac = {k: v for k, v in (it.get('acao') or {}).items() if isinstance(it.get('acao'), dict) and _acao_verb(k) and _ev_ok(v)
               and not v.endswith('.on')}
-        if ac:              # ACAO por EVENTO (native): {liga|desliga|alterna: ev} = o LIGA; {proximo: ev} = o leitor da fonte; {tocar: ev} = o ▶ do video; {'opcao:<knob>': ev} = o seletor
+        if ac:              # ACAO por EVENTO (native): {liga|desliga|alterna: ev} = o LIGA; {tocar: ev} = o ▶ do video; {'opcao:<knob>': ev} = o seletor
             o['acao'] = ac
         est = {k: it['estado'][k] for k in ('semear', 'limpar') if isinstance(it.get('estado'), dict)
                and it['estado'].get(k) in dash_data.EVENTS and not it['estado'][k].endswith('.on')}
@@ -2754,7 +2750,7 @@ def _list_recipes(rdir=None):
 
 
 
-GRID_OPS = ('fx_off', 'box_off', 'layer_off', 'ev', 'src_set', 'src_next', 'opt_next')   # src_*: o LEITOR (fase 2); opt_next: o seletor (fase 3)   # src_*: o LEITOR de cartuchos (fase 2)
+GRID_OPS = ('fx_off', 'box_off', 'layer_off', 'ev', 'src_set', 'opt_next')   # src_set: trocar o arquivo de uma fonte; opt_next: o seletor (fase 3)
 
 
 def grid_request(g):
@@ -2811,7 +2807,7 @@ atexit.register(grid_flush)
 
 def grid_apply(g):
     """Aplica UMA acao da grade (chamado pelo native na fronteira, numa thread; ou na hora). So' o estado vivo: o disco = grid_flush."""
-    with lote_da_mesa('grade ' + str(g.get('op'))):   # o leitor (src_swap) troca pilhas E camadas: as duas juntas
+    with lote_da_mesa('grade ' + str(g.get('op'))):   # trocar a fonte (src_swap) mexe em pilhas E camadas: as duas juntas
         return _grid_apply(g)
 
 
@@ -2853,8 +2849,8 @@ def _grid_apply(g):
         i = min(N - 1, max(0, int(float(v) * N)))
         fx[n] = round(((i + 1) % N + 0.5) / N, 4)
         set_bindings(b, save=False)
-    elif op in ('src_set', 'src_next'):   # LEITOR (fase 2): a fonte {key | id} passa a ler file (src_set) ou o proximo cartucho da bandeja
-        src_swap(g)                       # (src_next, dir = +1 | -1); a corrente que le ela fica (os atomos leem '@<id>', nao o arquivo)
+    elif op == 'src_set':   # a fonte {key | id} passa a ler file; a corrente que le ela fica (os atomos leem '@<id>', nao o arquivo)
+        src_swap(g)
         _grid_persist_later()
         return
     elif op in ('box_off', 'layer_off'):   # layer_off = CAMADA de um staging/saida: {node: '+<id>', from: '@<id>', off}
@@ -2873,21 +2869,14 @@ def _grid_apply(g):
 
 
 def src_swap(g):
-    """Troca o CARTUCHO de uma fonte (grid_apply): acha a fonte pela chave (ou pelo id, se ela ja' trocou desde o pedido), muda o
-    file (dup igual ao renameRowKey do dash), poe o novo na bandeja, move a pilha/mascara dela pra chave nova e liga no pool."""
+    """Troca o ARQUIVO de uma fonte (grid_apply; uma fonte = um arquivo): acha a fonte pela chave (ou pelo id, se ela ja' trocou desde o
+    pedido), muda o file (dup igual ao renameRowKey do dash), move a pilha/mascara dela pra chave nova e liga no pool."""
     cur = [dict(o) for o in _current_layers('overlays', 'OVERLAYS')]
     o = next((x for x in cur if not x.get('kind') and g.get('id') and x.get('id') == g.get('id')), None) or \
         next((x for x in cur if not x.get('kind') and _chkey(x) == g.get('key')), None)
     if not o or str(o.get('file', '')).startswith('@'):
         return None
-    tray = list(o.get('tray') or [o['file']])
-    if o['file'] not in tray:
-        tray.insert(0, o['file'])
-    if g.get('op') == 'src_next':
-        i = tray.index(o['file'])
-        f = tray[(i + (-1 if int(g.get('dir') or 1) < 0 else 1)) % len(tray)]
-    else:
-        f = str(g.get('file') or '').replace('\\', '/').lstrip('/')
+    f = str(g.get('file') or '').replace('\\', '/').lstrip('/')
     if not f or '..' in f or f == o['file']:
         return None
     old = _chkey(o)
@@ -2897,9 +2886,6 @@ def src_swap(g):
         o['dup'] = max(int(x.get('dup') or 1) for x in same) + 1
     else:
         o.pop('dup', None)
-    if f not in tray:
-        tray.append(f)
-    o['tray'] = tray[-8:]
     new = _chkey(o)
     if new != old:
         b = _current_bindings()
@@ -2911,7 +2897,7 @@ def src_swap(g):
                         it['ins'] = [new]
             set_bindings(b, save=False)
     set_overlays(cur, save=False)
-    pool = _current_pool()   # o cartucho novo entra no set ativo SO' no vivo (estamos dentro da trava da grade: o disco = grid_flush)
+    pool = _current_pool()   # o arquivo novo entra no set ativo SO' no vivo (estamos dentro da trava da grade: o disco = grid_flush)
     if pool and 'sources' in pool and f not in pool['sources'] and _state is not None:
         pool['sources'].append(f)
         _state['pool'] = _norm_pool(pool)
@@ -4706,25 +4692,23 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert [L.get('off') for L in _ns['OVERLAYS'][1]['layers']] == [1, 1], _ns['OVERLAYS']
     assert not grid_flush(), 'sem nada pendente o flush nao grava'
     grid_apply({'op': 'layer_off', 'node': '+o1', 'from': '@c1', 'off': 0})
-    # LEITOR de cartuchos (fase 2): a bandeja grava; src_next anda nela (e volta pro 1o); src_set poe um novo na bandeja
-    set_overlays([{'file': 'default/a.mp4', 'id': 's1', 'tray': ['default/a.mp4', 'default/b.mp4', '../x']}], save=True, tuning_path=p2)
-    assert _current_overlays()[0]['tray'] == ['default/a.mp4', 'default/b.mp4'], _current_overlays()
-    grid_apply({'op': 'src_next', 'key': 'default/a.mp4'})
+    # UMA FONTE = UM ARQUIVO (2026-12-16): a bandeja de uma cena antiga e' largada (fica o que toca); src_set troca o arquivo
+    set_overlays([{'file': 'default/a.mp4', 'id': 's1', 'tray': ['default/a.mp4', 'default/b.mp4'], 'acao': {'proximo': 'kick'}}], save=True, tuning_path=p2)
+    assert _current_overlays()[0]['file'] == 'default/a.mp4' and not {'tray', 'acao'} & set(_current_overlays()[0]), _current_overlays()
+    grid_apply({'op': 'src_set', 'key': 'default/a.mp4', 'file': 'default/b.mp4'})
     assert _current_overlays()[0]['file'] == 'default/b.mp4'
-    grid_apply({'op': 'src_next', 'key': 'default/b.mp4'})
-    assert _current_overlays()[0]['file'] == 'default/a.mp4'
     grid_apply({'op': 'src_set', 'id': 's1', 'key': 'velha', 'file': 'default/c.png'})   # chave velha: acha pelo id
-    assert _current_overlays()[0]['file'] == 'default/c.png' and _current_overlays()[0]['tray'][-1] == 'default/c.png'
+    assert _current_overlays()[0]['file'] == 'default/c.png'
     # FRONTEIRA DO QUADRO (fase 3, ARQUITETURA.md §6): o quadro desenha uma FOTOGRAFIA da mesa (o render_mix recebe overlays e bindings
     # UMA vez por quadro). Toda mudanca TROCA a lista por uma nova: nenhuma (grade, leitor, setters, mescla) mexe por DENTRO da que o
     # quadro esta' desenhando — senao ele ve a mesa mudar no meio. E, com o GL rodando, troca de cena e acao quantizada ESPERAM a fronteira.
-    set_overlays([{'file': 'default/a.mp4', 'id': 's1', 'tray': ['default/a.mp4', 'default/b.mp4']},
+    set_overlays([{'file': 'default/a.mp4', 'id': 's1'},
                   {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@s1', 'mod': {'opacity': {'b': ['lfo'], 'id': 'm1', 'lo': 0, 'hi': 1}}}]}])
     set_bindings({'default/a.mp4': {'shaders': [{'file': 'x.frag', 'id': 'k1', 'mod': {'a': {'b': ['kick'], 'id': 'm2'}}}], 'fx': {'x.frag': {'a': 0.5}}}})
     foto_ = (_state['overlays'], _state['bindings'])
     copia_ = json.dumps(foto_, sort_keys=True)
     for g_ in ({'op': 'layer_off', 'node': '+o1', 'from': '@s1', 'off': 1}, {'op': 'box_off', 'key': 'default/a.mp4', 'off': 1},
-               {'op': 'fx_off', 'key': 'default/a.mp4', 'j': 0, 'off': 1}, {'op': 'src_next', 'key': 'default/a.mp4'},
+               {'op': 'fx_off', 'key': 'default/a.mp4', 'j': 0, 'off': 1}, {'op': 'src_set', 'key': 'default/a.mp4', 'file': 'default/b.mp4'},
                {'op': 'layer_off', 'node': '+o1', 'from': '@s1', 'off': 0}):
         grid_apply(g_)
     set_bindings(dash_data.merge3(foto_[1], {'default/b.mp4': {'shaders': []}}, _current_bindings()))
@@ -4740,9 +4724,9 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _tuning.SCENE_QUANT = q0_
     _state['gl_running'] = False
     grid_flush(); _cfg['tuning_path'] = _cfg0   # nada pendente pode sobrar pro tuning de verdade
-    ac = _norm_overlays([{'file': 'x.frag', 'acao': {'alterna': 'kick', 'opcao:modo': 'compasso', 'proximo': 'frase', 'opcao:a b': 'kick', 'x': 'kick'}}], dedupe=False)[0]
-    assert ac['acao'] == {'alterna': 'kick', 'opcao:modo': 'compasso', 'proximo': 'frase'}, ac   # (fase 3) os verbos do evento-cabo
-    assert _norm_overlays([{'file': 'x.frag', 'acao': {'alterna': 'cmp:v12', 'proximo': 'cmp:a b'}}], dedupe=False)[0]['acao'] == {'alterna': 'cmp:v12'}   # o comparador
+    ac = _norm_overlays([{'file': 'x.frag', 'acao': {'alterna': 'kick', 'opcao:modo': 'compasso', 'tocar': 'frase', 'proximo': 'kick', 'opcao:a b': 'kick', 'x': 'kick'}}], dedupe=False)[0]
+    assert ac['acao'] == {'alterna': 'kick', 'opcao:modo': 'compasso', 'tocar': 'frase'}, ac   # (fase 3) os verbos do evento-cabo
+    assert _norm_overlays([{'file': 'x.frag', 'acao': {'alterna': 'cmp:v12', 'tocar': 'cmp:a b'}}], dedupe=False)[0]['acao'] == {'alterna': 'cmp:v12'}   # o comparador
     set_overlays(_o0 or [], save=True, tuning_path=p2)
     globals().update(_SHADERS=_g0[0], _MEDIA=_g0[1], _TRANS=_g0[2], _tuning=None, _state={})
     _cfg['on_set_input'] = _g0[3]

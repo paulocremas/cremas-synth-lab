@@ -203,7 +203,7 @@
     <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro. Puxar um OUT
       que já tem cabo <b>pega esse cabo</b> (leve a ponta pra outro OUT); <b>Shift</b> ou <b>Ctrl</b> = um cabo <b>novo</b>.</li>
     <li><span class="t sig">sinal</span> entra no <b>centro de um knob</b> (o knob passa a andar sozinho).</li>
-    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶▶ de uma fonte, no ▶ de um vídeo, no gatilho de um envelope…</li>
+    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶ de um vídeo, no gatilho de um envelope…</li>
   </ul>
   <div class="pq"><p>Um sinal muda as coisas <b>aos poucos</b>; um evento muda <b>de uma vez</b>. Se fosse tudo igual, um bumbo ligado
   num knob viraria um tremelique sem forma.</p></div>
@@ -256,21 +256,22 @@
 </article>
 
 <!-- ===================================================== IMAGEM -->
-<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor bandeja ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som agulha lugar atual arrastar scrub">
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor trocar a fonte ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som agulha lugar atual arrastar scrub">
   <div class="crumb">Imagem</div>
   <h1>Fontes</h1>
-  <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas é um
-  <b>leitor com bandeja</b> — guarda outras fontes para trocar num clique.</p>
+  <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas mostra
+  <b>um arquivo só</b>; a tecla <b>trocar a fonte ▾</b> põe outro no lugar.</p>
   <h2>Como funciona</h2>
   <ol class="passos">
     <li>Para cada fonte, o PRISMA abre um <b>ffmpeg</b> (um programa à parte) que lê a câmera/vídeo/tela e entrega quadros.</li>
     <li>Cada quadro novo vira uma textura na placa de vídeo — e só então os módulos trabalham nele.</li>
-    <li>Fontes da <b>bandeja</b> e da PRÓXIMA cena ficam "quentes" (já abertas), para a troca não engasgar.</li>
+    <li>Só o que a cena usa fica aberto. Ao trocar o arquivo, o último quadro do antigo fica na tela até o novo abrir (uns décimos de
+      segundo): a troca não passa pelo preto.</li>
   </ol>
   <h2>Na tela</h2>
   <ul>
-    <li>O módulo de fonte mostra a imagem crua. A bandeja embaixo guarda as outras; <b>▶▶</b> = a próxima.</li>
-    <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
+    <li>O módulo de fonte mostra a imagem crua. Embaixo dela, <b>trocar a fonte ▾</b> abre a lista: o escolhido SUBSTITUI
+      o de agora, e os módulos ligados nele continuam ligados.</li>
     <li><b>Barra do vídeo</b> (só vídeo e GIF animado), embaixo da tela: a agulha mostra onde ele está; a <b>marca</b> âmbar é de onde
       o <b>▶</b> toca — arraste ou clique na barra pra marcar; Ctrl+clique = do começo. <b>Pegar a agulha</b> (a risca branca) e arrastar
       leva o vídeo pra outro lugar: ele segue tocando dali (pausado, mostra o quadro e segue pausado). <b>▶</b> (ao lado da tela) = recomeça na marca.
@@ -316,7 +317,8 @@
     <li>Lugar atual (12/2026): agulha ou knob MIDI <code>vpos:</code> → <code>POST /vid {file, t}</code> → <code>state['vseek']</code> → o leitor
       busca ali no sentido de agora; buscas seguidas esperam o 1º quadro da anterior (arrastando, senão nenhuma mostrava quadro).</li>
     <li>A textura só é refeita se o quadro é OUTRO objeto (<code>is</code>) — é isso que segura os 60 fps.</li>
-    <li>Bandeja: <code>o.tray</code>, <code>srcGo</code>/<code>srcStep</code>; servidor <code>/grid</code> <code>src_set|src_next</code> → <code>src_swap</code>.</li>
+    <li>Trocar a fonte: <code>srcPick</code>/<code>srcGo</code>; servidor <code>/grid</code> <code>src_set</code> → <code>src_swap</code>; a ponte entre um arquivo e
+      outro = <code>native._ponte_frame</code> (até <code>PONTE_S</code> = 3 s). Cena antiga com bandeja (<code>o.tray</code>): fica o que tocava.</li>
   </ul></details>
   <div class="ver">Ver também: <a href="#modulos">Módulos</a><a href="#problemas">Deu problema</a></div>
 </article>
@@ -517,8 +519,8 @@
       "soco": sobe e cai. Sem nada ligado, a plaqueta mostra o evento escolhido no menu (ex.: "drop").</li>
     <li><b>OUT ∿</b> (redondo) = o <span class="t sig">sinal</span> que vai pros knobs.</li>
     <li><b>OUT ½</b> (quadrado) = um <span class="t ev">evento</span> que sai toda vez que o sinal deste envelope <b>passa da metade</b>.
-      Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶▶ de uma fonte. Ex.: o "pulsa" no kick, com o ½ no
-      ▶▶ de um vídeo = o vídeo troca de clipe junto com cada pulso forte.</li>
+      Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶ de um vídeo. Ex.: o "pulsa" no kick, com o ½ no
+      ▶ de um vídeo = o vídeo volta pra marca junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
     <li><b>Frequência</b> (o knob embaixo da tela, nos alteradores de <b>relógio</b>: envelope de batida/compasso e os LFOs — respira,
       anda, passos, acaso). Gira em paradas do compasso: de "1 ciclo a cada 8 compassos" (esquerda, lento) até "⅛ de batida"
@@ -581,7 +583,6 @@
     <tr><th>destino</th><th>acontece</th></tr>
     <tr><td>a luz <b>LIGA</b> de um módulo</td><td>liga/desliga a cada evento</td></tr>
     <tr><td>um <b>seletor</b> (tecla, régua, giratório)</td><td>passa para a próxima opção</td></tr>
-    <tr><td>o <b>▶▶</b> de uma fonte</td><td>troca para a próxima da bandeja</td></tr>
     <tr><td>o <b>▶</b> de um vídeo</td><td>recomeça na marca (pausado: só vai pra marca)</td></tr>
     <tr><td>o <b>olho</b> de uma camada do mixer</td><td>a camada entra e sai</td></tr>
     <tr><td>o <b>gatilho</b> de um envelope</td><td>dispara o envelope</td></tr>
@@ -640,7 +641,7 @@
   <ol class="passos">
     <li>Crie a MÃO pela roda (grupo "sinal", família Mão). Uma por cena.</li>
     <li>Ligue o jack <span class="t sig">âmbar</span> de um fader em vários knobs; cada ligação tem a sua faixa.</li>
-    <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou ▶▶.</li>
+    <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou no ▶ de um vídeo.</li>
     <li>Em <b>Equipamento › Controle</b>, faça o "learn": clique no alvo e mexa no controle físico.</li>
   </ol>
   <div class="pq"><p>A macro é o gesto do VJ: uma mão, vários parâmetros, cada um na medida certa.</p></div>

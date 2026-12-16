@@ -1516,7 +1516,7 @@ def _apply_still(v):
 
 def prewarm_media():
     """Thread daemon no start: decodifica toda imagem da galeria pro _still_cache (1a troca ja
-    instantanea) e aquece _probe_dims dos videos — senao o 1o _sync_pool trava o video_thread
+    instantanea) e aquece _probe_dims dos videos — senao o 1o _sync_overlays trava o video_thread
     num ffprobe frio por video, e o 1o video da sessao congela ate esquentar."""
     for m in dash_server.media_items(MEDIA_DIR):
         p = os.path.join(MEDIA_DIR, m.get('file', ''))
@@ -1528,13 +1528,9 @@ def prewarm_media():
             _decode_still({'path': p, 'fit': 'fit' if m.get('fit') == 'fit' else 'fill'})
 
 
-# --- opcao 3: POOL de video quente. Um ffmpeg -re por VIDEO do set de midia ativo, cada um
-# lido por uma thread que so guarda o ultimo frame completo (e['frame']). Trocar de video =
-# apontar pro e['frame'] do outro -> ~0ms. Preco: N decodes h264 simultaneos de CPU/RAM.
-# tuning.VIDEO_POOL liga/desliga; VIDEO_POOL_MAX limita N. Respawna tudo quando a janela muda
-# de tamanho (o -vf depende do aspecto — ver _fit_vf) ou o set/lista de video muda.
-_pool = {}  # path -> {'v', 'proc', 'thr', 'frame', 'win', 'run'}
-
+# (2026-12-16) O POOL de videos quentes SAIU com a bandeja das fontes: ate' 4 videos que ninguem via decodificavam o tempo todo (medido:
+# ~120% de CPU de ffmpeg com SO' a camera no ar). Agora so' decodifica o que a cena usa (_ovl); trocar a fonte = a PONTE (_ponte) segura
+# o ultimo quadro da antiga ate' o 1o da nova. VIDEO_POOL/VIDEO_POOL_MAX de um tuning.py antigo nao sao mais lidos.
 
 READER_STALL_S = 8.0   # ffmpeg vivo sem frame por isso = travado (camera em pane): mata e reabre
 
@@ -1583,7 +1579,7 @@ def _reopen(e):
             print(f'fonte {_video_label(e["v"])}: nao abriu ({type(ex).__name__}: {ex}) — tentando de novo')
 
 
-_readers = []   # entradas com leitor vivo (o vigia olha todas, tambem as que ja' sairam do _ovl/_pool)
+_readers = []   # entradas com leitor vivo (o vigia olha todas, tambem as que ja' sairam do _ovl)
 
 
 def _watch_readers():
@@ -1878,31 +1874,6 @@ def lat_thread(n):
     fim('fim')
 
 
-def _tray_files():
-    """os arquivos nas BANDEJAS das fontes (o leitor de cartuchos do dash): os proximos de uma troca"""
-    return {f for o in state.get('overlays') or [] if isinstance(o, dict) for f in (o.get('tray') or ()) if isinstance(f, str)}
-
-
-def _desired_pool():
-    """[(path, v-dict)] dos videos quentes: os CARTUCHOS das bandejas das fontes primeiro (plano fase 2: trocar sem buraco preto),
-    depois os do set de midia ativo com tecla, ate VIDEO_POOL_MAX."""
-    if not getattr(tuning, 'VIDEO_POOL', 0):
-        return []
-    ms = getattr(tuning, 'MEDIA_SET', 'default')
-    cap = max(0, int(getattr(tuning, 'VIDEO_POOL_MAX', 4)))
-    keys = getattr(tuning, 'MEDIA_KEYS', {}).get(ms, {})
-    tray = _tray_files()
-    items = [m for m in dash_server.media_items(MEDIA_DIR)
-             if m.get('kind') == 'video' and (_media_set_of(m.get('file', '')) == ms or m.get('file', '') in tray)]
-    items.sort(key=lambda m: (m.get('file', '') not in tray, m.get('name', '') not in keys))  # bandeja, depois com tecla
-    out = []
-    for m in items[:cap]:
-        p = os.path.join(MEDIA_DIR, m.get('file', ''))
-        if os.path.isfile(p):
-            out.append((p, _media_v(m)))
-    return out
-
-
 _dur_cache = {}
 
 
@@ -2169,81 +2140,62 @@ def _apply_play():
     de cada video -> state['vpos'] (o dash desenha a barra)"""
     ovs = [o for o in state.get('overlays') or () if isinstance(o, dict)]
     go, vpos, sks = state.get('vgo') or {}, {}, state.get('vseek') or {}
-    for d in (_pool, _ovl):
-        for path, e in list(d.items()):
-            v = e.get('v') or {}
-            if not _playable(v):
-                continue
-            rel = os.path.relpath(path, MEDIA_DIR).replace(os.sep, '/')
-            if rel in vpos:
-                continue
-            o = next((x for x in ovs if x.get('file') == rel), None) or {}
-            if 'dur' not in e:
-                e['dur'] = _probe_dur(path)
-            dur = e['dur']
-            if not dur:
-                continue
-            e['pausa'] = bool(o.get('pausa'))
-            want = bool(o.get('rev'))
-            n = int(go.get(rel, 0))
-            e.setdefault('go', n)   # leitor novo: nao dispara o que ja' foi
-            pct, why = 0, ''
-            if want:   # (12-09) o pedaco do ponto (a marca, se o ▶ veio agora) pronto? senao toca pra frente e mostra o % / o motivo
-                Tq = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur)) if n != e['go'] else (_vid_t(e) or 0.0)
-                ok, pct, why = _rev_state(path, Tq)
-                if not ok and (why or not e.get('rev')):   # (ja' tocando invertido: segue — a lista parcial pede a continuacao sozinha)
-                    want = False
-                if ok:
-                    pct = 0
-            else:
-                _rev_forget(path)   # (◀ apagado: a falha some; apertar de novo tenta de novo)
-            sk = sks.get(rel) or [0, 0.0]
-            e.setdefault('seek', sk[0])
-            if sk[0] != e['seek']:   # (12-09, pedido: "o controle do ponto atual manipulavel, arrastando") o LUGAR ATUAL: vai pra la' no
-                e['seek'] = sk[0]    # sentido de agora e SEGUE TOCANDO dali (decisao do usuario; pausado: mostra o quadro e segue pausado)
-                Ts = max(0.0, min(dur - 0.05, float(sk[1]) * dur))
-                rv = bool(e.get('rev'))
-                e['req'] = (rv, round(dur - Ts if rv else Ts, 3))
-            Tm = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur))
-            mk = (want, round(dur - Tm if want else Tm, 3))   # o pedido do ▶ (a marca no sentido de agora)
-            if 'req' not in e:
-                if n != e['go']:
-                    e['go'] = n
-                    e['req'] = mk
-                elif want != bool(e.get('rev')):
-                    T = _vid_t(e) or 0.0
-                    e['req'] = (want, max(0.0, dur - T) if want else T)
-            if o and 'req' not in e:   # (12-09) a PRONTIDAO no ponto do proximo ▶ (marca parada 0,3 s: arrastando nao nasce um ffmpeg por passo)
-                if e.get('prep_k') != mk:
-                    e['prep_k'], e['prep_t'] = mk, time.monotonic()
-                elif time.monotonic() - e['prep_t'] > 0.3:
-                    _play_prep(e, mk)
-            vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(pct), int(e['pausa']), why]
-            # [t, dur, invertido, preparando o inverso = % pronto (0 = nao), pausado (a agulha para), motivo de o inverter ter falhado]
+    for path, e in list(_ovl.items()):
+        v = e.get('v') or {}
+        if not _playable(v):
+            continue
+        rel = os.path.relpath(path, MEDIA_DIR).replace(os.sep, '/')
+        if rel in vpos:
+            continue
+        o = next((x for x in ovs if x.get('file') == rel), None) or {}
+        if 'dur' not in e:
+            e['dur'] = _probe_dur(path)
+        dur = e['dur']
+        if not dur:
+            continue
+        e['pausa'] = bool(o.get('pausa'))
+        want = bool(o.get('rev'))
+        n = int(go.get(rel, 0))
+        e.setdefault('go', n)   # leitor novo: nao dispara o que ja' foi
+        pct, why = 0, ''
+        if want:   # (12-09) o pedaco do ponto (a marca, se o ▶ veio agora) pronto? senao toca pra frente e mostra o % / o motivo
+            Tq = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur)) if n != e['go'] else (_vid_t(e) or 0.0)
+            ok, pct, why = _rev_state(path, Tq)
+            if not ok and (why or not e.get('rev')):   # (ja' tocando invertido: segue — a lista parcial pede a continuacao sozinha)
+                want = False
+            if ok:
+                pct = 0
+        else:
+            _rev_forget(path)   # (◀ apagado: a falha some; apertar de novo tenta de novo)
+        sk = sks.get(rel) or [0, 0.0]
+        e.setdefault('seek', sk[0])
+        if sk[0] != e['seek']:   # (12-09, pedido: "o controle do ponto atual manipulavel, arrastando") o LUGAR ATUAL: vai pra la' no
+            e['seek'] = sk[0]    # sentido de agora e SEGUE TOCANDO dali (decisao do usuario; pausado: mostra o quadro e segue pausado)
+            Ts = max(0.0, min(dur - 0.05, float(sk[1]) * dur))
+            rv = bool(e.get('rev'))
+            e['req'] = (rv, round(dur - Ts if rv else Ts, 3))
+        Tm = max(0.0, min(dur - 0.05, float(o.get('ini') or 0) * dur))
+        mk = (want, round(dur - Tm if want else Tm, 3))   # o pedido do ▶ (a marca no sentido de agora)
+        if 'req' not in e:
+            if n != e['go']:
+                e['go'] = n
+                e['req'] = mk
+            elif want != bool(e.get('rev')):
+                T = _vid_t(e) or 0.0
+                e['req'] = (want, max(0.0, dur - T) if want else T)
+        if o and 'req' not in e:   # (12-09) a PRONTIDAO no ponto do proximo ▶ (marca parada 0,3 s: arrastando nao nasce um ffmpeg por passo)
+            if e.get('prep_k') != mk:
+                e['prep_k'], e['prep_t'] = mk, time.monotonic()
+            elif time.monotonic() - e['prep_t'] > 0.3:
+                _play_prep(e, mk)
+        vpos[rel] = [round(_vid_t(e) or 0.0, 2), round(dur, 2), int(bool(e.get('rev'))), int(pct), int(e['pausa']), why]
+        # [t, dur, invertido, preparando o inverso = % pronto (0 = nao), pausado (a agulha para), motivo de o inverter ter falhado]
     state['vpos'] = vpos
 
 
-def _sync_pool():
-    """Alinha _pool com _desired_pool() no tamanho de janela atual. Idempotente."""
-    win = (FIT_W, FIT_H)
-    want = _desired_pool()
-    want_paths = {p for p, _ in want}
-    for path, e in list(_pool.items()):
-        if path not in want_paths or e['win'] != win or e['v'] != dict(want)[path]:
-            e['run'] = False
-            _pool.pop(path, None)
-    for path, v in want:
-        if path not in _pool:
-            e = {'v': v, 'proc': _spawn_ffmpeg(v, paced=True), 'frame': None, 'win': win, 'run': True, 't': time.monotonic()}
-            e['thr'] = threading.Thread(target=_pool_reader, args=(e,), daemon=True)
-            e['thr'].start()
-            _pool[path] = e
-            print('video pool +', v['name'])
-
-
 # --- CAMADAS (overlay): state['overlays'] = [{file, opacity}] de baixo pra cima (dash grava;
-# ver dash_server.set_overlays). Cada camada precisa de um frame vivo: video usa o do pool se
-# estiver la, senao ganha um ffmpeg proprio aqui (_ovl, mesmo _pool_reader); imagem usa o
+# ver dash_server.set_overlays). Cada camada precisa de um frame vivo: video ganha um ffmpeg
+# proprio aqui (_ovl, lido pelo _pool_reader); imagem usa o
 # _still_cache (aquecido aqui, fora do loop GL). _composite mistura tudo por cima da fonte
 # atual no loop GL, antes do shader/transicao/analise — nenhum deles sabe que ha camadas.
 # Camada tambem pode ser uma FONTE VIVA (id 'webcam:/dev/videoN' | 'screen:<monitor>', marcada
@@ -2251,7 +2203,7 @@ def _sync_pool():
 # nunca le state['frame'] (esse segue a fonte SELECIONADA, que troca a cada clique na mesa). Se a
 # selecionada e' uma camada viva, o video_thread copia o frame do _ovl em vez de abrir o device
 # de novo (v4l2 e' exclusivo: abrir 2x da "busy").
-_ovl = {}  # path (ou id de fonte viva) -> entry igual a do _pool (so video fora do pool)
+_ovl = {}  # path (ou id de fonte viva) -> {'v', 'proc', 'thr', 'frame', 'win', 'run'}
 
 
 def _is_live(key):
@@ -2440,7 +2392,7 @@ def _sync_overlays():
         if v['media_kind'] == 'video':
             if v['path'] == apath:          # fonte de audio: ffmpeg proprio (com o pipe de audio)
                 want[v['path']] = dict(v, audio=True)
-            elif v['path'] not in _pool:
+            else:
                 want[v['path']] = v
         else:
             _decode_still(v)                  # ~100ms na 1a vez; depois e' cache
@@ -2459,7 +2411,7 @@ def _sync_overlays():
 
 
 SRC_STALE_S = 2.0   # fonte da mistura sem frame novo por isso = parada (saude no dash)
-_no_reader = {}     # fonte da mistura sem entrada no _ovl/_pool -> desde quando (troca de cena deixa sem por um instante)
+_no_reader = {}     # fonte da mistura sem entrada no _ovl -> desde quando (troca de cena deixa sem por um instante)
 
 
 def _stale_sources():
@@ -2474,7 +2426,7 @@ def _stale_sources():
             k, e = m, _ovl.get(m)
         elif _media_v(m)['media_kind'] == 'video':
             k = _media_v(m)['path']
-            e = _pool.get(k) or _ovl.get(k)
+            e = _ovl.get(k)
         else:
             continue
         if e is None:
@@ -2494,6 +2446,22 @@ def _stale_sources():
 _alpha_now = {}   # chave do canal -> alpha do frame atual (np.uint8[FRAME_SIZE], replicado em RGB) | None
 
 
+PONTE_S = 3.0       # no maximo isso segurando o quadro da fonte antiga (video que nao abre nao congela a saida pra sempre)
+_ponte = {}         # id do no' -> (quadro, alpha, quando): o ultimo quadro BOM de cada fonte da cena no ar
+
+
+def _ponte_frame(nid, f, al, now):
+    """(quadro, alpha) que a fonte `nid` mostra agora: o dela; sem quadro ainda (trocou de arquivo, o ffmpeg novo esta' abrindo) = o
+    ULTIMO que ela mostrou, ate' PONTE_S — trocar de video nao passa pelo preto."""
+    if not nid:
+        return f, al
+    if f is not None:
+        _ponte[nid] = (f, al, now)
+        return f, al
+    p = _ponte.get(nid)
+    return (p[0], p[1]) if p and now - p[2] < PONTE_S and len(p[0]) == FRAME_SIZE else (None, None)
+
+
 def _source_frames(scene=None, alpha=None):
     """[(chave, opacidade, frame)] das fontes MARCADAS com frame pronto, de baixo pra cima.
     chave = a do CANAL (OVERLAYS/BINDINGS: id da fonte viva ou file da midia, '#N' se repetida).
@@ -2504,6 +2472,8 @@ def _source_frames(scene=None, alpha=None):
     alpha.clear()
     sc = scene if scene is not None else state
     need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=scene is None)[2]
+    now = time.monotonic()
+    ids = {_chkey(o): o.get('id') for o in sc.get('overlays') or () if not o.get('kind')} if scene is None else {}   # (a ponte e' so' da cena no ar)
     for m, a, ck in _overlay_items(chans=True, scene=scene):
         if a <= 0 and ck not in need:          # a 0% so' roda quem outro le (ramo, entrada B)
             continue
@@ -2512,15 +2482,19 @@ def _source_frames(scene=None, alpha=None):
             continue
         if _is_live(m):
             e = _ovl.get(m)
-            f = e['frame'] if e else None
-            if f is None or len(f) != FRAME_SIZE:
-                continue
-            out.append((ck, a, f))
+            f, al = e['frame'] if e else None, None
+            if f is not None and len(f) != FRAME_SIZE:
+                f = None
         else:
-            f = _overlay_frame(m)
-            if f is not None:
-                out.append((ck, a, f))
-                alpha[ck] = _overlay_alpha(m)
+            f, al = _overlay_frame(m), _overlay_alpha(m)
+        f, al = _ponte_frame(ids.get(ck), f, al, now)
+        if f is not None:
+            out.append((ck, a, f))
+            if al is not None:
+                alpha[ck] = al
+    if len(_ponte) > len(ids):             # no' que saiu da cena: solta o quadro dele
+        for k in [k for k, p in _ponte.items() if now - p[2] > PONTE_S]:
+            del _ponte[k]
     return out
 
 
@@ -2640,7 +2614,7 @@ def _overlay_frame(m):
     """frame atual de uma camada de MIDIA (None = ainda esquentando: pula esse frame)."""
     v = _media_v(m)
     if v['media_kind'] == 'video':
-        e = _ovl.get(v['path']) or _pool.get(v['path'])
+        e = _ovl.get(v['path'])
         f = e['frame'] if e else None
     else:
         f = _still_cache.get((v['path'], v['fit'], FIT_W, FIT_H))
@@ -2666,19 +2640,18 @@ def video_thread(mode, region=None, device=None):
     state['video_id'] = _video_id(state['video'])
     cur = dict(state['video'])
     cur_win = (FIT_W, FIT_H)
-    pool_sig = None
     ovl_sig = None
     proc = None
 
     def _feed(v):
-        """entry que ja decodifica `v` (video no pool, ou camada viva no _ovl) | None."""
+        """entry que ja decodifica `v` (uma camada no _ovl) | None."""
         if not v:
             return None
         if v.get('mode') in ('webcam', 'screen'):
             return _ovl.get(_video_id(v))
         if v.get('media_kind') != 'video':
             return None
-        return _pool.get(v.get('path')) or _ovl.get(v.get('path'))
+        return _ovl.get(v.get('path'))
 
     def _pooled(v):
         return _feed(v) is not None
@@ -2700,15 +2673,9 @@ def video_thread(mode, region=None, device=None):
             # erro), espera e tenta de novo — inclusive a sincronia que falhou no meio.
             try:
                 _watch_readers()
-                # pool: reconstroi quando muda set / lista de video / tamanho de janela / os flags
                 sig = (getattr(tuning, 'MEDIA_SET', 'default'), (FIT_W, FIT_H),
-                       getattr(tuning, 'VIDEO_POOL', 0), getattr(tuning, 'VIDEO_POOL_MAX', 4), tuple(sorted(_tray_files())),
                        tuple((m.get('file', ''), m.get('fit'), bool(m.get('bounce')))
                              for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
-                if sig != pool_sig:
-                    pool_sig = sig
-                    _sync_pool()
-                # camadas: depois do pool (video que ja esta no pool nao ganha ffmpeg proprio)
                 osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
                         tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
                         tuple((state.get('pool') or {}).get('sources') or ()))
@@ -2757,7 +2724,7 @@ def video_thread(mode, region=None, device=None):
                     if _is_still(cur):
                         _apply_still(cur)
                     elif _pooled(cur):
-                        pass                                     # _sync_pool ja respawnou com o -vf novo
+                        pass                                     # _sync_overlays ja respawnou com o -vf novo
                     elif proc:
                         newproc = _spawn_ffmpeg(cur)
                         first = _await_first(newproc)
@@ -2815,14 +2782,13 @@ def video_thread(mode, region=None, device=None):
                     err = repr(ex)
                     print('video_thread: volta com erro, tentando de novo:')
                     traceback.print_exc()
-                pool_sig = ovl_sig = None
+                ovl_sig = None
                 time.sleep(0.5)
     finally:
         if proc:
             _kill(proc)
-        for e in list(_pool.values()) + list(_ovl.values()):
+        for e in list(_ovl.values()):
             e['run'] = False
-        _pool.clear()
         _ovl.clear()
 
 
@@ -6522,13 +6488,11 @@ def main():
             pb_ = int(getattr(tuning, 'PHRASE_BARS', PHRASE_BARS) or PHRASE_BARS)
             evs = state.get('ev') or {}
             for o in state.get('overlays') or []:
-                for verb, name in (o.get('acao') or {}).items():   # a FONTE: proximo cartucho (fase 3); cena antiga: a caixa na SAIDA
+                for verb, name in (o.get('acao') or {}).items():   # a FONTE: o ▶ do video; cena antiga: a caixa na SAIDA
                     ak = (o.get('id') or _chkey(o), verb)
                     c_ = evs.get(name, 0)
                     if ak in acao_mem and c_ > acao_mem[ak]:
-                        if verb == 'proximo':
-                            state.setdefault('grid_q', []).append({'op': 'src_next', 'key': _chkey(o), 'id': o.get('id'), 'dir': 1, 'unit': ''})
-                        elif verb == 'tocar':   # (12-08) o EVENTO no ▶ do video: recomeca na marca (= um POST /vid; o leitor ve no _apply_play)
+                        if verb == 'tocar':   # (12-08) o EVENTO no ▶ do video: recomeca na marca (= um POST /vid; o leitor ve no _apply_play)
                             vg_ = state.setdefault('vgo', {})
                             vg_[o.get('file')] = vg_.get(o.get('file'), 0) + 1
                         else:
@@ -6761,26 +6725,28 @@ def _selfcheck():
     os.remove(p)
     print('native_synth still-cache self-check ok')
 
-    # --- pool: filtra video do set ativo, tecla primeiro, respeita VIDEO_POOL / _MAX ---
+    # --- PONTE: trocou o arquivo da fonte e o novo ainda nao tem quadro = o ultimo da antiga, ate' PONTE_S ---
+    f1, f2 = np.zeros(FRAME_SIZE, np.uint8), np.ones(FRAME_SIZE, np.uint8)
+    assert _ponte_frame('t1', None, None, 10.0) == (None, None), 'fonte que nunca teve quadro: nada'
+    assert _ponte_frame('t1', f1, None, 10.0)[0] is f1 and _ponte_frame('t1', None, None, 12.9)[0] is f1, 'a ponte segura o ultimo'
+    assert _ponte_frame('t1', None, None, 13.1)[0] is None, 'PONTE_S: nao segura pra sempre'
+    assert _ponte_frame('t1', f2, None, 13.2)[0] is f2 and _ponte_frame(None, None, None, 13.3)[0] is None
+    _ponte.clear()
+    # --- midia do set ativo / solta na pasta entra na mistura ---
     global MEDIA_DIR
     _md0, MEDIA_DIR = MEDIA_DIR, tempfile.mkdtemp()
     os.makedirs(os.path.join(MEDIA_DIR, 'S1'))
     for n in ('a.mp4', 'b.mp4', 'c.mp4', 'd.mp4', 'e.png'):
         open(os.path.join(MEDIA_DIR, 'S1', n), 'wb').write(b'')
     _keep = {k: getattr(tuning, k, None) for k in
-             ('MEDIA', 'MEDIA_SET', 'MEDIA_KEYS', 'VIDEO_POOL', 'VIDEO_POOL_MAX')}
+             ('MEDIA', 'MEDIA_SET')}
     tuning.MEDIA = [{'name': 'a', 'file': 'S1/a.mp4', 'kind': 'video'},
                    {'name': 'b', 'file': 'S1/b.mp4', 'kind': 'video'},
                    {'name': 'c', 'file': 'S1/c.mp4', 'kind': 'video'},
                    {'name': 'd', 'file': 'S1/d.mp4', 'kind': 'video'},
                    {'name': 'e', 'file': 'S1/e.png', 'kind': 'image'},   # imagem -> fora do pool
                    {'name': 'x', 'file': 'S2/x.mp4', 'kind': 'video'}]   # outro set -> fora
-    tuning.MEDIA_SET, tuning.MEDIA_KEYS = 'S1', {'S1': {'c': '7'}}
-    tuning.VIDEO_POOL, tuning.VIDEO_POOL_MAX = 1, 3
-    got = [os.path.basename(pp) for pp, _ in _desired_pool()]
-    assert got == ['c.mp4', 'a.mp4', 'b.mp4'], got   # tecla 1o, resto em ordem, cap 3
-    tuning.VIDEO_POOL = 0
-    assert _desired_pool() == [], 'VIDEO_POOL=0 nao esvaziou o pool'
+    tuning.MEDIA_SET = 'S1'
     open(os.path.join(MEDIA_DIR, 'S1', 'solta.mp4'), 'wb').write(b'')   # na pasta, fora de MEDIA (como a galeria mostra)
     _ov, _pl = state.get('overlays'), state.get('pool')
     state['overlays'], state['pool'] = [{'file': 'S1/solta.mp4', 'opacity': 1.0}], None

@@ -110,8 +110,8 @@ Ainda não:
   as travas `boxDrag`/`TOUCH_MS`/`swallowClick` continuam. Mexe no formato da cena — fazer com calma, com teste de cada gesto.
 - **Executável**: o `launcher.py` novo copia só `dash5.html` + `favicon.png`; o binário de agora ainda copia os 4 dashes antigos (por isso
   eles continuam só dentro de `dist/prisma/`). Refazer o build (`packaging/build.sh`) e aí apagar `dist/prisma/dash{,2,3,4}.html`.
-- **Leitor de cartuchos**: arrastar um cartucho PRA FORA da bandeja (hoje: Ctrl+clique tira). Vídeo: marca, ▶, pausa,
-  inverter, evento no ▶ e 🔊 feitos (12-08); falta marca/inverter com REBATER.
+- **Vídeo na fonte**: marca, ▶, pausa, inverter, evento no ▶ e 🔊 feitos (12-08); falta marca/inverter com REBATER. (A bandeja de
+  cartuchos saiu em 12-16: uma fonte = um arquivo.)
 - **Evento vira cabo**: gate de verdade com duração (hoje os eventos são instantes: o LIGA ALTERNA a cada evento); pads MIDI e seção
   (`secao:*`, `pad:N`) como jacks no módulo (hoje só pelo cabo que já exista); o evento que dispara ação grava o `tuning.py` a cada vez
   (`grid_apply` com `save=True`) — se pesar, aplicar só ao vivo.
@@ -121,7 +121,7 @@ Ainda não:
 ## Acabamento 2026-11-26 (topo do `dash5.html`, "ACABAMENTO"; fotos e patch em `design/acabamento/`) — o que ficou
 - **Popover do movimento e menus** (o painel do módulo saiu na revisão de design, fase 1): as fichas continuam web — fazer com as peças
   do canvas (tecla, seletor de entalhes) se ficar estranho ao lado dos módulos.
-- **Cartucho, fader e seletor**: ainda sem a luz única (sombra/brilho do acabamento); o osciloscópio do alterador podia ter o
+- **Fader e seletor**: ainda sem a luz única (sombra/brilho do acabamento); o osciloscópio do alterador podia ter o
   traço com brilho de fósforo (halo do `led()`).
 - **Modo leve**: liga pelo custo do JS (`G6.stats.ms`), que não vê rasterização — medir também o fps real antes de ligar.
 

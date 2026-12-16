@@ -36,6 +36,8 @@ EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela)
 A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arrumar, cabos, programa, pele). PROGRAMA = monitor no canto.
 
 **Canvas (o "jogo" G6, desenhado num `<canvas>`):**
+- **UMA FONTE = UM ARQUIVO** (2026-12-16, pedido: "não quero selecionar mais de um vídeo"): a bandeja, o ▶▶ e o evento "próximo" saíram;
+  a tecla **trocar a fonte ▾** embaixo da tela substitui o arquivo (cabos e módulos ficam).
 - Módulo horizontal (`hzLayout`): tela na largura toda, jacks de imagem à esquerda (in, B, másc, opac), OUT à direita, knob-jack (a tampa
   do knob é a porca do jack), seletores (tecla / entalhes / rotativo). Família = material e cor do gabinete.
 - Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Mouse num cabo = o resto apaga DEVAGAR e ele ganha brilho (2026-12-04). Cor do cabo = o TIPO (imagem azul,
@@ -1000,3 +1002,13 @@ remover o botão de velocidade do vídeo".
 - Achados fora do código: a webcam de testes (GENERAL WEBCAM) só faz 30 fps e cai pra ~20 no escuro (exposição automática, sem
   controle); a C922 do show sai do automático pelo `CAM_PRESET` (60 fps). O Cinnamon compõe até a tela cheia
   (`org.cinnamon.muffin unredirect-fullscreen-windows false`): ligar tira mais ~1 quadro (não mexido: é do sistema).
+
+### 2026-12-16 — uma fonte = um arquivo (pedido: "no source da pra selecionar mais de um video, não quero isso, agora o source sera sempre um unico vídeo")
+- SAÍRAM: a bandeja de cartuchos (`o.tray`), a tecla ▶▶, o verbo de evento `proximo`, o `/grid src_next`, e o POOL de vídeos quentes
+  (`VIDEO_POOL`/`VIDEO_POOL_MAX`: a chave num `tuning.py` antigo não é mais lida). FICOU: "trocar a fonte ▾" (`srcPick` → `src_set`).
+- **Cena antiga com bandeja** (decidido pelo padrão): ao normalizar fica o arquivo que tocava; a lista é largada. Nenhum arquivo é
+  apagado (seguem em Equipamento › Arquivos). Evento ligado no ▶▶ e tecla MIDI `src:` saem junto.
+- **A troca não passa pelo preto**: o último quadro do arquivo antigo fica até o 1º do novo (`_ponte_frame`, até `PONTE_S` = 3 s).
+- **Medido** (`tests/medir_atraso.py`, 2 rodadas): só a câmera no ar, com 3 vídeos na bandeja: ffmpeg **116% → 0,1%** de CPU, motor 52 → 40%,
+  tremido do quadro 1,2 → 0,4 ms. O CUSTO, aceito: a troca leva 10,8 → 287,8 ms (antes o vídeo já estava aberto, gastando CPU).
+- Reverter: o commit "uma fonte = um arquivo" no branch `refatora-atraso`.
