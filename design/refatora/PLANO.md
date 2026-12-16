@@ -38,6 +38,8 @@ própria câmera e do USB (`PRISMA_LAT`, com a câmera vendo a tela).
 O vsync, o compositor e o telão. Só a prova física (`PRISMA_LAT`) mostra.
 
 ## Mudanças, por ganho ÷ risco
+**1, 2 e 3 feitas em 16/12** (`e4725eb`, `0270b77`, `1039987`; resultado em `MEDIDAS.md`). A próxima é a 4.
+
 | # | Mudança | Ganho esperado | Risco | Como provar |
 |---|---|---|---|---|
 | 1 | **Espiada do kick**: entre dois blocos, olhar a janela que termina na amostra mais nova, com o estado congelado. Os blocos de 1024 ficam iguais, então o BPM não muda | −11 no kick (simulado) | baixo | `medir_atraso som`; blocos iguais bit a bit em música real |

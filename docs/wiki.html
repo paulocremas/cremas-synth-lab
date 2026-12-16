@@ -714,7 +714,8 @@
   <details><summary>Por que o grave tem uma FFT própria?</summary><p>Com a FFT curta, o Sub-bass era quase uma fatia só e o baixo vazava
   nele. O grave usa uma FFT longa (mais precisa); kick e ataques continuam na curta porque precisam do instante.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
-    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec em blocos de ~21 ms | WASAPI loopback).</li>
+    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec em blocos de ~21 ms | WASAPI loopback). A conta é por bloco de
+      1024 amostras; entre dois blocos, a <code>espiada</code> olha o som mais novo e só adianta o kick e os níveis que sobem.</li>
     <li>Faixas: <code>named_band_levels</code>, teto ≥ <code>BAND_FLOOR</code> × pico longo; limiar por faixa <code>BAND_GATE</code>. Grave: <code>GraveLongo</code> (<code>GRAVE_N</code>, abaixo de <code>GRAVE_HZ</code>).</li>
     <li>Calibrar: <code>POST /silencio</code> → <code>state['cal_req']</code> → mede <code>SIL_SEGUNDOS</code> → <code>tuning.SILENCIO</code> (× <code>SIL_MARGEM</code>).</li>
     <li>Hz de cada faixa: <code>FREQ_BAND_HZ</code> no <code>tuning.py</code>.</li>
@@ -760,7 +761,8 @@
   <h2>Escolher ≠ disparar</h2>
   <ol class="passos">
     <li><b>Clique</b> numa cena da lista = ela vira a <b>PRÓXIMA</b> (nada corta ainda).</li>
-    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e a seguinte da lista vira a nova PRÓXIMA.</li>
+    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e fica sem PRÓXIMA até você escolher outra. Os vídeos dela já ficam
+      abertos e parados no 1º quadro enquanto ela espera: entram sem demora.</li>
     <li><b>2 cliques</b> numa cena = no ar direto. <b>◀ ▶</b> na barra = anterior/seguinte.</li>
   </ol>
   <div class="pq"><p>No meio do show, um clique errado não pode cortar a imagem. Por isso o clique só "deixa engatilhado" e o GO é o
@@ -787,7 +789,8 @@
     <li>Cenas = <code>SCENES</code> no <code>tuning.py</code>, na ordem; arrastar = <code>/scene-move</code>.</li>
     <li>Auto-save: <code>save_active_scene</code>. Troca: <code>request_scene</code> → <code>apply_scene(defer=True)</code> no fim do quadro GL;
       disco numa thread (<code>_persist_scene</code>); transição viva em <code>render_mix</code> (<code>lt['old']</code>).</li>
-    <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Transições: <code>transitions/*.glsl</code>.</li>
+    <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Vídeos prontos antes do GO: <code>_cena_chegando</code> e
+      <code>_sync_overlays</code> no native (<code>PROX_S</code>, <code>SOLTA_S</code>). Transições: <code>transitions/*.glsl</code>.</li>
   </ul></details>
   <div class="ver">Ver também: <a href="#grade">Grade</a><a href="#mao">MIDI</a><a href="#salvar">Onde fica salvo</a></div>
 </article>

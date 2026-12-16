@@ -1025,3 +1025,14 @@ remover o botão de velocidade do vídeo".
 - **`__GL_YIELD=USLEEP`**: a espera do QUADRO TARDE (`glFinish`) girava em falso no driver da NVIDIA. Só nela; outras placas ignoram.
 - **TENTADO e revertido, sem ganho no número**: pipe de 1 MB entre ffmpeg e motor; `sys.setswitchinterval(1 ms)`.
 - **Ordem das fases** (pelo padrão): o pedido do atraso passou na frente; a pesquisa ampla (fase 0) e o plano (fase 2) vêm depois.
+
+### 2026-12-16 — som espiado entre os blocos e a PRÓXIMA cena já aberta (decidido pelo padrão, reverter se pedido); números em `design/refatora/MEDIDAS.md`
+- **A análise continua em blocos de 1024**; entre eles, uma ESPIADA na janela mais nova adianta o kick e os níveis que sobem. Trocar o bloco por
+  um menor foi descartado na simulação: o mesmo bumbo contava mais vezes e o BPM, a seção e os decaimentos teriam de mudar. Com os blocos
+  inteiros, o resultado é idêntico ao de antes (música real: 2.583 blocos, 25 sinais, diferença 0).
+- **A espiada do kick pede 10% a mais de grave** (`ESPIA_MARGEM = 1.1`): sem isso um rock ao vivo contava 25% mais batidas; com ela, até 4% em 6 músicas.
+- **O que a espiada adiantou desce no ritmo da faixa**: caindo no bloco seguinte, o agudo tremia.
+- **PRÓXIMA cena**: os vídeos dela abrem depois de 0,25 s marcada (o BANK passando por várias não abre todos) e param no 1º quadro. O vídeo entra
+  no GO do começo. Vale também pra troca que espera a batida (`SCENE_QUANT`).
+- **Câmera e vídeo com 🔊 da PRÓXIMA NÃO abrem antes**: câmera parada não existe (gastaria CPU e USB), e o 🔊 usa outro ffmpeg, com o pipe do som.
+- Reverter: `git revert` de `e4725eb` (kick), `0270b77` (níveis), `1039987` (PRÓXIMA), do mais novo pro mais velho.

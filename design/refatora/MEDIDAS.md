@@ -45,3 +45,27 @@ Tentado e revertido (sem ganho): pipe de 1 MB entre ffmpeg e motor; `sys.setswit
 | CPU | 88 · 108% | 138 · 49% | 133 · 79% |
 | cuda | 267 · 41% | 305 · 42% | 301 · 45% |
 | **vdpau (agora)** | 117 · 41% | 155 · 35% | 150 · 38% |
+
+## 2ª sessão de 16/12: som entre os blocos e a PRÓXIMA cena
+Cada linha contra o commit anterior, 4 rodadas alternadas, ms = mediana (p95).
+
+| Commit | Mudança | Efeito |
+|---|---|---|
+| `e4725eb` | espiada do kick | kick 32,7 (57,5) → **25,0 (36,5)**; grave igual |
+| `0270b77` | espiada dos níveis | grave 54,5 (77,5) → **45,1 (61,3)**; kick igual |
+| `1039987` | PRÓXIMA cena já aberta | GO, pedido → vídeo novo 219,5 (242) → **31,6 (46,9)**; tela preta no corte seco 186 → **0** |
+
+CPU dos ffmpeg no `1039987` (% de UM núcleo, vídeos 1080p h264 de cor lisa: vídeo de verdade gasta mais):
+
+| Momento | Antes | Agora |
+|---|---|---|
+| só a cena no ar | 27 | 27 |
+| com a PRÓXIMA marcada | 30 | 28 |
+| 4 s depois de um GO com transição | 64 | **30** |
+
+- **Antes, marcar a PRÓXIMA não abria nada** (a marca não entrava na conferência do `video_thread`) e o vídeo da cena que saiu numa transição
+  seguia decodificando até a próxima mexida na mesa.
+- A troca de fonte dentro da cena não mudou (180 contra 189, dentro da variação).
+- Tremor do nível em 35 s de música, quedas bruscas do agudo logo depois de subir, por segundo: 0,03 antes, 0,86 com a espiada crua, 0,06 na
+  versão que ficou.
+- Uma rodada dos níveis foi descartada: havia outro teste rodando junto (kick +3 ms sem nada dele ter mudado).

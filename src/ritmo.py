@@ -209,7 +209,7 @@ class Ataque:
         return hit
 
 
-ESPIA_MARGEM = 1.1   # a espiada do Kick exige 10% a mais que o bloco (medido em 6 musicas: com 1.0 a contagem subia 3-25%; com 1.1, 1-2%)
+ESPIA_MARGEM = 1.1   # a espiada do Kick exige 10% a mais que o bloco (medido em 6 musicas: com 1.0 a contagem subia 3-25%; com 1.1, ate 4%)
 
 
 class Kick:

@@ -44,9 +44,13 @@ Cada ferramenta isolada, depois comparar, só então compor.
   self-check confere as chaves do CSS); trocar "de A até B" = listar antes o que há entre A e B (já sumiram 8 testes assim).
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
+  A cena que vai entrar (`_cena_chegando`: PRÓXIMA há `PROX_S`, ou a troca esperando a batida) já abre os VÍDEOS, parados no 1º quadro (`e['espera']`,
+  ~0% de CPU); câmera e vídeo com 🔊 só no ar. Vídeo que sai fecha depois de `SOLTA_S`.
 - Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth` (`PARAM_SMOOTH_MS` = tempo até CHEGAR, 3 constantes); som e
   master/blackout NÃO. Dash: envio ao vivo = `aoVivo` (1º na hora, depois a cada 25 ms).
 - **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM);
+  entre dois blocos de 1024 a `espiada` (janela que acaba na amostra mais nova) só ADIANTA kick (`ritmo.Kick.espia`) e níveis que sobem:
+  nada que acumula por bloco anda nela.
   BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam).
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
