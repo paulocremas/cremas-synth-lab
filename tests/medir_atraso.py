@@ -11,6 +11,7 @@ carimba a hora e a cor do centro de CADA quadro que sai. Cinco caminhos:
   parada    a camera sozinha no ar, com a galeria cheia de videos que NAO aparecem: o CPU gasto a toa
 
 A janela escondida nao tem vsync: o que o vblank/compositor/telao somam NAO entra aqui (a prova fisica = PRISMA_LAT).
+MEDIR_VISIVEL=1 = janela de verdade na tela (aparece e some; vsync ligado): pra mudanca que mexe no ritmo do laco (quadros perdidos).
 
     .venv/bin/python tests/medir_atraso.py                     # o codigo de agora (~1,5 min)
     .venv/bin/python tests/medir_atraso.py --contra HEAD~1     # aquele commit x agora, ALTERNANDO (a maquina carregada pesa igual)
@@ -281,6 +282,7 @@ def _carga(M, seg, nome):
     q = M.quadros(t0, t1)
     d = np.diff(q['t']) * 1e3
     return {nome + ': fps': [len(q) / (t1 - t0)], nome + ': intervalo p95 ms': [float(np.percentile(d, 95))], nome + ': tremido (desvio) ms': [float(d.std())],
+            nome + ': quadros perdidos %': [float((d > 1.5 * np.median(d)).mean() * 100)],
             nome + ': CPU do motor %': [(cpu(P) - c0) / (t1 - t0) * 100],
             nome + ': CPU dos ffmpeg %': [sum(max(0.0, v - k0.get(p, 0.0)) for p, v in k1.items() if p not in cam) / (t1 - t0) * 100]}
 

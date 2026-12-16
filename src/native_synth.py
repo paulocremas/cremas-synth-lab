@@ -27,6 +27,9 @@ import traceback
 import numpy as np
 # WM_CLASS da janela de saida = a do dash (--class no dash_server) -> uma pilha so' na barra
 os.environ.setdefault('SDL_VIDEO_X11_WMCLASS', 'prisma')
+# NVIDIA: esperar a placa/o vblank DORMINDO. Sem isto o glFinish do QUADRO TARDE gira em falso: motor a 118% de um nucleo na janela com
+# vsync, 56% com (medido 2026-12-16, mesmo atraso, 0,1% de quadros perdidos). So' vale antes de a libGL carregar; outras placas ignoram.
+os.environ.setdefault('__GL_YIELD', 'USLEEP')
 import pygame
 import OpenGL
 # checagem de erro do PyOpenGL = 1 glGetError extra por chamada (~25% de cada uma, centenas por frame).

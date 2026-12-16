@@ -178,6 +178,8 @@ class Native:
         env = dict(os.environ, PRISMA_HIDDEN='1', PRISMA_NO_BROWSER='1', PRISMA_PV_W='480', QUADROS_PORTA=str(self.porta),
                    QUADROS_FALHA=self.falha, PYTHONUNBUFFERED='1')   # log na hora: as provas contam linhas dele
         env.pop('PRISMA_LAT', None)
+        if os.environ.get('MEDIR_VISIVEL'):   # medir_atraso.py: janela de verdade na tela (vsync + compositor)
+            env.pop('PRISMA_HIDDEN')
         self.p = subprocess.Popen([sys.executable, os.path.join(tmp, 'src', 'quadros_roda.py')], cwd=tmp, env=env,
                                   stdout=open(self.log, 'w'), stderr=subprocess.STDOUT)
         end = time.monotonic() + 60
