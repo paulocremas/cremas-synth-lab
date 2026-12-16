@@ -980,3 +980,23 @@ remover o botão de velocidade do vídeo".
   (`vpos:`; no MIDI learn, clicar na agulha arma o lugar, no resto da barra a marca). `POST /vid {file, t}` → `state['vseek']`; até
   10 pedidos/s + o último ao soltar; buscas seguidas esperam o 1º quadro da anterior (senão, arrastando, nenhuma mostrava quadro).
   A agulha segue a mão na hora (`VSEEK`). Teste `t6_video_lugar_atual`.
+
+### 2026-12-15 — atraso câmera → saída: o quadro começa o mais tarde possível (pedido do usuário: "como podemos diminuir esse delay? nem que precisemos mudar muitas coisas na estrutura")
+- **QUADRO TARDE** (`VSYNC`, `late_start`, `late_margin` no native). Antes: o quadro começava num prazo do relógio sem relação com o
+  vblank e a troca ia pra fila do driver. Agora: vsync pedido na janela (escondida = sem), período do vblank medido ao abrir
+  (`_vblank_period`: 14 trocas de preto, ~0,2 s), `glFinish` antes da troca (trabalho = CPU + GPU) e depois dela (= o vblank, nada na
+  fila), e o próximo quadro só começa p90 do trabalho + folga antes do próximo vblank. A FOLGA SE AJUSTA: com 2 ms fixos o compositor
+  do Cinnamon fazia 6% dos quadros perderem o vblank (o prazo é dele, alguns ms antes e variando) → +1,5 ms por quadro perdido,
+  −0,002 ms por quadro bom (assentou em ~4 ms; 1 perdido em ~650). O fps pedido vira um número INTEIRO de vblanks (60 Hz: 24 → 30 fps;
+  75 Hz com 60 → 75). Sem vsync (troca não espera: média < 0,25 ms) = o ritmo pelo relógio de antes. `tuning.QUADRO_TARDE = 0` desliga
+  (vale na hora; o vsync pedido fica).
+- **Medido** (webcam a 20 fps na saída, janela 1280×720 visível, `PRISMA_LAT=60`, mesma árvore, 2 rodadas de cada): VOLTA (quadro no
+  leitor → tela) **25,1 → 17,5 ms** de média, pior **34 → 25 ms**; a parte "laço pegou → tela" 16,5 → 8,7 ms; 60 fps nos dois.
+- **Medidor consertado**: no modo só-volta ele dormia 50–150 ms e media o quadro que JÁ estava no leitor (chegado até 1 quadro da
+  câmera antes) → a "volta" saía com +20 ms de média. Agora espera um quadro novo.
+- **Caminho rápido da câmera (cv2 lendo o v4l2 direto, sem ffmpeg) DESCARTADO pelo número**: medido nesta webcam, kernel → RGB pronto =
+  6,7 ms no cv2 contra 8,6 ms no ffmpeg + pipe (2 rodadas cada, `-timestamps abs`). ~2 ms não pagam trocar o leitor da câmera (backoff,
+  vigia, `CAM_NAME`, preset, Windows) a 3 dias do show.
+- Achados fora do código: a webcam de testes (GENERAL WEBCAM) só faz 30 fps e cai pra ~20 no escuro (exposição automática, sem
+  controle); a C922 do show sai do automático pelo `CAM_PRESET` (60 fps). O Cinnamon compõe até a tela cheia
+  (`org.cinnamon.muffin unredirect-fullscreen-windows false`): ligar tira mais ~1 quadro (não mexido: é do sistema).

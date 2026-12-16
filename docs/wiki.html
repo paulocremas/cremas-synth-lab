@@ -976,8 +976,9 @@
   <details><summary>As prévias do painel custam?</summary><p>Só enquanto alguém pede. A análise completa da imagem só roda com o painel
   Imagem aberto; senão, uma versão leve.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>render_mix</code>: <code>graph_pull</code>/<code>graph_order</code> →
-  <code>run_row</code> → <code>mix_node</code>; texturas de cima para baixo (<code>copy_flip</code>). Ritmo por prazo absoluto
-  (<code>pace_t</code>). Fim do quadro: <code>scene_pending</code>, <code>grid_q</code>. Análise: <code>out_analysis_thread</code>,
+  <code>run_row</code> → <code>mix_node</code>; texturas de cima para baixo (<code>copy_flip</code>). Ritmo: o quadro começa o mais tarde possível antes
+  do vblank (<code>late_start</code>/<code>late_margin</code>, vsync + <code>glFinish</code>: nada na fila do driver; sem vsync, prazo
+  absoluto <code>pace_t</code>; <code>tuning.QUADRO_TARDE = 0</code> desliga). Fim do quadro: <code>scene_pending</code>, <code>grid_q</code>. Análise: <code>out_analysis_thread</code>,
   <code>comp_want</code>/<code>out_want</code>. Prévias: <code>/frame?which=out|cv|sel|…</code>.</p></details>
   <div class="ver">Ver também: <a href="#programas">Os 3 programas</a><a href="#saida">Saída</a></div>
 </article>

@@ -245,5 +245,8 @@ Nada daqui entra na `dashboard-channels-output` antes do show. Cada item = uma m
   - `_composite` sem as fontes a 0% e sem a cópia do `prev_frame_buf` quando a simulação está parada;
   - `OUT_ANALYSIS_ENABLED` e as leituras do `Limiter` (ler o canvas de volta custa; só quando alguém usa);
   - `audio_dash_data` só com cliente do dash conectado.
+  - Já descartado (não refazer): ler a câmera pelo cv2 (v4l2 direto, sem ffmpeg) = ~2 ms a menos (medido 12-15, DECISOES);
+  - Atraso que ainda dá pra tirar (fora do código): `unredirect-fullscreen-windows` do Cinnamon (~1 quadro), modo jogo da TV/telão,
+    câmera de 120 fps. Medir luz a luz (`PRISMA_LAT` com a câmera vendo a saída) no telão do show.
   - Já descartado (não refazer): a análise do grafo por quadro (`_graph_wants`, `_overlay_items`, `_source_frames`, `graph_order`)
     custa 0,15 ms no total; cabeçalho de shader malformado não levanta nos parsers do `dash_data`.

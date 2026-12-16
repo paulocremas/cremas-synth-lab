@@ -501,6 +501,57 @@ def _wm_fullscreen():
         pass
 
 
+# --- QUADRO O MAIS TARDE POSSIVEL (12/2026, atraso camera -> saida). Antes: o quadro comecava num prazo do relogio, sem
+# relacao com o vblank, e a troca ia pra fila do driver (NVIDIA: ate' 2-3 quadros) -> a imagem da camera chegava na
+# tela 1 a 3 quadros depois de ser pega. Agora: glFinish depois do flip (a troca acontece = o vblank; nada na fila) e o
+# proximo quadro so' COMECA `lead` antes do proximo vblank (lead = o trabalho medido, p90, + LATE_MARGIN_S): pega o
+# quadro mais novo da camera ~lead ms antes dele aparecer. Medido aqui (60 Hz, NVIDIA, Cinnamon): a espera na troca
+# caiu de 14,5 ms pra 1,9 ms, sem quadro perdido. Sem vsync (janela escondida, driver sem) = o ritmo pelo relogio de antes.
+# per = periodo do vblank medido ao abrir a janela; fw = espera media na troca (s); tv = a troca anterior; m = a folga de agora
+VSYNC = {'per': None, 'fw': 0.002, 'tv': 0.0, 'm': 0.002}
+LATE_MARGIN_S = 0.002                # folga MINIMA do quadro: o trabalho pode variar isso sem perder o vblank
+
+
+def late_margin(m, dt, per, vb):
+    """Folga (s) depois de uma troca que veio `dt` s depois da anterior. Com compositor (Cinnamon, DWM) o prazo de
+    verdade e' o DELE, alguns ms antes do vblank e variando (medido: 6% dos quadros perdidos com 2 ms de folga, mesmo
+    acabando 3 ms antes): perdeu um vblank = +1,5 ms; cada quadro sem perder = -0,002 ms (~1 perda a cada 8 s no maximo,
+    se o prazo dele nao deixa menos). Fica entre LATE_MARGIN_S e 60% do quadro."""
+    k = max(1, round(per / vb))
+    if dt > 0.25:                     # janela reaberta, quadro com erro: nao diz nada do prazo
+        return m
+    m = m + 0.0015 if dt > (k + 0.5) * vb else m - 0.000002
+    return min(max(m, LATE_MARGIN_S), 0.6 * k * vb)
+
+
+def _vblank_period(n=14):
+    """Periodo do vblank (s) medido com trocas seguidas (preto) | None se a troca nao espera (sem vsync)."""
+    if os.environ.get('PRISMA_HIDDEN'):
+        return None
+    glClearColor(0.0, 0.0, 0.0, 1.0)
+    ts = []
+    for _ in range(n):
+        glClear(GL_COLOR_BUFFER_BIT)
+        pygame.display.flip()
+        glFinish()
+        ts.append(time.perf_counter())
+    glClearColor(0.0, 0.0, 0.0, 0.0)
+    d = sorted(b - a for a, b in zip(ts[3:], ts[4:]))   # as 3 primeiras: a janela ainda aparecendo
+    med = d[len(d) // 2] if d else 0.0
+    return med if 0.003 < med < 0.05 else None        # 20..330 Hz; abaixo de 3 ms = nao esperou o vblank
+
+
+def late_start(t_v, per, vb, works, margin=LATE_MARGIN_S):
+    """Hora (perf_counter) de COMECAR o proximo quadro. t_v = quando a troca deste aconteceu (vblank); per = 1/fps
+    pedido; vb = periodo do vblank; works = trabalhos recentes (s, CPU + GPU). O fps pedido vira um numero INTEIRO de
+    vblanks (60 Hz: 60 -> 1, 30 -> 2, 24 -> 2; 75 Hz com 60 -> 1 = 75 fps): o quadro so' pode aparecer num vblank."""
+    k = max(1, round(per / vb))
+    w = sorted(works)
+    lead = (w[min(len(w) - 1, int(len(w) * 0.9))] if w else k * vb / 2) + margin
+    lead = min(max(lead, margin + 0.001), k * vb - 0.001)
+    return t_v + k * vb - lead
+
+
 def open_window(cfg):
     """Abre (ou REABRE) a janela de saida a partir de resolve_output(cfg). pygame.display.quit()
     + init() de novo e o mesmo truque que o --monitor original usava no arranque (SDL so le
@@ -523,7 +574,11 @@ def open_window(cfg):
         pass
     if os.environ.get('PRISMA_HIDDEN'):   # testes: renderiza igual, mas a janela nunca aparece na tela
         flags |= pygame.HIDDEN
-    pygame.display.set_mode((win_w, win_h), flags)
+    # VSYNC pedido (antes: o padrao do driver). Escondida (testes) sem: troca numa janela nao mapeada pode travar
+    try:
+        pygame.display.set_mode((win_w, win_h), flags, vsync=0 if os.environ.get('PRISMA_HIDDEN') else 1)
+    except pygame.error:
+        pygame.display.set_mode((win_w, win_h), flags)
     pygame.display.set_caption('PRISMA! · saída')
     if cfg.get('fullscreen') and not label.startswith('telão virtual') and cfg.get('monitor') != dash_data.PIN_MON:   # WM encolheria pro monitor real
         _wm_fullscreen()
@@ -567,7 +622,11 @@ def open_window(cfg):
     # par ping-pong da FUMAÇA procedural (ver SMOKE_SRC) — resolucao do conteudo, 1 passe so'
     fumaca_tex = [_mktex(WIDTH, HEIGHT, alloc=True), _mktex(WIDTH, HEIGHT, alloc=True)]
 
-    print(f'saida: {label} ({win_w}x{win_h}+{pos[0]}+{pos[1]})')
+    VSYNC['per'] = _vblank_period()
+    VSYNC.update(fw=0.002, m=LATE_MARGIN_S)
+    vb = VSYNC['per']
+    print(f'saida: {label} ({win_w}x{win_h}+{pos[0]}+{pos[1]}), ' +
+          (f'vsync {1 / vb:.2f} Hz: quadro comeca o mais tarde possivel' if vb else 'sem vsync: ritmo pelo relogio'))
     return (win_w, win_h, pos, label, vbo, tex, tex_prev,
             sim_vel, sim_density, sim_pressure, sim_vort, sim_div, sim_fbo, fumaca_tex)
 
@@ -1784,7 +1843,8 @@ def lat_thread(n):
         cor(0.0)
         for _ in range(n):
             time.sleep(0.05 + float(np.random.random()) * 0.1)
-            r = nxt(1.0)
+            seen[0] = e['frame']   # (12-15) espera um quadro NOVO: o que ja' estava no leitor chegou ate' 1 quadro da camera atras
+            r = nxt(1.0)           # e a espera dele entrava na "volta" (media +20 ms, pior +47 com a camera a 20 fps)
             v = volta(r[1]) if r else None
             if v is not None:
                 rows.append(v)
@@ -5051,6 +5111,7 @@ def main():
     comp_last = [None, None]   # [assinatura das fontes da mistura na CPU, frame_in]
     pace_t = [time.perf_counter()]   # prazo do ultimo quadro (ritmo da saida, fim do loop)
     work_ms = [0.0]   # (revisao geral R5) ms de trabalho por quadro, media movel -> state.output.ms (HUD do canvas)
+    work_hist = collections.deque(maxlen=60)   # trabalho (s) dos ultimos quadros: o p90 decide quando comecar (late_start)
     comp_t = [0.0]             # quando a mistura da CPU foi refeita (sem a sim: no maximo 15x/s)
     out_img = {'peaks': {'edge': 1e-6, 'motion': 1e-6, 'sharpness': 1e-6, 'colorfulness': 1e-6},
                'prev_val': [None], 'prev_mean': [None]}
@@ -6542,7 +6603,14 @@ def main():
                 glClearColor(lat_c, lat_c, lat_c, 1.0)
                 glClear(GL_COLOR_BUFFER_BIT)
                 glClearColor(0.0, 0.0, 0.0, 0.0)
+            tarde = bool(getattr(tuning, 'QUADRO_TARDE', 1))   # 0 = o ritmo de antes (relogio, troca na fila do driver)
+            if tarde:
+                glFinish()                          # (quadro tarde) a GPU acabou este quadro: o trabalho medido = CPU + GPU
+            t_done = time.perf_counter()
             pygame.display.flip()
+            if tarde:
+                glFinish()                          # espera a TROCA acontecer (com vsync = o vblank): nada fica na fila do driver
+            t_v = time.perf_counter()
             if lat_c is not None:
                 t_lat = time.monotonic()
                 if LAT['shown'] != lat_c:
@@ -6553,15 +6621,29 @@ def main():
                 fps_t = max(10, min(240, int(getattr(tuning, 'OUTPUT_FPS', 60) or 60)))
             except (TypeError, ValueError):
                 fps_t = 60
-            # RITMO com prazo absoluto: o clock.tick do pygame conta em ms inteiros (16 em vez de 16,67 -> ~62 fps num
-            # monitor de 60 = um tranco a cada meio segundo). Dorme ate' perto do prazo e fecha o ultimo pedaco no relogio
-            # (o sleep do SO erra uns 0,1-1 ms). Atrasou mais de 1 quadro = recomeca daqui (sem rajada pra "recuperar").
+            # RITMO. Com vsync (VSYNC['per']): o proximo quadro COMECA o mais tarde possivel antes do vblank em que ele vai
+            # aparecer (late_start; ver VSYNC). Sem: prazo absoluto do relogio (o clock.tick do pygame conta em ms inteiros:
+            # 16 em vez de 16,67 -> ~62 fps num monitor de 60 = um tranco a cada meio segundo); atrasou mais de 1 quadro =
+            # recomeca daqui (sem rajada pra "recuperar"). Nos dois: dorme ate' perto e fecha o ultimo pedaco no relogio
+            # (o sleep do SO erra uns 0,1-1 ms).
             per = 1.0 / fps_t
-            nxt = pace_t[0] + per
+            work = max(0.0, t_done - pace_t[0])
+            work_ms[0] = work_ms[0] * 0.9 + min(1000.0, work * 1000.0) * 0.1   # (revisao geral R5) o TRABALHO do quadro (CPU + GPU), sem a espera do ritmo
+            work_hist.append(work)
+            if tarde:
+                VSYNC['fw'] = VSYNC['fw'] * 0.98 + (t_v - t_done) * 0.02
+            if VSYNC['per'] and VSYNC['fw'] < 0.00025:   # a troca parou de esperar o vblank (driver/compositor): volta pro relogio
+                VSYNC['per'] = None
+                print('saida: a troca parou de esperar o vblank — ritmo pelo relogio', flush=True)
             t_now = time.perf_counter()
-            work_ms[0] = work_ms[0] * 0.9 + min(1000.0, (t_now - pace_t[0]) * 1000.0) * 0.1   # (revisao geral R5) o TRABALHO do quadro, sem a espera do ritmo
-            if nxt < t_now - per:
-                nxt = t_now
+            if VSYNC['per'] and tarde:
+                VSYNC['m'] = late_margin(VSYNC['m'], t_v - VSYNC['tv'], per, VSYNC['per'])
+                nxt = max(t_now, late_start(t_v, per, VSYNC['per'], work_hist, VSYNC['m']))
+            else:
+                nxt = pace_t[0] + per
+                if nxt < t_now - per:
+                    nxt = t_now
+            VSYNC['tv'] = t_v
             if nxt - t_now > 0.0012:
                 time.sleep(nxt - t_now - 0.0008)
             while time.perf_counter() < nxt:
@@ -6605,6 +6687,24 @@ def _selfcheck():
     import tempfile
     # canvas encaixado na janela: 16:9 numa janela 4:3 = barras em cima/embaixo; 4:3 em 16:9 = dos lados
     ok = lambda a, b: all(abs(x - y) < 1e-6 for x, y in zip(a, b))
+    # QUADRO TARDE: comeca o p90 do trabalho + a folga antes do vblank; fps pedido = numero inteiro de vblanks
+    vb = 1 / 60
+    w = [0.004] * 9 + [0.010]                                    # um quadro lento em 10 nao puxa o p90
+    assert abs(late_start(1.0, 1 / 60, vb, w) - (1.0 + vb - 0.010 - LATE_MARGIN_S)) < 1e-9
+    assert abs(late_start(1.0, 1 / 60, vb, [0.004] * 20) - (1.0 + vb - 0.006)) < 1e-9
+    assert abs(late_start(1.0, 1 / 30, vb, [0.004] * 20) - (1.0 + 2 * vb - 0.006)) < 1e-9   # 30 em 60 Hz: 2 vblanks
+    assert abs(late_start(1.0, 1 / 24, vb, [0.004] * 20) - (1.0 + 2 * vb - 0.006)) < 1e-9   # 24 -> 2 vblanks (30 fps)
+    assert abs(late_start(1.0, 1 / 60, 1 / 75, [0.004] * 20) - (1.0 + 1 / 75 - 0.006)) < 1e-9   # 75 Hz: 1 vblank
+    assert late_start(1.0, 1 / 60, vb, [0.5] * 20) == 1.0 + 0.001   # nao da' conta: comeca logo depois da troca
+    assert late_start(1.0, 1 / 60, vb, []) < 1.0 + vb               # sem historico: meio quadro antes
+    assert late_start(1.0, 1 / 60, vb, [0.0] * 5) == 1.0 + vb - LATE_MARGIN_S - 0.001
+    assert late_start(1.0, 1 / 60, vb, [0.004] * 20, 0.005) == 1.0 + vb - 0.009    # a folga entra no lead
+    assert abs(late_margin(0.002, 2 * vb, 1 / 60, vb) - 0.0035) < 1e-12              # perdeu um vblank: +1,5 ms
+    assert late_margin(0.002, vb, 1 / 60, vb) == LATE_MARGIN_S                       # nunca abaixo do minimo
+    assert late_margin(0.005, vb, 1 / 60, vb) < 0.005                                # sem perder: desce devagar
+    assert late_margin(0.003, 2 * vb, 1 / 30, vb) < 0.003 and late_margin(0.003, 3 * vb, 1 / 30, vb) > 0.003
+    assert late_margin(0.005, 1.0, 1 / 60, vb) == 0.005                              # pausa longa: nao conta
+    assert late_margin(0.0099, 2 * vb, 1 / 60, vb) == 0.6 * vb                       # teto: 60% do quadro
     assert ok(_canvas_box(1600, 900, 1920, 1080), FULL_UV)
     assert ok(_canvas_box(800, 600, 1600, 900), (0, 0.125, 1, 0.75))
     assert ok(_canvas_box(1600, 900, 800, 600), (0.125, 0, 0.75, 1))
