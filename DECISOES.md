@@ -36,6 +36,7 @@ EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela)
 A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arrumar, cabos, programa, pele). PROGRAMA = monitor no canto.
 
 **Canvas (o "jogo" G6, desenhado num `<canvas>`):**
+- **AO VIVO** (2026-12-16): o painel manda o 1º movimento na hora e os seguintes a cada 25 ms; o knob chega ao valor em 80 ms (`PARAM_SMOOTH_MS`).
 - **UMA FONTE = UM ARQUIVO** (2026-12-16, pedido: "não quero selecionar mais de um vídeo"): a bandeja, o ▶▶ e o evento "próximo" saíram;
   a tecla **trocar a fonte ▾** embaixo da tela substitui o arquivo (cabos e módulos ficam).
 - Módulo horizontal (`hzLayout`): tela na largura toda, jacks de imagem à esquerda (in, B, másc, opac), OUT à direita, knob-jack (a tampa
@@ -1012,3 +1013,15 @@ remover o botão de velocidade do vídeo".
 - **Medido** (`tests/medir_atraso.py`, 2 rodadas): só a câmera no ar, com 3 vídeos na bandeja: ffmpeg **116% → 0,1%** de CPU, motor 52 → 40%,
   tremido do quadro 1,2 → 0,4 ms. O CUSTO, aceito: a troca leva 10,8 → 287,8 ms (antes o vídeo já estava aberto, gastando CPU).
 - Reverter: o commit "uma fonte = um arquivo" no branch `refatora-atraso`.
+
+### 2026-12-16 — menos atraso e menos CPU (pedido: "diminua o delay e crie eficiencia para execução"); números em `design/refatora/MEDIDAS.md`
+- **Som em blocos de 20 ms** (`parec --latency-msec`, era 50). Menos que isso não ganha: o bloco do PipeWire (~21 ms) é o piso.
+- **Suavização dos knobs: `PARAM_SMOOTH_MS` = o tempo até CHEGAR**, como o comentário do `tuning.py` sempre disse (era usado como constante
+  de tempo: 80 ms viravam ~240). O knob fica mais "duro"; quem quiser o deslize de antes põe `PARAM_SMOOTH_MS = 240`.
+- **Painel: o 1º movimento sai na hora** (`aoVivo`; esperava 40 ms) e os seguintes a cada 25 ms (era 40).
+- **Vídeo decodifica por vdpau, depois cuda, PELO NOME** (era `-hwaccel auto`, que no AV1 caía na CPU). O teste passou a exigir quadro vindo da
+  placa: o vdpau num h264 4:4:4 dá erro e mesmo assim sai com código 0. O sucesso vale pelo FORMATO e é aquecido ao abrir. RISCO não testado:
+  trocar de terminal (Ctrl+Alt+F) pode derrubar o vdpau; o vigia reabriria em até 8 s. Reverter: tirar `'vdpau'` da lista em `plat.hw_decode`.
+- **`__GL_YIELD=USLEEP`**: a espera do QUADRO TARDE (`glFinish`) girava em falso no driver da NVIDIA. Só nela; outras placas ignoram.
+- **TENTADO e revertido, sem ganho no número**: pipe de 1 MB entre ffmpeg e motor; `sys.setswitchinterval(1 ms)`.
+- **Ordem das fases** (pelo padrão): o pedido do atraso passou na frente; a pesquisa ampla (fase 0) e o plano (fase 2) vêm depois.

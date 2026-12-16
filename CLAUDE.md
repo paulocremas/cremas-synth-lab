@@ -44,7 +44,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   self-check confere as chaves do CSS); trocar "de A até B" = listar antes o que há entre A e B (já sumiram 8 testes assim).
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
-- Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth`; som e master/blackout NÃO.
+- Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth` (`PARAM_SMOOTH_MS` = tempo até CHEGAR, 3 constantes); som e
+  master/blackout NÃO. Dash: envio ao vivo = `aoVivo` (1º na hora, depois a cada 25 ms).
 - **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM);
   BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam).
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
@@ -61,14 +62,15 @@ Cada ferramenta isolada, depois comparar, só então compor.
   `tests/escurece_motor.py`, `fechar_motor.py`, `video_motor.py` (leitor de vídeo sem GL: `medir_video.py`); editar o `tuning.py` pelo AST.
 - **Câmera do palco** (12/2026): MJPEG 720p60 (`plat.cam_input_args` ← `cam_modes`); textura de TODA fonte = `CONTENT_RES` (1280×720,
   só reabrindo); `CAM_PRESET` = controles v4l2 por nome. **Câmera PELO NOME**: `tuning.CAM_NAME = {'/dev/video0': 'C922'}` → `_cam_device`
-  (`plat.find_cam`) a CADA abertura; ausente NÃO abre outra (backoff). Atraso câmera→saída: `PRISMA_LAT=N` (`lat_thread`).
+  (`plat.find_cam`) a CADA abertura; ausente NÃO abre outra (backoff). Atraso câmera→saída: `PRISMA_LAT=N` (`lat_thread`); TODO caminho: `tests/medir_atraso.py [--contra <commit>]`
+  (números em `design/refatora/MEDIDAS.md`; mexeu no laço/leitor/som = medir antes e depois).
   Show: `./show.sh --monitor <HDMI>` reabre o native se cair (log `~/prisma-show.log`); exceção num quadro GL é largada (rede no laço,
   `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Saída › "↻ reabrir" = `/output` com `again`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
-  reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). Canal `file#N` = mesma fonte 2×; pilha por
+  reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). UMA FONTE = UM ARQUIVO (sem bandeja nem pool; trocar = `_ponte_frame` segura o último quadro). Canal `file#N` = mesma fonte 2×; pilha por
   canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = QUADRO TARDE (vsync + `glFinish`; começa p90 do trabalho
-  + folga antes do vblank: `late_start`/`late_margin`; sem vsync = prazo absoluto `pace_t`; `QUADRO_TARDE = 0` desliga); nada de análise no loop
+  + folga antes do vblank: `late_start`/`late_margin`; sem vsync = prazo absoluto `pace_t`; `QUADRO_TARDE = 0` desliga; `__GL_YIELD=USLEEP` no topo do native: sem ele o `glFinish` gira em falso, +60% de CPU); nada de análise no loop
   GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
   é do `_pool_reader` (sem `-re`; conta os quadros → `vpos`; marca/▶/⏸/inverter = `OVERLAYS[].ini`/`.pausa`/`.rev` + `/vid` (evento: `acao.tocar`), `_apply_play`), só o vídeo com 🔊 usa `-re` (a pausa dele mata o ffmpeg). GIF animado = vídeo (`_gif_animado`).
 - Grafo (`render_mix`, nós/camadas: ver `migrate_graph`): CORRENTE = UM SOBRE O OUTRO (decisão do usuário: átomo lendo outro age só na

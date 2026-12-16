@@ -298,7 +298,8 @@
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>ffmpeg nasce por <code>plat.child_cmd</code> (morre junto com o PRISMA); órfãos: <code>plat.reap_orphans</code>; leitor travado:
       <code>_pool_reader</code> reabre (<code>READER_STALL_S</code>).</li>
-    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>; GIF na CPU), <code>fps=30</code> antes do <code>scale</code>.</li>
+    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>: VAAPI, depois vdpau/cuda pelo nome, depois <code>auto</code>; testada uma
+      vez por formato, só vale com quadro vindo da placa; GIF na CPU), <code>fps=30</code> antes do <code>scale</code>.</li>
     <li>O ffmpeg roda sem <code>-re</code> e o <code>_pool_reader</code> marca o ritmo (30 quadros/s; o pipe cheio segura o ffmpeg) e
       CONTA os quadros: posição = <code>state['vpos']</code> (SSE <code>vpos</code>). GIF animado = <code>dash_server._gif_animado</code>.</li>
     <li>Marca/▶/pausa/inverter: <code>OVERLAYS[].ini</code> (0..1), <code>.pausa</code> e <code>.rev</code>; ▶ = <code>POST /vid</code> →
@@ -446,12 +447,12 @@
   se um problema é de um módulo (puxe para 0: se melhorou, é módulo). <b>MASTER</b> fica por último porque manda em tudo antes dele.</p></div>
   <h2>Dúvidas</h2>
   <details><summary>Mexi no MASTER e ele foi suave/seco?</summary><p>Seco, de propósito: MASTER e BLACKOUT obedecem na hora. Knobs,
-  opacidades e EFEITOS deslizam um pouquinho (80 ms) para não dar degrau.</p></details>
+  opacidades e EFEITOS deslizam até o valor novo em 80 ms, para não dar degrau.</p></details>
   <details><summary>Onde escolho monitor, tela cheia e fps?</summary><p><b>Equipamento › Saída</b>. Mudar o lugar da janela não
   reabre a imagem.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>Passes no <code>render_mix</code>: mistura → <code>SCENE_GRADE</code> →
   transição → <code>OUTPUT_GRADE</code> (o EFEITOS é <code>OUTPUT_GRADE.fxamt</code>) → com telão, <code>OUTPUT_MAP_SRC</code>. As grades usam
-  <code>shaders/calibrar.frag</code>. Suavização: <code>_smooth</code> com <code>PARAM_SMOOTH_MS</code>. Proteção: <code>Limiter</code>.</p></details>
+  <code>shaders/calibrar.frag</code>. Suavização: <code>_smooth</code> com <code>PARAM_SMOOTH_MS</code> (o tempo até chegar = 3 constantes; até 12/2026 era a constante, e levava 3×). Proteção: <code>Limiter</code>.</p></details>
   <div class="ver">Ver também: <a href="#quadro">Um quadro do começo ao fim</a><a href="#seguranca">Segurança</a></div>
 </article>
 
@@ -713,7 +714,7 @@
   <details><summary>Por que o grave tem uma FFT própria?</summary><p>Com a FFT curta, o Sub-bass era quase uma fatia só e o baixo vazava
   nele. O grave usa uma FFT longa (mais precisa); kick e ataques continuam na curta porque precisam do instante.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
-    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec | WASAPI loopback).</li>
+    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec em blocos de ~21 ms | WASAPI loopback).</li>
     <li>Faixas: <code>named_band_levels</code>, teto ≥ <code>BAND_FLOOR</code> × pico longo; limiar por faixa <code>BAND_GATE</code>. Grave: <code>GraveLongo</code> (<code>GRAVE_N</code>, abaixo de <code>GRAVE_HZ</code>).</li>
     <li>Calibrar: <code>POST /silencio</code> → <code>state['cal_req']</code> → mede <code>SIL_SEGUNDOS</code> → <code>tuning.SILENCIO</code> (× <code>SIL_MARGEM</code>).</li>
     <li>Hz de cada faixa: <code>FREQ_BAND_HZ</code> no <code>tuning.py</code>.</li>
