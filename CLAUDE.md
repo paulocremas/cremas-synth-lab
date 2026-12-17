@@ -50,7 +50,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   master/blackout NÃO. Dash: envio ao vivo = `aoVivo` (1º na hora, depois a cada 25 ms).
 - **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM);
   entre dois blocos de 1024 a `espiada` (janela que acaba na amostra mais nova) só ADIANTA kick (`ritmo.Kick.espia`) e níveis que sobem:
-  nada que acumula por bloco anda nela.
+  nada que acumula por bloco anda nela. `Kick` devolve (bateu, NOVA): só a NOVA conta (`beats`; 1 por bumbo, `Kick._nova`).
   BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam).
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.

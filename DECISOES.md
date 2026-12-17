@@ -1036,3 +1036,12 @@ remover o botão de velocidade do vídeo".
   no GO do começo. Vale também pra troca que espera a batida (`SCENE_QUANT`).
 - **Câmera e vídeo com 🔊 da PRÓXIMA NÃO abrem antes**: câmera parada não existe (gastaria CPU e USB), e o 🔊 usa outro ffmpeg, com o pipe do som.
 - Reverter: `git revert` de `e4725eb` (kick), `0270b77` (níveis), `1039987` (PRÓXIMA), do mais novo pro mais velho.
+
+### 2026-12-17 — um bumbo conta UMA batida (pedido)
+- O contador de batidas (evento `kick`, `u_beats`) subia em todo bloco com o grave alto: um bumbo valia de 2 a 4. Agora conta só o ATAQUE
+  (`Kick._nova`): passados 4 blocos (93 ms) da última contada (`KICK_REFRATARIO`) e com o grave tendo caído e voltado a subir 50% (`KICK_REPIQUE`).
+- **O resto não muda**: o pulso (`u_kick`), o BPM, a seção e os ataques saem idênticos bloco a bloco. Por isso o pulso não tem mais "1 por batida"
+  obrigatório: num grave que treme ele pode voltar a 1.0 sem contar.
+- **Efeito nas cenas**: o que anda por kick (contador, "a cada 4 bumbos", trocar de fonte, `Crescendo.frag`) fica de 2 a 4 vezes mais lento que
+  antes. Cena ajustada pela contagem velha pode precisar de outro número.
+- Limite: dois bumbos a menos de 93 ms contam como um. O bumbo que o detector já não pegava (baixo muito forte por baixo) segue sem contar.

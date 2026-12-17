@@ -292,7 +292,10 @@ def prova_reabre(nat):
     if aberturas() != n:
         return ['reabre: pedido de saida IGUAL ao atual reabriu a janela (piscaria a cada pedido repetido)']
     nat.post('/output', dict(igual, again=1))
-    time.sleep(0.6)
+    fim = time.monotonic() + 5.0         # (maquina carregada: 0,6 s fixos falhavam a toa)
+    while aberturas() == n and time.monotonic() < fim:
+        time.sleep(0.1)
+    time.sleep(0.3)                      # e nao abre DUAS
     if aberturas() != n + 1:
         return [f'reabre: pedido igual COM again nao reabriu a janela ({aberturas() - n} aberturas): HDMI que volta fica sem imagem']
     d = difere(antes, nat.parado('cv'))

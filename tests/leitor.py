@@ -279,7 +279,7 @@ def t_proxima_cena():
 
 def t_som_blocos():
     """o audio_thread le o som em pedacos e ESPIA entre os blocos: mesmo assim o Tempo recebe TODO bloco de 1024, em ordem, sem pular
-    nem repetir (pular distorce o BPM), e cada bumbo sobe o contador de batidas no maximo o que ja' subia."""
+    nem repetir (pular distorce o BPM), e cada bumbo sobe o contador de batidas UMA vez."""
     import numpy as np
     rate, rng = 44100, np.random.default_rng(5)
     x, t = rng.normal(0, 0.0005, 1024 * 300), np.arange(5000) / rate
@@ -310,7 +310,7 @@ def t_som_blocos():
         esp = np.abs(np.fft.rfft(pcm[i * 1024:(i + 1) * 1024].astype(np.float32) / 32768.0 * w))
         assert np.allclose(vistos[i], esp, atol=1e-6), f'o bloco {i} que o Tempo recebeu nao e\' o {i}o bloco do som'
     assert len(espiadas) > 100, 'ninguem espiou entre os blocos'
-    assert len(ons) <= bat <= len(ons) * 6, (len(ons), bat)
+    assert bat == len(ons), f'{len(ons)} bumbos viraram {bat:.0f} batidas'
 
 
 class Audio:

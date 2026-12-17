@@ -3575,10 +3575,10 @@ def audio_thread(device):
                 alto[k] = max(alto.get(k, 0.0), anda(k, v, len(novo) / chunk_samples)[0])
                 state[k] = no_ar(k, max(smooth[k], alto[k]), off, gate)
         grupos()
-        if kick.espia(float(sp[bass_bins].mean()), raw['amp'] >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), tuning,
-                      getattr(tuning, 'KICK_FLOOR', KICK_FLOOR), float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM) \
-                and 'kick' not in off:
-            state['beats'] += 1.0
+        bateu, nova = kick.espia(float(sp[bass_bins].mean()), raw['amp'] >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), tuning,
+                                 getattr(tuning, 'KICK_FLOOR', KICK_FLOOR), float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM)
+        if bateu and 'kick' not in off:
+            state['beats'] += nova
             if 'kick' not in canal:
                 state['kick'] = 1.0
     try:
@@ -3807,7 +3807,7 @@ def audio_thread(device):
             kick_hit_now, kick_novo = kick.update(bass_raw, raw['amp'] >= sil_amp, tuning, getattr(tuning, 'KICK_FLOOR', KICK_FLOOR),
                                                   float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM, BAND_LONG_DECAY)
             if kick_novo and 'kick' not in off:
-                state['beats'] += 1.0   # u_beats: contador de batidas (shader da 1 passo por batida)
+                state['beats'] += 1.0   # u_beats: contador de batidas, 1 por bumbo (shader da 1 passo por batida)
             state['kick'] = 0.0 if 'kick' in off else kick.env
             # ATAQUES por faixa (ritmo.Ataque): caixa, chimbal, golpe — eventos dos alteradores; com som + ATAQUE_FLOOR
             snd_ok = raw['amp'] >= sil_amp

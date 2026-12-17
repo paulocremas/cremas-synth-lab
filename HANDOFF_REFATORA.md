@@ -8,6 +8,7 @@ FEITO:
 - Fase 2 (plano): `b150b26`
 - Fase 3a: som `bec6e8b`, knobs `c70d624`, painel `46c9eb5`, vídeo na placa `f6d1aa1`, espera sem girar `aa9ce8a`
 - Fase 3b: espiada do kick `e4725eb`, espiada dos níveis `0270b77`, PRÓXIMA cena já aberta `1039987`
+- Pedido extra de 17/12: um bumbo = 1 batida (`ritmo.Kick`)
 - `59c6e87` (QUADRO TARDE) era trabalho pronto sem commit de outra sessão; o `roda-painel` não tem
 
 NÃO FEITO: fase 0 (pesquisa), 4–6 (Equipamento, docs finais)
@@ -26,8 +27,7 @@ ARMADILHAS:
 - `medir_atraso.py` copia `src/` a cada rodada: não editar durante a medida. Pra editar enquanto mede, rodar numa `git worktree`
 - Nada mais rodando durante a medida: um teste em paralelo somou 3 ms no kick. `MEDIR_VISIVEL=1` abre uma janela na tela
 - `ritmo.py` e `native_synth.py` só valem reabrindo o app (na entrega: os dois + `dash_server.py` juntos)
-- Um bumbo sobe o contador `beats` ~4 vezes (já era assim: um por bloco enquanto o grave está alto); a espiada não mudou isso. Vale perguntar
-  ao usuário se é pra contar 1
+- Desde 17/12 um bumbo conta 1 batida (`Kick._nova`, a pedido): cena que anda por kick fica 2 a 4 vezes mais lenta que no app de hoje. Avisar na entrega
 - GO antes de 0,25 s de PRÓXIMA marcada, ou 2 cliques direto na cena = o vídeo abre na hora, como antes
 - O texto do botão GO no `dash5.html` diz que a seguinte vira a próxima; desde 06/12 fica sem PRÓXIMA (a wiki foi corrigida, o dash não)
 - Medir no notebook antes de entregar (outra placa = outro caminho de decodificação); vdpau com Ctrl+Alt+F não foi testado

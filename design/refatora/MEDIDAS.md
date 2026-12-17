@@ -69,3 +69,14 @@ CPU dos ffmpeg no `1039987` (% de UM núcleo, vídeos 1080p h264 de cor lisa: v�
 - Tremor do nível em 35 s de música, quedas bruscas do agudo logo depois de subir, por segundo: 0,03 antes, 0,86 com a espiada crua, 0,06 na
   versão que ficou.
 - Uma rodada dos níveis foi descartada: havia outro teste rodando junto (kick +3 ms sem nada dele ter mudado).
+
+## 17/12: um bumbo = 1 batida (simulação, sem mexer no atraso)
+8 ritmos sintéticos × 3 sementes (2.313 bumbos: 4x4, 808, duplos, semicolcheias a 170, 180 BPM, com baixo contínuo):
+
+| | pegos | perdidos | contagens a mais |
+|---|---|---|---|
+| antes | 2.233 | 80 | 2.493 |
+| agora | 2.233 | 80 | **3** |
+
+Em 4 músicas (2 min cada) o contador foi de 207/472/278/62 para 31/161/79/18, sem perder o começo de nenhum grupo e no mesmo instante. No
+`audio_thread`, 2.583 blocos × 25 sinais: só o `beats` mudou (232 → 85).

@@ -210,6 +210,8 @@ class Ataque:
 
 
 ESPIA_MARGEM = 1.1   # a espiada do Kick exige 10% a mais que o bloco (medido em 6 musicas: com 1.0 a contagem subia 3-25%; com 1.1, ate 4%)
+KICK_REFRATARIO = 4  # UM BUMBO = 1 batida (2026-12-17): blocos (93 ms = semicolcheia a 160 BPM) ate' poder contar outro...
+KICK_REPIQUE = 1.5   # ...e o grave precisa ter caido e voltado a subir 50% (medido: tests/leitor.py e DECISOES.md)
 
 
 class Kick:
@@ -217,18 +219,22 @@ class Kick:
     tempo da musica. update() = um BLOCO de 1024 amostras (a media, o pico longo e o decaimento so' andam aqui).
     espia() (2026-12-16) = o grave da janela que termina na amostra MAIS NOVA, entre um bloco e outro, contra a media CONGELADA:
     o som chega em pedacos de ~941 amostras e o bloco so' fecha com 1024, entao o ataque esperava ate' a chegada seguinte (21 ms).
-    Ela so' ADIANTA a batida: o bloco que vem nao conta a mesma de novo. T = tuning (KICK_*)."""
+    Ela so' ADIANTA a batida: o bloco que vem nao conta a mesma de novo. T = tuning (KICK_*).
+    DUAS coisas: BATEU (o grave esta' alto: segura o envelope em 1.0, vale pra secao) e NOVA (o ATAQUE: sobe o contador `beats` uma
+    vez por bumbo). Antes a nova era todo bloco alto: um bumbo contava ~4."""
 
     def __init__(self, decay=0.9):
         self.base, self.long = 0.0, 1e-6    # media recente; PICO de longo prazo (o piso: KICK_FLOOR x isso)
         self.env, self.decay = 0.0, decay   # decay: ate' a 1a batida ter intervalo medido, o fixo
         self.n = self.last = 0
         self.hit = False                    # o ultimo bloco bateu
-        self.ja = False                     # a espiada ja' contou a batida do bloco que vem
+        self.ja = False                     # a espiada ja' bateu no lugar do bloco que vem
+        self.nova_n = -KICK_REFRATARIO      # o bloco da ultima batida CONTADA
+        self.pico = self.vale = 0.0         # dela pra ca': o grave mais alto do ataque e o mais baixo depois dele
 
     def reset(self):
         """fonte de som nova: a media e o pico da velha nao valem"""
-        self.base, self.long, self.ja = 0.0, 1e-6, False
+        self.base, self.long, self.ja, self.vale = 0.0, 1e-6, False, 0.0
 
     def _passa(self, raw, base, longo, T, ok, piso, ruido, k=1.0):
         # aquecimento (KICK_WARMUP_CHUNKS): no comeco do programa a media ainda nao representa o "chao" da musica
@@ -243,8 +249,15 @@ class Kick:
             self.decay = min(T.KICK_DECAY_MAX, max(T.KICK_DECAY_MIN, d))
         self.env = 1.0
 
+    def _nova(self, raw, n):
+        """e' um ataque novo, ou o mesmo bumbo ainda soando?"""
+        if n - self.nova_n < KICK_REFRATARIO or raw < self.vale * KICK_REPIQUE:
+            return False
+        self.nova_n, self.pico, self.vale = n, raw, raw
+        return True
+
     def update(self, raw, ok, T, piso, ruido=0.0, long_decay=0.99995):
-        """um bloco -> (bateu neste bloco, batida NOVA: a espiada ainda nao tinha contado)"""
+        """um bloco -> (bateu neste bloco, batida NOVA: conta 1)"""
         self.n += 1
         self.base = self.base * 0.95 + raw * 0.05
         self.long = max(raw, self.long * long_decay, 1e-6)
@@ -253,15 +266,20 @@ class Kick:
             self._bateu(self.n, T)
         elif not self.hit:
             self.env *= self.decay
-        return self.hit or ja, self.hit and not ja
+        nova = self.hit and self._nova(raw, self.n)
+        if raw > self.pico and self.n - self.nova_n < KICK_REFRATARIO:
+            self.pico = self.vale = raw     # o ataque ainda subindo
+        else:
+            self.vale = min(self.vale, raw)
+        return self.hit or ja, nova
 
     def espia(self, raw, ok, T, piso, ruido=0.0):
-        """a janela mais nova, no meio do bloco que vem -> True = batida nova agora"""
+        """a janela mais nova, no meio do bloco que vem -> (bateu, batida NOVA), como no update"""
         if self.hit or self.ja or not self._passa(raw, self.base * 0.95 + raw * 0.05, max(raw, self.long), T, ok, piso, ruido, ESPIA_MARGEM):
-            return False
+            return False, False
         self.ja = True
         self._bateu(self.n + 1, T)
-        return True
+        return True, self._nova(raw, self.n + 1)
 
 
 SECOES = ('intro', 'sobe', 'drop', 'pausa')
@@ -481,7 +499,7 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
                 nb += 1
                 if k_.update(grv(nb * hop), True, KT, 0.15)[1]:
                     out.append(c)
-            if espia and c * 941 > nb * hop > 0 and k_.espia(grv(c * 941), True, KT, 0.15):
+            if espia and c * 941 > nb * hop > 0 and k_.espia(grv(c * 941), True, KT, 0.15)[1]:
                 out.append(c)
         return out, k_
     (k0, _), (k1, kk) = kicks(False), kicks(True)
@@ -489,8 +507,23 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
     ad = [a - b for a, b in zip(ini(k0), ini(k1))]
     assert min(ad) >= 0 and sum(ad) >= 0.25 * len(ad), ('a espiada adianta, nunca atrasa', ad)
     assert abs(len(k1) - len(k0)) <= 0.03 * len(k0), ('a mesma batida nao conta duas vezes', len(k0), len(k1))
+    # UM BUMBO = 1 batida: cauda longa, dois colados (semicolcheia a 140 BPM) e um baixo continuo por baixo
+    def conta(inicios, tau, baixo=0.0):
+        x_, t_ = rng.normal(0, 0.0005, rate * 24) + baixo * np.sin(2 * np.pi * 45 * np.arange(rate * 24) / rate), np.arange(rate) / rate
+        for a in inicios:
+            x_[a:a + rate] += 0.8 * np.sin(2 * np.pi * 60 * t_ + 0.6) * np.exp(-t_ / tau)
+        k_, n_, bate = Kick(), 0, 0
+        for e in range(hop, len(x_), hop):
+            b_, nova = k_.update(float(np.abs(np.fft.rfft(x_[e - hop:e] * win))[fq < 150].mean()), e > inicios[0], KT, 0.15)
+            n_, bate = n_ + nova, bate + b_
+        return n_, bate
+    um = [rate * 2 + int(i * rate * 0.96) for i in range(20)]
+    for nome, ini_, tau, baixo in (('cauda longa', um, 0.25, 0.0), ('colados', sorted(um + [a + int(rate * 0.107) for a in um]), 0.04, 0.0),
+                                   ('baixo continuo', um, 0.06, 0.12)):
+        n_, bate = conta(ini_, tau, baixo)
+        assert n_ == len(ini_) < bate, ('um bumbo = 1 batida', nome, len(ini_), n_, bate)
     kk.hit = kk.ja = False
-    assert not kk.espia(grv(hop), True, KT, 0.15) and not kk.espia(1e9, False, KT, 0.15), 'chiado / sem som: a espiada nao dispara'
+    assert not kk.espia(grv(hop), True, KT, 0.15)[0] and not kk.espia(1e9, False, KT, 0.15)[0], 'chiado / sem som: a espiada nao dispara'
     t2 = Tempo(fps); [t2.tap(10.0 + i * 0.5) for i in range(4)]   # 120 BPM
     t2.scale(0.5); assert abs(t2.bpm - 60) < 1e-6 and t2.manual, 'x2 / /2'
     t2.one(20.0); assert abs(t2.phase(20.0)[1]) < 1e-9, "'1' = comeco do compasso"
