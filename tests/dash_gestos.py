@@ -139,6 +139,8 @@ def boot():
     spec.loader.exec_module(tun)
     sys.modules['tuning'] = tun
     import dash_server
+    import plat
+    plat.cam_modes = lambda d: []   # a pagina Camera nao sonda a camera de verdade desta maquina
     dash_server.start({}, tun, tpath, lambda: True, port=PORT, open_browser=False)
     try:
         urllib.request.urlopen(f'http://127.0.0.1:{CDP_PORT}/json/version', timeout=0.5)
@@ -2374,6 +2376,37 @@ def t6_lugar(c):
         time.sleep(0.8)
         dash_server.set_bands_off([])
         dash_server._state.pop('output', None)
+
+
+@v6
+def t6_camera(c):
+    """(2026-12-17, desenho do Equipamento) CAMERA: a luz diz se a escolhida sumiu; a lista troca pelo NOME (grava CAM_NAME so' naquela fonte) e diz
+    em quantas cenas ela esta'; a escolhida desligada continua na lista, e nenhuma outra entra no lugar"""
+    import dash_server, plat
+    real, T0 = (plat.list_cams, plat.cam_name, plat.cam_modes), dash_server._tuning
+    cams = {'/dev/video0': 'Webcam interna', '/dev/video2': 'C922 Pro Stream Webcam'}
+    plat.list_cams, plat.cam_name = (lambda: sorted(cams)), (lambda d: cams.get(d, ''))
+    plat.cam_modes = lambda d: [(1280, 720, 0.0)] if d == '/dev/video2' else []
+    dash_server._cam_modo.clear()
+    try:
+        c.js("camInfo = null; camSig = ''; openDrawer('eq', 'camera'); return 1")
+        time.sleep(0.8)
+        ve = "return [EQ_TRI.camera.l.className, EQ_TRI.camera.s.textContent, document.getElementById('cam-box').innerText, [...document.querySelectorAll('#cam-box select option')].map(o => o.value)]"
+        r = c.js(ve)
+        assert 'ok' in r[0] and r[1] == 'Webcam interna' and 'sem nome guardado' in r[2] and r[3] == ['', 'Webcam interna', 'C922 Pro Stream Webcam'], f'como esta: {r}'
+        c.js("const s = document.querySelector('#cam-box select'); s.value = 'C922 Pro Stream Webcam'; s.onchange(); return 1")
+        time.sleep(0.6)
+        r = c.js(ve)
+        assert T0.CAM_NAME == {'/dev/video0': 'C922 Pro Stream Webcam'} and r[1] == 'C922' and '1280×720, pedindo 60' in r[2], f'trocada pelo nome: {r}'
+        del cams['/dev/video2']
+        c.js("document.querySelector('#cam-box .btn').click(); return 1")
+        time.sleep(0.8)
+        r = c.js(ve)
+        assert 'bad' in r[0] and r[1] == 'C922 sumiu' and 'não está ligada' in r[2] and r[3][-1] == 'C922 Pro Stream Webcam', f'sumiu: {r}'
+    finally:
+        plat.list_cams, plat.cam_name, plat.cam_modes = real
+        dash_server.set_camera('/dev/video0', '')
+        c.js("openDrawer(''); return 1")
 
 
 @v6

@@ -603,6 +603,55 @@ def lugar(op, nome='', tuning_path=None):
 _CAM_DIZ = "CAMERA PELO NOME: {'/dev/video0': 'C922'} = a fonte que a cena chama de /dev/video0 abre a camera com esse nome, onde ela estiver"
 
 
+_cam_modo = {}   # device -> [w, h, fps]: a sonda abre um ffmpeg; uma vez por camera basta (a camera nao muda de modo)
+
+
+def cameras(tuning_path=None):
+    """GET /camera: {ligadas: [{id, nome}], fontes: [{id, nome, acha, cenas, modo}]}. `fontes` = cada camera que as CENAS pedem (o que vem depois
+    de 'webcam:'; nenhuma = a padrao), com o nome escolhido (CAM_NAME), onde ela esta' agora (acha, None = nao esta' ligada) e em quantas cenas."""
+    ligadas = [{'id': d, 'nome': plat.cam_name(d) or d} for d in plat.list_cams()]
+    uso = {}
+    for sc in _read_scenes():
+        for f in {str(o.get('file') or '') for o in sc.get('sources') or []}:
+            if f.startswith('webcam:'):
+                uso[f[7:]] = uso.get(f[7:], 0) + 1
+    for o in _current_overlays():   # a mesa viva (cena ainda sem gravar)
+        if str(o.get('file') or '').startswith('webcam:'):
+            uso.setdefault(o['file'][7:], 1)
+    m = getattr(_tuning, 'CAM_NAME', None) or {}
+    m = m if isinstance(m, dict) else {plat.default_cam(): str(m)}
+    for d in m:
+        uso.setdefault(d, 0)
+    if not uso:
+        uso[plat.default_cam()] = 0
+    fontes = []
+    for d in sorted(uso, key=lambda k: (-uso[k], k)):
+        nome, ids = str(m.get(d) or ''), [x['id'] for x in ligadas]
+        acha = plat.pick_cam(nome, [(x['id'], x['nome']) for x in ligadas]) if nome else (d if d in ids else None)
+        if acha and acha not in _cam_modo:
+            modos = plat.cam_modes(acha)
+            w, h = getattr(_tuning, 'CONTENT_RES', None) or (1280, 720)
+            _cam_modo[acha] = list(plat.pick_cam_mode(modos, w, h)) if modos else None
+        fontes.append({'id': d, 'nome': nome, 'acha': acha, 'cenas': uso[d], 'modo': _cam_modo.get(acha) if acha else None})
+    return {'ligadas': ligadas, 'fontes': fontes}
+
+
+def set_camera(ident, nome, tuning_path=None):
+    """POST /camera {id, nome}: a fonte `id` das cenas passa a abrir a camera com esse nome, onde ela estiver ('' = a que estiver em `id`).
+    O native reabre sozinho (_watch_readers)."""
+    m = getattr(_tuning, 'CAM_NAME', None) or {}
+    m = dict(m) if isinstance(m, dict) else {plat.default_cam(): str(m)}
+    ident, nome = str(ident or '').strip(), str(nome or '').strip()[:60]
+    if not ident:
+        raise ValueError('falta dizer qual fonte')
+    if nome:
+        m[ident] = nome
+    else:
+        m.pop(ident, None)
+    _write_var('CAM_NAME', m, _CAM_DIZ, tuning_path)
+    return m
+
+
 MAP_TEST_S = 300   # o PADRAO DE TESTE por bloco desliga sozinho (o dash renova enquanto a aba Telao esta' aberta): nunca fica esquecido no ar
 
 
@@ -3264,6 +3313,13 @@ def _r_lugar(raw, path, base):
     return lugar(b.get('op', 'listar'), b.get('nome', ''))
 
 
+@rota('/camera')   # {id: '/dev/video0', nome: 'C922 Pro Stream Webcam' | ''}
+def _r_camera(raw, path, base):
+    b = _j(raw)
+    set_camera(b.get('id'), b.get('nome'))
+    return cameras()
+
+
 @rota('/map-test')   # padrao de teste por painel / identificar (P2)
 def _r_map_test(raw, path, base):
     return map_test(_j(raw))
@@ -3662,6 +3718,8 @@ class _Handler(BaseHTTPRequestHandler):
                 {'list': _read_media(s), 'keys': _read_keys_for('MEDIA_KEYS', s),
                  'current': _media_active_name(), 'overlays': _current_overlays(),
                  'set': s, 'sets': _list_media_sets()}).encode())
+        elif path == '/camera':   # idem: a cada 5 s, so' com o Equipamento aberto
+            self._send(200, 'application/json', json.dumps(cameras()).encode())
         elif path == '/tela':   # o painel pergunta a cada 5 s, so' com o Equipamento aberto
             self._send(200, 'application/json', json.dumps(tela()).encode())
         elif path == '/uso':
@@ -4209,6 +4267,25 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         and open(p, encoding='utf-8').read().count('BAND_GATE = ') == 1, 'limiar por faixa: grava so\' o que nao e\' neutro'
     assert set_bands_off(['Sub-bass'], p) == ['Sub-bass'] and open(p, encoding='utf-8').read().count('BANDS_OFF = ') == 1, \
         'sem a linha: cria no fim; com ela: reescreve'
+    # CAMERA pelo nome: o que as cenas pedem, onde a escolhida esta' agora, e trocar so' mexe naquela fonte
+    real = plat.list_cams, plat.cam_name, plat.cam_modes
+    plat.list_cams, plat.cam_name = (lambda: ['/dev/video0', '/dev/video2']), (lambda d: {'/dev/video0': 'Webcam interna', '/dev/video2': 'C922 Pro Stream'}.get(d, ''))
+    plat.cam_modes = lambda d: [(1280, 720, 0.0), (1920, 1080, 0.0)] if d == '/dev/video2' else []
+    guarda = globals()['_tuning'], globals()['_state']
+    try:
+        import types as _tc
+        globals()['_tuning'] = _tc.SimpleNamespace(SCENES=[{'name': 'a', 'sources': [{'file': 'webcam:/dev/video0'}]}, {'name': 'b', 'sources': [{'file': 'webcam:/dev/video0'}, {'file': 'webcam:/dev/video4'}]}])
+        globals()['_state'] = {}
+        r = cameras()
+        assert [(f['id'], f['nome'], f['acha'], f['cenas'], f['modo']) for f in r['fontes']] == [('/dev/video0', '', '/dev/video0', 2, None), ('/dev/video4', '', None, 1, None)], r
+        assert set_camera('/dev/video0', 'C922 Pro Stream', p) == {'/dev/video0': 'C922 Pro Stream'}
+        f = cameras()['fontes'][0]
+        assert (f['acha'], f['modo']) == ('/dev/video2', [1280, 720, 0.0]), f
+        set_camera('/dev/video0', 'Brio', p)
+        assert cameras()['fontes'][0]['acha'] is None and set_camera('/dev/video0', '', p) == {}, 'a escolhida sumiu: nao abre outra no lugar'
+    finally:
+        plat.list_cams, plat.cam_name, plat.cam_modes = real
+        globals()['_tuning'], globals()['_state'] = guarda
     # LUGAR: salvar retrata telao + som + camera + luzes; mudar; abrir volta; a casa e o perfil de ANTES abrem como lugar
     ler = lambda: (lambda n: (exec(open(p, encoding='utf-8').read(), n), n)[1])({})
     set_screens([{'name': 'esq', 'x': 0, 'y': 0, 'w': 2, 'h': 1, 'pw': 400, 'ph': 200}], True, p); set_pixel_map({'on': 1, 'w': 800, 'h': 600}, p)

@@ -660,7 +660,7 @@
      ===================================================================================== */
   #eq .db { padding-top: 10px; }
   #eq section { display: none; }
-  #eq[data-tab="som"] #eq-audio, #eq[data-tab="telao"] #eq-telao,
+  #eq[data-tab="som"] #eq-audio, #eq[data-tab="camera"] #eq-camera, #eq[data-tab="telao"] #eq-telao,
   #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="luzes"] #eq-tom, #eq[data-tab="arquivos"] #eq-lib, #eq[data-tab="midi"] #eq-midi, #eq[data-tab="teclas"] #eq-teclas { display: block; }
   #eq .box { background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; min-width: 0; }
   #eq .bh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; min-height: 28px; }
@@ -722,6 +722,7 @@
   #eq .sndb.gm.ativa { background: var(--warn-d); border-color: #6b5a1c; color: #f0dc9a; }
   #eq .track { position: relative; display: block; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
   #eq .track > i { position: absolute; inset: 0; background: var(--live); transform-origin: left; transform: scaleX(0); }
+  #eq .cam-foto { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #07090b; display: grid; place-items: center; color: var(--tx3); font-size: 12px; margin-bottom: 8px; } #eq .cam-foto canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; } #eq .cam-foto canvas.ok { opacity: 1; }
   #eq .som-vu { flex: 1; min-width: 80px; height: 10px; border-radius: 5px; background: #050607; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); } #eq .som-vu i { display: block; height: 100%; background: linear-gradient(90deg, #2f8f66, var(--live)); transform-origin: left; transform: scaleX(0); }
   /* CONFERIDO: ✓ = pronto, ! = falta, com a frase e o botao que resolve */
   #eq .eq-ck { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 36px; font-size: 13px; } #eq .eq-ck + .eq-ck { border-top: 1px solid #ffffff0a; }
@@ -1600,6 +1601,9 @@
           <select class="inp sm" id="vcam-fps" aria-label="quadros por segundo"><option value="15">15 fps</option><option value="24">24 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></div></div></details>
     </section>
 
+    <section id="eq-camera"><div id="cam-box"></div>
+      <p class="hint">O PRISMA guarda a câmera pelo nome, e não pela porta USB. Trocar aqui troca em todas as cenas.</p></section>
+
     <section id="eq-luzes" class="vazio">
       <div class="box lz-nao"><svg class="ico"><use href="#i-lampada"/></svg><p>Nenhuma luz ligada ao PRISMA.</p>
         <div class="irow"><button class="btn lz-find">procurar na rede</button><button class="btn lz-cam">achar com a câmera</button><button class="btn lz-add">pôr à mão</button></div>
@@ -2085,9 +2089,9 @@ for (const [id, k] of [['#cable-t', 't'], ['#cable-o', 'o']]){
 }
 // AS PARTES DO EQUIPAMENTO (2026-12-17, desenho em design/refatora/EQUIPAMENTO.md): em cima o que e' DO LUGAR (cada uma com a luz), embaixo
 // o resto. [id, nome, icone]. EQ_GROUP traduz os nomes de antes (links, LS e testes: entrada, saida, telas, lib, controle...)
-const EQ_LIN = [['no lugar'], ['telao', 'Telão', 'tela'], ['som', 'Som', 'som'], ['midi', 'MIDI', 'midi'], ['luzes', 'Luzes', 'lampada'],
+const EQ_LIN = [['no lugar'], ['telao', 'Telão', 'tela'], ['som', 'Som', 'som'], ['camera', 'Câmera', 'camera'], ['midi', 'MIDI', 'midi'], ['luzes', 'Luzes', 'lampada'],
   ['o resto'], ['arquivos', 'Arquivos', 'livro'], ['teclas', 'Teclas', 'teclado']];
-const EQ_GROUP = { telao: 'telao', saida: 'telao', telas: 'telao', som: 'som', audio: 'som', imagem: 'som', entrada: 'som', midi: 'midi', controle: 'midi', luzes: 'luzes', arquivos: 'arquivos', lib: 'arquivos', teclas: 'teclas' };
+const EQ_GROUP = { telao: 'telao', saida: 'telao', telas: 'telao', som: 'som', audio: 'som', imagem: 'som', entrada: 'som', camera: 'camera', midi: 'midi', controle: 'midi', luzes: 'luzes', arquivos: 'arquivos', lib: 'arquivos', teclas: 'teclas' };
 let drawer = '', eqTab = EQ_GROUP[LS.get('v5eqTab', 'telao')] || 'telao';
 function openDrawer(d, tab){
   drawer = (d === drawer && !tab) ? '' : d;
@@ -2133,6 +2137,14 @@ const EQ_LUZ = {
     if (!silVale(c, d)) return ['warn', 'medir silêncio'];
     if (a.sev === 'warn') return ['warn', 'nada tocando'];
     return ['ok', 'ouvindo'];
+  },
+  camera(d){
+    const f = camInfo && camInfo.fontes[0]; if (!f) return ['off', 'procurando…'];
+    const ruim = camInfo.fontes.find(x => !x.acha && (x.nome || x.cenas));
+    if (ruim) return ['bad', ruim.nome ? camCurto(ruim.nome) + ' sumiu' : 'sem câmera'];
+    if (!f.cenas && !f.nome) return ['off', 'nenhuma cena usa'];
+    if (((d.health || {}).stale || []).some(x => camInfo.fontes.some(q => String(x).includes(q.id)))) return ['bad', 'a imagem parou'];
+    return ['ok', camCurto((camInfo.ligadas.find(x => x.id === f.acha) || {}).nome || f.acha)];
   },
   midi(){
     const devs = MIDI.access ? [...MIDI.access.inputs.values()].map(i => i.name).filter(n => !/Midi Through/i.test(n)) : [];
@@ -6405,9 +6417,37 @@ function renderConferido(o){
 // A TELA VAI APAGAR SOZINHA? (GET /tela: o que se MEDE no sistema, nao so' o tempo configurado). Pergunta a cada 5 s, so' com o Equipamento aberto
 let telaInfo = null;
 const telaLe = d => { telaInfo = d && d.s != null ? d : null; renderEqTri(lastHealthD); if (eqOn('telao') && lastOutput) renderConferido(lastOutput); };
-function telaPoll(){ if (drawer === 'eq' && !document.hidden) fetch('/tela').then(r => r.ok ? r.json() : null).then(telaLe).catch(() => {}); }
+function telaPoll(){ if (drawer !== 'eq' || document.hidden) return;
+  fetch('/tela').then(r => r.ok ? r.json() : null).then(telaLe).catch(() => {}); fetch('/camera').then(r => r.ok ? r.json() : null).then(camLe).catch(() => {}); }
 setInterval(telaPoll, 5000);
 $('#ck-segura').onclick = () => post('/tela', { segurar: telaInfo && telaInfo.segura && !telaInfo.s ? 0 : 1 }).then(telaLe).catch(e => toast(String(e), 'err'));
+// CAMERA (2026-12-17; GET/POST /camera = tuning.CAM_NAME, que antes so' se mudava no arquivo): a imagem, o nome, o modo e se ela sumiu. Uma caixa por
+// camera que as cenas pedem (quase sempre uma). Nao abre camera nenhuma: a imagem e' a da fonte que ja' esta' no ar
+let camInfo = null, camSig = '';
+const camCurto = n => String(n || '').replace(/\s*\(.*$|:.*$/, '').replace(/\s+(Pro )?(Stream )?Webcam$/i, '').trim() || String(n || '');
+const camLe = d => { camInfo = d && d.fontes ? d : null; renderEqTri(lastHealthD); renderCam(); };
+const camNoAr = id => lastOverlays.some(o => !o.off && baseKey(o.file) === 'webcam:' + id);
+function renderCam(){
+  if (!eqOn('camera')) return;
+  const F = camInfo ? camInfo.fontes : [], sig = JSON.stringify([camInfo, F.map(f => camNoAr(f.id))]);
+  if (sig === camSig || $('#cam-box').contains(document.activeElement)) return; camSig = sig;   // (com a lista aberta, espera)
+  $('#cam-box').replaceChildren(...(camInfo ? [] : [h('div', { class: 'empty', text: 'procurando as câmeras…' })]), ...F.map((f, i) => {
+    const ar = camNoAr(f.id), cv = h('canvas'), nomes = [...new Set(camInfo.ligadas.map(x => x.nome))], aqui = camInfo.ligadas.find(x => x.id === f.acha);
+    const cur = f.nome ? (nomes.find(n => n.toLowerCase().includes(f.nome.toLowerCase())) || f.nome) : '';
+    const sel = h('select', { class: 'inp', 'aria-label': 'câmera', style: 'flex:1;min-width:0' }, h('option', { value: '', text: f.acha && !f.nome ? `${aqui ? aqui.nome : f.acha} (a da porta ${f.id})` : `a que estiver em ${f.id}` }),
+      ...nomes.map(n => h('option', { value: n, text: n })), cur && !nomes.includes(cur) ? h('option', { value: cur, text: cur + ' (não está ligada)' }) : null);
+    sel.value = cur; sel.onchange = () => { sel.blur(); camSig = ''; post('/camera', { id: f.id, nome: sel.value }).then(camLe).catch(e => toast('câmera: ' + e, 'err')); };
+    const m = f.modo, L = [];
+    if (!f.acha) L.push(['bad', f.nome ? `a ${camCurto(f.nome)} não está ligada no PC. Confira o cabo: quando voltar, ela entra sozinha` : 'nenhuma câmera nessa porta: ligue uma, ou escolha outra na lista']);
+    else L.push(['', m ? `${m[0]}×${m[1]}${m[2] ? ` a ${Math.round(Math.min(60, m[2]))}` : ', pedindo 60'} quadros por segundo` : 'ligada']);
+    if (f.acha && !f.nome) L.push(['off', 'sem nome guardado: se a porta mudar, a cena abre a que estiver no lugar. Escolha na lista']);
+    L.push(['off', !f.cenas ? 'nenhuma cena usa câmera' : f.cenas === 1 ? '1 cena usa esta câmera' : `${f.cenas} cenas usam esta câmera`]);
+    if (ar && f.acha) addPreview(cv, '/frame?which=src&key=' + encodeURIComponent('webcam:' + f.id), 10, () => cv.classList.add('ok'));
+    return h('div', { class: 'box' }, F.length > 1 ? h('div', { class: 'bh' }, h('b', { text: `câmera ${i + 1} das cenas` })) : null,
+      h('div', { class: 'cam-foto' }, cv, h('span', { text: !f.acha ? 'sem imagem' : ar ? 'abrindo…' : 'a imagem aparece com uma cena de câmera no ar' })),
+      h('div', { class: 'irow' }, sel, h('button', { class: 'btn sm', text: 'procurar', title: 'olha de novo o que está ligado', onclick: () => { camSig = ''; telaPoll(); } })),
+      ...L.map(([c, t]) => h('div', { class: 'eq-ck ' + c }, h('span', { text: t })))); }));
+}
 function renderOutput(o){
   if (!o || !o.window_w) return;
   lastOutput = o;
@@ -7917,6 +7957,7 @@ window.addEventListener('keydown', e => {
 function onEqShow(){
   if (!onEqShow.lug || now() - onEqShow.lug > 2000){ onEqShow.lug = now(); lugarPost('listar', '').catch(() => {}); }   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
   renderEqTri(lastHealthD);
+  if (eqTab === 'camera'){ camSig = ''; renderCam(); }
   if (eqTab === 'som') loadInputs();   // rele as entradas ao abrir (o "recarregar" saiu; o Socorro tambem tem)
   telaPoll();
   if (eqTab === 'telao'){ outSig = renderOutput._sig = ''; if (lastScreens.length && !onEqShow.telas){ onEqShow.telas = 1; $('#telas-dob').open = true; }   // ha' painel: a linha ja' abre (1a vez)
@@ -8281,6 +8322,7 @@ function process(stateOnly){
   }
   if (eqOn('telao')){ renderOutput(d.output); if (activeDrag !== 'rect') renderCanvas(); }
   if (eqOn('luzes')) syncLz(d.lights);
+  if (eqOn('camera')) renderCam();
 }
 let lastT = 0;
 function loop(t){

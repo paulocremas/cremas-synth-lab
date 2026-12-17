@@ -122,6 +122,24 @@ def t_entrega():
     para(e, rot)
 
 
+def t_troca_camera():
+    """Equipamento > Camera: mudar o nome gravado (CAM_NAME) fecha o ffmpeg da fonte e o leitor reabre sozinho; sem mudanca, ninguem e' tocado"""
+    e, rot = leitor('ok', 'ok')
+    antes = getattr(ns.tuning, 'CAM_NAME', None)
+    try:
+        assert espera(lambda: inteiro(e)), 'nenhum frame chegou'
+        ns._watch_readers(); ns._watch_readers()
+        time.sleep(0.3)
+        assert len(rot.procs) == 1 and rot.procs[0].poll() is None, 'o vigia mexeu numa camera que ninguem trocou'
+        ns.tuning.CAM_NAME = {'/dev/falsa': 'C922'}
+        ns._watch_readers()
+        assert espera(lambda: len(rot.procs) == 2 and inteiro(e)), 'trocou o nome e a fonte nao reabriu'
+        assert rot.procs[0].poll() is not None, 'a camera de antes ficou presa'
+    finally:
+        ns.tuning.CAM_NAME = antes or {}
+        para(e, rot)
+
+
 def t_morre_backoff():
     e, rot = leitor('morre', 'morre', 'morre', 'morre', 'ok')
     assert espera(lambda: inteiro(e), 15.0), 'nao voltou depois de 4 quedas'

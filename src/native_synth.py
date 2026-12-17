@@ -1437,13 +1437,17 @@ def _spawn_ffmpeg(v, paced=False, ss=0.0, rev=False):
 _cam_at = {}   # id da fonte -> onde a camera dela (CAM_NAME) foi achada da ultima vez (so' pro log nao repetir)
 
 
+def _cam_nome(device):
+    m = getattr(tuning, 'CAM_NAME', None) or CAM_NAME
+    return m.get(device) if isinstance(m, dict) else (m if device == plat.default_cam() else None)
+
+
 def _cam_device(device):
     """O device que o ffmpeg abre pra fonte `device` (o que vem depois de 'webcam:' na cena). Sem CAM_NAME pra ela = o
     proprio. Com: o no' ONDE A CAMERA COM ESSE NOME ESTA' AGORA. Camera ausente = um caminho que nao abre, de proposito:
     o ffmpeg morre na hora e o leitor tenta de novo com backoff ate' ela voltar — cair no caminho da cena abriria OUTRA
     camera (a do notebook no telao) e, como ela entrega frame, a certa nunca mais seria procurada."""
-    m = getattr(tuning, 'CAM_NAME', None) or CAM_NAME
-    name = m.get(device) if isinstance(m, dict) else (m if device == plat.default_cam() else None)
+    name = _cam_nome(device)
     if not name:
         return device
     dev = plat.find_cam(name)
@@ -1622,6 +1626,12 @@ def _watch_readers():
     nunca do loop GL)."""
     now = time.monotonic()
     for e in list(_readers):
+        if e['v'].get('mode') == 'webcam':   # trocaram a camera desta fonte (tuning.CAM_NAME, Equipamento > Camera): fecha, e o leitor reabre na nova
+            nome, era = _cam_nome(e['v'].get('device')), e.get('cam_nome')
+            e['cam_nome'] = (nome,)
+            if era and era != (nome,):
+                print(f'fonte {_video_label(e["v"])}: agora e\' {nome or "a que estiver no lugar dela"} — reabrindo')
+                threading.Thread(target=_kill, args=(e['proc'],), daemon=True).start()   # (_kill espera ate' 1,5 s: fora desta thread)
         t = e.get('reading')
         if t and now - t > READER_STALL_S:
             e['reading'] = None
