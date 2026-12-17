@@ -3586,8 +3586,8 @@ def audio_thread(device):
 
     def espiada(resto):
         """o bloco de 1024 ainda nao fechou: olha a janela que termina na amostra MAIS NOVA (2026-12-16). So' ADIANTA: o kick
-        (Kick.espia) e os niveis que SOBEM (nada do que o bloco acumula muda: o proximo bloco refaz a conta inteira dele). BPM, tom,
-        secao, ataques e calibrar seguem so' nos blocos inteiros."""
+        (Kick.espia), os ataques (Ataque.espia) e os niveis que SOBEM (nada do que o bloco acumula muda: o proximo bloco refaz a conta
+        inteira dele). BPM, tom, secao e calibrar seguem so' nos blocos inteiros."""
         novo = np.frombuffer(bytes(resto[:len(resto) // 2 * 2]), dtype=np.int16).astype(np.float32) / 32768.0
         x = np.concatenate([samples[len(novo):], novo])
         sp = np.abs(np.fft.rfft(x * window))
@@ -3600,8 +3600,11 @@ def audio_thread(device):
                 alto[k] = max(alto.get(k, 0.0), anda(k, v, len(novo) / chunk_samples)[0])
                 state[k] = no_ar(k, max(smooth[k], alto[k]), off, gate)
         grupos()
-        bateu, nova = kick.espia(float(sp[bass_bins].mean()), raw['amp'] >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), tuning,
-                                 getattr(tuning, 'KICK_FLOOR', KICK_FLOOR), float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM)
+        ok, t = raw['amp'] >= max(SILENCE_AMP, float(sil.get('amp', 0.0)) * dash_data.SIL_MARGEM), time.monotonic()
+        if any([a_.espia(t, sp, freqs, ok) for a_ in ataques.values()]):   # (lista: todos espiam, mesmo depois do 1o que bateu)
+            state['ataques'] = {n_: a_.n for n_, a_ in ataques.items()}
+        bateu, nova = kick.espia(float(sp[bass_bins].mean()), ok, tuning, getattr(tuning, 'KICK_FLOOR', KICK_FLOOR),
+                                 float(sil.get('bass', 0.0)) * dash_data.SIL_MARGEM)
         if bateu and 'kick' not in off:
             state['beats'] += nova
             if 'kick' not in canal:

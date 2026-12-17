@@ -38,7 +38,7 @@ própria câmera e do USB (`PRISMA_LAT`, com a câmera vendo a tela).
 O vsync, o compositor e o telão. Só a prova física (`PRISMA_LAT`) mostra.
 
 ## Mudanças, por ganho ÷ risco
-**1, 2 e 3 feitas em 16/12** (`e4725eb`, `0270b77`, `1039987`; resultado em `MEDIDAS.md`). A próxima é a 4.
+**1, 2 e 3 feitas em 16/12** (`e4725eb`, `0270b77`, `1039987`), **a 4 em 17/12**; resultado em `MEDIDAS.md`. Da 5 em diante, nada começado.
 
 | # | Mudança | Ganho esperado | Risco | Como provar |
 |---|---|---|---|---|

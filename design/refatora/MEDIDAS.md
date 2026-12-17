@@ -158,3 +158,30 @@ Caminho novo do medidor: três sons sintéticos, um de cada vez, e cada evento a
 | chimbal | 38,0 | 61,3 | 70 de 70 |
 | golpe (bumbo + caixa) | 35,8 | 60,1 | 70 de 70 |
 | kick, na mesma sessão (já tem espiada) | 26,1 | 41,5 | 75 de 75 |
+
+## 17/12: a espiada da caixa, do chimbal e do golpe (`Ataque.espia`)
+Contra o `b9b48ae`, 6 rodadas alternadas, máquina quieta, ms. Os 84 sons de cada evento foram pegos nas duas versões.
+
+| | Mediana | Média | p95 |
+|---|---|---|---|
+| caixa | 34,9 → **30,7** | 35,7 → 27,7 | 59,3 → 42,1 |
+| chimbal | 35,4 → **24,3** | 36,2 → 24,6 | 59,5 → 42,1 |
+| golpe | 35,9 → **24,2** | 35,5 → 25,2 | 60,0 → 43,1 |
+| kick (não mudou) | 20,9 → 20,8 | 22,8 → 22,4 | 41,2 → 39,8 |
+| grave (não mudou) | 41,3 → 46,8 | 44,1 → 44,7 | 61,7 → 60,8 |
+
+A mediana do grave subiu 5 ms, mas a média e o p95 ficaram iguais: variação da medida, o código dele não mudou.
+
+**Conta a mesma pancada duas vezes?** Fora do motor, com os bateristas do banco (pancadas anotadas), 2 versões de cada levada. A margem (o quanto
+a mais a espiada exige) foi escolhida em 4 bateristas; a tabela é a conferência nos outros 6. "Repetida" = a pancada mais recente já tinha contado.
+
+| | Repetidas, sem espiada | Margem 1,0 | Margem 1,75 (a escolhida) | Pancadas que o bloco perdia e agora contam |
+|---|---|---|---|---|
+| caixa | 4.655 | 5.619 | **4.746** (+2%) | +387 (1,3%) |
+| chimbal | 7.303 | 7.667 | **7.300** | +505 (0,9%) |
+| golpe | 3.506 | 3.781 | **3.505** | +141 (0,2%) |
+
+- O adianto médio nessa simulação é de 7 ms: o som dos bateristas é mais misturado que o do medidor.
+- Em 2 min de 4 músicas dele a contagem subiu de 0 a 3,6%. O maior é a caixa da thaifighter: 112 → 116.
+- As repetidas que já existiam são a cauda do som passando do refratário; a espiada não as criou nem as tira.
+- Tentado e largado: espiar só longe da última batida (150 a 250 ms) cortava o adianto pela metade; exigir mais só perto dela não ganhou da margem única.

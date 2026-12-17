@@ -1,12 +1,11 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: ler melhor a música (etapa 3 inteira pronta) · PRÓXIMO PASSO: a etapa 4, abaixo
+FASE ATUAL: ler melhor a música terminou (etapas 1 a 4) · PRÓXIMO PASSO: a etapa 5, abaixo
 
-## PRÓXIMO PASSO: etapa 4, a espiada de caixa, chimbal e golpe (item 4 do `design/refatora/PLANO.md`)
-1. **Medir primeiro**: dar ao `tests/medir_atraso.py` um caminho que meça o atraso da caixa, do chimbal e do golpe (hoje o `som` só mede kick e grave).
-   O sink nulo e o gravador de referência do `m_som` já servem; falta o som de cada um e um efeito ligado no evento.
-2. Só então a espiada deles no `audio_thread` (modelo: `Kick.espia` + `espiada`): só ADIANTA, nunca conta a mesma batida duas vezes e não mexe em nada
-   que acumula por bloco. Sem ganho no número = reverter e anotar.
-Depois: etapa 5 do `PROMPT_CONTINUA_REFATORA.md` (Equipamento: inventário e desenho antes do código).
+## PRÓXIMO PASSO: etapa 5, Equipamento (fases 4 e 5 do `PROMPT_REFATORA_ATRASO_EQUIPAMENTO.md`)
+1. **Inventário e desenho antes do código**: o que cada aba de Equipamento tem, quem usa, o que sobra. Inclui a aba **Arquivos**, que ele achou
+   ruim (88 efeitos numa lista só).
+2. Mostrar a ele antes × depois, e só então o código.
+Depois: etapa 6 do `PROMPT_CONTINUA_REFATORA.md` (arquivo com todas as cenas).
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -17,7 +16,8 @@ FEITO:
 - Pedidos de 17/12: um bumbo = 1 batida `1dcaf89`; MIDI `1d69b22`
 - 17/12, etapas 1 e 2: suíte inteira verde no `8f5a3e0`; detector de tempo novo (`ritmo.Tempo`); `show.sh --app`
 - 17/12, etapa 3, 1ª metade: o "1", dobro/metade e contratempo (`Tempo.MOLDE`, `tests/tempo_banco/`)
-- 17/12, etapa 3, 2ª metade: sem tempo firme a grade vai no bumbo `8509dd7`; o visor apaga `294b2ad`; o TAP saiu da barra (o commit seguinte)
+- 17/12, etapa 3, 2ª metade: sem tempo firme a grade vai no bumbo `8509dd7`; o visor apaga `294b2ad`; o TAP saiu da barra `7d58355`
+- 17/12, etapa 4: o medidor ganhou o caminho `ataque` (`b9b48ae`); caixa, chimbal e golpe espiados entre os blocos (o commit seguinte)
 - `59c6e87` (QUADRO TARDE) está no app instalado; o `roda-painel` não tem
 
 NÃO FEITO: fase 0 (pesquisa), 4–6 (Equipamento, docs finais); pedidos de 17/12 no `BACKLOG.md`
@@ -33,19 +33,21 @@ SHOW (18/12, NESTE PC, com o app instalado = `59c6e87`; não haverá notebook; e
 - Protetor, bloqueio e apagar a tela estão ligados no Cinnamon (15 e 30 min); o código do app não os desliga
 - Cenas do app: ele as esvaziou de propósito em 17/12. Cópia das cheias em `~/prisma-backup/2026-12-17/`, se um dia quiser
 
-ATRASO (ms, mesma máquina, mediana; início → agora, medidos em sessões diferentes): knob até 90% 195 → 63 · kick 50 → 25 a 30 · grave 62 → 45 a 52 ·
+ATRASO (ms, mesma máquina, mediana; início → agora, medidos em sessões diferentes): knob até 90% 195 → 63 · kick 50 → 21 a 30 · grave 62 → 41 a 52 ·
+caixa 35 → 31 (média 36 → 28) · chimbal 35 → 24 · golpe 36 → 24 ·
 câmera sem ganho (varia de 7 a 19 entre sessões) · trocar de vídeo na cena 11 → ~180, sem preto (custo aceito) · GO com PRÓXIMA 219 → 32
 (só nesta sessão; no corte seco havia 186 ms de preto) · CPU dos ffmpeg depois de uma transição 64 → 30%
 
 DECISÕES PELO PADRÃO: `DECISOES.md`, as entradas de 2026-12-16 e 12-17
 
-TESTES: `tudo.sh --lento` verde inteiro em 17/12 (111 de 111 gestos), já com a etapa 3 completa. NÃO rodados: `--stress`, Windows (CI)
+TESTES: `tudo.sh --lento` verde inteiro em 17/12 (111 de 111 gestos), já com a etapa 4. NÃO rodados: `--stress`, Windows (CI)
 
 ARMADILHAS:
 - Nada vai pro app, pro `roda-painel` nem pro remoto antes de 19/12. Branch `refatora-atraso`, sem push
 - `medir_atraso.py` copia `src/` a cada rodada: não editar durante a medida. Pra editar enquanto mede, rodar numa `git worktree`
 - Nada mais rodando durante a medida: um teste em paralelo somou 3 ms no kick. `MEDIR_VISIVEL=1` abre uma janela na tela
 - `ritmo.py` e `native_synth.py` só valem reabrindo o app (na entrega: os dois + `dash_server.py` juntos)
+- Espiada dos ataques: mexeu na margem (`ritmo.ESPIA_ATAQUE`) = conferir as repetições com os bateristas do banco, não só o atraso (`MEDIDAS.md`)
 - Avisar na entrega: um bumbo conta 1 batida (cena que anda por kick fica 2 a 4 vezes mais lenta) e o BPM vai mudar (antes errava na maioria:
   LFO e envelope ajustados de ouvido com o BPM errado andam noutra velocidade). E mais duas: o TAP mudou de lugar (clique no visor), e com a grade
   ligada e nenhum som a troca leva 1 s (era na hora)

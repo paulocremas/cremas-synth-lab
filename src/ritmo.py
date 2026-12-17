@@ -323,6 +323,7 @@ class Ataque:
         self.prev, self.thr, self.long, self.n, self._t = None, 0.0, 1e-6, 0, -1e9
         self.flux = 0.0             # o fluxo do ultimo chunk (o CALIBRAR SILENCIO mede o do chiado)
         self.ruido = 0.0            # piso ABSOLUTO do calibrar silencio (fluxo do chiado x margem): abaixo disso nunca e' ataque
+        self.ja = False             # a espiada ja' contou no lugar do bloco que vem
         self._mask = None
 
     def faixa(self, lo, hi):
@@ -330,8 +331,8 @@ class Ataque:
         if (lo, hi) != (self.lo, self.hi):
             self.lo, self.hi, self._mask, self.prev = lo, hi, None, None
 
-    def update(self, t, spectrum, freqs, ok=True):
-        """um chunk: True se houve ataque agora (e n sobe)."""
+    def _fluxo(self, spectrum, freqs):
+        """o quanto a faixa SUBIU do ultimo bloco pra este espectro -> (fluxo, os bins dela)"""
         if self._mask is None or len(self._mask) != len(freqs):
             self._mask = (freqs >= self.lo) & (freqs < self.hi)
             if not self._mask.any():
@@ -339,17 +340,37 @@ class Ataque:
         s = np.asarray(spectrum, np.float64)[self._mask]   # LINEAR (nao log como o Tempo): o log fazia o resto de energia de
         # um ataque de OUTRA faixa contar (chimbal virava caixa); linear = quem manda na faixa e' quem e' forte nela
         flux = float(np.maximum(0.0, s - self.prev).sum()) if self.prev is not None and len(self.prev) == len(s) else 0.0
-        self.prev, self.flux = s, flux
+        return flux, s
+
+    def _passa(self, t, flux, longo, ok, k=1.0):
+        return (ok and flux > self.thr * self.k * k and flux > max(1e-3, self.ruido) and flux >= self.piso * longo and t - self._t > self.refr)
+
+    def update(self, t, spectrum, freqs, ok=True):
+        """um chunk: True se houve ataque agora (e n sobe)."""
+        flux, self.prev = self._fluxo(spectrum, freqs)
+        self.flux, ja, self.ja = flux, self.ja, False
         self.long = max(flux, self.long * self.long_decay, 1e-6)
-        hit = (ok and flux > self.thr * self.k and flux > max(1e-3, self.ruido) and flux >= self.piso * self.long and t - self._t > self.refr)
+        hit = not ja and self._passa(t, flux, self.long, ok)
         self.thr = self.thr * 0.97 + flux * 0.03
-        if hit:
-            self.n += 1
+        self.n += hit
+        if hit or ja:               # (a espiada contou por este bloco: a hora do ataque e' a dele, o refratario segue igual)
             self._t = t
         return hit
 
+    def espia(self, t, spectrum, freqs, ok=True):
+        """a janela que termina na amostra MAIS NOVA, no meio do bloco que vem (2026-12-17, como Kick.espia): contra o ultimo
+        bloco, com a media e o pico CONGELADOS. So' ADIANTA: o bloco que vem nao conta o mesmo ataque."""
+        if self.ja:
+            return False
+        flux, _ = self._fluxo(spectrum, freqs)
+        if not self._passa(t, flux, max(flux, self.long), ok, ESPIA_ATAQUE):
+            return False
+        self.n, self.ja = self.n + 1, True
+        return True
+
 
 ESPIA_MARGEM = 1.1   # a espiada do Kick exige 10% a mais que o bloco (medido em 6 musicas: com 1.0 a contagem subia 3-25%; com 1.1, ate 4%)
+ESPIA_ATAQUE = 1.75  # a do Ataque, 75% a mais (medido em bateristas: com 1.0 a caixa repetia 22% mais a mesma pancada; com 1.75, 3%)
 KICK_REFRATARIO = 4  # UM BUMBO = 1 batida (2026-12-17): blocos (93 ms = semicolcheia a 160 BPM) ate' poder contar outro...
 KICK_REPIQUE = 1.5   # ...e o grave precisa ter caido e voltado a subir 50% (medido: tests/leitor.py e DECISOES.md)
 
@@ -689,6 +710,33 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
     for i in range(int(fps * 3)):
         so.update(400 + i / fps, np.abs(np.fft.rfft(rng.normal(0, 0.0005, hop) * win)), fq)
     assert so.n == n1, 'calibrado: o chiado nao conta'
+    # ESPIADA do ataque: caixas chegando em pedacos de 941. So' ADIANTA, conta cada uma UMA vez, e o que acumula por bloco (media, pico,
+    # ultimo espectro) sai identico ao de sem espiada; chiado e sem som (ok=False) nao disparam
+    xc = rng.normal(0, 0.0005, rate * 40)
+    onc = [int(rate * (2 + i * 0.5137)) for i in range(70)]
+    for a in onc:
+        xc[a:a + rate // 8] += rng.normal(0, 0.2, rate // 8) * np.exp(-np.arange(rate // 8) / rate * 28)
+    esp = lambda e: np.abs(np.fft.rfft(xc[e - hop:e] * win))
+    def caixas(espia):
+        a_, nb, out = Ataque(321, 4815), 0, []
+        for c in range(1, len(xc) // 941):
+            e, t_ = c * 941, c * 941 / rate
+            while (nb + 1) * hop <= e:
+                nb += 1
+                if a_.update(t_, esp(nb * hop), fq, e > onc[0]):
+                    out.append(c)
+            if espia and e > nb * hop > 0:
+                antes = a_.thr, a_.long, a_.flux, a_.prev
+                if a_.espia(t_, esp(e), fq, e > onc[0]):
+                    out.append(c)
+                assert antes[:3] == (a_.thr, a_.long, a_.flux) and antes[3] is a_.prev, 'a espiada nao mexe no que acumula por bloco'
+        return out, a_
+    (c0, a0_), (c1, a1_) = caixas(False), caixas(True)
+    ad = [next(c for c in c0 if c * 941 > a) - next(c for c in c1 if c * 941 > a) for a in onc]
+    assert min(ad) >= 0 and sum(ad) >= 0.25 * len(ad), ('a espiada do ataque adianta, nunca atrasa', ad)
+    assert len(c0) == len(c1) == a1_.n == len(onc), ('cada caixa conta uma vez', len(onc), len(c0), len(c1))
+    assert (a0_.thr, a0_.long) == (a1_.thr, a1_.long), 'a media e o pico seguem os de sempre'
+    assert not a1_.espia(99.0, esp(hop), fq) and not a1_.espia(99.0, 1e3 * esp(onc[0] + 600), fq, False) and a1_.espia(99.0, esp(onc[0] + 600), fq), 'chiado / sem som nao disparam'
     # KICK: bumbos de 60 Hz chegando em pedacos de 941 amostras. A espiada ADIANTA (nunca atrasa), conta a mesma batida UMA vez e,
     # desligada, e' bloco a bloco o detector de sempre; silencio nao espia nada
     class KT: KICK_THRESHOLD, KICK_WARMUP_CHUNKS, KICK_FADE_FLOOR, KICK_DECAY_FRACTION, KICK_DECAY_MIN, KICK_DECAY_MAX = 2.1, 38, 0.15, 0.6, 0.54, 0.95

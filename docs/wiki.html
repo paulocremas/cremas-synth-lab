@@ -718,7 +718,7 @@
   nele. O grave usa uma FFT longa (mais precisa); kick e ataques continuam na curta porque precisam do instante.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec em blocos de ~21 ms | WASAPI loopback). A conta é por bloco de
-      1024 amostras; entre dois blocos, a <code>espiada</code> olha o som mais novo e só adianta o kick e os níveis que sobem.</li>
+      1024 amostras; entre dois blocos, a <code>espiada</code> olha o som mais novo e só adianta o kick, a caixa, o chimbal, o golpe e os níveis que sobem.</li>
     <li>Faixas: <code>named_band_levels</code>, teto ≥ <code>BAND_FLOOR</code> × pico longo; limiar por faixa <code>BAND_GATE</code>. Grave: <code>GraveLongo</code> (<code>GRAVE_N</code>, abaixo de <code>GRAVE_HZ</code>).</li>
     <li>Calibrar: <code>POST /silencio</code> → <code>state['cal_req']</code> → mede <code>SIL_SEGUNDOS</code> → <code>tuning.SILENCIO</code> (× <code>SIL_MARGEM</code>).</li>
     <li>Hz de cada faixa: <code>FREQ_BAND_HZ</code> no <code>tuning.py</code>.</li>

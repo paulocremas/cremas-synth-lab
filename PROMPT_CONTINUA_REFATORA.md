@@ -20,7 +20,7 @@ original e o detalhe das fases 4 a 6 estão em `PROMPT_REFATORA_ATRASO_EQUIPAMEN
 ## O que fazer: uma etapa por sessão, nesta ordem
 1. ~~Conferir a base~~ e 2. ~~Detector de tempo novo~~: feitos em 17/12 (`MEDIDAS.md`).
 3. ~~O "1" do compasso, o dobro/metade, a grade sem tempo firme e o TAP fora da barra~~ (17/12).
-4. **Espiada de caixa, chimbal e golpe** (item 4 do `design/refatora/PLANO.md`). Antes, dar ao `medir_atraso.py` um caminho que os meça.
+4. ~~Espiada de caixa, chimbal e golpe~~ (17/12; o medidor tem o caminho `ataque`).
 5. **Equipamento** (fases 4 e 5 do prompt original): inventário e desenho antes do código. Inclui a aba **Arquivos**, que ele achou ruim: 88
    efeitos numa lista só. Mostrar a ele antes × depois.
 6. **Arquivo com todas as cenas** (`.prisma`, proposta no `BACKLOG.md`). Falta ele dizer se é cópia ou o documento do show; sem resposta, fazer

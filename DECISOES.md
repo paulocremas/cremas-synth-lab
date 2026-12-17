@@ -1087,3 +1087,11 @@ remover o botão de velocidade do vídeo".
 - **O TAP saiu da barra** (pedido: "o TAP não é útil"): está no painel do visor, junto de ×2, ÷2 e "1", e em Equipamento › Entrada. O alvo do MIDI é o
   mesmo: o mapa de antes segue valendo, com tudo fechado. Aprender tecla nova: learn aberto, clicar no visor e no TAP.
 - **O que NÃO mudou**: LFO, envelopes e eventos de relógio seguem no relógio mesmo sem tempo firme (parar os movimentos seria pior que andar fora).
+
+### 2026-12-17 — caixa, chimbal e golpe também espiados entre os blocos (decidido pelo padrão, reverter se pedido); números em `design/refatora/MEDIDAS.md`
+- **O bloco segue mandando**: a espiada compara a janela mais nova com o último bloco, com a média e o pico congelados. Quando ela conta, o bloco
+  seguinte não conta de novo e assume a hora da batida (o intervalo mínimo entre duas segue o de antes).
+- **Margem de 75%** (`ESPIA_ATAQUE = 1.75`; a do kick é 10%): sem ela a caixa repetia ~20% mais a mesma pancada. Com 1,5 o ganho era 0,9 ms maior
+  e as repetições, o dobro.
+- **Efeito colateral aceito**: cerca de 1% de pancadas fracas que o bloco perdia agora contam.
+- Vídeo com 🔊 segue só nos blocos, como o kick.
