@@ -1045,3 +1045,12 @@ remover o botão de velocidade do vídeo".
 - **Efeito nas cenas**: o que anda por kick (contador, "a cada 4 bumbos", trocar de fonte, `Crescendo.frag`) fica de 2 a 4 vezes mais lento que
   antes. Cena ajustada pela contagem velha pode precisar de outro número.
 - Limite: dois bumbos a menos de 93 ms contam como um. O bumbo que o detector já não pegava (baixo muito forte por baixo) segue sem contar.
+
+### 2026-12-17 — MIDI: a luz que seguia acesa e a marca feia (pedidos)
+- "removi uma conexão de um botão midi mas seguiu aceso": o módulo BOTÃO, os knobs dos envelopes e os controles do vídeo eram guardados como
+  mapa GLOBAL; sem o módulo na cena a luz ficava acesa. Agora tudo que mora num módulo é DA CENA (`midiLayer`) e sai com ele (`midiPoda`).
+  Mapa global antigo: só acende e só manda na cena que tem o módulo (`midiMapAll`); não é apagado, porque pode ser de outra cena.
+  Troca: copiar uma cena não leva o mapa do BOTÃO, como já era com os knobs.
+- "a marcação de botão que está no midi é muito feia": a bolinha saía cortada no BLACKOUT e ia pro canto da janela no TAP; no learn o selo se
+  repetia em cada tecla de uma escolha e tampava os nomes. Agora: contorno azul na forma do controle, UM por controle, com UM selo da peça
+  (`midiAlvos`/`learnMarks`/`farMidi`). O BOTÃO, os envelopes e a MÃO ganharam a marca. Teste `t6_midi_botao_da_cena`.

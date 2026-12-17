@@ -597,7 +597,10 @@
   .rng.ro .rng-tr { cursor: not-allowed; } .rng.ro .rng-h { width: 6px; margin-left: -3px; border-radius: 2px; opacity: .7; }   /* /v6: a faixa do knob ligado so mostra (edita no alterador) */
   /* MIDI learn */
   body.learn [data-midi] { outline: 1px dashed var(--midi); outline-offset: 2px; cursor: pointer; }
-  [data-midi].mapped::after { content: ''; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--midi); }
+  /* (2026-12-17, pedido: "a marcacao de botao que esta' no midi e' muito feia") o CONTORNO do botao, por dentro: a bolinha de antes saia cortada
+     (BLACKOUT) ou ia parar no canto da janela (TAP), porque dependia da posicao de cada botao */
+  [data-midi].mapped { outline: 1.5px solid var(--midi); outline-offset: -2px; }
+  body.learn [data-midi].mapped { outline: 2px solid var(--midi); outline-offset: 2px; }
   body.learn [data-midi].armed { outline: 2px solid var(--midi); background: var(--midi-d); }
 
   /* ---------- GAVETAS (socorro, equipamento): por cima de ESQUERDA + CENTRO, nunca do PROGRAMA ---------- */
@@ -2478,7 +2481,9 @@ function midiSemBancos(){   // (2026-12-05, uma vez) os botoes de cena guardados
   LS.set('v6midiSet', {}); LS.set('v2midiMap', MIDI.map); LS.set('v6midiScene', MIDI.scenes);
 }
 midiSemBancos();
-const midiLayer = id => /^(bar|lay|row|k|src):/.test(id) ? 'scene' : 'global';
+// (2026-12-17, pedido: "removi uma conexao de um botao midi mas seguiu aceso") TUDO que mora num modulo e' da cena: o BOTAO, os knobs dos
+// envelopes e os controles do video iam pro global, e a luz ficava acesa sem o modulo (apagado, ou em outra cena)
+const midiLayer = id => /^(bar|lay|row|k|src|btn|bk|frq|hold|vini|vpos|vgo|vrev|vpau):/.test(id) ? 'scene' : 'global';
 function midiLayerMap(layer, make){
   if (layer === 'global') return MIDI.map;
   if (!MIDI.scenes[activeScene] && make) MIDI.scenes[activeScene] = {};
@@ -2553,7 +2558,8 @@ const mixFixos = () => isMix() ? { 'note/1/25': 'cue:prev', 'note/1/26': 'cue:ne
 const asIds = v => v == null || v === '' ? [] : Array.isArray(v) ? v : [v];
 function midiMapAll(){   // tecla -> [alvos]
   const o = {};
-  for (const L of [MIDI.scenes[activeScene] || {}, MIDI.map]) for (const k in L) for (const id of asIds(L[k])){ const a = o[k] || (o[k] = []); if (!a.includes(id)) a.push(id); }
+  for (const L of [MIDI.scenes[activeScene] || {}, MIDI.map]) for (const k in L) for (const id of asIds(L[k])){ if (L === MIDI.map && !midiAlvoExiste(id)) continue;   // (mapa global velho de um modulo que nao esta' nesta cena: nao manda nem acende)
+    const a = o[k] || (o[k] = []); if (!a.includes(id)) a.push(id); }
   for (const [k, id] of Object.entries(Object.assign(recAuto(), recModAuto(), mixFixos()))) o[k] = [id];
   return o; }
 const midiMap = () => { const o = {}, A = midiMapAll(); for (const k in A) if (A[k].length) o[k] = A[k][0]; return o; };
@@ -2635,10 +2641,12 @@ function midiAlvoExiste(id){
   if (p[0] === 'bar'){ p.pop(); const sid = p.pop(), key = p.slice(1).join(':'); return !!rowOf(mkBase(key)) && stackOf(key).some(s => String(s.id || 0) === sid); }   // (a pilha fica nos bindings ate' o gc: vale a fileira)
   if (p[0] === 'lay' || p[0] === 'row'){ for (const o of lastOverlays) if (o.kind) for (const L of o.layers || []){ const src = nodeKeyOfRef(L.from);
     if ((o.id === 'o1' && src ? 'row:' + src : `lay:${chKey(o)}:${L.from}`) === id) return true; } return false; }
+  if (/^(btn|bk|frq|hold)$/.test(p[0])) return ctlStore().some(c => c.id === p[1]);
+  if (/^v(ini|pos|go|rev|pau)$/.test(p[0])){ const oid = p.slice(1).join(':'); return lastOverlays.some(o => (o.id || chKey(o)) === oid); }
   return true; }
 function midiPoda(){
   const L = MIDI.scenes[activeScene] || {}; let mud = false;
-  for (const [k, v] of Object.entries(L)) for (const id of asIds(v)) if (/^(bar|lay|row|src):/.test(id) && !midiAlvoExiste(id)){ MIDI.gone.push({ sc: activeScene, k, id }); midiDel(L, k, id); mud = true; }
+  for (const [k, v] of Object.entries(L)) for (const id of asIds(v)) if (!midiAlvoExiste(id)){ MIDI.gone.push({ sc: activeScene, k, id }); midiDel(L, k, id); mud = true; }
   MIDI.gone = MIDI.gone.filter(g => { if (g.sc !== activeScene || !midiAlvoExiste(g.id)) return true;
     const M = midiLayerMap('scene', true); if (g.k in M || g.k in MIDI.map || midiKeyOf(g.id)) return false;   // reatribuido: fica o novo
     midiAdd(M, g.k, g.id); mud = true; return false; });
@@ -2719,10 +2727,9 @@ function midiLeds(force){
     want[k] = on;
   }
   if (MIDI.learn){ const pick = ledPat(LEDCFG.learn, t), res = new Set(mix ? [...REC_ARM, ...MIX_FIXOS] : []);   // MAPEAMENTO ABERTO:
-    const L_ = Object.assign({}, MIDI.map, MIDI.scenes[activeScene] || {});   // (REC ARM: fixos no MIDI Mix — cenas ou mutador)
     const ak = MIDI.armed ? (CTRL[MIDI.armed] || {}).kind : '';   // (12-06, 3a) REC ARM no learn = o FADER da coluna: ligado = aceso fixo · livre = pisca
     const recL = i => ak && ak !== 'cont' ? true : MIDI.pickFor ? (MIDI.pickFor === faderKey(i) ? pick : !!MM[faderKey(i)]) : MM[faderKey(i)] ? true : pick;   // (o alvo armado e' botao: nao serve = todos acesos, sem piscar)
-    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = mix && !recOn() && REC_ARM.includes(k) ? recL(REC_ARM.indexOf(k)) : res.has(k) ? false : L_[k] ? true : pick; }   // mapeado = aceso fixo · livre = pisca · fixo = nada
+    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = mix && !recOn() && REC_ARM.includes(k) ? recL(REC_ARM.indexOf(k)) : res.has(k) ? false : MM[k] ? true : pick; }   // mapeado = aceso fixo · livre = pisca · fixo = nada
   mixDrawLeds(want);   // o desenho do MIDI Mix (Equipamento › Controle) acende igual ao aparelho
   if (!outs.length) return;
   if (force) LED.sent = {};
@@ -9245,33 +9252,55 @@ G6 = (() => {
     if (turning && c.fmt){   // o VALOR so' girando (rodada 4: parado nao mostra), numa plaqueta solta
       const t = c.fmt(c.get()); g.font = '700 12px system-ui'; const tw = g.measureText(t).width + 14, py = c.kind === 'knob' ? y - 46 : y - 30, px = c.kind === 'knob' ? x : n.x + (c.x0 + c.x1) / 2;
       g.fillStyle = '#16181bee'; rr(g, px - tw / 2, py - 10, tw, 20, 5); g.fill(); g.fillStyle = '#f2f4f5'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, px, py); g.textAlign = 'left'; }
-    const mid_ = c.id || c.lid;
-    if (MIDI.learn && mid_ && c.kind !== 'cvj'){   // (2026-12-02) learn CLARO: o alvo armado pulsa + diz o que fazer; o mapeado mostra o CC
-      const armed = MIDI.armed === mid_, mk = midiKeyOf(mid_), fd = c.kind === 'fader', R = (c.r || (c.bw ? Math.max(c.bw, c.bh) / 2 : 22)) + 7;
-      if (!armed && learnHov === mid_){ g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.fillStyle = '#5eb0ff33';   // (12-06, 3a: "o hover mais claro") o alvo sob o mouse
-        if (fd){ rr(g, n.x + c.x0 - 10, y - 14, c.x1 - c.x0 + 20, 28, 14); } else { g.beginPath(); g.arc(x, y, R, 0, 7); } g.fill(); g.stroke(); }
-      if (armed){ const pu = 0.5 + 0.5 * Math.sin(performance.now() / 160); g.strokeStyle = '#5eb0ff'; g.lineWidth = 2 + 2 * pu; g.globalAlpha = 0.6 + 0.4 * pu;
-        if (fd){ rr(g, n.x + c.x0 - 10, y - 14, c.x1 - c.x0 + 20, 28, 14); g.stroke(); } else { g.beginPath(); g.arc(x, y, R, 0, 7); g.stroke(); }
-        g.globalAlpha = 1; }
-      const tag = armed ? 'mexa o controle físico…' : mk ? hwName(mk) : '';
-      if (tag){ g.font = '700 11px system-ui'; const tw = g.measureText(tag).width + 12, tx = fd ? n.x + (c.x0 + c.x1) / 2 : x, ty = fd ? y - 24 : y - R - 10;
-        g.fillStyle = armed ? '#5eb0ff' : '#12263aee'; rr(g, tx - tw / 2, ty - 9, tw, 18, 9); g.fill();
-        g.fillStyle = armed ? '#06121f' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, tx, ty); g.textAlign = 'left'; } }
+  }
+  // MARCA DO MIDI NO CANVAS (2026-12-17, pedido: "a marcacao de botao que esta' no midi e' muito feia"): UM contorno por CONTROLE, na forma dele
+  // (a escolha de 5 teclas e' um controle so': antes o selo saia 5 vezes, em cima dos nomes), e UM selo na borda de cima. Vale tambem pro
+  // modulo BOTAO, os knobs dos envelopes e a MAO, que nao tinham marca. midiAlvos = id -> a caixa dele no mundo (redonda = knob sozinho).
+  function midiAlvos(){
+    const A = {}, poe = (id, x0, y0, x1, y1, red) => { if (!id) return; const q = A[id];
+      if (!q) A[id] = { x0, y0, x1, y1, red }; else { q.x0 = Math.min(q.x0, x0); q.y0 = Math.min(q.y0, y0); q.x1 = Math.max(q.x1, x1); q.y1 = Math.max(q.y1, y1); q.red = false; } };
+    const bola = (id, x, y, r) => poe(id, x - r, y - r, x + r, y + r, true);
+    for (const n of scene.nodes) if (!n.fold) for (const c of n.ctrls || []){ const id = c.id || c.lid, x = n.x + c.x, y = n.y + c.y; if (!id || c.kind === 'cvj') continue;
+      if (c.x1 != null) poe(id, n.x + c.x0 - 8, y - 10, n.x + c.x1 + 8, y + 10); else if (c.bw) poe(id, x - c.bw / 2, y - c.bh / 2, x + c.bw / 2, y + c.bh / 2); else bola(id, x, y, c.r || 22); }
+    for (const c of scene.ctls){ if (c.mao) continue; const B = c.L.btn, E = B ? BK.map((k, i) => [k, B.k[i]]) : c.L.adsr ? AK.map((k, i) => [k, c.L.adsr.k[i]]) : [];
+      if (B) poe('btn:' + c.id, c.x + B.b[0], c.y + B.b[1], c.x + B.b[0] + B.b[2], c.y + B.b[1] + B.b[3]);
+      for (const [k, q] of E) bola(`bk:${c.id}:${k}`, c.x + q[0], c.y + q[1], 17);
+      for (const e of c.L.ek || []) bola(EK[e.t].mid + ':' + c.id, c.x + e.k[0], c.y + e.k[1], 17); }
+    for (const m of scene.maos || []) for (let i = 0; i < 4; i++){ const q = maoPad(i), fx = m.x + maoFx(i);
+      poe('macro:' + (i + 1), fx - 14, m.y + MAO.FY0 - 8, fx + 14, m.y + MAO.FY1 + 8); poe('pad:' + (i + 1), m.x + q.x - 18, m.y + q.y - 2, m.x + q.x + 18, m.y + q.y + 32); }
+    return A; }
+  const midiForma = (q, f, k = 1, dx = 0, dy = 0) => { g.beginPath();   // o contorno (f = a folga), no mundo ou (k, dx, dy) na tela
+    const X = (q.x0 - dx) * k - f, Y = (q.y0 - dy) * k - f, w = (q.x1 - q.x0) * k + 2 * f, hh = (q.y1 - q.y0) * k + 2 * f;
+    if (q.red) g.arc(X + w / 2, Y + hh / 2, w / 2, 0, 7); else g.roundRect(X, Y, w, hh, Math.min(hh / 2, 7)); };
+  function learnMarks(){   // com o learn aberto: o armado pulsa + diz o que fazer; sob o mouse = branco; o mapeado = contorno + o selo da peca
+    const A = midiAlvos(), M = midiMapAll(), rev = {}; for (const k in M) for (const id of M[k]) if (!(id in rev)) rev[id] = k;
+    for (const id of new Set([...Object.keys(rev), learnHov, MIDI.armed])){ const q = A[id]; if (!q) continue;
+      const armed = MIDI.armed === id, mk = rev[id], pu = armed ? 0.5 + 0.5 * Math.sin(performance.now() / 160) : 0;
+      midiForma(q, 5);
+      if (!armed && learnHov === id){ g.fillStyle = '#5eb0ff33'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; } else { g.strokeStyle = '#5eb0ff'; g.lineWidth = 2 + 2 * pu; }
+      g.globalAlpha = armed ? 0.6 + 0.4 * pu : 1; g.stroke(); g.globalAlpha = 1;
+      const cx = (q.x0 + q.x1) / 2, ty = q.y0 - 12, im = !armed && mk ? hwImg(mk) : null, tag = armed ? 'mexa o controle físico…' : mk && !im ? hwName(mk) : '';
+      if (im) g.drawImage(im, cx - im.width / 4, ty - 9, im.width / 2, 18);
+      else if (tag){ g.font = '700 11px system-ui'; const tw = g.measureText(tag).width + 12; g.fillStyle = armed ? '#5eb0ff' : '#12263aee'; rr(g, cx - tw / 2, ty - 9, tw, 18, 5); g.fill();
+        g.fillStyle = armed ? '#06121f' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, cx, ty); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; } }
   }
   // DE LONGE, O MIDI DA CENA (2026-12-03, pedido: "no zoom-out simplificado mostrar quais knobs, faders ou botoes estao atribuidos na
   // cena"): embaixo da plaqueta do modulo, os SELOS das pecas (hwImg: coluna + a peca na cor da mesa) e um anel azul no controle ligado.
   // Tamanho fixo na tela (como a plaqueta). O mapa invertido e' feito 1x por quadro (midiMap tem poucas dezenas de entradas).
   function farMidi(drawn, inView){
-    const z = cam.z, rev = {};
+    const z = cam.z, rev = {}, A = midiAlvos();
+    const anel = id => { if (z < 0.2 || !A[id]) return; midiForma(A[id], 3, z, cam.x, cam.y); g.strokeStyle = '#5eb0ff'; g.lineWidth = 1.5; g.stroke(); };   // o contorno NO controle
     for (const [k, ids] of Object.entries(midiMapAll())) for (const id of ids) if (!(id in rev)) rev[id] = k;
     const chips = (ks, cx, cy) => { const ims = ks.map(hwImg).filter(Boolean).slice(0, 8); if (!ims.length) return;
       const ws = ims.map(im => im.width / 2), tot = ws.reduce((a, b) => a + b, 0) + 4 * (ims.length - 1); let x = cx - tot / 2;
       ims.forEach((im, i) => { g.drawImage(im, x, cy, ws[i], 18); x += ws[i] + 4; }); };
     for (const n of drawn){ const ks = [];
       for (const c of n.ctrls || []){ const id = c.id || c.lid, k = id && c.kind !== 'cvj' ? rev[id] : null; if (!k || ks.includes(k)) continue; ks.push(k);
-        if (z >= 0.2){ const fd = c.kind === 'fader', px = (n.x + (fd ? (c.x0 + c.x1) / 2 : c.x) - cam.x) * z, py = (n.y + c.y - cam.y) * z;   // o anel NO controle
-          g.strokeStyle = '#5eb0ff'; g.lineWidth = 2; g.beginPath(); g.arc(px, py, Math.max(6, (c.r || 14) * z + 3), 0, 7); g.stroke(); } }
+        anel(id); }
       if (ks.length) chips(ks, (n.x - cam.x + n.w / 2) * z, (n.y - cam.y) * z + 23); }
+    for (const c of scene.ctls){ if (c.mao || !inView(c.x, c.y, c.w, c.h)) continue;   // o BOTAO e os knobs dos envelopes
+      const ids = Object.keys(rev).filter(id => A[id] && /^(btn|bk|frq|hold):/.test(id) && id.split(':')[1] === c.id); ids.forEach(anel);
+      if (ids.length) chips([...new Set(ids.map(id => rev[id]))], (c.x - cam.x + c.w / 2) * z, (c.y - cam.y) * z + 23); }
     for (const m of scene.maos || []){ if (!inView(m.x, m.y, m.w, m.h)) continue;   // a MAO: M1–M4 e os pads
       const ks = ['macro:1', 'macro:2', 'macro:3', 'macro:4', 'pad:1', 'pad:2', 'pad:3', 'pad:4'].map(id => rev[id]).filter(Boolean);
       if (ks.length) chips(ks, (m.x - cam.x + m.w / 2) * z, (m.y - cam.y) * z + 23); }
@@ -9355,6 +9384,7 @@ G6 = (() => {
       if (c.L.ek) drawEk(c, z);
       if (sel.key === CTL_KEY && (ctlStore()[sel.j] || {}).id === c.id) selRing(c.x - 4, c.y - 4, c.w + 8, c.h + 8, 16, z);
     }
+    if (MIDI.learn) learnMarks();
     function drawEk(c, z){   // os knobs do ENVELOPE: FREQUENCIA (paradas = divisoes do compasso) e SEGURA; nome e valor embaixo
       const m = (c.c.mod || {}).sinal || {};
       for (const e of c.L.ek){ const E = EK[e.t], v = E.get(m), k = stopK(E.L, v), [kx, ky] = e.k, KX = c.x + kx, KY = c.y + ky, R = 13;
@@ -10217,7 +10247,7 @@ G6 = (() => {
     const c = document.createElement('canvas'), w = 96, hh = 96; c.width = w * 2; c.height = hh * 2; const x = c.getContext('2d'); x.scale(2, 2);
     x.save(); x.translate(-12, -12); body(x, null, w + 24, hh + 24, fam); x.restore();   // um recorte do MEIO do gabinete (sem a borda)
     const u = c.toDataURL(); SWATCH.set(k, u); return u; }
-  return { reskin: () => { sprites.clear(); dirty = true; }, flying: () => !!camFly, frame, cabLv: s => { const e = cabLv.get(s); return e ? [e[0], e[1]] : null; }, swatch,selFam: () => { const o = selObj(); return o && o.fam; }, evTargets: () => evTargets().map(t => Object.assign({}, t)), evLinks: () => (scene && scene.evl || []).map(l => ({ ev: l.ev, at: l.at(), del: l.del })), evHandOn: () => !!evHand, evJack: (i, k = 0) => scene && scene.evms[k] ? evJack(scene.evms[k], i) : null, hotWire: () => act && act.kind === 'move' && act.hotW ? act.hotW.sig : null, hand: () => cvHand ? { sticky: !!cvHand.sticky, from: !!cvHand.from, n: cvHand.picked.size, col: cvHand.col } : null, knobStyle: k => { KSTYLE = k; dirty = true; }, dirty: () => { dirty = true; }, fit, frameBox, frameSel, selBounds, outWires, zoom, zoomTo: zoomSmooth, zt: () => zoomTo.z, viewPt, reveal, cam, world, pick, scr, inAt, outAt, selRect, boxRects, isSel, wireNear, zones, pend: [], get scene(){ return scene; }, stats: null };
+  return { midiAlvos, reskin: () => { sprites.clear(); dirty = true; }, flying: () => !!camFly, frame, cabLv: s => { const e = cabLv.get(s); return e ? [e[0], e[1]] : null; }, swatch,selFam: () => { const o = selObj(); return o && o.fam; }, evTargets: () => evTargets().map(t => Object.assign({}, t)), evLinks: () => (scene && scene.evl || []).map(l => ({ ev: l.ev, at: l.at(), del: l.del })), evHandOn: () => !!evHand, evJack: (i, k = 0) => scene && scene.evms[k] ? evJack(scene.evms[k], i) : null, hotWire: () => act && act.kind === 'move' && act.hotW ? act.hotW.sig : null, hand: () => cvHand ? { sticky: !!cvHand.sticky, from: !!cvHand.from, n: cvHand.picked.size, col: cvHand.col } : null, knobStyle: k => { KSTYLE = k; dirty = true; }, dirty: () => { dirty = true; }, fit, frameBox, frameSel, selBounds, outWires, zoom, zoomTo: zoomSmooth, zt: () => zoomTo.z, viewPt, reveal, cam, world, pick, scr, inAt, outAt, selRect, boxRects, isSel, wireNear, zones, pend: [], get scene(){ return scene; }, stats: null };
 })();
 
 // ---- boot ----

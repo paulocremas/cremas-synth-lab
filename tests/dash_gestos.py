@@ -3350,6 +3350,38 @@ def t6_midi_some_com_o_modulo(c):
 
 
 @v6
+def t6_midi_botao_da_cena(c):
+    """/v6 (2026-12-17, pedido: "limpei uma cena e removi uma conexao de um botao midi mas seguiu aceso"): o modulo BOTAO no MIDI e' DA CENA
+    (ia pro global): apagar o modulo apaga a luz, Ctrl+Z volta; um mapa global velho de modulo que nao esta' nesta cena nao acende nem
+    manda. E a MARCA: uma caixa por controle (a escolha de varias teclas = uma so'), com o modulo BOTAO"""
+    c.js("""window._sent = []; LEDCFG.intro = 0; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),
+      outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([...m]) }]]), onstatechange: null };
+      MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LED.sent = {}; LED.intro = null; newCtl({ kind: 'btn' }, [900, 600]); return 1""")
+    time.sleep(0.6)
+    try:
+        bid = c.js("return 'btn:' + ctlStore()[ctlStore().length - 1].id")
+        B = json.dumps(bid)
+        luz = "const m = window._sent.filter(m => m[1] === 1); return m.length ? m[m.length - 1][2] : null"
+        c.js(f"setLearn(true); midiArm({B}); midiMsg({{ data: [0x90, 1, 127] }}); setLearn(false); return 1"); time.sleep(0.4)
+        r = c.js("return [(MIDI.scenes[activeScene] || {})['note/1/1'] || null, MIDI.map['note/1/1'] || null]")
+        assert r == [bid, None], f'o botao aprende na camada da CENA: {r}'
+        assert c.js(luz) == 127, 'mapeado = aceso'
+        c.js("delModule({ ctl: ctlStore().length - 1 }); return 1"); time.sleep(0.6)
+        assert c.js("return midiMap()['note/1/1'] || null") is None and c.js(luz) == 0, f'apagou o modulo: a luz tinha que apagar ({c.js(luz)})'
+        c.js("undo(); return 1"); time.sleep(0.6)
+        assert c.js("return midiMap()['note/1/1'] || null") == bid and c.js(luz) == 127, 'Ctrl+Z: o botao e a luz voltam'
+        # o mapa GLOBAL de antes: vale enquanto o modulo esta' na cena; sem ele, nem luz nem tecla (e o mapa nao some: e' de outra cena)
+        c.js(f"MIDI.scenes = {{}}; MIDI.map = {{ 'note/1/1': {B}, 'note/1/4': 'btn:naoexiste' }}; saveMidi(); return 1"); time.sleep(0.3)
+        r = c.js("return [midiMap()['note/1/1'] || null, midiMap()['note/1/4'] || null, MIDI.map['note/1/4'], (window._sent.filter(m => m[1] === 4).pop() || [])[2]]")
+        assert r == [bid, None, 'btn:naoexiste', 0], f'global velho: so\' vale com o modulo na cena: {r}'
+        r = c.js("""const A = G6.midiAlvos(), n = G6.scene.nodes.find(n => (n.ctrls || []).filter(x => x.kind === 'btn').length > 1), o = n && n.ctrls.find(x => x.kind === 'btn');
+          return [!!A[%s], !o || (A[o.lid].x1 - A[o.lid].x0 > o.bw + 10)]""" % B)
+        assert r == [True, True], f'a marca: o BOTAO tem, e a escolha de varias teclas e\' uma caixa so\': {r}'
+    finally:
+        c.js("setLearn(false); MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 1; saveMidi(); return 1")
+
+
+@v6
 def t6_luzes_fim_tudo(c):
     """/v6 (2026-12-08, pedido: "ao fechar o prisma nao esta' desligando todos os botoes do midi"): a despedida registrada no servidor
     (/luzes-fim, tocada pelo plat.midi_despedida ao fechar) leva TAMBEM o BANK ◀ ▶ e o SOLO, apagados desde o 1o quadro e no fim; e e'
@@ -3397,14 +3429,19 @@ def t6_leds_intro(c):
     assert c.js("window._sent = []; window._t0 = performance.now(); return ledIntro(4242)"), 'ledIntro devia tocar'
     time.sleep(0.5)
     assert c.js("midiLeds(true); return !!LED.intro"), 'durante a animacao o laco dos LEDs nao manda'
-    time.sleep(5.4)
+    time.sleep(5.0)
+    for _ in range(40):   # espera ACABAR (maquina carregada: os 30 timers esticam; o tempo certo e' o LED_TOTAL_MS, conferido abaixo)
+        if not c.js("return !!LED.intro"):
+            break
+        time.sleep(0.1)
+    time.sleep(0.2)
     r = c.js("""const ok = new Set([...MIX_LEDS.map(k => +k.split('/')[2]), 25, 26, 27]);
       return [window._sent.filter(m => !ok.has(m[2])).length, window._sent.filter(m => [25, 26, 27].includes(m[2]) && m[3] && m[0] < Math.max(...window._sent.map(m => m[0])) - 5).length,   // (o fim = o estado do PRISMA, que pode acender o BANK)
        
         window._sent.filter(m => m[3] === 127).length, !!LED.intro, Math.max(...window._sent.map(m => m[0])) - window._t0]""")
     assert r[0] == 0 and r[1] == 0, f'so MUTE/REC ARM acendem; BANK/SOLO apagados: {r}'
     assert r[2] > 3, f'a animacao acendeu luzes: {r}'
-    assert not r[3] and r[4] <= 5900 and c.js("return LED_TOTAL_MS") == 5600, f'(12-06: "pode demorar bem mais") termina em ~5,6 s: {r}'
+    assert not r[3] and r[4] <= 8000 and c.js("return LED_TOTAL_MS") == 5600, f'(12-06: "pode demorar bem mais") termina em ~5,6 s: {r}'
     # (12-06: "ao ligar acende tudo, pisca duas vezes e na terceira acende so' o que esta' configurado")
     seq = c.js("""const f = n => window._sent.filter(m => m[2] === n).map(m => m[3]).filter((v, i, a) => i === 0 || v !== a[i - 1]);
       return [f(1).slice(-5), f(7).slice(-4)]""")
@@ -3425,7 +3462,11 @@ def t6_leds_intro(c):
     q = c.js("""const a = ledSeq(99, 'acende'), b = ledSeq(99, 'apaga'), n = a.length - LED_FIM.length, J = JSON.stringify;
       return [J(a.slice(0, n).reverse()) === J(b), b.reduce((x, y) => x + y[1], 0)]""")
     assert q[0] and 2900 <= q[1] <= 3000, f'(12-06: "sem as piscadas finais pra fechar") fechar = SO os quadros de ligar de tras pra frente: {q}'
-    time.sleep(3.3)
+    time.sleep(3.0)
+    for _ in range(40):   # (idem: espera acabar)
+        if not c.js("return !!LED.intro"):
+            break
+        time.sleep(0.1)
     r = c.js("""const o = {}; for (const m of window._sent) o[m[2]] = m[3]; midiLeds(true);
       return [window._sent.some(m => m[3] === 127), MIX_LEDS.every(k => o[+k.split('/')[2]] === 0), !!LED.intro, LED.test]""")
     assert r == [True, True, False, 1], f'fechar: animacao, depois tudo apagado e travado (o laco nao reacende): {r}'

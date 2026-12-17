@@ -9,6 +9,7 @@ FEITO:
 - Fase 3a: som `bec6e8b`, knobs `c70d624`, painel `46c9eb5`, vídeo na placa `f6d1aa1`, espera sem girar `aa9ce8a`
 - Fase 3b: espiada do kick `e4725eb`, espiada dos níveis `0270b77`, PRÓXIMA cena já aberta `1039987`
 - Pedido extra de 17/12: um bumbo = 1 batida (`ritmo.Kick`)
+- Pedidos extras de 17/12 no MIDI: luz do BOTÃO que seguia acesa e a marca nova (`dash5.html`). No app só depois de 19/12
 - `59c6e87` (QUADRO TARDE) era trabalho pronto sem commit de outra sessão; o `roda-painel` não tem
 
 NÃO FEITO: fase 0 (pesquisa), 4–6 (Equipamento, docs finais)
