@@ -19,7 +19,7 @@ original e o detalhe das fases 4 a 6 estão em `PROMPT_REFATORA_ATRASO_EQUIPAMEN
 
 ## O que fazer: uma etapa por sessão, nesta ordem
 1. ~~Conferir a base~~ e 2. ~~Detector de tempo novo~~: feitos em 17/12 (`MEDIDAS.md`).
-3. **O "1" do compasso** e o dobro/metade do tempo. Depois, **sem confiança no tempo**: o que espera a batida usa o kick (ou age na hora) e a
+3. ~~O "1" do compasso e o dobro/metade~~ (17/12). Falta, detalhado no handoff: **sem confiança no tempo**: o que espera a batida usa o kick (ou age na hora) e a
    tela avisa. Só então tirar o **TAP** da barra (fica no Equipamento e no MIDI, com x2, /2 e "1").
 4. **Espiada de caixa, chimbal e golpe** (item 4 do `design/refatora/PLANO.md`). Antes, dar ao `medir_atraso.py` um caminho que os meça.
 5. **Equipamento** (fases 4 e 5 do prompt original): inventário e desenho antes do código. Inclui a aba **Arquivos**, que ele achou ruim: 88
