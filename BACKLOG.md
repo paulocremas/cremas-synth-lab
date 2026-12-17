@@ -25,6 +25,20 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 - **Mais efeitos de transição de cena**: hoje são só 3 (`transitions/`: crossfade, dip_black, wipe). Um `.glsl` novo na pasta entra por
   hot-reload; conferir também a escolha na tela com muitas (não virar outra lista enorme) e o custo no motor com as duas cenas vivas.
 
+- **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medido em `tests/medir_tempo.py`: em 4 ritmos
+  sintéticos o BPM de hoje só acerta 1; em 5 de 6 músicas a batida do relógio cai no acaso, e troca de BPM até 18 vezes por minuto. O "1" do
+  compasso é só o 1º ataque que ele ouviu. Ordem proposta, um commit medido por vez:
+  1. Detector novo (a prova `Novo` do script): ataques pesando o grave, janela de 10 s, só troca de BPM com folga, fase pelo conjunto das batidas.
+     Acertou o tempo nos 4 sintéticos (em 2, no dobro ou na metade) e passou do acaso em 3 das 6 músicas.
+  2. O "1" do compasso e a metade/dobro do tempo, pelo grave e pela troca de acorde; depois a seção (drop, pausa) em cima disso.
+  3. Com confiança baixa, o que espera a batida usa o KICK/golpe em vez do relógio (ou age na hora), e a tela mostra que não há tempo.
+  4. TAP sai da barra (fica no MIDI/Equipamento como conserto, com x2, /2 e "1").
+  5. Se 1–3 não bastarem em rock ao vivo e rap: rede neural causal (BeatNet, beat_this), em ONNX pra não exigir torch.
+- **Um arquivo com todas as cenas** (hoje não há exportar/importar; as cenas moram no `tuning.py`). Proposta: um `.prisma` (zip) com as cenas, a
+  ordem/sets, os mapas MIDI (hoje só no navegador do painel), os shaders e transições editados e, opcional, as mídias (1,1 GB hoje; sem elas, a
+  lista do que falta). Salvar = um botão; abrir = substituir ou SOMAR às cenas de agora, com cópia de segurança antes. Nunca levar o que é da
+  máquina (câmera, telão, calibragem do silêncio). A definir: o arquivo é cópia pra levar/guardar ou o documento vivo (abrir/salvar show)?
+
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.
 - Calibrar a SEÇÃO com 2–3 faixas reais (heurística: falha sem bumbo e em drop sem pausa); teclas/pads pra forçar seção.
