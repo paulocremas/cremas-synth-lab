@@ -1,11 +1,11 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: ler melhor a música terminou (etapas 1 a 4) · PRÓXIMO PASSO: a etapa 5, abaixo
+FASE ATUAL: etapa 5, Equipamento: inventário e desenho prontos, sem código · PRÓXIMO PASSO: o sim dele, abaixo
 
-## PRÓXIMO PASSO: etapa 5, Equipamento (fases 4 e 5 do `PROMPT_REFATORA_ATRASO_EQUIPAMENTO.md`)
-1. **Inventário e desenho antes do código**: o que cada aba de Equipamento tem, quem usa, o que sobra. Inclui a aba **Arquivos**, que ele achou
-   ruim (88 efeitos numa lista só).
-2. Mostrar a ele antes × depois, e só então o código.
-Depois: etapa 6 do `PROMPT_CONTINUA_REFATORA.md` (arquivo com todas as cenas).
+## PRÓXIMO PASSO: ele aprovar o desenho do Equipamento; depois, o código
+1. Ele abre `design/refatora/equipamento/index.html` (antes × depois, protótipo que clica, 5 perguntas com o padrão ao lado).
+2. Com o sim: o código na ordem do fim de `design/refatora/EQUIPAMENTO.md`, um commit por passo (lista à esquerda, Arquivos, Som, Telão, MIDI e
+   Teclas, Lugar, Câmera). Esse arquivo também diz o que não pode quebrar (chaves antigas lidas, links que abrem abas, testes).
+Enquanto ele não responde: a etapa 6 do `PROMPT_CONTINUA_REFATORA.md` (arquivo com todas as cenas) não depende disto.
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -19,10 +19,11 @@ FEITO:
 - 17/12, etapa 3, 2ª metade: sem tempo firme a grade vai no bumbo `8509dd7`; o visor apaga `294b2ad`; o TAP saiu da barra `7d58355`
 - 17/12, etapa 4: o medidor ganhou o caminho `ataque` (`b9b48ae`); caixa, chimbal e golpe espiados entre os blocos (o commit seguinte)
 - `59c6e87` (QUADRO TARDE) está no app instalado; o `roda-painel` não tem
+- 17/12, etapa 5: inventário (`EQUIPAMENTO.md`), protótipo e antes × depois, só desenho
 
-NÃO FEITO: fase 0 (pesquisa), 4–6 (Equipamento, docs finais); pedidos de 17/12 no `BACKLOG.md`
+NÃO FEITO: fase 0 (pesquisa), 5–6 (código do Equipamento, docs finais); pedidos de 17/12 no `BACKLOG.md`
 
-ESPERA O USUÁRIO: o arquivo de cenas é cópia (padrão) ou o documento do show?
+ESPERA O USUÁRIO: o sim do desenho do Equipamento · o arquivo de cenas é cópia (padrão) ou o documento do show?
 
 SHOW (18/12, NESTE PC, com o app instalado = `59c6e87`; não haverá notebook; ele ainda não conseguiu ligar no telão):
 - Processadora: Grecko, "LED video processor" de 1U (foto de 17/12). Entradas DVI, HDMI1 (a acesa), HDMI2, VGA, USB, SDI. Os números da telinha não dão
@@ -40,9 +41,10 @@ câmera sem ganho (varia de 7 a 19 entre sessões) · trocar de vídeo na cena 1
 
 DECISÕES PELO PADRÃO: `DECISOES.md`, as entradas de 2026-12-16 e 12-17
 
-TESTES: `tudo.sh --lento` verde inteiro em 17/12 (111 de 111 gestos), já com a etapa 4. NÃO rodados: `--stress`, Windows (CI)
+TESTES: `tudo.sh --lento` verde inteiro em 17/12 (111 de 111 gestos), já com a etapa 4. A etapa 5 não mexeu em código e não rodou a suíte. NÃO rodados: `--stress`, Windows (CI)
 
 ARMADILHAS:
+- Equipamento: o alvo MIDI do TAP é registrado no botão de Equipamento › Entrada (`#tp-fix`); mudar de lugar antes de tirar o bloco
 - Nada vai pro app, pro `roda-painel` nem pro remoto antes de 19/12. Branch `refatora-atraso`, sem push
 - `medir_atraso.py` copia `src/` a cada rodada: não editar durante a medida. Pra editar enquanto mede, rodar numa `git worktree`
 - Nada mais rodando durante a medida: um teste em paralelo somou 3 ms no kick. `MEDIR_VISIVEL=1` abre uma janela na tela

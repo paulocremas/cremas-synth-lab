@@ -1095,3 +1095,13 @@ remover o botão de velocidade do vídeo".
   e as repetições, o dobro.
 - **Efeito colateral aceito**: cerca de 1% de pancadas fracas que o bloco perdia agora contam.
 - Vídeo com 🔊 segue só nos blocos, como o kick.
+
+### 2026-12-17 — Equipamento novo: DESENHO esperando o sim do usuário (nada disto está no app); inventário em `design/refatora/EQUIPAMENTO.md`
+Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`. Escolhas feitas pelo padrão:
+- **Lista à esquerda no lugar das 6 abas**, cada linha com uma luz e uma frase (pronto, falta algo, não funciona, não usa). Saída e Telão viram uma
+  página só; Controle se divide em MIDI e Teclas; Câmera é página nova.
+- **O que se mexe pouco fica fechado e mostra o valor de agora.** Renomear e apagar só na peça escolhida.
+- **Arquivos**: efeitos em peças por família, com o pictograma da roda e busca; os 39 clássicos fechados no fim (15 aparecem em cena ou pilha guardada).
+- **Lugar** junta casa e perfil de som. `CASAS` e `AUDIO_PERFIS` antigos continuam lidos.
+- **Saem da tela** (a chave gravada segue valendo): análise de imagem, canais por instrumento, tempo e tom repetidos, ajustes gerais de
+  grave/médio/agudo, "proteção ligada", calibração repetida por tela, gráfico de fps e tabela técnica, "recarregar".
