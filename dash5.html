@@ -100,8 +100,8 @@
   #m-key { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--tx2); white-space: nowrap; max-width: 110px; overflow: hidden; }
   #m-key i { width: 12px; height: 12px; border-radius: 3px; background: var(--s4); flex: none; }
   #music.manual #m-bpm { color: var(--sel); }
-  #tap { min-height: 34px; font-weight: 700; letter-spacing: .06em; }
-  #tap.hit { background: var(--sel-d); border-color: var(--sel); color: var(--tx); }
+  .tp-tap { font-weight: 700; letter-spacing: .06em; }
+  .tp-tap.hit { background: var(--sel-d); border-color: var(--sel); color: var(--tx); }
   #ann .quiet { font: 12px var(--mono); color: var(--tx3); white-space: nowrap; }
   #lim-top { font: 700 11.5px var(--mono); letter-spacing: .04em; white-space: nowrap; padding: 5px 10px; border-radius: 7px; cursor: pointer;
     background: #e0a23a; color: #16181b; border: 1px solid #00000055; }   /* PROTECAO agindo: a tela escureceu por causa dela */
@@ -1441,7 +1441,6 @@
     <b id="m-bpm" class="num">—</b><small>BPM</small><span id="m-dots"><i class="one"></i><i></i><i></i><i></i></span><span id="m-phr" title="frase: cada traço = 1 compasso"></span><span id="m-sec" title="seção da música (por regra: energia + kick) — clique: forçar">—</span>
     <span id="m-key"><i id="m-sw"></i><span id="m-kname">tom…</span></span>
   </span>
-  <button class="btn" id="tap" title="TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI">TAP</button>
   <span id="scene-bar">
     <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
     <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶ escolhe a PRÓXIMA, SEND ALL leva"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
@@ -1572,10 +1571,11 @@
         <div class="cols aud-adv" id="cols"></div>
       </div>
       <div class="two">
-        <div class="box"><div class="bh"><b>Tempo e tom</b><span class="hint">BPM pelos ataques (ou TAP) · tom por cromagrama</span></div>
+        <div class="box"><div class="bh"><b>Tempo e tom</b><span class="hint">BPM pelos ataques · errou: TAP, ×2, ÷2, “1” · tom por cromagrama</span></div>
           <div class="tp-panel">
             <div class="tp-big"><b class="num" id="tp-bpm2">—</b><small>BPM</small><span class="hint" id="tp-mode"></span>
-              <button class="btn sm" id="tp-auto" title="volta pro BPM detectado (larga o TAP)">automático</button></div>
+              <button class="btn sm" id="tp-auto" title="volta pro BPM detectado (larga o que foi posto à mão)">automático</button></div>
+            <div class="irow" id="tp-fix"></div>
             <div class="tp-big"><i class="tp-sw2" id="tp-sw2"></i><b id="tp-kname2">—</b><span class="hint" id="tp-kconf"></span></div>
             <label class="hint">cor do tom <span class="seg" id="tp-colors"><button data-v="quintas" title="posição no círculo das quintas = matiz">círculo das quintas</button><button data-v="scriabin" title="a tabela de cores do Scriabin (Prometheus, 1910)">Scriabin</button></span></label>
           </div></div>
@@ -2208,16 +2208,21 @@ function renderSil(s){
   if (silMsg !== null && c.msg && c.msg !== silMsg) toast(c.msg, c.ok ? '' : 'err');   // o resultado da medicao (nao o que ja' estava ao abrir)
   silMsg = c.msg || '';
 }
+const tempoCmd = (c, arg) => post('/tempo-cmd', { cmd: c, arg }).catch(e => toast('tempo: ' + e, 'err'));
+// ACERTAR O TEMPO NA MAO (2026-12-17: o TAP saiu da barra): os mesmos botoes no painel do visor e em Equipamento > Entrada. Com o learn
+// aberto, clicar no TAP do painel escolhe o alvo (data-midi)
+const tempoFix = () => [h('button', { class: 'btn sm tp-tap', 'data-midi': 'tap', title: 'TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI', onclick: () => tap() }, 'TAP'),
+  h('button', { class: 'btn sm', title: 'o BPM está na METADE: dobra', onclick: () => tempoCmd('x2') }, '×2'),
+  h('button', { class: 'btn sm', title: 'o BPM está no DOBRO: divide', onclick: () => tempoCmd('d2') }, '÷2')];
 function tempoPop(){   // TEMPO DA MUSICA: o que fazer quando o BPM/fase/secao erra (1 toque cada) + a grade de toda acao
   let p = $('#tpop'); if (p){ p.remove(); return; }
   p = h('div', { id: 'tpop' }); document.body.append(p);
   const r = $('#music').getBoundingClientRect(); p.style.left = Math.max(8, Math.min(innerWidth - 376, r.left)) + 'px'; p.style.top = (r.bottom + 6) + 'px';
-  const cmd = (c, arg) => post('/tempo-cmd', { cmd: c, arg }).catch(e => toast('tempo: ' + e, 'err'));
+  const cmd = tempoCmd;
   const B = (t, title, fn) => h('button', { class: 'btn sm', title, onclick: fn }, t);
   p.append(h('div', { class: 'ihead' }, h('b', { text: 'Tempo da música' }), h('span', { class: 'grow' }), h('button', { class: 'x', text: '×', onclick: () => p.remove() })),
     h('div', { class: 'hint', id: 'tp-st', text: tempoSt(tpLast) }),
-    irow('BPM', B('×2', 'o BPM está na METADE: dobra', () => cmd('x2')),
-      B('÷2', 'o BPM está no DOBRO: divide', () => cmd('d2')), B('auto', 'volta pro BPM detectado', () => post('/tempo', { auto: 1 }).catch(() => {}))),
+    irow('BPM', ...tempoFix(), B('auto', 'volta pro BPM detectado', () => post('/tempo', { auto: 1 }).catch(() => {}))),
     irow('fase', B('“1”', 'aperte NUM BUMBO FORTE: vira o 1 do compasso', () => cmd('one')), B('◀', 'empurra as batidas 20 ms pra antes', () => cmd('nudge', -0.02)),
       B('▶', 'empurra 20 ms pra depois', () => cmd('nudge', 0.02)), B('1 da frase', 'este compasso começa a frase', () => cmd('frase1'))),
     irow('seção', ...(VOCAB.secoes || ['intro', 'sobe', 'drop', 'pausa']).map(x => B(x, 'força a seção até o fim da frase (depois a regra volta)', () => cmd('secao', x)))),
@@ -2228,6 +2233,7 @@ function tempoPop(){   // TEMPO DA MUSICA: o que fazer quando o BPM/fase/secao e
       h('span', { class: 'hint sil-st' })),
     h('div', { class: 'hint', text: 'sem som o relógio segura o tempo e os LFOs continuam; kick/caixa/chimbal/golpe param (ou seguem o relógio, se o alterador pedir)' }),
     h('div', { class: 'irow' }, B('áudio e tom…', 'Equipamento › Entrada', () => { p.remove(); openDrawer('eq', 'audio'); })));
+  paintMidiMarks();   // (o TAP ja' mapeado nasce marcado)
   const off = e => { if (!p.isConnected){ document.removeEventListener('pointerdown', off, true); return; }
     if (!p.contains(e.target) && !$('#music').contains(e.target)){ p.remove(); document.removeEventListener('pointerdown', off, true); } };
   setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
@@ -6162,9 +6168,9 @@ function beatPos(){   // batidas continuas (estimadas aqui pelo compasso do stre
   const k = lastBpm ? (now() - barAt) / 1000 * lastBpm / 240 : 0;
   return (bars + barPh + k) * 4;
 }
-function tap(){ post('/tap').catch(() => {}); const b = $('#tap'); b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); }
-$('#tap').onclick = tap;
-reg('tap', { kind: 'trig', fire: tap, label: 'TAP (tempo)', el: $('#tap') });
+function tap(){ post('/tap').catch(() => {}); for (const b of $$('.tp-tap')){ b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); } }
+$('#tp-fix').append(...tempoFix(), h('button', { class: 'btn sm', title: 'aperte NUM BUMBO FORTE: vira o 1 do compasso', onclick: () => tempoCmd('one') }, '“1”'));
+reg('tap', { kind: 'trig', fire: tap, label: 'TAP (tempo)', el: $('#tp-fix .tp-tap') });
 $('#tp-auto').onclick = () => post('/tempo', { auto: 1 }).catch(() => {});
 const tpSend = o => { tpTouched = now(); Object.assign(tpCfg, o); post('/tempo', o).catch(e => toast('tempo: ' + e, 'err')); };
 $('#tp-quant').onchange = e => tpSend({ quant: e.target.value });

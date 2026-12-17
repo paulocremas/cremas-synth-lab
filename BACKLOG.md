@@ -29,8 +29,8 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
   1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
   2. FEITO em 17/12: o "1", a metade/dobro e o contratempo pelo `Tempo.MOLDE`. Ficou: só com bateria o "1" acerta 45%; a seção (drop, pausa) ainda
      não usa a confiança do "1"; falta medir com gravação anotada de verdade.
-  3. Com confiança baixa, o que espera a batida usa o KICK/golpe em vez do relógio (ou age na hora), e a tela mostra que não há tempo.
-  4. TAP sai da barra (fica no MIDI/Equipamento como conserto, com x2, /2 e "1").
+  3. FEITO em 17/12: sem tempo firme (`Tempo.tem`) a grade e a troca de cena vão no bumbo, ou em 1 s; o visor apaga o BPM.
+  4. FEITO em 17/12: o TAP saiu da barra (painel do visor, Equipamento › Entrada e MIDI).
   5. Se 1–3 não bastarem em rock ao vivo e rap: rede neural causal (BeatNet, beat_this), em ONNX pra não exigir torch.
 - **Um arquivo com todas as cenas** (hoje não há exportar/importar; as cenas moram no `tuning.py`). Proposta: um `.prisma` (zip) com as cenas, a
   ordem/sets, os mapas MIDI (hoje só no navegador do painel), os shaders e transições editados e, opcional, as mídias (1,1 GB hoje; sem elas, a

@@ -31,7 +31,7 @@ onde a linha aponta (o histórico, embaixo, tem a pesquisa e o porquê). Book co
    (`io.touch`); o laço do dash não morre num erro; a foto da base de cada aba mantém a mescla quando o histórico passa dela (fase 6).
    → ARQUITETURA §2, §4 e "O dash não congela", histórico 5a, 5b/5c e 6.
 
-**Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música + TAP, a cena (◀ cena ▾ ▶, PRÓXIMA, GO),
+**Um modo só, o canvas é o palco e a bancada** (como o VCV). Barra de cima = o que se TOCA: música (TAP dentro dela), a cena (◀ cena ▾ ▶, PRÓXIMA, GO),
 EQUIPAMENTO, EFEITOS, MASTER, a boia do SOCORRO (os avisos de saúde moram nela) e BLACKOUT (tampa no botão; tecla `.` direta).
 A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arrumar, cabos, programa, pele). PROGRAMA = monitor no canto.
 
@@ -1084,4 +1084,6 @@ remover o botão de velocidade do vídeo".
 - **Custo**: com o som parado desde a abertura a troca era na hora; agora leva 1 s (com a grade ligada). Shift segue na hora.
 - **A tela avisa apagando**: sem tempo firme, o visor da barra mostra "—" no lugar do BPM e apaga os pontos da batida e a frase (a seção fica: ela vem
   da energia). O número e a confiança seguem no painel do tempo. Sem texto novo na barra.
+- **O TAP saiu da barra** (pedido: "o TAP não é útil"): está no painel do visor, junto de ×2, ÷2 e "1", e em Equipamento › Entrada. O alvo do MIDI é o
+  mesmo: o mapa de antes segue valendo, com tudo fechado. Aprender tecla nova: learn aberto, clicar no visor e no TAP.
 - **O que NÃO mudou**: LFO, envelopes e eventos de relógio seguem no relógio mesmo sem tempo firme (parar os movimentos seria pior que andar fora).

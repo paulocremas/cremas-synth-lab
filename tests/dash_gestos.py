@@ -2607,6 +2607,45 @@ def t6_sem_tempo_a_tela_avisa(c):
 
 
 @v6
+def t6_tap_fora_da_barra(c):
+    """(2026-12-17, pedido: "o TAP nao e' util") o TAP saiu da barra: mora no painel do visor e em Equipamento > Entrada, com x2 e /2; o learn
+    pega ele no painel, e o mapa MIDI de antes segue batendo com os dois fechados"""
+    import dash_server
+    n = lambda: len(dash_server._state.get('tap_q') or [])
+    assert c.js("return document.querySelectorAll('#top .tp-tap, #top #tap').length") == 0, 'o TAP ainda esta na barra'
+    c.js("""MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null };
+      MIDI.map = { 'note/1/7': 'tap' }; MIDI.scenes = {}; MIDI.gone = []; openDrawer(''); return 1""")
+    try:
+        dash_server._state['tap_q'] = []
+        c.js("midiMsg({ data: [0x90, 7, 127] }); return 1")
+        time.sleep(0.4)
+        assert n() == 1, f'o mapa MIDI de antes bate o TAP com tudo fechado: {n()}'
+        c.click(*center(c, '#m-bands'))
+        time.sleep(0.3)
+        assert c.js("return document.querySelector('#tpop .tp-tap').classList.contains('mapped')"), 'ja mapeado: o TAP do painel nasce marcado'
+        for _ in range(2):
+            c.click(*center(c, '#tpop .tp-tap'))
+        time.sleep(0.4)
+        assert n() == 3, f'o TAP do painel: {n()}'
+        dash_server._state['tempo_cmd'] = []
+        c.js("[...document.querySelectorAll('#tpop .btn')].find(b => b.textContent === '×2').click(); [...document.querySelectorAll('#tp-fix .btn')].forEach(b => b.click()); return 1")
+        time.sleep(0.4)
+        assert n() == 4 and sorted(x[0] for x in dash_server._state['tempo_cmd']) == ['d2', 'one', 'x2', 'x2'], f"Equipamento: {n()} {dash_server._state['tempo_cmd']}"
+        c.js("setLearn(true); if (!document.getElementById('tpop')) tempoPop(); return 1")
+        time.sleep(0.2)
+        c.click(*center(c, '#tpop .tp-tap'))
+        time.sleep(0.2)
+        assert c.js("return MIDI.armed") == 'tap' and n() == 4, 'com o learn aberto, o clique ESCOLHE o TAP (e nao bate)'
+        c.js("midiMsg({ data: [0x90, 8, 127] }); setLearn(false); return 1")
+        time.sleep(0.3)
+        assert c.js("return [MIDI.map['note/1/8'] || null, MIDI.map['note/1/7'] || null]") == ['tap', None], 'aprendeu a tecla nova'
+    finally:
+        c.js("setLearn(false); MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; saveMidi(); const p = document.getElementById('tpop'); if (p) p.remove(); return 1")
+        dash_server._state.pop('tap_q', None)
+        dash_server._state.pop('tempo_cmd', None)
+
+
+@v6
 def t6_alteradores_familias(c):
     """/v6 (2026-11-19, "como podemos reorganizar os alteradores"): a lista dos ALTERADORES vem por FAMILIA (Relogio, Som, Imagem e
     corpo, Mao) com cabecalho; o envelope num ATAQUE por faixa (chimbal) nasce controlador e PASSA pelo servidor; o "quando" do
