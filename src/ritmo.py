@@ -36,13 +36,17 @@ class Tempo:
     dele e o MOLDE julga as 48 posicoes possiveis do "1" (bumbo, caixa, prato e troca de acorde caem onde costumam cair?): a mesma
     nota escolhe entre dobro/metade, batida/contratempo e o "1"; 3) as notas SOMAM ao longo da musica (prova), e o relogio so'
     muda com folga. A fase DESLIZA (no maximo 20% da velocidade) e nunca anda pra tras; batida inteira errada muda so' o p0.
-    conf = a chance de a batida estar certa (medido: 0.95+ acerta 80-95%, abaixo de 0.6 uns 20%); conf1 = idem pro "1"."""
+    conf = a chance de a batida estar certa (medido: 0.95+ acerta 80-95%, abaixo de 0.6 uns 20%); conf1 = idem pro "1".
+    tem = da' pra confiar no relogio (a conf com folga): o que espera a batida so' obedece a ele assim."""
     JANELA = 10.0               # segundos de ataques na conta
     MARGEM, VEZES = 1.5, 4      # trocar de BPM: a nota (log) passa a de agora nisso, em 4 contas seguidas
     VAZA, VIRA = 0.85, 3.0      # a prova velha perde 15% por segundo; mudar a batida/o "1" pede essa folga na soma
     SEGURA = 0.5                # depois de firmar (conf >= FIRME), janela pior que isso (pausa, chiado) nao mexe no relogio
     FIRME = 0.9
+    PERDE, PERDE_VEZES = 0.6, 3   # tem: entra com conf >= FIRME, sai abaixo disso em 3 contas seguidas. Medido: aguenta 10 s sem som e
+                                # 16 s de chiado; nas 3 musicas em que o relogio chuta (rock ao vivo, rap), "tem" em 8% do tempo ou menos
     TEMP = 0.5                  # nota -> chance (as janelas se repetem: cada uma vale menos que uma prova nova)
+    ATAQUES = 8                 # menos que isso em 10 s nao firma nada: no zero digital (som do PC pausado) 1 bumbo sozinho dava conf 1.0
     DESLIZE = 0.2               # a correcao da fase gasta no maximo isso da velocidade do relogio
     FAIXAS = ((1, 4), (4, 24), (24, 100), (100, None))   # bins de 43 Hz: bumbo, corpo da caixa, estalo, prato
     HARM = 6                    # a troca de acorde = o espectro de 6 chunks contra o dos 6 de antes
@@ -68,6 +72,7 @@ class Tempo:
         self.manual = False         # TAP fixou o BPM (o automatico so' ajusta a fase)
         self.mao = False            # a fase foi posta a mao (TAP, '1'): o automatico so' faz o ajuste fino dela
         self.firme = False          # ja' houve tempo de verdade
+        self.certo, self.fraca, self.basta = False, 0, False   # tem: a parte do automatico; contas seguidas com a conf baixa; ataques que cheguem
         self.taps = []
         self.n = 0
         self.rel = None             # relogio das AMOSTRAS: t - n/fps, em media (o chunk chega com atraso que varia)
@@ -109,6 +114,13 @@ class Tempo:
             self.p0s += max(-m, min(m, d))
         if self.n % int(self.fps) == 0 and len(self.env) >= self.fps * 4:
             self._estimate(t, c + self.rel)
+            self.fraca = self.fraca + 1 if self.conf < self.PERDE else 0
+            self.certo = (self.conf >= self.FIRME and self.basta) or (self.certo and self.fraca < self.PERDE_VEZES)
+
+    @property
+    def tem(self):
+        """ha' tempo em que confiar? O posto a mao (TAP, x2, /2) vale sempre."""
+        return bool(self.bpm) and self.t0 is not None and (self.manual or self.certo)
 
     def _perfil(self, E, bpm):
         """os ultimos 10 s dobrados num compasso deste andamento -> [5 faixas x 48 x 16]: [k, b, s] = quanto da faixa k cai na semicolcheia
@@ -152,6 +164,7 @@ class Tempo:
         x = E @ (0.5, 0.15, 0.15, 0.2, 0.0)
         x = np.maximum(0.0, x - np.convolve(np.pad(x, k // 2, 'edge'), np.ones(k) / k, 'valid'))   # so' o que passa da media local
         n = len(x)
+        self.basta = int(((x[1:-1] > x[:-2]) & (x[1:-1] >= x[2:]) & (x[1:-1] > x.max() * 0.25)).sum()) >= self.ATAQUES
         if not x.any():
             self.conf = self.conf1 = 0.0
             return
@@ -197,7 +210,7 @@ class Tempo:
         z = np.interp((np.arange(48) - p * 12) % 48, np.arange(49), np.append(z, z[0]))   # de "daqui a b/12" pro referencial do relogio
         self.prova = z if self.prova is None else self.prova * self.VAZA + z
         self.conf, self.conf1 = self._chance(self.prova, 0)
-        self.firme = self.firme or self.conf >= self.FIRME
+        self.firme = self.firme or (self.conf >= self.FIRME and self.basta)
         if segura:
             return
         b = int(np.argmax(self.prova))
@@ -239,7 +252,7 @@ class Tempo:
             self.t0 = self.taps[0]                            # o 1o toque da sequencia = o '1'
 
     def auto(self):
-        self.manual, self.mao, self.firme, self.taps, self.prova = False, False, False, [], None
+        self.manual, self.mao, self.firme, self.certo, self.taps, self.prova = False, False, False, False, [], None
 
     def scale(self, k):
         """x2 / /2 (erro de oitava): o BPM muda, o '1' de agora continua o '1'. Trava como o TAP."""
@@ -586,7 +599,7 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
         for i_ in range(1, len(x_) // hop):
             t_ = i_ * hop / rate + float(rng.uniform(0, 0.02))
             tr.update(t_, np.abs(np.fft.rfft(x_[(i_ - 1) * hop:i_ * hop] * win)))
-            o_.append((i_ * hop / rate, tr.bpm, tr.pos(i_ * hop / rate + 0.03) or 0.0))
+            o_.append((i_ * hop / rate, tr.bpm, tr.pos(i_ * hop / rate + 0.03) or 0.0, tr.tem))
         o_ = np.array(o_)
         assert np.diff(o_[o_[:, 1] > 0][:, 2]).min() > 0, 'o relogio andou pra tras'
         return tr, o_
@@ -596,8 +609,18 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
         fim_ = o_[o_[:, 0] > 10][:, 1]
         assert all(oit(v, b_) for v in fim_), ('BPM', b_, fim_.min(), fim_.max())
     tr, o_ = ouve(np.concatenate([ritmo_(125, 'x...', 20), rng.normal(0, 0.002, 20 * rate), ritmo_(98, 'x...', 16)]))
+    tem_ = lambda a, b: o_[(o_[:, 0] > a) & (o_[:, 0] < b)][:, 3]
     assert np.abs(o_[(o_[:, 0] > 10) & (o_[:, 0] < 40)][:, 1] - 125).max() < 3, 'silencio: o BPM fica'
     assert all(oit(v, 98) for v in o_[o_[:, 0] > 52][:, 1]), ('troca de musica', tr.bpm)
+    assert tem_(12, 28).all(), 'tem tempo: aguenta uma pausa de 8 s'
+    tr, o_ = ouve(np.concatenate([ritmo_(125, 'x...', 20), rng.normal(0, 0.002, 45 * rate)]))
+    assert not tem_(60, 65).any() and abs(tr.bpm - 125) < 3, ('40 s sem ritmo: nao ha tempo em que confiar (o relogio segue)', tr.conf)
+    tr.scale(2.0); assert tr.tem; tr.auto(); assert not tr.tem, 'posto a mao vale sempre; de volta ao automatico, so quando ele tiver certeza'
+    assert not ouve(rng.normal(0, 0.002, 40 * rate))[1][:, 3].any(), 'so chiado: nunca ha tempo'
+    x_ = np.zeros(30 * rate)                                   # zero digital com 3 bumbos soltos
+    for s_ in (8.0, 11.3, 14.1):
+        x_[int(s_ * rate):int(s_ * rate) + rate // 4] += 0.8 * np.sin(2 * np.pi * 60 * np.arange(rate // 4) / rate) * np.exp(-np.arange(rate // 4) / rate * 18)
+    assert not ouve(x_)[1][:, 3].any(), '3 bumbos soltos no silencio nao sao um tempo'
     # o "1": bumbo no 1 e no 3, caixa no 2 e no 4, acorde novo a cada compasso; a musica comeca fora do lugar (0,9 s). O relogio acha a
     # batida E o "1" em 25 s, e o relogio dos LFOs chega nele sem saltar nem andar pra tras
     tr, be, ini, tb = Tempo(fps), 60.0 / 112, 0.9, np.arange(rate // 4) / rate

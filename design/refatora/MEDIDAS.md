@@ -129,3 +129,21 @@ o molde nunca viu, do 20º segundo em diante. "Banda" = a mesma bateria com baix
 - Custo: 2 ms uma vez por segundo na thread do som, 0,06 ms por bloco no resto. Atraso do som igual (9 rodadas alternadas, 135 bumbos por
   versão): kick 26,7 → 26,2 ms, grave 47,3 → 46,2.
 - Limite da prova: som sintético. Falta medir com gravação de verdade anotada (o Ballroom recusou o download: 403).
+
+## 17/12: sem tempo firme, a troca vai no bumbo (`Tempo.tem`)
+Tempo firme = confiança ≥ 0,9, até ficar abaixo de 0,6 por 3 contas seguidas. Por quanto do trecho (150 s de cada música) há tempo firme:
+
+| Música | Com tempo firme | Desde | Viradas |
+|---|---|---|---|
+| Agria & Paulean | 95% | 7 s | 1 |
+| thaifighter | 90% | 5 s | 1 |
+| amarelinha | 67% | 19 s | 1 |
+| Garage Fuzz ao vivo | 8% | 20 s | 2 |
+| musica lua, BabyChief ao vivo (rap) | 0% | nunca | 0 |
+
+- Nos 133 ritmos do treino, banda: firme em 96% do tempo, e aí a batida está certa em 92%; sem firmeza, em 13%. Só bateria: 82%, 84% e 41%.
+  (Contas feitas antes do mínimo de ataques, que não muda o detector: a nota do banco saiu idêntica.)
+- Pausas depois de 25 s de música: a confiança só cai abaixo de 0,6 depois de 11 s de silêncio e de 18 s de chiado ou acorde parado.
+- **Achado**: no silêncio digital (som do PC pausado) um bumbo sozinho dava confiança 1,0. Daí o mínimo de 8 ataques (`ATAQUES`).
+- De ponta a ponta, grade "no compasso", sem tempo: GO → vídeo novo em 1,02 a 1,04 s sem som, e em ~0,5 s com um bumbo tocado 0,4 s depois do GO.
+- GO com a grade desligada 28 → 31 ms, kick 29 → 28, grave 47 → 47 (2 rodadas alternadas; dentro da variação).

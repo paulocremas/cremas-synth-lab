@@ -1091,6 +1091,23 @@ def _mod_total(v, m, levels, trk=None):
     return min(1.0, max(0.0, r))
 
 
+SEM_TEMPO_S = 1.0   # sem tempo em que confiar, o que espera a batida vai no proximo bumbo; sem bumbo nesse prazo, vai assim mesmo
+
+
+def _espera_a_batida(p, tp, unit, bars, beats, now):
+    """False = o pedido p (acao da GRADE ou troca de cena) ja' pode ir. Na 1a vez marca a hora dele: com tempo (ritmo.Tempo.tem), a
+    proxima fronteira do relogio; sem, o proximo BUMBO (beats subiu) ou SEM_TEMPO_S (2026-12-17: antes obedecia a um relogio que
+    podia estar chutando). unit '' = na hora."""
+    if 'at' not in p:
+        if not (tp and unit):
+            p['at'] = None
+        elif tp.tem:
+            p['at'] = tp.next_boundary(now, unit, bars)
+        else:
+            p['at'], p['bumbo'] = now + SEM_TEMPO_S, beats
+    return p['at'] is not None and now < p['at'] and not ('bumbo' in p and beats > p['bumbo'])
+
+
 def _music_events(st, tp, mem, bars=PHRASE_BARS):
     """EVENTOS do quadro -> st['ev'] = contadores que sobem (o movimento dispara quando o seu muda): batida, compasso,
     frase (do relogio), kick/caixa/chimbal/golpe (do som), secao:<nome> (ritmo.Secao), pad:N e o que o dash disparou (ev_man).
@@ -6612,18 +6629,15 @@ def main():
             if gq:
                 nowm = time.monotonic()
                 for g in list(gq):
-                    if 'at' not in g:
-                        g['at'] = tp_.next_boundary(nowm, g.get('unit') or '', pb_) if tp_ and g.get('unit') else None
-                    if g['at'] is None or nowm >= g['at']:
+                    if not _espera_a_batida(g, tp_, g.get('unit') or '', pb_, state['beats'], nowm):
                         gq.remove(g)
                         threading.Thread(target=dash_server.grid_apply, args=(g,), daemon=True).start()
 
             # TROCA QUANTIZADA (tuning.SCENE_QUANT = 'beat' | 'bar'; '' = na hora): o pedido espera a proxima
-            # batida/'1' do compasso (ritmo.Tempo); sem tempo detectado, troca na hora. Pedido novo substitui.
+            # batida/'1' do compasso (ritmo.Tempo); sem tempo em que confiar, o proximo bumbo. Pedido novo substitui.
             pend = state.get('scene_pending')
-            if pend and pend.get('transition') and tp_ and 'at' not in pend:
-                pend['at'] = tp_.next_boundary(time.monotonic(), str(getattr(tuning, 'SCENE_QUANT', '') or ''), pb_)
-            if pend and pend.get('at') and time.monotonic() < pend['at']:
+            if pend and _espera_a_batida(pend, tp_, str(getattr(tuning, 'SCENE_QUANT', '') or '') if pend.get('transition') else '', pb_,
+                                         state['beats'], time.monotonic()):
                 pend = None                         # ainda nao chegou a batida
             elif pend and state.get('scene_pending') is pend:
                 state.pop('scene_pending', None)
@@ -6762,6 +6776,20 @@ def _selfcheck():
     assert ok(_canvas_box(800, 600, 1600, 900), (0, 0.125, 1, 0.75))
     assert ok(_canvas_box(1600, 900, 800, 600), (0.125, 0, 0.75, 1))
     assert ok(_rect_uv(None, (0.125, 0, 0.75, 1)), (0.125, 0, 0.75, 1))
+    # ESPERAR A BATIDA: com tempo = a fronteira do relogio; sem = o proximo bumbo, ou 1 s; '' = na hora
+    tp = ritmo.Tempo()
+    tp.bpm, tp.t0, tp.certo = 120.0, 0.0, True
+    vai = lambda unit, passos: next((t for t, b in passos if not _espera_a_batida(p_, tp, unit, 8, b, t)), None)
+    passos = [(10.1 + i / 60, 5.0 + (i >= 20)) for i in range(400)]   # um bumbo em 10,43
+    p_ = {}; assert abs(vai('beat', passos) - 10.5) < 0.02 and 'bumbo' not in p_, p_
+    p_ = {}; assert abs(vai('bar', passos) - 12.0) < 0.02
+    p_ = {}; assert vai('', passos) == 10.1
+    tp.certo = False
+    for u_ in ('beat', 'bar', 'phrase'):
+        p_ = {}; assert abs(vai(u_, passos) - 10.4333) < 0.01, ('sem tempo: no bumbo', u_, p_)
+        p_ = {}; assert abs(vai(u_, [(t, 5.0) for t, _ in passos]) - 11.1) < 0.02, ('sem tempo nem bumbo: 1 s', u_, p_)
+    tp.manual = True
+    p_ = {}; assert abs(vai('bar', passos) - 12.0) < 0.02, 'o TAP vale como tempo'
     # caixa que le OUTRA caixa rastreia a fonte de origem (mascara Rosto/Olhos numa caixa '@id' nao fica vazia)
     _fr = object()
     _ids = {'webcam:/dev/video0#2': 'cA', '@cA': 'cB', '@cB': 'cC'}

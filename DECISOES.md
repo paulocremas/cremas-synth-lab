@@ -1075,3 +1075,11 @@ remover o botão de velocidade do vídeo".
   a queixa "pq o lfo buga tanto?", de 06/12.
 - **O "1" só anda pra frente** (p0 + 1, 2 ou 3): assim o contador de compasso nunca dispara por causa da correção.
 - O que segue a decisão de antes: o "1" e o TAP postos à mão mandam.
+
+### 2026-12-17 — sem tempo firme, o que espera a batida vai no bumbo (decidido pelo padrão, reverter se pedido); números em `design/refatora/MEDIDAS.md`
+- **"Tem tempo"** (`Tempo.tem`) = a confiança com folga: entra em 90%, sai abaixo de 60% por 3 segundos, e só entra com 8 ataques na janela de
+  10 s. O posto à mão (TAP, ×2, ÷2) vale sempre. Uma pausa de até 10 s não derruba.
+- **Sem tempo**, a GRADE e a troca de cena (na batida, no compasso ou na frase) vão no próximo bumbo, ou em 1 s se ele não vier
+  (`SEM_TEMPO_S`). Antes obedeciam a um relógio que podia estar chutando: até 16 s de espera por uma frase que não existia.
+- **Custo**: com o som parado desde a abertura a troca era na hora; agora leva 1 s (com a grade ligada). Shift segue na hora.
+- **O que NÃO mudou**: LFO, envelopes e eventos de relógio seguem no relógio mesmo sem tempo firme (parar os movimentos seria pior que andar fora).

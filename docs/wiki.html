@@ -626,12 +626,13 @@
     <li>Você aperta (ou o MIDI manda) a ação.</li>
     <li>Ela entra numa fila.</li>
     <li>Quando o <a href="#tempo">relógio</a> cruza a próxima fronteira, a ação é aplicada — no fim do quadro, de uma vez.</li>
+    <li><b>Sem tempo firme</b> (o relógio está chutando), ela vai no <b>próximo bumbo</b>; se não vier nenhum em 1 segundo, vai assim mesmo.</li>
   </ol>
   <div class="pq"><p>Uma troca no meio do compasso parece erro; na cabeça do compasso, parece intenção. É o "launch quantization" do Ableton.</p></div>
   <details><summary>Cliquei e demorou para acontecer.</summary><p>É a grade esperando. Segure <kbd>Shift</kbd> para ser na hora,
   ou mude a grade da transição da cena (lista de cenas › TRANSIÇÃO).</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>POST <code>/grid</code> → <code>grid_q</code> → <code>grid_apply</code> na
-  fronteira (<code>ritmo.next_boundary</code>). Troca de cena: <code>SCENE_QUANT</code>, duração <code>TRANS_BEATS</code>.</p></details>
+  fronteira (<code>ritmo.next_boundary</code>; sem <code>Tempo.tem</code>, o bumbo: <code>_espera_a_batida</code>). Troca de cena: <code>SCENE_QUANT</code>, duração <code>TRANS_BEATS</code>.</p></details>
   <div class="ver">Ver também: <a href="#cenas">Cenas</a><a href="#tempo">Andamento</a></div>
 </article>
 
