@@ -613,8 +613,20 @@
   .drawer .dh b { font-size: 15px; }
   .drawer .db { overflow: auto; padding: 14px; min-height: 0; flex: 1; }
   #sos { right: auto; width: min(560px, calc(100vw - var(--colR) - 30px)); }
-  #eq { right: auto; width: min(640px, calc(100vw - 30px)); }
-  #eq .dh > .ico, #eq .dh > b { display: none; }   /* o nome ja' esta' no botao da barra; as 6 abas cabem numa linha */ #eq-tabs button { padding-inline: 9px; }   /* (revisao geral R2) a gaveta cobria 975 de 1366 px: agora o canvas (e o alterador que reage) fica a' vista */
+  #eq { right: auto; width: min(640px, calc(100vw - 30px)); overflow: hidden; display: grid; grid-template-columns: 172px minmax(0, 1fr); }   /* (revisao geral R2) a gaveta cobria 975 de 1366 px: agora o canvas (e o alterador que reage) fica a' vista */
+  /* A LISTA 'A ESQUERDA (2026-12-17): cada linha = uma parte do lugar, com uma LUZ e uma frase. Abrir a gaveta ja' responde "o que falta pra funcionar aqui" */
+  #eq-tri { display: flex; flex-direction: column; gap: 1px; min-height: 0; overflow: auto; padding: 8px 6px; background: #00000038; border-right: 1px solid #ffffff12; border-radius: 11px 0 0 11px; }
+  #eq-tri h6 { margin: 10px 8px 4px; font-size: 10.5px; } #eq-tri h6:first-child { margin-top: 4px; }
+  .eqt-l { display: grid; grid-template-columns: 18px minmax(0, 1fr) 10px; column-gap: 9px; align-items: center; align-content: center; width: 100%; min-height: 44px; flex: none; padding: 5px 8px; border: 0; border-radius: 7px; background: none; color: var(--tx2); text-align: left; cursor: pointer; }
+  .eqt-l:hover { background: #ffffff0d; }
+  .eqt-l.on { background: #ff9d521c; box-shadow: inset 3px 0 0 var(--sel); color: var(--tx); }
+  .eqt-l .ico { grid-row: 1 / span 2; color: var(--tx3); } .eqt-l.on .ico { color: var(--sel); }
+  .eqt-l b { font-size: 13px; font-weight: 600; line-height: 1.2; }
+  .eqt-l small { grid-column: 2; font-size: 11.5px; line-height: 1.2; color: var(--tx3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .eqt-l small.warn { color: var(--warn); } .eqt-l small.bad { color: #ff9297; }
+  .eqt-l .eqt-luz { grid-column: 3; grid-row: 1 / span 2; width: 9px; height: 9px; border-radius: 50%; background: #3a4048; box-shadow: inset 0 1px 1px #0008; }
+  .eqt-luz.ok { background: var(--live); box-shadow: 0 0 7px #3fd08f99; } .eqt-luz.warn { background: var(--warn); box-shadow: 0 0 7px #e8c14a88; } .eqt-luz.bad { background: var(--bad); box-shadow: 0 0 8px #ff5b61aa; }
+  #eq-pg { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   .sos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .sos-a { min-height: 64px; font-size: 14px; font-weight: 700; white-space: normal; text-align: center; line-height: 1.2; }
   .sos-a.on { background: var(--bad); border-color: var(--bad); color: #fff; }
@@ -626,8 +638,6 @@
   .sos-p .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .drawer h6 { margin: 16px 0 8px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
   .drawer h6:first-child { margin-top: 0; }
-  #eq-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
-  #eq-tabs button { min-height: 32px; }
 
   #toast { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 99; pointer-events: none; transition: .18s;
            background: var(--s3); border: 1px solid var(--line2); padding: 9px 14px; border-radius: 9px; font-size: 13px; max-width: 70vw; }
@@ -652,8 +662,8 @@
      ===================================================================================== */
   #eq .db { padding-top: 10px; }
   #eq section { display: none; }
-  #eq[data-tab="entrada"] #eq-audio, #eq[data-tab="entrada"] #eq-imagem, #eq[data-tab="saida"] #eq-saida, #eq[data-tab="telao"] #eq-telas,
-  #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="lib"] #eq-lib, #eq[data-tab="controle"] #eq-midi, #eq[data-tab="controle"] #eq-teclas { display: block; }
+  #eq[data-tab="som"] #eq-audio, #eq[data-tab="som"] #eq-imagem, #eq[data-tab="telao"] #eq-saida, #eq[data-tab="telao"] #eq-telas,
+  #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="arquivos"] #eq-lib, #eq[data-tab="midi"] #eq-midi, #eq[data-tab="teclas"] #eq-teclas { display: block; }
   #eq[data-tab] section + section { margin-top: 14px; }
   #eq .box { background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; min-width: 0; }
   #eq .bh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; min-height: 28px; }
@@ -1145,7 +1155,7 @@
   /* o MATERIAL de tudo que flutua */
   .nmenu, #tpop, .drawer, body[data-mode].cn-open #left, #pvw:not(.bg) { background: var(--pnl); border: 1px solid var(--pnl-edge); box-shadow: var(--pnl-sh); border-radius: 12px; }
   body[data-mode].cn-open #left .panel { background: none; border: 0; }
-  .drawer .dh { background: linear-gradient(180deg, #2b2f35, #23262b); border-bottom: 1px solid var(--pnl-edge); border-radius: 11px 11px 0 0; box-shadow: inset 0 1px 0 #ffffff10; }
+  .drawer .dh { background: linear-gradient(180deg, #2b2f35, #23262b); border-bottom: 1px solid var(--pnl-edge); border-radius: 11px 11px 0 0; box-shadow: inset 0 1px 0 #ffffff10; } #eq .dh { border-radius: 0 11px 0 0; }
   .drawer .dh b, #tpop .ihead b { font: 800 14px var(--panel-font); font-stretch: 87.5%; letter-spacing: .1em; text-transform: uppercase; color: #e3e7eb; }
   .drawer h6, #eq .bh > b, .nmenu .nm-h .lbl, #pvw .pvh .lbl, .sect > .lbl, #insp .lbl { font-family: var(--panel-font); font-stretch: 87.5%; letter-spacing: .12em; }
   .x { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; background: #0b0c0e66; border-radius: 6px; color: #c4cad1; }
@@ -1249,7 +1259,7 @@
     background: linear-gradient(180deg, #1d4535, #16352a); border: 1px solid #3fd08f99; color: #b8f5d6; font: 700 11px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; cursor: pointer; box-shadow: var(--pnl-sh); }
   #pvw-tab i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 6px var(--live); }
   #pvw-back { top: auto; bottom: 58px; }
-  /* Equipamento › Controle: CENAS NO MIDI */
+  /* Equipamento › MIDI: CENAS NO MIDI */
   .mscenes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .mixdraw { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px 4px; margin-top: 6px; padding: 10px 8px 12px; border-radius: 10px;
     background: linear-gradient(180deg, #222326, #18191b); border: 1px solid #000; box-shadow: inset 0 1px 0 #ffffff12, 0 6px 16px #0007; }
@@ -1449,8 +1459,8 @@
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
-  <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Saída › Proteção"></button>
-  <button class="btn" id="eq-btn" title="EQUIPAMENTO: áudio, imagem, saída, telas e telão, luzes, biblioteca, MIDI e teclas"><svg class="ico"><use href="#i-gear"/></svg><span>Equipamento</span></button>
+  <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Telão › Proteção"></button>
+  <button class="btn" id="eq-btn" title="EQUIPAMENTO: o que falta pra funcionar neste lugar (telão, som, MIDI, luzes) · arquivos · teclas"><svg class="ico"><use href="#i-gear"/></svg><span>Equipamento</span></button>
   <span id="faders"></span>
   <button class="btn" id="sos-btn" title="SOCORRO: imagem crua, congelar movimentos, cena anterior e o que fazer em cada problema · acende amarelo/vermelho quando algo vai mal"><svg class="ico"><use href="#i-boia"/></svg></button>
   <button id="blk" title="BLACKOUT: saída preta na hora (tecla .) — de novo volta ao master de antes">BLACKOUT<kbd>.</kbd></button>
@@ -1543,16 +1553,9 @@
   <div class="db" id="sos-b"></div>
 </div>
 
-<div class="drawer" id="eq" hidden data-tab="audio">
-  <div class="dh"><svg class="ico"><use href="#i-gear"/></svg><b>Equipamento</b>
-    <span class="seg" id="eq-tabs">
-      <button data-t="entrada"><svg class="ico sm"><use href="#i-som"/></svg>Entrada</button>
-      <button data-t="saida"><svg class="ico sm"><use href="#i-tela"/></svg>Saída</button>
-      <button data-t="telao" title="TELÃO: o mapa do lugar — 1 palco (metros), 2 raster (px que o telão recebe), 3 saídas no palco; teste por bloco, exportar, casa"><svg class="ico sm"><use href="#i-tela"/></svg>Telão</button>
-      <button data-t="luzes"><svg class="ico sm"><use href="#i-lampada"/></svg>Luzes</button>
-      <button data-t="lib" title="ARQUIVOS: mídia, módulos (.frag) e transições — enviar, renomear, apagar. Pra MONTAR: 2 cliques no vazio do canvas (ou Enter)"><svg class="ico sm"><use href="#i-livro"/></svg>Arquivos</button>
-      <button data-t="controle"><svg class="ico sm"><use href="#i-midi"/></svg>Controle</button>
-    </span><span class="grow"></span><button class="x" id="eq-x" title="fechar (Esc)">×</button></div>
+<div class="drawer" id="eq" hidden data-tab="telao">
+  <nav id="eq-tri" aria-label="Equipamento"></nav>
+  <div id="eq-pg"><div class="dh"><b id="eq-tit"></b><span class="grow"></span><button class="x" id="eq-x" title="fechar (Esc)" aria-label="fechar">×</button></div>
   <div class="db">
     <section id="eq-audio">
       <div class="box">
@@ -1717,7 +1720,7 @@
     <section id="eq-midi"><div class="box" id="midi-box"></div></section>
     <section id="eq-teclas"><div class="box"><div class="bh"><b>Teclas</b><span class="hint">valem fora dos campos de texto</span></div><div class="keyhelp" id="keyhelp"></div></div>
       <div class="box"><div class="bh"><b>Seleção das fileiras</b></div><div id="keys-cfg"></div></div></section>
-  </div>
+  </div></div>
 </div>
 
 <div id="toast"></div>
@@ -2169,8 +2172,12 @@ for (const [id, k] of [['#cable-t', 't'], ['#cable-o', 'o']]){
   $(id).oninput = e => setCableCfg(k, +e.target.value);
   $(id).ondblclick = () => { setCableCfg(k, CABLE_DFLT[k]); syncCableCfg(); };
 }
-const EQ_GROUP = { audio: 'entrada', imagem: 'entrada', entrada: 'entrada', saida: 'saida', telas: 'telao', telao: 'telao', luzes: 'luzes', lib: 'lib', midi: 'controle', teclas: 'controle', controle: 'controle' };
-let drawer = '', eqTab = EQ_GROUP[LS.get('v5eqTab', 'entrada')] || 'entrada';
+// AS PARTES DO EQUIPAMENTO (2026-12-17, desenho em design/refatora/EQUIPAMENTO.md): em cima o que e' DO LUGAR (cada uma com a luz), embaixo
+// o resto. [id, nome, icone]. EQ_GROUP traduz os nomes de antes (links, LS e testes: entrada, saida, telas, lib, controle...)
+const EQ_LIN = [['no lugar'], ['telao', 'Telão', 'tela'], ['som', 'Som', 'som'], ['midi', 'MIDI', 'midi'], ['luzes', 'Luzes', 'lampada'],
+  ['o resto'], ['arquivos', 'Arquivos', 'livro'], ['teclas', 'Teclas', 'teclado']];
+const EQ_GROUP = { telao: 'telao', saida: 'telao', telas: 'telao', som: 'som', audio: 'som', imagem: 'som', entrada: 'som', midi: 'midi', controle: 'midi', luzes: 'luzes', arquivos: 'arquivos', lib: 'arquivos', teclas: 'teclas' };
+let drawer = '', eqTab = EQ_GROUP[LS.get('v5eqTab', 'telao')] || 'telao';
 function openDrawer(d, tab){
   drawer = (d === drawer && !tab) ? '' : d;
   $('#sos').hidden = drawer !== 'sos'; $('#eq').hidden = drawer !== 'eq';
@@ -2181,17 +2188,62 @@ function openDrawer(d, tab){
   renderSosBtn();
 }
 function setEqTab(t){
-  t = EQ_GROUP[t] || 'entrada'; eqTab = t; $('#eq').dataset.tab = t; LS.set('v5eqTab', t);
-  $$('#eq-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  t = EQ_GROUP[t] || 'telao'; if (t !== eqTab) $('#eq .db').scrollTop = 0;
+  eqTab = t; $('#eq').dataset.tab = t; LS.set('v5eqTab', t);
+  $('#eq-tit').textContent = (EQ_LIN.find(l => l[0] === t) || [])[1];
+  for (const [k, e] of Object.entries(EQ_TRI)){ e.b.classList.toggle('on', k === t); e.b.setAttribute('aria-current', k === t ? 'page' : 'false'); }
   if (drawer === 'eq') onEqShow();
 }
-$$('#eq-tabs button').forEach(b => b.onclick = () => setEqTab(b.dataset.t));
+const EQ_TRI = {};   // id -> as pecas da linha, criadas UMA vez: o stream so' troca a luz e a frase (recriar perderia o clique)
+for (const [id, nome, ic] of EQ_LIN){
+  if (!nome){ $('#eq-tri').append(h('h6', { text: id })); continue; }
+  const s = h('small'), l = h('span', { class: 'eqt-luz', hidden: true }), b = h('button', { class: 'eqt-l', 'data-t': id, onclick: () => setEqTab(id) }, icon(ic), h('b', { text: nome }), s, l);
+  $('#eq-tri').append(b); EQ_TRI[id] = { b, s, l };
+}
+// A LUZ de cada parte: [cor, frase]. ok = pronto | warn = falta voce fazer algo | bad = nao funciona | off = nao usa | '' = nao e' do lugar.
+// Sempre com a frase (nunca so' a cor). Le so' o que o stream ja' manda: nenhuma consulta a mais.
+const EQ_LUZ = {
+  telao(d){
+    const o = d.output || {}, mons = o.monitors || [], m = mons.find(x => x.name === o.monitor);
+    if (lastGrade.test) return ['warn', 'padrão de teste no ar'];
+    if (o.monitor && o.monitor !== PIN_MON && mons.length && !m) return ['bad', o.monitor + ' sumiu'];
+    if (ledNow && o.monitor !== ledNow.name) return ['warn', 'telão novo'];
+    if (m) return ['ok', `${m.name} · ${m.w}×${m.h}`];
+    return ['off', o.monitor === PIN_MON ? 'por cima do PRISMA' : 'numa janela'];
+  },
+  som(d){
+    const a = healthRows.find(r => r.id === 'audio') || {}, c = (d.silencio || {}).cfg || {};
+    if (a.sev === 'crit') return ['bad', a.v === 'parado' ? 'o som parou' : 'sem captura'];
+    if (a.sev === 'off' || !a.sev) return ['off', 'sem som ainda'];
+    if (!silVale(c, d)) return ['warn', 'medir silêncio'];
+    if (a.sev === 'warn') return ['warn', 'nada tocando'];
+    return ['ok', 'ouvindo'];
+  },
+  midi(){
+    const devs = MIDI.access ? [...MIDI.access.inputs.values()].map(i => i.name).filter(n => !/Midi Through/i.test(n)) : [];
+    if (devs.length) return ['ok', devs[0].replace(/\s+MIDI \d+$/i, '')];
+    return Object.keys(MIDI.map).length || Object.keys(MIDI.scenes).length ? ['warn', 'ligue o controlador'] : ['off', 'sem controlador'];
+  },
+  luzes(d){
+    const c = (d.lights || {}).cfg || {}, n = (c.fixtures || []).length;
+    return !n ? ['off', 'sem luzes'] : c.on ? ['ok', n + (n > 1 ? ' aparelhos' : ' aparelho')] : ['off', n + (n > 1 ? ' aparelhos' : ' aparelho') + ', desligado' + (n > 1 ? 's' : '')];
+  },
+  arquivos: () => ['', 'mídia e efeitos'], teclas: () => ['', 'atalhos'],
+};
+const silVale = (c, d) => !!c.quando && (!c.fonte || (d.audio_media ? String(c.fonte).replace(/\\/g, '/').endsWith(d.audio_media) : c.fonte === (d.audio_source || '')));   // = native piso_silencio: a medida so' vale na entrada medida
+function renderEqTri(d){
+  if (!d) return;
+  for (const [id, e] of Object.entries(EQ_TRI)){
+    const [cor, txt] = linkUp || ['midi', 'arquivos', 'teclas'].includes(id) ? EQ_LUZ[id](d) : ['bad', 'o motor não responde'], sig = cor + txt; if (e.sig === sig) continue; e.sig = sig;
+    e.s.textContent = txt; e.s.className = cor === 'warn' || cor === 'bad' ? cor : ''; e.l.hidden = !cor; e.l.className = 'eqt-luz ' + cor; e.b.title = txt;
+  }
+}
 $('#eq-btn').onclick = () => openDrawer('eq');
 $('#eq-x').onclick = () => openDrawer('');
 $('#sos-btn').onclick = () => openDrawer('sos');
 $('#sos-x').onclick = () => openDrawer('');
 $('#music').onclick = e => tempoPop(e);
-$('#lim-top').onclick = () => openDrawer('eq', 'saida');
+$('#lim-top').onclick = () => openDrawer('eq', 'saida');   // = Telão › Proteção
 $('#sil-btn').onclick = () => silCal('medir');
 // CALIBRAR SILENCIO (POST /silencio; SSE silencio = {cfg: {quando, amp, fonte}, cal: {on, left, ok, msg}}): o native ouve o chiado da
 // entrada e grava o piso (tuning.SILENCIO). Botao no Audio e no popup do tempo (.sil-btn / .sil-st: os dois atualizam juntos)
@@ -2232,7 +2284,7 @@ function tempoPop(){   // TEMPO DA MUSICA: o que fazer quando o BPM/fase/secao e
     irow('silêncio', h('button', { class: 'btn sm sil-btn', text: 'calibrar silêncio', title: 'pare a música e aperte: ouve 3 s do chiado desta entrada; abaixo dele nada acende nem dispara', onclick: () => silCal('medir') }),
       h('span', { class: 'hint sil-st' })),
     h('div', { class: 'hint', text: 'sem som o relógio segura o tempo e os LFOs continuam; kick/caixa/chimbal/golpe param (ou seguem o relógio, se o alterador pedir)' }),
-    h('div', { class: 'irow' }, B('áudio e tom…', 'Equipamento › Entrada', () => { p.remove(); openDrawer('eq', 'audio'); })));
+    h('div', { class: 'irow' }, B('ajustes do som…', 'Equipamento › Som', () => { p.remove(); openDrawer('eq', 'som'); })));
   paintMidiMarks();   // (o TAP ja' mapeado nasce marcado)
   const off = e => { if (!p.isConnected){ document.removeEventListener('pointerdown', off, true); return; }
     if (!p.contains(e.target) && !$('#music').contains(e.target)){ p.remove(); document.removeEventListener('pointerdown', off, true); } };
@@ -2509,7 +2561,7 @@ function midiLayerMap(layer, make){
 const REC_ARM = [3, 6, 9, 12, 15, 18, 21, 24].map(n => 'note/1/' + n), MIX_SOLO = 'note/1/27';
 const isMix = () => !!MIDI.access && [...MIDI.access.inputs.values()].some(i => /MIDI Mix/i.test(i.name));
 // REC ARM LIVRE (2026-12-05, pedido: "o rec arm ainda esta' interagindo com o prisma… quero usar como um pulse"): o automatico das cenas
-// virou OPCAO (Equipamento › Controle, LS v6recCenas), DESLIGADA: os 8 REC ARM ficam livres pro learn (ex.: um pad da MÃO = um pulso).
+// virou OPCAO (Equipamento › MIDI, LS v6recCenas), DESLIGADA: os 8 REC ARM ficam livres pro learn (ex.: um pad da MÃO = um pulso).
 const recOn = () => isMix() && !!LS.get('v6recCenas', false);
 MIDI.page = 0;
 const recPages = () => Math.max(1, Math.ceil(lastScenes.length / 8));
@@ -2563,7 +2615,7 @@ const mixFixos = () => isMix() ? { 'note/1/25': 'cue:prev', 'note/1/26': 'cue:ne
 // MESMA TECLA, VARIOS ALVOS (12-08, pedido: "selecionar o mesmo botao do midi para mais de um elemento"): o valor de uma tecla numa camada e'
 // um alvo (string, como sempre) OU uma lista; aprender uma tecla que ja' tem alvo SOMA (cada alvo segue com UMA tecla so'); as 2 camadas
 // (cena + global) somam; as fixas do MIDI Mix (REC ARM, BANK, SEND ALL) mandam sozinhas. midiMap() = o 1o alvo (desenho/LED/rotulo);
-// quem age (midiRun) usa todos. Tirar um = o × dele na lista (Equipamento › Controle) ou o menu do controle.
+// quem age (midiRun) usa todos. Tirar um = o × dele na lista (Equipamento › MIDI) ou o menu do controle.
 const asIds = v => v == null || v === '' ? [] : Array.isArray(v) ? v : [v];
 function midiMapAll(){   // tecla -> [alvos]
   const o = {};
@@ -2739,7 +2791,7 @@ function midiLeds(force){
     const ak = MIDI.armed ? (CTRL[MIDI.armed] || {}).kind : '';   // (12-06, 3a) REC ARM no learn = o FADER da coluna: ligado = aceso fixo · livre = pisca
     const recL = i => ak && ak !== 'cont' ? true : MIDI.pickFor ? (MIDI.pickFor === faderKey(i) ? pick : !!MM[faderKey(i)]) : MM[faderKey(i)] ? true : pick;   // (o alvo armado e' botao: nao serve = todos acesos, sem piscar)
     for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = mix && !recOn() && REC_ARM.includes(k) ? recL(REC_ARM.indexOf(k)) : res.has(k) ? false : MM[k] ? true : pick; }   // mapeado = aceso fixo · livre = pisca · fixo = nada
-  mixDrawLeds(want);   // o desenho do MIDI Mix (Equipamento › Controle) acende igual ao aparelho
+  mixDrawLeds(want);   // o desenho do MIDI Mix (Equipamento › MIDI) acende igual ao aparelho
   if (!outs.length) return;
   if (force) LED.sent = {};
   for (const k in LED.sent) if (!(k in want)) want[k] = false;   // mapa tirado = apaga
@@ -3876,7 +3928,7 @@ window.addEventListener('pointerdown', e => {
 // ===== CENAS (revisao de design, fase 2, 2026-12-04; pedido: "o design das cenas e bancos esta' confuso de visualizar"; os bancos sairam
 // em 2026-12-05). De cima pra baixo: as CENAS numeradas pela POSICAO (1, 2, 3… = o lugar na lista = o REC ARM do MIDI Mix), cada uma com
 // o LED do aparelho (apagado = vazio · aceso = tem · verde = NO AR · laranja = PROXIMA; piscando do jeito escolhido no Equipamento ›
-// Controle) e, a cada 8, a faixa da PAGINA · "+ cena nova" · TRANSICAO (grade, dura, entra com) RECOLHIDA embaixo.
+// MIDI) e, a cada 8, a faixa da PAGINA · "+ cena nova" · TRANSICAO (grade, dura, entra com) RECOLHIDA embaixo.
 // CLIQUE numa cena = ela vira a PROXIMA (standby: nada corta); GO (o da linha, o da barra, Espaco, SEND ALL) ou 2 CLIQUES = vai pro ar
 // (padrao Ableton "escolher != disparar" + QLab standby/GO; decidido pelo padrao, DECISOES.md). DIREITO = o menu da cena (verbos + 1 linha).
 // Arrastar = ordem. O painel de engrenagem, o "próx" de cada linha e o segurar SAIRAM (tudo tem caminho no menu).
@@ -4023,7 +4075,7 @@ const cueGo = () => { if (!lastCue) return toast('nenhuma PRÓXIMA marcada — c
 $('#go').onclick = cueGo;
 $('#next-x').onclick = () => { if (tryOn()) { stopTry(); closeVariants(); } else cueScene(''); };
 // VAI E VOLTA (REPAGINADA 2026-11-27, pedido: "controle de cena tipo vai e volta"): ◀ / ▶ na barra = a cena de antes / a seguinte NA LISTA
-// (dá a volta no fim); PRÓXIMA + GO moram do lado (eram da janela do PROGRAMA). Os 3 e CADA cena aceitam MIDI learn (Equipamento › Controle).
+// (dá a volta no fim); PRÓXIMA + GO moram do lado (eram da janela do PROGRAMA). Os 3 e CADA cena aceitam MIDI learn (Equipamento › MIDI).
 function sceneStep(d){ if (!lastScenes.length) return toast('nenhuma cena ainda — crie no “cena ▾”');
   const i = lastScenes.findIndex(x => x.name === activeScene), n = lastScenes.length, j = i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n;
   goScene(lastScenes[j].name); toast((d > 0 ? '▶ ' : '◀ ') + lastScenes[j].name); }
@@ -6066,10 +6118,10 @@ function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo,
   } else if (r.id === 'audio'){
     const age = hl.audio_age, amp = (d?.audio?.bands || []).find(b => b.name === 'amp');
     D.now = age == null ? 'Sem captura de áudio.' : `fonte: ${lastAudioMedia ? 'som do vídeo ' + srcInfo(lastAudioMedia).name : (d.audio_source || '—')}\núltimo pedaço há ${age.toFixed(1)} s · nível ${amp ? amp.raw_level.toFixed(2) : '—'}`;
-    if (hl.audio_err){ D.now += '\nERRO da captura: ' + hl.audio_err; D.why = ['a captura de áudio falhou — o motor tenta de novo sozinho']; D.todo = ['troque a fonte em Equipamento › Áudio']; }
-    else if (r.v === 'parado'){ D.why = ['a fonte de áudio sumiu (fone/placa desconectada) ou foi trocada', 'o PipeWire suspendeu a saída — o motor reinicia a captura a cada 2 s']; D.todo = ['confira a fonte em Equipamento › Áudio']; }
-    else if (r.v === 'silêncio'){ D.why = ['nada tocando na fonte escolhida', 'fonte errada (ex.: monitor de uma saída muda)', 'volume do sistema zerado']; D.todo = ['toque algo e veja se as barras do topo mexem', 'troque a fonte em Equipamento › Áudio']; }
-    if (bad) D.acts.push(['abrir áudio', () => openDrawer('eq', 'audio')]);
+    if (hl.audio_err){ D.now += '\nERRO da captura: ' + hl.audio_err; D.why = ['a captura de áudio falhou — o motor tenta de novo sozinho']; D.todo = ['troque a fonte em Equipamento › Som']; }
+    else if (r.v === 'parado'){ D.why = ['a fonte de áudio sumiu (fone/placa desconectada) ou foi trocada', 'o PipeWire suspendeu a saída — o motor reinicia a captura a cada 2 s']; D.todo = ['confira a fonte em Equipamento › Som']; }
+    else if (r.v === 'silêncio'){ D.why = ['nada tocando na fonte escolhida', 'fonte errada (ex.: monitor de uma saída muda)', 'volume do sistema zerado']; D.todo = ['toque algo e veja se as barras do topo mexem', 'troque a fonte em Equipamento › Som']; }
+    if (bad) D.acts.push(['abrir o som', () => openDrawer('eq', 'som')]);
   } else if (r.id === 'video'){
     const st = hl.stale || [];
     D.now = `${parseInt(o.shader) || 0} fonte(s) no programa` + (st.length ? '\nsem quadro novo há mais de 2 s: ' + st.join(', ') : '');
@@ -6082,7 +6134,7 @@ function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo,
     if (bad){ D.why = (R.culpados || []).map(c => c.txt); D.todo = [...new Set((R.culpados || []).map(c => c.fazer).filter(Boolean))];
       const ids = (R.culpados || []).map(c => c.id.split(':')[0]);
       if (ids.includes('master') && (lastGrade.master ?? 1) < 1) D.acts.push(['master 100%', () => { delete lastGrade.master; syncMaster(); sendGrade(true); }]);
-      if (ids.includes('protecao')) D.acts.push(['abrir proteção', () => openDrawer('eq', 'saida')]);
+      if (ids.includes('protecao')) D.acts.push(['abrir proteção', () => openDrawer('eq', 'telao')]);
       D.acts.push(['entendi', () => { escAt = -1e9; renderHealth(); }]); }
   } else if (r.id === 'shader'){
     D.now = bad ? o.shader_status : 'Todos os módulos compilaram.';
@@ -6093,6 +6145,7 @@ function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo,
 function renderHealth(d){
   if (d) lastHealthD = d; else d = linkUp ? lastHealthD : null;
   healthRows = healthChecks(d);
+  if (drawer === 'eq') renderEqTri(lastHealthD);   // as luzes do Equipamento saem das mesmas linhas de saude (e apagam junto se o motor cair)
   const worst = Math.max(...healthRows.map(r => SEV[r.sev]));
   const lvl = worst === 2 ? 'crit' : worst === 1 ? 'warn' : '';
   $('#frame').className = !linkUp ? 'dead' : lvl;
@@ -6139,7 +6192,7 @@ function renderSos(){
   });
   p.append(h('h6', { text: 'consertar' }), h('div', { class: 'sos-grid' },
     A('recarregar listas', 'fontes, mídia, módulos, grupos e cenas de novo', () => { reloadLists(); toast('listas recarregadas'); }),
-    A('detectar telão', 'relê a resolução que o telão anuncia e manda a saída pra ele', () => { openDrawer('eq', 'telas'); $('#tl-detect').click(); }),
+    A('detectar telão', 'relê a resolução que o telão anuncia e manda a saída pra ele', () => { openDrawer('eq', 'telao'); $('#tl-detect').click(); }),
     A('recarregar painel', 'reabre este painel (o show não para)', () => location.reload())));
 }
 function reloadLists(){ loadInputs(); loadMedia(); loadShaders(); loadScenes(); loadTransitions(); }
@@ -6860,7 +6913,7 @@ $('#tl-detect').onclick = async () => {
 };
 // ---- RECONHECER sozinho: /outputs a cada 2 s. Telao novo = oferece mapear (nao sequestra a saida);
 // formato trocado NO telao onde a saida ja esta = remapeia (como a processadora trocando o EDID); sumiu = avisa.
-let ledSig = null, ledBusy = false;
+let ledSig = null, ledBusy = false, ledNow = null;   // ledNow = o telao ligado no cabo AGORA (a luz da lista do Equipamento)
 function offerTelao(m){
   const st = $('#tl-status'); st.innerHTML = '';
   st.append(h('b', { text: `telão detectado: ${m.name}${m.virtual ? ' (simulador)' : ''} · ${m.w}×${m.h}` }), ' — ',
@@ -6870,14 +6923,14 @@ async function pollOutputs(){
   if (document.hidden || ledBusy || !$('#tl-status')) return;
   ledBusy = true;
   try {
-    const d = await (await fetch('/outputs')).json(), m = d.led, sig = ledSigOf(m);
+    const d = await (await fetch('/outputs')).json(), m = d.led, sig = ledSigOf(m); ledNow = m;
     const onIt = m && lastOutput && lastOutput.monitor === m.name, mapped = onIt && lastPM.on && lastPM.w === m.w && lastPM.h === m.h;
     if (sig === ledSig) return;
     const first = ledSig === null; ledSig = sig;
     if (!m){ if (!first){ $('#tl-status').textContent = 'atenção: telão desconectado — a saída ficou sem destino'; toast('telão desconectado', 'err'); } return; }
     if (mapped) return;                                       // ja' esta' tudo certo nele
     if (onIt) await mapTelao(m, 'formato mudou →');           // mesmo telao, outra resolucao
-    else { offerTelao(m); toast(`telão detectado: ${m.name} ${m.w}×${m.h} — Equipamento › Telas › mapear agora`); }   // aviso em qualquer aba
+    else { offerTelao(m); toast(`telão detectado: ${m.name} ${m.w}×${m.h} — Equipamento › Telão`); }   // aviso em qualquer aba
   } catch {} finally { ledBusy = false; }
 }
 setInterval(pollOutputs, 2000);
@@ -8095,11 +8148,12 @@ window.addEventListener('keydown', e => {
 }, true);
 // GAVETA DE EQUIPAMENTO: o que precisa refazer quando uma aba aparece (layout medido so' visivel)
 // =====================================================================================
-function onEqShow(){   // (2026-11-26) as abas sao as 5 do EQ_GROUP: TELAS mora na SAIDA; MIDI e TECLAS no CONTROLE (antes os nomes velhos: o CONTROLE abria vazio)
-  if (eqTab === 'saida'){ renderOutput._sig = ''; }
+function onEqShow(){   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
+  renderEqTri(lastHealthD);
   if (eqTab === 'telao'){ renderOutput._sig = ''; stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); casaPost('listar', '').catch(() => {}); }
-  if (eqTab === 'lib'){ renderMediaAdmin(true); renderShaderAdmin(); renderTransitions(); }
-  if (eqTab === 'controle'){ midiInit(); renderMidi(); renderKeys(); }
+  if (eqTab === 'arquivos'){ renderMediaAdmin(true); renderShaderAdmin(); renderTransitions(); }
+  if (eqTab === 'midi'){ midiInit(); renderMidi(); }
+  if (eqTab === 'teclas') renderKeys();
   if (eqTab === 'luzes') lzCams();
 }
 
@@ -8239,7 +8293,7 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
     if (isOut){ const st = canvasOf(), r = o.rect, same = q => r && q.every((v, k) => Math.abs(v - r[k]) < 0.002);
       it.push(['no palco', !r ? 'palco inteiro' : 'numa tela', null, { sub: () => [['palco inteiro', '', () => setO(x => delete x.rect), { on: !r }],
         ...(st ? st.rects.map((q, i) => [(lastScreens[i] || {}).name || 'tela ' + (i + 1), 'encaixar a saída nesta tela', () => setO(x => { x.rect = q.map(v => Math.round(v * 10000) / 10000); }), { on: !!same(q) }]) : [])] }]);
-      it.push(['posição e tamanho no palco', 'abre o Equipamento › telão', () => { openDrawer('eq', 'telas'); setStgView('fontes'); }]);
+      it.push(['posição e tamanho no palco', 'abre o Equipamento › Telão', () => { openDrawer('eq', 'telao'); setStgView('fontes'); }]);
       it.push(['copiar saída', 'outra saída com a MESMA imagem (outra tela do palco)', () => copyOut(key)]); }
   }
   if (o.kind !== 'out' && !isMk(key)) it.push(['mandar pra uma saída', outRows().length ? 'saída nova lendo este módulo (outra tela)' : 'a cena está SEM SAÍDA: cria uma lendo este módulo', () => { outFrom(key); revealSel(); }]);

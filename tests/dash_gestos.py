@@ -2114,19 +2114,73 @@ def t6_modo_unico(c):
 
 @v6
 def t6_equipamento_abas(c):
-    """/v6 (revisao 2026-11-26): as 5 abas do EQUIPAMENTO desenham o que mostram — o CONTROLE abria VAZIO (o onEqShow esperava os nomes
-    velhos 'midi'/'teclas'); a ajuda das teclas sem TOCAR; na BIBLIOTECA o cartao de grupos legado some vazio e renomear/apagar so' com o mouse"""
-    c.js("openDrawer('eq', 'controle'); return 1")
+    """/v6 (revisao 2026-11-26; a lista 'a esquerda em 2026-12-17): cada parte do EQUIPAMENTO desenha o que mostra — o CONTROLE ja' abriu VAZIO
+    (o onEqShow esperava outros nomes); a ajuda das teclas sem TOCAR; renomear/apagar so' com o mouse"""
+    for id_ in c.js("return EQ_LIN.filter(l => l[1]).map(l => l[0])"):
+        c.js(f"openDrawer('eq', {json.dumps(id_)}); return 1")
+        time.sleep(0.2)
+        r = c.js("return [eqTab, [...document.querySelectorAll('#eq section')].filter(s => s.offsetParent).reduce((t, s) => t + s.textContent.trim().length, 0), document.querySelector('#eq .db').scrollWidth - document.querySelector('#eq .db').clientWidth]")
+        assert r[0] == id_ and r[1] > 20, f'a parte {id_} abriu vazia: {r}'
+        assert r[2] <= 1, f'a parte {id_} rola pro lado: {r}'
+    c.js("openDrawer('eq', 'midi'); openDrawer('eq', 'teclas'); return 1")
     time.sleep(0.5)
     r = c.js("return [document.getElementById('midi-box').children.length, document.getElementById('keyhelp').children.length, document.getElementById('keyhelp').textContent]")
     assert r[0] > 0 and r[1] > 5, f'a aba CONTROLE abriu vazia: midi {r[0]}, teclas {r[1]}'
     assert 'TOCAR' not in r[2] and 'MONTAR' not in r[2], 'a ajuda das teclas ainda fala de TOCAR/MONTAR'
-    c.js("openDrawer('eq', 'lib'); return 1")
+    c.js("openDrawer('eq', 'arquivos'); return 1")
     time.sleep(0.6)
     r = c.js("""const b = document.querySelector('#eq .lrow .btn'); return [!!document.getElementById('group-admin'), b ? getComputedStyle(b).opacity : null]""")
     assert not r[0], 'o cartao de GRUPOS (v4) saiu na limpeza (revisao geral, Frente 6)'
     assert r[1] in (None, '0'), f'renomear/apagar deviam aparecer so com o mouse em cima: opacidade {r[1]}'
     c.js("openDrawer(''); return 1")
+
+
+@v6
+def t6_equipamento_luzes(c):
+    """(2026-12-17, desenho aprovado) a LISTA do Equipamento responde "o que falta pra funcionar aqui": cada linha do lugar tem a luz E uma
+    frase (nunca so' a cor), o clique (de mouse) abre a parte, o stream troca a luz sem recriar o botao, e os nomes de antes ainda abrem"""
+    import dash_server
+    st = dash_server._state
+    def ve(id_):
+        return c.js(f"const e = EQ_TRI[{json.dumps(id_)}]; return [e.l.hidden ? null : e.l.className.replace('eqt-luz ', ''), e.s.textContent]")
+    mons = [{'name': 'HDMI-0', 'w': 3840, 'h': 2160, 'x': 0, 'y': 0, 'primary': True}, {'name': 'DP-1', 'w': 1920, 'h': 1080, 'x': 3840, 'y': 0, 'primary': False}]
+    c.js("openDrawer('eq', 'teclas'); window.pollOutputs = 0; ledBusy = true; window._b = EQ_TRI.telao.b; return 1")   # o /outputs le os monitores DESTA maquina
+    try:
+        casos = [   # (o que o motor diz, o telao no cabo, linha, luz, pedaco da frase)
+            ({'output': {'monitors': mons[:1], 'monitor': '', 'window_w': 640}}, None, 'telao', 'off', 'janela'),
+            ({'output': {'monitors': mons, 'monitor': 'HDMI-0', 'fullscreen': 1}}, mons[1], 'telao', 'warn', 'telão novo'),
+            ({'output': {'monitors': mons, 'monitor': 'DP-1', 'fullscreen': 1}}, mons[1], 'telao', 'ok', 'DP-1 · 1920×1080'),
+            ({'output': {'monitors': mons[:1], 'monitor': 'DP-1', 'fullscreen': 1}}, None, 'telao', 'bad', 'DP-1 sumiu'),
+            ({'health': {'audio_age': None}}, None, 'som', 'off', 'sem som'),
+            ({'health': {'audio_age': 0.1}, 'audio_source': 'mesa'}, None, 'som', 'warn', 'medir silêncio'),
+            ({'health': {'audio_age': 9.0}, 'audio_source': 'mesa'}, None, 'som', 'bad', 'parou'),
+        ]
+        for mot, led, id_, cor, frase in casos:
+            st.update(mot)
+            c.js(f"ledNow = {json.dumps(led)}; return 1")
+            time.sleep(0.4)
+            r = ve(id_)
+            assert r[0] == cor and frase in r[1], f'{id_} com {mot}: {r}, devia ser {cor} "{frase}"'
+        dash_server._tuning.SILENCIO = {'quando': '2026-12-17 18:40', 'amp': 0.01, 'fonte': 'mesa'}   # medido NESTA entrada
+        st['health'] = {'audio_age': 0.1}
+        time.sleep(0.4)
+        assert ve('som')[0] == 'ok', f'silencio medido e som chegando = verde: {ve("som")}'
+        st['audio_source'] = 'outra'
+        time.sleep(0.4)
+        assert ve('som')[0] == 'warn', f'a medida de OUTRA entrada nao vale: {ve("som")}'
+        assert ve('luzes') == ['off', 'sem luzes'] and ve('arquivos')[0] is None, 'sem luz nao acende; Arquivos nao e\' do lugar'
+        c.click(*center(c, '#eq-tri .eqt-l[data-t="som"]'))
+        time.sleep(0.2)
+        r = c.js("return [eqTab, document.getElementById('eq-tit').textContent, document.getElementById('eq-audio').offsetParent !== null, window._b === EQ_TRI.telao.b && window._b.isConnected]")
+        assert r == ['som', 'Som', True, True], f'o clique na linha abre a parte (e a linha e\' a mesma peca): {r}'
+        r = c.js("return ['entrada', 'audio', 'saida', 'telas', 'lib', 'controle', 'nada'].map(t => (setEqTab(t), eqTab))")
+        assert r == ['som', 'som', 'telao', 'telao', 'arquivos', 'midi', 'telao'], f'os nomes de antes: {r}'
+    finally:
+        for k in ('output', 'health', 'audio_source'):
+            st.pop(k, None)
+        if hasattr(dash_server._tuning, 'SILENCIO'):
+            del dash_server._tuning.SILENCIO
+        c.js("ledBusy = false; ledSig = null; ledNow = null; openDrawer(''); return 1")
 
 
 @v6
@@ -2530,7 +2584,7 @@ def t6_roda_categorias(c):
 def t6_protecao_na_barra(c):
     """"a tela escurece do nada" (2026-11-19) = a PROTECAO; desde a fase 0B (2026-12-03) o anti-estrobo SUAVIZA (g fica 1) e o aviso
     diz isso ("ANTI-ESTROBO suavizando · N piscadas/s"); o teto de brilho ainda baixa o master ("PROTEÇÃO −40% · brilho alto").
-    Acende na BARRA enquanto age e voltando, some depois de LIM_HOLD; clique abre Equipamento > Saida; forca/limiar no painel"""
+    Acende na BARRA enquanto age e voltando, some depois de LIM_HOLD; clique abre Equipamento > Telao; forca/limiar no painel"""
     r = c.js("renderLimit({ g: 1, why: 'flash', piscadas: 6 }); const b = document.getElementById('lim-top'); return [b.hidden, b.textContent]")
     assert not r[0] and 'ANTI-ESTROBO' in r[1] and '6 piscadas/s' in r[1] and '−' not in r[1], f'anti-estrobo agindo nao apareceu: {r}'
     r = c.js("renderLimit({ g: 0.6, why: 'brilho' }); return document.getElementById('lim-top').textContent")
@@ -2543,7 +2597,7 @@ def t6_protecao_na_barra(c):
     c.js("renderLimit({ g: 1, why: 'flash', piscadas: 5 }); document.getElementById('lim-top').click(); return 1")
     time.sleep(0.4)
     r = c.js("return [drawer, eqTab, !!document.querySelector('#lim-forca-w .fader'), document.getElementById('lim-limiar').options.length]")
-    assert r == ['eq', 'saida', True, 5], f'clique nao abriu Equipamento > Saida (com forca e limiar): {r}'
+    assert r == ['eq', 'telao', True, 5], f'clique nao abriu Equipamento > Telao (com forca e limiar): {r}'
     c.js("openDrawer(''); return 1")
 
 
@@ -3829,7 +3883,7 @@ def t6_telao(c):
     identificar, exportar PNG, casa); setas movem a tela escolhida 1 px no raster (Shift = 10); a casa salva e lista"""
     c.js("openDrawer('eq', 'telao'); return 1")
     time.sleep(0.6)
-    r = c.js("""return [document.getElementById('eq-telas').offsetParent !== null, document.getElementById('eq-saida').offsetParent === null,
+    r = c.js("""return [document.getElementById('eq-telas').offsetParent !== null, document.getElementById('eq-audio').offsetParent === null,
       [...document.querySelectorAll('#stg-view button')].map(b => b.textContent), !!document.getElementById('tl-loadin').offsetParent]""")
     assert r[0] and r[1] and r[2] == ['1 · Palco', '2 · Raster', '3 · Saídas no palco'] and r[3], f'a aba Telao veio errada: {r}'
     c.js("""lastScreens = [{name: 'esq', x: 0, y: 0, w: 2, h: 1, pw: 400, ph: 200, ox: 10, oy: 20}, {name: 'dir', x: 2.2, y: 0, w: 2, h: 1, pw: 400, ph: 200, ox: 410, oy: 20}];
