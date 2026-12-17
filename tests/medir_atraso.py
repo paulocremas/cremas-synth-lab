@@ -1,10 +1,12 @@
 """ATRASO do motor, de ponta a ponta, em ms (refatoracao do atraso, fase 1, 2026-12-16). O native INTEIRO numa copia (modelo:
 tests/quadros.py — janela escondida, porta livre, nenhuma camera de verdade); um gancho no flip (so' no embrulho do teste)
-carimba a hora e a cor do centro de CADA quadro que sai. Cinco caminhos:
+carimba a hora e a cor do centro de CADA quadro que sai. Os caminhos:
 
   controle  POST da opacidade 0 -> 1 (o que o dash e o MIDI mandam) -> 1o quadro que MUDOU, e o quadro a 90% do caminho
   som       um bumbo sintetico num sink nulo do PipeWire -> 1o quadro que reage (kick e grave). O zero = a hora em que o som
             chega num gravador de referencia de baixa latencia no MESMO monitor
+  ataque    caixa, chimbal e golpe (bumbo + caixa) sinteticos, um de cada vez -> 1o quadro em que o evento de CADA um dispara
+            (so' no som dele: a caixa que tambem conta no golpe nao entra). Menos medidas que sons = evento perdido
   camera    um ffmpeg de mentira (no PATH) entrega quadros carimbados a 60 fps -> 1o flip com cada quadro
   troca     trocar o arquivo de uma fonte (/grid src_set): pedido -> 1o quadro do video novo, e quanto tempo ficou PRETO
   go        a PROXIMA cena marcada, com outro video (GO): CPU dos ffmpeg esperando, pedido -> 1o quadro do video novo, e o CPU depois
@@ -77,8 +79,8 @@ while True:
     n += 1
 '''
 SINK = 'prisma_medir'
-CENAS_N = {'controle': 25, 'som': 14, 'troca': 5}
-ALL = ('controle', 'som', 'camera', 'troca', 'go', 'carga', 'parada')
+CENAS_N = {'controle': 25, 'som': 14, 'ataque': 14, 'troca': 5}
+ALL = ('controle', 'som', 'ataque', 'camera', 'troca', 'go', 'carga', 'parada')
 
 
 def ff(*a):
@@ -87,7 +89,7 @@ def ff(*a):
 
 def midia(d):
     """clipes e imagens de teste, uma vez por rodada (d = pasta)"""
-    for n, c in (('branco', 'white'), ('verm', 'red'), ('azul', 'blue')):
+    for n, c in (('branco', 'white'), ('verm', 'red'), ('verde', 'lime'), ('azul', 'blue')):
         ff('-f', 'lavfi', '-i', f'color={c}:s=1280x720', '-frames:v', '1', f'{d}/{n}.png')
     for n, c in (('va', 'red'), ('vb', 'lime')):
         ff('-f', 'lavfi', '-i', f'color={c}:s=1920x1080:r=30:d=8', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '30', '-pix_fmt', 'yuv420p', f'{d}/{n}.mp4')
@@ -177,24 +179,18 @@ def m_controle(M):
 
 
 def bumbo(rate=44100):
-    """(pcm s16 mono, [amostra de cada ataque]): silencio baixo + um bumbo de 60 Hz a cada ~0,9 s"""
+    """pcm s16 mono: silencio baixo + um bumbo de 60 Hz a cada ~0,9 s"""
     n = CENAS_N['som'] + 3
     x = np.random.default_rng(1).normal(0, 0.0005, int(rate * (n * 0.95 + 2))).astype(np.float32)
-    on = []
     for i in range(n):
         a = int(rate * (1.0 + i * 0.93 + (i % 5) * 0.004))
         t = np.arange(int(rate * 0.12)) / rate
         x[a:a + len(t)] += 0.85 * np.sin(2 * np.pi * 60 * t + 0.6) * np.exp(-t * 18)
-        on.append(a)
-    return (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes(), on
+    return (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
 
 
-def m_som(M):
-    mv = lambda b, i: {'opacity': {'b': [b], 'id': i, 'lo': 0.0, 'hi': 1.0}}
-    M.mesa([IMG('verm.png', 's1'), IMG('azul.png', 's2'),
-            Q.saida({'from': '@s1', 'opacity': 1.0, 'mod': mv('kick', 'm1')}, {'from': '@s2', 'opacity': 1.0, 'blend': 'tela', 'mod': mv('grave', 'm2')})])
-    time.sleep(2.0)
-    pcm, on = bumbo()
+def toca(pcm):
+    """toca o pcm no sink nulo -> [a hora em que o bloco COM cada ataque chegou no gravador de referencia]"""
     ref = subprocess.Popen(['parec', f'--device={SINK}.monitor', '--format=s16le', '--rate=44100', '--channels=1', '--latency-msec=5'], stdout=subprocess.PIPE)
     got = []
 
@@ -214,11 +210,20 @@ def m_som(M):
     ref.kill()
     ref.wait()
     hits, last = [], 0.0
-    for t, x in got:   # a hora em que o bloco COM o ataque chegou no gravador de referencia
-        if len(x) and np.abs(x).max() > 3000 and t - last > 0.4:
-            hits.append(t)
+    for t, x in got:
         if len(x) and np.abs(x).max() > 3000:
+            if t - last > 0.4:
+                hits.append(t)
             last = t
+    return hits
+
+
+def m_som(M):
+    mv = lambda b, i: {'opacity': {'b': [b], 'id': i, 'lo': 0.0, 'hi': 1.0}}
+    M.mesa([IMG('verm.png', 's1'), IMG('azul.png', 's2'),
+            Q.saida({'from': '@s1', 'opacity': 1.0, 'mod': mv('kick', 'm1')}, {'from': '@s2', 'opacity': 1.0, 'blend': 'tela', 'mod': mv('grave', 'm2')})])
+    time.sleep(2.0)
+    hits = toca(bumbo())
     kick, amp = [], []
     for t in hits[2:]:
         q = M.quadros(t - 0.03, t + 0.4)
@@ -228,6 +233,40 @@ def m_som(M):
         if (b > b[0] + 60).any():
             amp.append((q['t'][np.argmax(b > b[0] + 60)] - t) * 1e3)
     return {'som: kick': kick, 'som: grave': amp}
+
+
+ATAQUES = ('caixa', 'chimbal', 'golpe')   # a ordem em que tocam; cada um acende um canal de cor (R, G, B)
+
+
+def bateria(rate=44100):
+    """pcm s16 mono: caixa, chimbal, golpe, caixa... um a cada ~0,65 s (o passo varia: cai em todo ponto do bloco de 1024)"""
+    n, rng, t = (CENAS_N['ataque'] + 2) * 3, np.random.default_rng(2), np.arange(int(rate * 0.15)) / rate
+    x = rng.normal(0, 0.0005, int(rate * (n * 0.67 + 2))).astype(np.float32)
+    for i in range(n):
+        a, r = int(rate * (1.0 + i * 0.653 + (i % 7) * 0.003)), rng.normal(0, 1, len(t) + 1)
+        caixa = 0.22 * r[1:] * np.exp(-t * 28) + 0.3 * np.sin(2 * np.pi * 190 * t + 0.8) * np.exp(-t * 35)
+        x[a:a + len(t)] += (caixa, 0.17 * np.diff(r) * np.exp(-t * 60),
+                            0.6 * caixa + 0.55 * np.sin(2 * np.pi * 60 * t + 0.8) * np.exp(-t * 18))[i % 3]
+    return (np.clip(x, -1, 1) * 32767).astype('<i2').tobytes()
+
+
+def m_ataque(M):
+    mv = lambda ev: {'opacity': {'b': [], 'modo': 'disparo', 'ev': {'src': ev}, 'env': {'a': 0, 'd': 0.25}, 'id': 'm' + ev, 'lo': 0.0, 'hi': 1.0}}
+    M.mesa([IMG('verm.png', 's1'), IMG('verde.png', 's2'), IMG('azul.png', 's3'),
+            Q.saida(*({'from': f'@s{i + 1}', 'opacity': 1.0, 'blend': 'tela' if i else 'normal', 'mod': mv(ev)} for i, ev in enumerate(ATAQUES)))])
+    time.sleep(2.0)
+    hits = toca(bateria())
+    n = (CENAS_N['ataque'] + 2) * 3
+    if len(hits) != n:   # sem saber qual som e' qual a conta mentiria
+        print(f'(ataque: o gravador ouviu {len(hits)} sons de {n}; rodada fora)')
+        return {}
+    out = {'ataque: ' + ev: [] for ev in ATAQUES}
+    for i, t in list(enumerate(hits))[6:]:   # (os 2 primeiros de cada so' formam a media e o pico do detector)
+        q = M.quadros(t - 0.03, t + 0.3)
+        v = q['c'][:, i % 3] > 200
+        if v.any():
+            out['ataque: ' + ATAQUES[i % 3]].append((q['t'][np.argmax(v)] - t) * 1e3)
+    return out
 
 
 CAMN = {'file': 'webcam:/dev/medir', 'opacity': 1.0, 'id': 'c1'}
@@ -347,7 +386,7 @@ def mede(rev, med, quais, som):
     try:
         time.sleep(2.0)
         for c in quais:
-            if c == 'som' and not som:
+            if c in ('som', 'ataque') and not som:
                 continue
             out.update(globals()['m_' + c](M))
     finally:
@@ -381,10 +420,11 @@ def main():
     med = tempfile.mkdtemp(prefix='prisma-atraso-midia-')
     midia(med)
     mod = None
-    if 'som' in quais and shutil.which('pactl'):
+    som = {'som', 'ataque'} & set(quais)
+    if som and shutil.which('pactl'):
         r = subprocess.run(['pactl', 'load-module', 'module-null-sink', f'sink_name={SINK}', 'sink_properties=device.description=prisma-medir'], capture_output=True, text=True)
         mod = r.stdout.strip() if r.returncode == 0 else None
-    if 'som' in quais and not mod:
+    if som and not mod:
         print('(sem pactl / sink nulo: o caminho do som fica de fora)')
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))   # o finally solta o sink
     res = {}

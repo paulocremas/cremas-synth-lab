@@ -147,3 +147,14 @@ Tempo firme = confiança ≥ 0,9, até ficar abaixo de 0,6 por 3 contas seguidas
 - **Achado**: no silêncio digital (som do PC pausado) um bumbo sozinho dava confiança 1,0. Daí o mínimo de 8 ataques (`ATAQUES`).
 - De ponta a ponta, grade "no compasso", sem tempo: GO → vídeo novo em 1,02 a 1,04 s sem som, e em ~0,5 s com um bumbo tocado 0,4 s depois do GO.
 - GO com a grade desligada 28 → 31 ms, kick 29 → 28, grave 47 → 47 (2 rodadas alternadas; dentro da variação).
+
+## 17/12: linha de base da caixa, do chimbal e do golpe (`medir_atraso.py ataque`, sobre o `7d58355`)
+Caminho novo do medidor: três sons sintéticos, um de cada vez, e cada evento acende uma cor; conta do som na captura até o 1º quadro com a cor.
+5 rodadas, janela escondida, ms. Um render de outro projeto dele rodou junto em parte do tempo: pra comparar, só rodadas alternadas.
+
+| Evento | Mediana | p95 | Pegos |
+|---|---|---|---|
+| caixa | 36,0 | 61,0 | 70 de 70 |
+| chimbal | 38,0 | 61,3 | 70 de 70 |
+| golpe (bumbo + caixa) | 35,8 | 60,1 | 70 de 70 |
+| kick, na mesma sessão (já tem espiada) | 26,1 | 41,5 | 75 de 75 |

@@ -45,7 +45,7 @@ O vsync, o compositor e o telão. Só a prova física (`PRISMA_LAT`) mostra.
 | 1 | **Espiada do kick**: entre dois blocos, olhar a janela que termina na amostra mais nova, com o estado congelado. Os blocos de 1024 ficam iguais, então o BPM não muda | −11 no kick (simulado) | baixo | `medir_atraso som`; blocos iguais bit a bit em música real |
 | 2 | **Espiada dos níveis** (grave, volume, faixas): só adianta a subida | ~−10 no grave | baixo | idem |
 | 3 | **PRÓXIMA cena já aberta**, parada no 1º quadro | GO de ~170 para ~20, com ~0% de CPU na espera | médio: mexe em quem abre e fecha vídeo | caminho `go`; `leitor.py` |
-| 4 | Espiada dos ataques (caixa, chimbal, golpe) | ~−11 | médio: limiar por fluxo, mais fácil de errar | falta o medidor ter um caminho pra eles |
+| 4 | Espiada dos ataques (caixa, chimbal, golpe) | ~−11 | médio: limiar por fluxo, mais fácil de errar | `medir_atraso ataque` (linha de base: 36 a 38) |
 | 5 | `PARAM_SMOOTH_MS` 80 → 40 | ~−23 no knob (conta) | gosto: knob MIDI (128 passos) pode mostrar degrau | ver na tela com o usuário |
 | 6 | Compositor fora do caminho em tela cheia | ~1 quadro (BACKLOG) | baixo, mas é configuração do notebook | `PRISMA_LAT` no telão |
 | 7 | Laço acompanhar a fase da câmera | até ~8 (conta) | alto: mexe no ritmo dos 60 fps | só se a prova física pedir |
