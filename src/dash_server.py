@@ -1230,7 +1230,7 @@ class _Body:
 
 
 def add_media(orig_name, kind=None, data=b'', setname=None, tuning_path=None, media_dir=None,
-              stream=None, length=0):
+              stream=None, length=0, fit='fill'):
     """Grava `data` (ou `length` bytes lidos de `stream`, em blocos) em media/<set>/<slug><ext> e
     adiciona a MEDIA no set `setname` (ativo se None). `kind` opcional — sai da extensao."""
     if setname is None:
@@ -1252,7 +1252,7 @@ def add_media(orig_name, kind=None, data=b'', setname=None, tuning_path=None, me
         raise ValueError(f'ja existe midia {slug!r} no set {setname!r}')
     if stream is not None and shutil.disk_usage(sd).free < length + _MEDIA_FREE_MIN:
         raise ValueError(f'sem espaco em disco pra {length // (1024 * 1024)} MB')
-    entry = {'name': slug, 'file': _media_rel(setname, fname), 'kind': kind, 'fit': 'fill', 'transition': ''}
+    entry = {'name': slug, 'file': _media_rel(setname, fname), 'kind': kind, 'fit': 'fit' if fit == 'fit' else 'fill', 'transition': ''}
     part = fpath + '.part'   # so vira o arquivo de verdade se chegou inteiro
     try:
         with open(part, 'wb') as f:
@@ -4033,7 +4033,7 @@ class _Handler(BaseHTTPRequestHandler):
             body = _Body(self.rfile, length)
             try:
                 q = urllib.parse.parse_qs(self.path.partition('?')[2])
-                entry = add_media(q.get('name', [''])[0], stream=body, length=length)
+                entry = add_media(q.get('name', [''])[0], stream=body, length=length, fit=q.get('fit', [''])[0])
                 _pool_add('sources', entry['file'])
                 self._send(200, 'application/json', json.dumps(entry).encode())
             except (KeyError, ValueError, TypeError, OSError) as e:

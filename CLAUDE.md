@@ -88,7 +88,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - Canvas = SEMPRE o palco (`SCREENS` + vãos; `_stage` = `stageOf`/`canvasOf`). Telão = `PIXEL_MAP` (`_out_blocks`); `isBlock`:
   redimensionar no palco não mexe em pw/ph. `telao_sim.py` captura a saída pelo WM_CLASS `prisma.prisma` (o título do dash também tem
   "Saída"). Unidades de textura ocupadas: 8 `u_poly`, 10/11/12 `in`/`ins`, 13 `u_subject`. `cv2` precisa estar no `.venv`.
-- **ÁTOMO** = `.frag` em `shaders/presets/atomos/` (regras: `shaders/ATOMO.md`; `parse_meta`/`atom_check`; `src/matriz.py` = todo par).
+- **ÁTOMO** = `.frag` em `shaders/presets/atomos/` (regras: `shaders/ATOMO.md`; `parse_meta`/`atom_check`; `src/matriz.py` = todo par). Átomo que
+  ANDA = `// anda: rapidez, angulo` → `u_anda` (o motor soma; nunca `u_time*knob`); teste `tests/anda_motor.py`.
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT com cabo = pega a
@@ -102,6 +103,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:
   `/tela`, `/camera`); abrir já desdobrado = `abreDobra(parte, linha)`. Linha que dobra = `.eq-dob`, conferido = `.eq-ck`. LUGAR = `/lugar` (`tuning.LUGARES`; lê `CASAS`
   e `AUDIO_PERFIS` antigos). Chave que saiu da tela segue LIDA (inventário: `design/refatora/EQUIPAMENTO.md`).
+- **Arquivo de cenas** (`.prisma` = zip; `src/arquivo_cenas.py` + rotas `/cenas-*`): é CÓPIA; abrir faz backup em `cenas/copias/` e nunca sobrescreve
+  mídia/efeito. Teste no motor: `tests/cenas_motor.py`. SVG = `svgPng` no dash vira PNG ao enviar (`/media-add?fit=fit`).
 - SSE manda overlays/bindings/pool/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.
 
 ## Testes

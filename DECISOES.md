@@ -1118,6 +1118,14 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Nada é sobrescrito**: mesmo nome e outro conteúdo = entra com número no nome e a cena aponta pra ele. Efeito que veio com o app e mudou de versão =
   fica o daqui; efeito editado pela pessoa = entra com outro nome (`.entregue.json` diz qual é qual; rodando do repositório não dá pra saber).
 
+### 2026-12-17 — SVG, Multiplicar e Espelho duplo (pedidos; detalhes decididos pelo padrão, reverter se pedido)
+- **SVG** vira PNG no próprio painel, ao enviar (2560 px no lado maior, transparente): o navegador já sabe desenhar SVG, igual no Linux e no Windows, e o
+  motor não ganha dependência. Entra ENCAIXADO (`fit=fit`), porque logo esticado é defeito. SVG animado fica parado.
+- **Multiplicar**: `quantos` 1 a 12 por lado, sempre a imagem inteira em cada casa; nasce parado (`velocidade` 0); no máximo, 1 altura de tela por segundo.
+  O caminho é somado pelo motor (`// anda:`): mudar ângulo ou velocidade não dá salto.
+- **Espelho duplo** é um átomo novo: o `Espelhar` (cada lado com metade da imagem) ficou como era, pra não mudar cena antiga. Padrão = proporção certa,
+  cortando as laterais; `inteira` aperta a imagem toda em cada lado.
+
 ### 2026-12-17 — mais fontes = um mixer antes dos efeitos (pedido: "uma fonte é um arquivo só; se eu quiser mais fontes, ligo uma por uma num mixer")
 - Saiu o resto morto da bandeja no `dash5.html`. Conferido: a SAÍDA já aceita UMA entrada (cabo novo troca) e cena antiga com várias vira mixer sozinha
   (`outOneInput`); não há outra porta que junte fontes sem mixer. O átomo com entrada B continua (é efeito que lê duas imagens).

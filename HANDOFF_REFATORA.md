@@ -1,19 +1,8 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: etapa 5 (Equipamento) FEITA em 17/12 · PRÓXIMO PASSO: tirar o resto do multisource, depois a etapa 6 (arquivo com todas as cenas)
+FASE ATUAL: etapa 6 (arquivo com todas as cenas) FEITA em 17/12, junto com o fim do multisource e três pedidos novos · PRÓXIMO PASSO: etapa 7
 
-## ANTES DA ETAPA 6: terminar de tirar o "multisource" (pedido de 17/12)
-A ideia dele: **uma fonte é um arquivo só; quem quer mais fontes liga cada uma num MIXER, antes da cadeia de efeitos.** O motor e o módulo já são assim neste
-branch (`f53333a`, 12-16). Falta:
-1. Apagar o resto morto no `dash5.html`: `#tray`, o CSS `.tray` e o comentário "Bandeja = fontes FORA do ar" (perto de `paintStage`/`canvasOf`).
-2. Procurar outra porta que aceite várias fontes sem mixer e levar pro mixer. A SAÍDA com várias entradas mistura camadas: não mexer sem perguntar a ele.
-3. Dizer o caminho na wiki (`docs/wiki.html`, verbetes das fontes e do mixer): fonte + fonte → mixer → efeitos → saída. Conferir se a roda ajuda a fazer isso.
-O app instalado (`59c6e87`) ainda TEM a bandeja: ela só some na entrega, depois de 19/12.
-
-## PRÓXIMO PASSO: etapa 6 do `PROMPT_CONTINUA_REFATORA.md` (arquivo `.prisma` com todas as cenas)
-1. A proposta está no `BACKLOG.md` ("Um arquivo com todas as cenas"). Sem resposta do usuário = CÓPIA: salvar; abrir somando ou substituindo, com backup antes.
-2. Lugar na tela: Equipamento › Arquivos (mais uma ficha do `ARQ_TABS`) ou o menu "cena ▾": decidir pelo padrão e registrar.
-3. Nunca levar o que é da máquina: `CAM_NAME`, `SCREENS`, `PIXEL_MAP`, `SILENCIO`, `LUGARES`.
-Depois: etapa 7 (mais transições; as peças do painel já rodam qualquer `.glsl`) e 8 (pesquisa e fechamento).
+## PRÓXIMO PASSO: etapa 7 do `PROMPT_CONTINUA_REFATORA.md` (mais transições), depois a 8 (pesquisa e fechamento)
+As peças do painel já rodam qualquer `.glsl` de `transitions/`: transição nova é só o arquivo. No dia 18/12 nada pesado neste PC (é o show).
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -29,6 +18,10 @@ FEITO:
 - `59c6e87` (QUADRO TARDE) está no app instalado; o `roda-painel` não tem
 - 17/12, etapa 5: o Equipamento inteiro, commits "equipamento 1/7" a "7/7" (lista com luzes, Arquivos, Som, Telão, MIDI/Teclas/Luzes, Lugar, Câmera) +
   documentação + conserto da prévia velha (abaixo). Escolhas no `DECISOES.md` (última entrada de 12-17)
+- 17/12, fim do multisource: `f852c88` (mais fontes = um mixer; cabo puxado de entrada vazia e solto no vazio abre a lista)
+- 17/12, etapa 6: `bf72f91` (`src/arquivo_cenas.py`, rotas `/cenas-*`, ficha "Cenas" em Equipamento › Arquivos, `tests/cenas_motor.py`)
+- 17/12, pedidos: SVG como fonte (`svgPng` no `dash5.html`), átomos Multiplicar e Espelho duplo (`Duplo.frag`), `// anda:` no motor
+  (`dash_data.anda_passo`, `tests/anda_motor.py`)
 
 NÃO FEITO: fase 0 (pesquisa), fase 6 (fechamento); pedidos de 17/12 no `BACKLOG.md`
 
@@ -50,13 +43,15 @@ câmera sem ganho (varia de 7 a 19 entre sessões) · trocar de vídeo na cena 1
 
 DECISÕES PELO PADRÃO: `DECISOES.md`, as entradas de 2026-12-16 e 12-17
 
-TESTES: em 17/12, no `b18a92e`: gestos 117 de 117; self-checks, `leitor`, `quadros` (igual pixel a pixel ao de antes do Equipamento), `escurece`, `fechar`,
-`video` e stress rápido, verdes
-NÃO testado: o Equipamento com telão, MIDI Mix e câmera de verdade; Windows (CI); `--stress`. As fotos e os testes usam monitores e controlador de mentira
+TESTES: em 17/12, com SVG, Multiplicar e Espelho duplo: `tudo.sh --lento` com self-checks, `leitor`, `quadros`, `escurece`, `fechar`, `video`, `cenas_motor`,
+`anda_motor` e stress rápido verdes; gestos 119 de 120 (`arquivo_de_cenas` falhou na suíte e passou 3 de 3 sozinho). O `tudo.sh` engolia falha de
+gesto ("tudo ok" com falha acima): consertado
+NÃO testado: telão, MIDI Mix e câmera de verdade; arquivo de cenas grande (1 GB); Windows (CI); `--stress`. As fotos e os testes usam monitores e
+controlador de mentira
 
 NA ENTREGA (depois de 19/12): ele está montando cenas no app instalado. Antes de trocar o código: copiar `~/.local/share/prisma/src/tuning.py` e a mídia
 pra `~/prisma-backup/<data>/`, abrir as cenas DELE na versão nova numa cópia (nunca testado com elas) e conferir quais tinham bandeja: fica só o vídeo
-que tocava, então dizer a ele quais são antes.
+que tocava, então dizer a ele quais são antes. Vão juntos TODOS os `src/*.py` (o `arquivo_cenas.py` é novo), `dash5.html` e `shaders/`.
 
 ARMADILHAS:
 - Prévia da saída: o motor só lê a tela enquanto alguém pede. O 1º `/frame?which=out` depois de uma pausa vem vazio (204) e o de verdade chega em ~0,15 s;

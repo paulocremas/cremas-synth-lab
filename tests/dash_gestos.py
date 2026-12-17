@@ -2372,6 +2372,42 @@ def t6_arquivo_de_cenas(c):
 
 
 @v6
+def t6_svg_vira_fonte(c):
+    """(2026-12-17, pedido: "faça compatibilidade com SVG") um .svg enviado em Midia vira um PNG grande, com a transparencia e a proporcao dele, e
+    entra ENCAIXADO (nao estica); sem viewBox tambem serve; SVG quebrado diz que esta' quebrado"""
+    import cv2
+    import dash_server
+    nomes = lambda: c.js("return lastMedia.map(m => [m.name, m.kind, m.fit])")
+    feitos = []
+    manda = lambda nome, txt: c.js(f"openDrawer('eq', 'arquivos'); arqTab = 'midia'; uploadFiles([new File([{json.dumps(txt)}], {json.dumps(nome)}, {{ type: 'image/svg+xml' }})]); return 1")
+    try:
+        for nome, txt, wh in (('zz-teste-a.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50"><rect width="50" height="50" fill="#ff0000"/></svg>', (2560, 1280)),
+                              ('zz-teste-b.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="30" height="60"><circle cx="15" cy="30" r="15" fill="#00ff00"/></svg>', (1280, 2560))):
+            feitos.append(nome[:-4])
+            manda(nome, txt)
+            for _ in range(30):
+                time.sleep(0.2)
+                if any(n[0] == nome[:-4] for n in nomes()):
+                    break
+            assert [nome[:-4], 'image', 'fit'] in nomes(), f'o SVG nao entrou encaixado: {nomes()}'
+            im = cv2.imread(os.path.join(dash_server._MEDIA, next(m['file'] for m in dash_server._read_media() if m['name'] == nome[:-4])), cv2.IMREAD_UNCHANGED)
+            assert (im.shape[1], im.shape[0]) == wh and im.shape[2] == 4, f'{nome}: {im.shape}'
+            if nome == 'zz-teste-a.svg':
+                assert tuple(im[640, 640]) == (0, 0, 255, 255) and im[640, 1900][3] == 0, 'vermelho de um lado, vazio do outro'
+        n = len(nomes())
+        manda('zz-ruim.svg', '<svg><rect')
+        time.sleep(0.8)
+        assert 'quebrado' in c.js("return document.getElementById('toast').textContent") and len(nomes()) == n, 'SVG quebrado devia avisar'
+    finally:
+        for n in feitos:
+            try:
+                dash_server.delete_media(n)
+            except ValueError:
+                pass
+        c.js("arqTab = 'efeitos'; openDrawer(''); loadMedia(); return 1")
+
+
+@v6
 def t6_midi_desenho_clica(c):
     """(2026-12-17, desenho do Equipamento) o DESENHO do MIDI Mix e' clicavel: diz o que a peca faz, tira, e "escolher o alvo" fecha a gaveta, o
     proximo controle clicado na tela vira o alvo (so' do tipo certo) e a pagina volta; "trocar" substitui, "+ outro" soma; o que e' fixo nao

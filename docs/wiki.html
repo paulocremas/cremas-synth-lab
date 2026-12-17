@@ -298,6 +298,8 @@
   efeitos próprios, mas lendo a mesma fonte. A <b>marca</b> e o <b>inverter</b> são do arquivo: as duas seguem a primeira.</p></details>
   <details><summary>O GIF não mexia.</summary><p>Até 12/2026 o GIF entrava como foto (só o 1º quadro). Agora o GIF <b>animado</b> entra como
   vídeo: toca em laço e tem a barra, o ▶ e o inverter. (Ele perde a transparência; o GIF parado continua foto, com transparência.)</p></details>
+  <details><summary>E desenho em SVG?</summary><p>Pode enviar em Equipamento › Arquivos › Mídia, como qualquer imagem. O painel o transforma em PNG grande
+  (2560 pixels no lado maior), com o fundo transparente, e ele entra encaixado, sem esticar. SVG animado fica parado no começo.</p></details>
   <details><summary>Tirei uma fonte e os efeitos dela sumiram?</summary><p>Não: "fora some mas fica lembrado". Pondo a fonte de volta, a
   pilha dela volta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
@@ -339,7 +341,7 @@
     <tr><th>família</th><th>o que faz</th><th>exemplos</th></tr>
     <tr><td><b>cor</b></td><td>muda as cores</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
     <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Vinheta</td></tr>
-    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Fatias, Polar, Lente</td></tr>
+    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Lente</td></tr>
     <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Gota, Separar</td></tr>
     <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão</td></tr>
     <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar</td></tr>
@@ -348,6 +350,11 @@
     <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
     <tr><td><b>máscara</b></td><td>decide onde o efeito vale</td><td>Assunto, Fundo, Rosto, Mãos, Brilho, Cor</td></tr>
   </table></div>
+  <details><summary>Espelhar ou Espelho duplo?</summary><p><b>Espelhar</b> dobra a imagem no meio: cada lado mostra metade dela. <b>Espelho duplo</b>
+  divide a tela em duas e repete a mesma imagem nos dois lados, um espelhado do outro: <b>onde</b> escolhe que parte aparece, <b>inteira</b> põe a
+  imagem toda em cada lado (apertada).</p></details>
+  <details><summary>Multiplicar</summary><p>Repete a imagem numa grade: <b>quantos</b> vai de 1 a 12 cópias por lado. Com <b>velocidade</b> acima de
+  zero elas andam sem parar para onde o <b>angulo</b> aponta (0 = direita, 0,25 = para cima). Mudar o ângulo no meio não dá salto.</p></details>
   <h2>Regras que valem para todos</h2>
   <ul>
     <li><b>No máximo 3 knobs</b>, todos de 0 a 1. O 1º é o principal ("o quanto").</li>

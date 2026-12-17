@@ -4361,6 +4361,7 @@ def _prog_locs(prog, manifest):
     for k in ('dt', 'seed', 'vista', 'fase', 'semear', 'agl'):         # ATOMO v2 (preludio): passo, semente, estado
         u[k] = g('u_' + k)
     u['ustate'] = g('u_state')
+    u['anda'], u['anda_u'] = (), g('u_anda')                            # layer_program poe o // anda: do arquivo
     u['estado'] = None                                                  # layer_program poe o // estado: do arquivo
     u['track'] = {}                                                     # RASTREIO (rosto/corpo/objeto): so' quem le
     for n, (k, c) in TRACK_U.items():
@@ -4933,6 +4934,8 @@ def main():
         locs = _prog_locs(prog, manifest)
         locs['estado'] = dash_data.parse_estado(src) if dash_data.is_atom_path(rel) else None
         locs['troca'] = dash_data.atom_replaces(rel, src)   # FILTRO: substitui a entrada (TROCA); quem desenha vai POR CIMA
+        locs['anda'] = tuple(k for k in dash_data.parse_anda(src) if k in manifest)   # knobs (rapidez, angulo) do caminho que o motor soma (u_anda)
+        locs['fx'] += [(k, -1, manifest[k]) for k in locs['anda'] if k not in {n for n, _, _ in locs['fx']}]   # o atomo nao le esses knobs: sem isso nao tinham movimento
         locs['marca'] = dash_data.atom_marca(rel, src)       # EM CIMA: 'mudanca' (filtro) = extrai a marca; 'alfa' = a saida como esta'
         prog_cache[lp] = (mt, prog, src, manifest, locs)
         (state['output'].get('shader_errors') or {}).pop(rel, None)
@@ -4973,6 +4976,7 @@ def main():
     lay_tex = {}    # GRAFO: textura da mistura -> {chave da fileira: FIM dela em RGBA} (so' das que uma camada le)
     live_taps = [set()]   # taps que a cena AO VIVO pede (o resto e' apagado no fim do frame)
     own = {}        # texturas de trabalho da MASCARA DA CAIXA (dash v5): m_in = entrada, m_a/m_b = soma, m = final
+    andou = {}      # ATOMO QUE ANDA (// anda:): semente do no' -> (quadro, (x, y)) = o caminho somado
     st_bufs = {}    # ATOMO COM ESTADO (v2 §6): id do item -> {size, tex [2 x RGBA16F], cur, acc (passo fixo), ev, f, used}
     no_pv = {}      # SINAL DE UM NO' (no:<id>): id -> previa minuscula (pv_grab) da saida dele
 
@@ -5488,6 +5492,16 @@ def main():
                         vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), state, trk)
                 for n, loc, d in uniforms['fx']:
                     glUniform1f(loc, vals.get(n, d))
+                if len(uniforms.get('anda') or ()) == 2:                  # ANDA: o caminho somado, 1x por quadro por no' (a semente = o id dele)
+                    f_, p_ = andou.get(seed, (-9, (0.0, 0.0)))
+                    if f_ != frame_n:
+                        v_, a_ = (vals.get(k, 0.0) for k in uniforms['anda'])
+                        p_ = dash_data.anda_passo(p_ if frame_n - f_ < 30 else (0.0, 0.0), v_, a_, sm_dt, CMP_W / max(1, CMP_H))   # ficou fora do ar: recomeca
+                        andou[seed] = (frame_n, p_)
+                        if len(andou) > 400:
+                            for k_ in [k_ for k_, (f2, _) in andou.items() if frame_n - f2 > 30]:
+                                del andou[k_]
+                    glUniform2f(uniforms['anda_u'], *p_)
                 return vals
 
             # --- SAIDA: so' as fontes MARCADAS (src_frames, de baixo pra cima), cada uma pela SUA

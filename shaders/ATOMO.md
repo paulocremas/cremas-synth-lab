@@ -49,9 +49,14 @@ mostrar a escolha. Vetor no fio = RG centrado em 0.5 em 8 bits (o Hydra usa RG s
 // montagem: a geometria dos telões             (ajuste do LUGAR, não do show: até 6 knobs)
 // oculto: use o Assunto com inverter           (RODA, mas não aparece pra montar: o que ficou repetido; cena antiga segue)
 // estado: canais=4, passos=8, fases=1, escala=0.35   (átomo com memória, §6)
+// anda: velocidade, angulo                     (os knobs de RAPIDEZ e RUMO: o motor soma o caminho e entrega em `u_anda`, abaixo)
 // mod: forca=pulsa                             (movimento SUGERIDO)
 // ATOMOS · Deslocar. Uma frase do que faz. Depois, o que cada knob faz.
 ```
+**Átomo que anda** (`// anda: rapidez, ângulo`): `u_anda` = vec2, o lugar somado em fração da tela (0..1, dá a volta; y pra baixo), no mesmo
+relógio dos movimentos (`dash_data.anda_passo`). Usar `uv() - u_anda`. Nunca `u_time * velocidade`: depois de alguns minutos, um nada no knob joga a
+imagem longe. O passo é um só por nó; fora do ar, recomeça do zero. O `Multiplicar` é o modelo.
+
 O nome depois de `ATOMOS ·` é o que o dash mostra (o arquivo não tem acento: `Reacao.frag` → "Reação").
 Do ISF (VDMX) copiamos o buffer persistente declarado e o "um arquivo, vários passes" (`PASSINDEX` = `u_fase`); não
 copiamos o JSON nem knob fora de 0..1 (aqui tudo é 0..1 pra todo movimento caber em todo knob, como o 0–1 V do LZX).
@@ -163,7 +168,7 @@ movimentos) e saíram da biblioteca; as cenas antigas continuam rodando o `.frag
   **Falhou = buraco na regra, não "combinação proibida".** `python src/matriz.py <pasta>` grava um PNG por átomo.
 
 ## Os átomos
-Filtros: Afiar, Blocos, Brilhar, Desfocar, Deslocar, Dobrar, Espelhar, Esticar, Fatias, Gota, Grão, Inverter, Limiar,
-Luz, Matiz, Misturar, Máscara, Mover, Níveis, Onda, Paleta, Polar, Rodar, Saturar, Separar, Tingir, Vinheta. Traço/gerador: Contornar, Listras, Pontos.
+Filtros: Afiar, Blocos, Brilhar, Desfocar, Deslocar, Dobrar, Espelhar, Espelho duplo (`Duplo.frag`), Esticar, Fatias, Gota, Grão, Inverter, Limiar,
+Luz, Matiz, Misturar, Máscara, Mover, Multiplicar, Níveis, Onda, Paleta, Polar, Rodar, Saturar, Separar, Tingir, Vinheta. Traço/gerador: Contornar, Listras, Pontos.
 Matéria: Ruído, Rampa, Células. Com estado: Feedback, Reação (Gray-Scott), Fluido (Stable Fluids), Movimento (fluxo
 óptico). Máscaras: §9.

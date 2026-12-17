@@ -44,7 +44,7 @@ def parse_meta(src):
     src = src or ''
     m = re.search(r'(?m)^//\s*cat:\s*(\S+)', src)
     i = re.search(r'(?m)^//\s*in:\s*(.+)$', src)
-    d = re.search(r'(?m)^//(?!\s*(?:fx|cat|in|mod|opcoes|bipolar|ritmo|estado|escala|B|entra|marca|montagem|oculto):)\s*(.+)$', src)
+    d = re.search(r'(?m)^//(?!\s*(?:fx|cat|in|mod|opcoes|bipolar|ritmo|estado|escala|B|entra|marca|montagem|oculto|anda):)\s*(.+)$', src)
     mo = re.search(r'(?m)^//\s*mod:\s*(.+)$', src)
     desc = d.group(1).strip() if d else ''
     nome = ''
@@ -165,11 +165,11 @@ ATOM_MAX_KNOBS_MONTAGEM = 6   # "// montagem: <o que descreve>" = ajuste de LUGA
 # topo->baixo (A/B/C/S leem em uv()); o ESTADO (E) e' gravado em gl_FragCoord, entao E() vira de volta. u_agl = 1:
 # u_texture_0 tambem esta' em orientacao GL (loop RETORNO: o atomo le o estado de outro como a sua corrente).
 ATOM_PRELUDE_U = {'u_resolution', 'u_time', 'u_beat', 'u_bar', 'u_phrase', 'u_dt', 'u_seed', 'u_vista', 'u_fase',
-                  'u_semear', 'u_agl', 'u_texture_0', 'u_texture_1', 'u_texture_2', 'u_texture_src', 'u_state'}
+                  'u_semear', 'u_agl', 'u_anda', 'u_texture_0', 'u_texture_1', 'u_texture_2', 'u_texture_src', 'u_state'}
 ATOM_PRELUDE = """#ifdef GL_ES
 precision highp float;
 #endif
-uniform vec2 u_resolution;
+uniform vec2 u_resolution, u_anda;
 uniform float u_time, u_beat, u_bar, u_phrase, u_dt, u_seed, u_vista, u_fase, u_semear, u_agl;
 uniform sampler2D u_texture_0, u_texture_1, u_texture_2, u_texture_src, u_state;
 vec2 uv() { vec2 s = gl_FragCoord.xy / u_resolution; return vec2(s.x, 1.0 - s.y); }
@@ -245,6 +245,20 @@ def parse_estado(src):
             'fases': num('fases', 1, 64, 1, int), 'escala': num('escala', 0.05, 2.0, 0.5)}
 
 
+def parse_anda(src):
+    """'// anda: velocidade, angulo' -> ('velocidade', 'angulo') | (): o atomo ANDA. O motor soma o caminho (anda_passo) e entrega em u_anda
+    (fracao da tela, 0..1, da' a volta). Nunca u_time x velocidade: com o relogio em 1000 s, um nada no knob jogaria a imagem longe."""
+    ks = _header_list(src, 'anda')
+    return tuple(ks[:2]) if len(ks) >= 2 else ()
+
+
+def anda_passo(p, vel, ang, dt, aspecto):
+    """o lugar `p` (x, y em fracao da tela, y pra baixo) depois de `dt` s andando pro angulo `ang` (0..1 = a volta; 0 = direita, 0.25 = cima).
+    vel 0..1 = 0 a 1 altura de tela por segundo, ao quadrado (devagar tem mais curso no knob)."""
+    d, a = max(0.0, vel) ** 2 * max(0.0, min(0.1, dt)), ang * 2.0 * math.pi
+    return (p[0] + math.cos(a) * d / max(1e-6, aspecto)) % 1.0, (p[1] - math.sin(a) * d) % 1.0
+
+
 def _header_list(src, tag):
     """'// bipolar: giro, zoom' -> ['giro', 'zoom']."""
     m = re.search(r'(?m)^//\s*' + tag + r':\s*(.+)$', src or '')
@@ -294,8 +308,13 @@ def atom_check(src):
                 w.append(f'{u}: o motor nao conhece esta entrada (vale 0)')
     if re.search(r'^\s*#\s*(ifdef\s+GL_ES|version)', code, re.M):
         q.append('#ifdef GL_ES/#version vem do preludio')
+    anda = parse_anda(src)
+    if anda and [k for k in anda if k not in fx]:
+        w.append(f"// anda: {', '.join(anda)}: os dois knobs (rapidez, angulo) tem que existir no // fx:")
+    if bool(anda) != bool(re.search(r'\bu_anda\b', code)):
+        w.append('// anda: e u_anda andam juntos (o motor soma o caminho dos knobs de rapidez e angulo)')
     for k in fx:
-        if not re.search(r'\bu_fx_' + re.escape(k) + r'\b', code):
+        if k not in anda and not re.search(r'\bu_fx_' + re.escape(k) + r'\b', code):
             w.append(f'knob {k} do // fx: nao e\' usado no codigo')
     if re.search(r'\b(u_texture_[12]|[BC]\s*\()', code) and not meta['ins']:
         w.append('le a entrada B (B()/u_texture_1) sem "// in:" (sem fio = a fonte crua)')
@@ -1604,6 +1623,17 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert not atom_replaces(rel, gen) and atom_replaces(rel, gen.replace('// cat: gerador', '// cat: gerador\n// entra: troca'))
     assert atom_marca(rel, ok.replace('// cat: cor', '// cat: cor\n// marca: alfa')) == 'alfa' and parse_meta(ok.replace('// cat: cor', '// cat: cor\n// marca: alfa'))['desc'] == 'x'
     assert any("'zz'" in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// marca: zz')))
+    # ATOMO QUE ANDA (// anda:): passo somado, sem salto ao mudar o angulo; sem o cabecalho (ou sem o knob) avisa
+    _an = '// fx: quantos=0.2, angulo=0, velocidade=0\n// cat: geometria\n// anda: velocidade, angulo\n// ATOMOS · X. y\nuniform float u_fx_quantos;\nvoid main(){ gl_FragColor = A(fract(uv() - u_anda) * u_fx_quantos); }'
+    assert parse_anda(_an) == ('velocidade', 'angulo') and atom_check(_an) == {'quebra': [], 'avisos': [], 'ouve': [], 've': []}, atom_check(_an)
+    assert atom_check(_an.replace('// anda: velocidade, angulo\n', ''))['avisos'] and atom_check(_an.replace('angulo=0, ', ''))['avisos']
+    _p = (0.0, 0.0)
+    for _ in range(60):
+        _p = anda_passo(_p, 0.5, 0.0, 1 / 60, 2.0)
+    assert abs(_p[0] - 0.125) < 1e-9 and abs(_p[1]) < 1e-9, _p      # 1 s a 0,25 altura/s, tela 2:1 = 0,125 da largura
+    _q = anda_passo(_p, 0.5, 0.25, 1 / 60, 2.0)
+    assert abs(_q[0] - _p[0]) < 1e-9 and 0.99 < _q[1] < 1.0, ('0.25 = pra cima, e da a volta', _q)
+    assert anda_passo(_p, 0.0, 0.7, 1.0, 2.0) == _p and abs(anda_passo((0.0, 0.0), 1.0, 0.0, 9.0, 1.0)[0] - 0.1) < 1e-9, 'parado fica; engasgo longo nao salta'
     # ATOMO v2: preludio nao se declara; estado pede u_vista e nao usa u_time; bipolar/ritmo so' em knob que existe
     assert any('vem do preludio' in x for x in atom_problems(ok.replace('uniform float', 'uniform vec2 u_resolution;\nuniform float')))
     assert any('#ifdef' in x for x in atom_problems('#ifdef GL_ES\nprecision mediump float;\n#endif\n' + ok))
