@@ -1595,11 +1595,45 @@ def t6_botoes_parados(c):
 @v6
 def t6_saida_reabrir(c):
     """/v6 (2026-12-15) HDMI que cai e volta: escolher o MESMO monitor de novo nao dispara 'change' no <select> — o botao "↻ reabrir"
-    manda o pedido de saida igual com again: 1 (o native reabre a janela); os outros pedidos de saida nao levam again"""
+    manda o pedido de saida igual com again: 1 (o native reabre a janela); os outros pedidos de saida nao levam again. (2026-12-17) os monitores
+    sao CARTOES: o telao novo diz "novo: usar", o clique ocupa ele em tela cheia; o que esta' no cabo e apagado oferece ligar; "numa janela" volta
+    pra janela do tamanho de antes"""
     r = c.js("const real = window.fetch, got = []; window.fetch = (u, o) => { if (u === '/output') got.push(JSON.parse(o.body)); return Promise.resolve(new Response('{}')); };"
              " try { document.getElementById('out-again').click(); document.getElementById('out-w').dispatchEvent(new Event('change')); } finally { window.fetch = real; }"
-             " return [got.length, got[0] && got[0].again, got[0] && got[0].monitor === document.getElementById('out-mon').value, got[1] && ('again' in got[1])]")
+             " return [got.length, got[0] && got[0].again, got[0] && got[0].monitor === outMon, got[1] && ('again' in got[1])]")
     assert r == [2, 1, True, False], f'o botao reabrir devia mandar o pedido de saida com again (e so\' ele): {r}'
+    import dash_server
+    mons = [{'name': 'HDMI-0', 'w': 3840, 'h': 2160, 'x': 0, 'y': 0, 'primary': True, 'label': ''}, {'name': 'DP-1', 'w': 1920, 'h': 1080, 'x': 3840, 'y': 0, 'primary': False, 'label': 'Grecko LED'}]
+    ds0 = dash_server._cfg.get('on_set_output')
+    ped = []
+    def aplica(o):
+        ped.append(o)
+        m = next((x for x in mons if x['name'] == o['monitor']), None)
+        dash_server._state['output'] = dict(dash_server._state['output'], monitor=o['monitor'], fullscreen=int(bool(o['fullscreen'])), window_w=m['w'] if m else o['w'], window_h=m['h'] if m else o['h'])
+    dash_server._cfg['on_set_output'] = aplica
+    dash_server._state['output'] = {'monitors': mons, 'monitor': '', 'fullscreen': 0, 'window_w': 800, 'window_h': 450, 'fps': 60, 'fps_target': 60}
+    try:
+        c.js("ledBusy = true; ledNow = %s; outApag = ['DP-3']; window.fetch0 = window.fetch; window._sg = 0; window.fetch = (u, o) => { if (u !== '/tela') return window.fetch0(u, o); if (o) window._sg = JSON.parse(o.body).segurar; return Promise.resolve(new Response(JSON.stringify({ s: window._sg ? 0 : 900, inibida: window._sg, segura: window._sg }))); }; openDrawer('eq', 'telao'); return 1" % json.dumps(mons[1]))
+        time.sleep(0.8)
+        r = c.js("return [[...document.querySelectorAll('#out-mons .mon-c')].map(b => [b.querySelector('b').textContent, b.querySelector('em').textContent, b.classList.contains('on')]), EQ_TRI.telao.s.textContent, document.querySelector('#ck-tela').className, document.querySelector('#ck-apaga').innerText]")
+        assert r[0] == [['Grecko LED', 'novo: usar', False], ['monitor deste PC', '', False], ['monitor DP-3', 'ligar', False], ['numa janela', 'no ar', True]], f'os cartoes: {r[0]}'
+        assert r[1] == 'telão novo' and 'off' in r[2] and '15 min' in r[3] and 'segurar' in r[3], f'a luz e o conferido: {r}'
+        c.click(*center(c, '#ck-segura'))
+        time.sleep(0.3)
+        assert 'segurando' in c.js("return document.querySelector('#ck-apaga').innerText"), 'segurar acesa'
+        c.click(*center(c, '#out-mons .mon-c', 0))
+        time.sleep(3.2)
+        r = c.js("return [document.querySelector('#out-mons .mon-c').innerText, EQ_TRI.telao.s.textContent, document.querySelector('#ck-tela').innerText, document.getElementById('out-jan').hidden]")
+        assert (ped[-1]['monitor'], ped[-1]['fullscreen'], ped[-1]['w'], ped[-1]['h']) == ('DP-1', True, 1920, 1080), f'o clique ocupa o telao: {ped[-1]}'
+        assert 'no ar' in r[0] and r[1] == 'Grecko LED · 1920×1080' and 'tamanho certo' in r[2] and r[3], f'no ar no telao: {r}'
+        c.click(*center(c, '#out-mons .mon-c', 3))
+        time.sleep(0.4)
+        assert (ped[-1]['monitor'], ped[-1]['fullscreen'], ped[-1]['w']) == ('', False, 800), f'numa janela = o tamanho de antes: {ped[-1]}'
+        assert c.js("return document.getElementById('out-jan').hidden") is False, 'numa janela mostra o tamanho'
+    finally:
+        dash_server._cfg['on_set_output'] = ds0
+        dash_server._state.pop('output', None)
+        c.js("window.fetch = window.fetch0 || window.fetch; ledBusy = false; ledNow = null; ledSig = null; outApag = []; telaInfo = null; openDrawer(''); return 1")
 
 
 @v6
@@ -2139,7 +2173,7 @@ def t6_equipamento_luzes(c):
     def ve(id_):
         return c.js(f"const e = EQ_TRI[{json.dumps(id_)}]; return [e.l.hidden ? null : e.l.className.replace('eqt-luz ', ''), e.s.textContent]")
     mons = [{'name': 'HDMI-0', 'w': 3840, 'h': 2160, 'x': 0, 'y': 0, 'primary': True}, {'name': 'DP-1', 'w': 1920, 'h': 1080, 'x': 3840, 'y': 0, 'primary': False}]
-    c.js("openDrawer('eq', 'teclas'); window.pollOutputs = 0; ledBusy = true; window._b = EQ_TRI.telao.b; return 1")   # o /outputs le os monitores DESTA maquina
+    c.js("window.fetch0 = window.fetch; window.fetch = (u, o) => u === '/tela' ? Promise.resolve(new Response('{}')) : window.fetch0(u, o); telaInfo = null; openDrawer('eq', 'teclas'); ledBusy = true; window._b = EQ_TRI.telao.b; return 1")   # o /outputs e o /tela leem ESTA maquina
     try:
         casos = [   # (o que o motor diz, o telao no cabo, linha, luz, pedaco da frase)
             ({'output': {'monitors': mons[:1], 'monitor': '', 'window_w': 640}}, None, 'telao', 'off', 'janela'),
@@ -2175,7 +2209,7 @@ def t6_equipamento_luzes(c):
             st.pop(k, None)
         if hasattr(dash_server._tuning, 'SILENCIO'):
             del dash_server._tuning.SILENCIO
-        c.js("ledBusy = false; ledSig = null; ledNow = null; openDrawer(''); return 1")
+        c.js("window.fetch = window.fetch0; ledBusy = false; ledSig = null; ledNow = null; openDrawer(''); return 1")
 
 
 @v6
@@ -2633,7 +2667,7 @@ def t6_roda_categorias(c):
 def t6_protecao_na_barra(c):
     """"a tela escurece do nada" (2026-11-19) = a PROTECAO; desde a fase 0B (2026-12-03) o anti-estrobo SUAVIZA (g fica 1) e o aviso
     diz isso ("ANTI-ESTROBO suavizando · N piscadas/s"); o teto de brilho ainda baixa o master ("PROTEÇÃO −40% · brilho alto").
-    Acende na BARRA enquanto age e voltando, some depois de LIM_HOLD; clique abre Equipamento > Telao; forca/limiar no painel"""
+    Acende na BARRA enquanto age e voltando, some depois de LIM_HOLD; clique abre Equipamento > Telao; forca no painel"""
     r = c.js("renderLimit({ g: 1, why: 'flash', piscadas: 6 }); const b = document.getElementById('lim-top'); return [b.hidden, b.textContent]")
     assert not r[0] and 'ANTI-ESTROBO' in r[1] and '6 piscadas/s' in r[1] and '−' not in r[1], f'anti-estrobo agindo nao apareceu: {r}'
     r = c.js("renderLimit({ g: 0.6, why: 'brilho' }); return document.getElementById('lim-top').textContent")
@@ -2645,8 +2679,17 @@ def t6_protecao_na_barra(c):
     assert r, 'protecao parada e o aviso continua'
     c.js("renderLimit({ g: 1, why: 'flash', piscadas: 5 }); document.getElementById('lim-top').click(); return 1")
     time.sleep(0.4)
-    r = c.js("return [drawer, eqTab, !!document.querySelector('#lim-forca-w .fader'), document.getElementById('lim-limiar').options.length]")
-    assert r == ['eq', 'telao', True, 5], f'clique nao abriu Equipamento > Telao (com forca e limiar): {r}'
+    r = c.js("return [drawer, eqTab, document.querySelector('#eq .eq-dob[data-d=\"prot\"]').open, document.getElementById('lim-flash').checkVisibility()]")
+    assert r == ['eq', 'telao', True, True], f'clique nao abriu Equipamento > Telao > Protecao: {r}'
+    # (2026-12-17) "protecao ligada" e "a partir de N" sairam: on = 0 gravado abre com os dois desligados, e ligar o anti-estrobo nao traz o teto velho junto
+    c.js("post('/limits', { on: 0, flash: 1, bright: 0.5 }); limTouched = -1e9; return 1")
+    time.sleep(0.8)
+    r = c.js("return [document.getElementById('lim-flash').checked, document.getElementById('prot-res').textContent, document.getElementById('lim-forca-w').hidden]")
+    assert r == [False, 'anti-estrobo desligado', True], f'on = 0 gravado: {r}'
+    c.js("document.getElementById('lim-flash').click(); return 1")
+    time.sleep(0.4)
+    r = c.js("return [limCfg, document.getElementById('prot-res').textContent, !!document.querySelector('#lim-forca-w .fader').checkVisibility()]")
+    assert r[0]['on'] == 1 and r[0]['flash'] == 1 and r[0]['bright'] == 1 and r[1:] == ['anti-estrobo ligado', True], f'ligar so\' o anti-estrobo: {r}'
     c.js("openDrawer(''); return 1")
 
 
@@ -2847,14 +2890,14 @@ def t6_seletores(c):
 @v6
 def t6_fader_rotulo(c):
     """/v6 (revisao geral R4, 2026-11-27): o rotulo de um fader nunca quebra em 2 linhas nem cobre o valor ('BRILHO MAXIMO' em cima do 100%)"""
-    c.js("openDrawer('eq', 'saida'); return 1")
+    c.js("abreDobra('telao', 'prot'); return 1")
     time.sleep(0.6)
     r = c.js("""return [...document.querySelectorAll('.fader')].filter(f => f.offsetParent && !f.classList.contains('mini')).map(f => {
         const l = f.querySelector('.f-lb'), v = f.querySelector('.f-val'); if (!l || !l.textContent || !v) return null;
         const a = l.getBoundingClientRect(), b = v.getBoundingClientRect();
         return [l.textContent, Math.round(a.height), a.right > b.left + 1 ? 1 : 0, Math.round(f.getBoundingClientRect().width)]; }).filter(Boolean)""")
     c.js("openDrawer(''); return 1")
-    assert r, 'nenhum fader com rotulo visivel na aba Saida'
+    assert r, 'nenhum fader com rotulo visivel no Telao'
     bad = [x for x in r if x[1] > 16 or x[2]]
     assert not bad, f'rotulo de fader quebrado ou por cima do valor: {bad}'
     lim = [x for x in r if 'brilho' in x[0].lower()]
@@ -3679,7 +3722,7 @@ def t6_copiar_saida(c):
     assert r[0] == n0 + 1 and r[1] == src and r[2], f'copiar saida: {r} (antes {n0}, {src})'
     its = c.js(f"return nodeMenuItems({json.dumps(k)}, -1).map(i => i[0])")
     assert 'copiar saída' in its, f'o menu da saida nao tem "copiar saída": {its}'
-    c.js("openDrawer('eq', 'telas'); setStgView('fontes'); return 1")
+    c.js("abreDobra('telao', 'telas'); setStgView('fontes'); return 1")
     time.sleep(0.6)
     assert c.js("return [...document.querySelectorAll('#objlist .orow button')].some(b => b.textContent === '⧉')"), 'a lista das saidas no palco sem o ⧉ (copiar)'
     c.js("setStgView('palco'); openDrawer(''); return 1")
@@ -3952,13 +3995,17 @@ def t6_entrada_simples(c):
 
 @v6
 def t6_telao(c):
-    """/v6 (revisao geral P1-P5): TELAO = aba propria com os passos 1 Palco / 2 Raster / 3 Saidas e a barra de LOAD-IN (teste por bloco,
-    identificar, exportar PNG, casa); setas movem a tela escolhida 1 px no raster (Shift = 10); a casa salva e lista"""
-    c.js("openDrawer('eq', 'telao'); return 1")
+    """/v6 (revisao geral P1-P5; 2026-12-17, desenho do Equipamento: Saida + Telao numa pagina) "Varios paineis" dobrado com os passos 1 palco / 2 no
+    sinal / 3 saidas; setas movem o painel escolhido 1 px no sinal (Shift = 10); pixel map ligado = ha' painel no sinal (um mapa gravado desligado
+    fica como esta'); UM padrao de teste (por painel ou geral); a COR vale pra imagem inteira ou pra um painel, com desfazer; a casa salva e lista"""
+    c.js("lastScreens = []; sendScreens(true); openDrawer('eq', 'telao'); return 1")
     time.sleep(0.6)
-    r = c.js("""return [document.getElementById('eq-telas').offsetParent !== null, document.getElementById('eq-audio').offsetParent === null,
-      [...document.querySelectorAll('#stg-view button')].map(b => b.textContent), !!document.getElementById('tl-loadin').offsetParent]""")
-    assert r[0] and r[1] and r[2] == ['1 · Palco', '2 · Raster', '3 · Saídas no palco'] and r[3], f'a aba Telao veio errada: {r}'
+    r = c.js("""return [document.getElementById('eq-telao').offsetParent !== null, document.getElementById('eq-audio').offsetParent === null,
+      [...document.querySelectorAll('#stg-view button')].map(b => b.textContent), document.getElementById('telas-dob').open, document.getElementById('telas-res').textContent]""")
+    assert r[0] and r[1] and r[2] == ['1 · palco', '2 · no sinal', '3 · saídas'] and r[3:] == [False, '1 imagem inteira'], f'a pagina Telao veio errada: {r}'
+    c.click(*center(c, '#telas-dob > summary'))
+    time.sleep(0.4)
+    assert c.js("return document.getElementById('stg').clientWidth > 300"), 'o palco nao apareceu ao desdobrar'
     c.js("""lastScreens = [{name: 'esq', x: 0, y: 0, w: 2, h: 1, pw: 400, ph: 200, ox: 10, oy: 20}, {name: 'dir', x: 2.2, y: 0, w: 2, h: 1, pw: 400, ph: 200, ox: 410, oy: 20}];
       lastPM = {on: 1, w: 820, h: 240}; pmTouched = scrTouched = now(); sendScreens(false); scrSel = 0; setStgView('raster'); return 1""")
     time.sleep(0.3)
@@ -3969,6 +4016,22 @@ def t6_telao(c):
     time.sleep(0.2)
     r = c.js("return [lastScreens[0].ox, lastScreens[0].oy]")
     assert r == [11, 30], f'as setas nao moveram o bloco 1 px (Shift = 10): {r}'
+    r = c.js("return [document.getElementById('telas-res').textContent, [...document.querySelectorAll('#cor-alvo option')].map(o => o.textContent)]")
+    assert r[0].startswith('2 painéis') and r[1] == ['a imagem inteira', 'só esq', 'só dir'], f'a linha diz quantos paineis: {r}'
+    # a cor de UM painel nao mexe na da imagem inteira; zerar vira desfazer
+    r = c.js("""const s = document.getElementById('cor-alvo'); s.value = 1; s.onchange({ target: s }); CTRL['sgr:contraste'].set(0.8); CTRL['sgr:contraste'].commit();
+      const a = [lastScreens[1].grade, lastGrade.fx.contraste ?? null, document.getElementById('cor-zera').textContent]; document.getElementById('cor-zera').click();
+      const b = [lastScreens[1].grade || null, document.getElementById('cor-zera').textContent]; document.getElementById('cor-zera').click(); const d = lastScreens[1].grade;
+      s.value = -1; s.onchange({ target: s }); return [a, b, d, !!gradeEls.contraste]""")
+    assert r[0] == [{'contraste': 0.8}, None, 'zerar'] and r[1] == [None, 'desfazer'] and r[2] == {'contraste': 0.8} and r[3], f'a cor do painel: {r}'
+    # um teste so': com paineis no sinal = por painel; tirar os dois do sinal desliga o mapa; sem paineis = o geral; sai do ar ao deixar a pagina
+    r = c.js("tlTest(true); const a = tlOn; tlTest(false); lastScreens.forEach(t => { delete t.ox; delete t.oy; }); pmAuto(); const b = lastPM.on; tlTest(true); return [a, b, tlOn, lastGrade.test]")
+    assert r == ['painel', 0, 'geral', 1], f'um padrao de teste: {r}'
+    c.js("setEqTab('teclas'); return 1")
+    time.sleep(2.4)
+    assert c.js("return [tlOn, lastGrade.test]") == ['', 0], 'deixou a pagina: o teste sai do ar'
+    r = c.js("""setEqTab('telao'); lastScreens[0].ox = 10; lastScreens[0].oy = 30; lastPM.on = 0; renderPmap(); return [document.getElementById('pm-warn').innerText, lastPM.on]""")
+    assert 'não estão valendo' in r[0] and 'ligar' in r[0] and r[1] == 0, f'mapa gravado desligado: avisa e nao liga sozinho: {r}'
     r = c.js("const cv = mapPng(); return [cv.width, cv.height]")
     assert r[0] == 1600 and r[1] > 300, f'o PNG do mapa nao saiu: {r}'
     c.js("window._cs = null; casaPost('salvar', 'galpao').then(x => window._cs = x); return 1")

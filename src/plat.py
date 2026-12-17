@@ -17,6 +17,7 @@ Sem import de native_synth/dash_server (os dois importam este).
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -278,6 +279,157 @@ def outputs_text(probe=False):
         lines.append(f"{m['name']} connected{' primary' if m['primary'] else ''} {m['w']}x{m['h']}+{m['x']}+{m['y']} (normal)")
         lines.append(f"   {m['w']}x{m['h']}     60.00*+")
     return '\n'.join(lines) + '\n'
+
+
+_nomes_mon = {'t': -1e9, 'txt': '', 'v': {}}
+
+
+def edid_nome(hexa):
+    """O nome que o monitor/telao DECLARA ('Grecko LED', 'DELL U2720Q'): o descritor 0xFC do EDID. '' = nao declara."""
+    try:
+        b = bytes.fromhex(hexa)
+    except ValueError:
+        return ''
+    if len(b) < 128 or b[:8] != bytes.fromhex('00ffffffffffff00'):
+        return ''
+    for i in (54, 72, 90, 108):
+        if b[i:i + 4] == b'\0\0\0\xfc':
+            return b[i + 5:i + 18].split(b'\n')[0].decode('ascii', 'replace').strip()
+    return ''
+
+
+def parse_nomes(text):
+    """`xrandr --props` -> {saida: nome do EDID}."""
+    out, cur, em = {}, None, None
+    for ln in (text or '').splitlines():
+        m = re.match(r'(\S+) (connected|disconnected)', ln)
+        if m:
+            cur, em = m.group(1), None
+        elif ln.strip() == 'EDID:':
+            em = ''
+        elif em is not None and re.fullmatch(r'\s+[0-9a-f]{32}', ln):
+            em += ln.strip()
+            n = edid_nome(em)
+            if n:
+                out[cur] = n
+        else:
+            em = None
+    return out
+
+
+def monitor_names():
+    """{saida: nome que ela declara}. Cache de 20 s (o painel pergunta a cada 2 s); `--current` nao sonda o cabo. Windows: {}."""
+    if IS_WIN:
+        return {}
+    if time.monotonic() - _nomes_mon['t'] > 20:
+        try:
+            txt = subprocess.run(['xrandr', '--current', '--props'], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            txt = ''
+        _nomes_mon.update(t=time.monotonic(), v=parse_nomes(txt))
+    return _nomes_mon['v']
+
+
+# ---------------------------------------------------------------- a tela vai apagar sozinha?
+# O protetor/bloqueio/economia do sistema apaga o TELAO no meio do show. Dois donos: a SESSAO (Cinnamon/GNOME: idle-delay e sleep-display-ac;
+# calam quando alguem INIBE — a janela do SDL costuma inibir sozinha, por isso vale o que se MEDE, e nao so' o tempo configurado) e o X
+# (xset: protetor e DPMS; nao obedece ao inibidor da sessao).
+_SESSAO = ('org.gnome.SessionManager', '/org/gnome/SessionManager')
+_IDLE = (('org.cinnamon.desktop.session', 'idle-delay'), ('org.cinnamon.settings-daemon.plugins.power', 'sleep-display-ac'),
+         ('org.gnome.desktop.session', 'idle-delay'))
+
+
+def _diz(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def apaga_em(xset, idles, inibida):
+    """(texto do `xset q`, [segundos da sessao], inibida?) -> segundos ate' a 1a coisa que apaga a tela; 0 = nada apaga."""
+    v = [int((re.search(r'timeout:\s+(\d+)', xset) or [0, 0])[1])]
+    if 'DPMS is Enabled' in xset:
+        v += [int(x) for x in (re.search(r'Standby: (\d+)\s+Suspend: (\d+)\s+Off: (\d+)', xset) or re.match('()()()', '')).groups() if x]
+    if not inibida:
+        v += idles
+    return min([x for x in v if x > 0], default=0)
+
+
+def tela_apaga():
+    """{'s': segundos ate' a tela apagar sozinha (0 = nao apaga), 'inibida': 1|0} | None = nao da' pra saber (Windows, outro ambiente)."""
+    if IS_WIN:
+        return None
+    nums = [re.findall(r'\d+', _diz('gsettings', 'get', *k).replace('uint32', '')) for k in _IDLE]
+    idles, xs = [int(n[-1]) for n in nums if n], _diz('xset', 'q')
+    if not idles and not xs:
+        return None
+    r = _diz('gdbus', 'call', '--session', '--dest', _SESSAO[0], '--object-path', _SESSAO[1], '--method', _SESSAO[0] + '.IsInhibited', '8')
+    return {'s': apaga_em(xs, idles, 'true' in r), 'inibida': int('true' in r)}
+
+
+def _dbus_msg(serial, dest, path, iface, member, sig='', body=b''):
+    """uma chamada de metodo do D-Bus (little endian), so' o que a inibicao precisa: campos 1 path, 2 interface, 3 member, 6 destino, 8 assinatura."""
+    f = b''
+    for code, t, v in ((1, 'o', path), (2, 's', iface), (3, 's', member), (6, 's', dest), (8, 'g', sig)):
+        if not v:
+            continue
+        f += b'\0' * (-len(f) % 8) + bytes([code, 1]) + t.encode() + b'\0'
+        f += (bytes([len(v)]) if t == 'g' else struct.pack('<I', len(v))) + v.encode() + b'\0'
+    h = b'l\1\0\1' + struct.pack('<III', len(body), serial, len(f)) + f
+    return h + b'\0' * (-len(h) % 8) + body
+
+
+def segura_acesa(motivo='o show esta no ar'):
+    """SEGURA A TELA ACESA enquanto o objeto devolvido existir (fechar/morrer solta sozinho: nada fica mudado no sistema). Sessao: o Inhibit do
+    SessionManager vale enquanto a CONEXAO com o D-Bus esta' aberta — por isso um cliente minimo aqui (o gdbus fecha a dele na hora). X: zera
+    o protetor e o DPMS desta sessao do X, se estiverem ligados. None = nao deu."""
+    if IS_WIN:
+        return None
+    xs = _diz('xset', 'q')
+    if apaga_em(xs, [], True):
+        _diz('xset', 's', 'off', '-dpms')
+    import socket
+    m = re.match(r'unix:(path|abstract)=([^,;]+)', os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path=/run/user/{os.getuid()}/bus')
+    if not m:
+        return None
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(3)
+
+    def le(n):
+        b = b''
+        while len(b) < n:
+            d = s.recv(n - len(b))
+            if not d:
+                raise OSError('o D-Bus fechou')
+            b += d
+        return b
+
+    def resposta():
+        while True:
+            c = le(16)
+            corpo, campos = struct.unpack('<I', c[4:8])[0], struct.unpack('<I', c[12:16])[0]
+            le(campos + (-campos % 8) + corpo)
+            if c[1] in (2, 3):      # 2 = resposta, 3 = erro (o resto = sinais)
+                return c[1] == 2
+    try:
+        s.connect(('\0' if m[1] == 'abstract' else '') + m[2])
+        s.sendall(b'\0AUTH EXTERNAL ' + str(os.getuid()).encode().hex().encode() + b'\r\n')
+        if not s.recv(200).startswith(b'OK'):
+            raise OSError('o D-Bus recusou')
+        s.sendall(b'BEGIN\r\n' + _dbus_msg(1, 'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'Hello'))
+        txt = lambda v: struct.pack('<I', len(v.encode())) + v.encode() + b'\0'
+        a = txt('prisma')
+        a += b'\0' * (-len(a) % 4) + struct.pack('<I', 0)
+        a += txt(motivo)
+        a += b'\0' * (-len(a) % 4) + struct.pack('<I', 8)   # 8 = a sessao nao fica "parada"
+        s.sendall(_dbus_msg(2, _SESSAO[0], _SESSAO[1], _SESSAO[0], 'Inhibit', 'susu', a))
+        if resposta() and resposta():
+            return s
+    except OSError:
+        pass
+    s.close()
+    return None
 
 
 # ---------------------------------------------------------------- video (args do ffmpeg)
@@ -973,6 +1125,15 @@ def app_browser(names):
 
 if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
     assert pid_vivo(os.getpid()) in (True, None) and pid_vivo(2 ** 22 + 12345) in (False, None), 'pid_vivo'
+    # nome do monitor (EDID 0xFC) e "a tela vai apagar sozinha?"
+    ed = bytearray(128); ed[:8] = bytes.fromhex('00ffffffffffff00'); ed[72:90] = b'\0\0\0\xfc\0Grecko LED\n  '
+    props = 'DP-1 connected 1920x1080+0+0\n\tEDID: \n' + ''.join(f'\t\t{bytes(ed[i:i + 16]).hex()}\n' for i in range(0, 128, 16)) + '\tBorder: 0\nDP-2 disconnected\n'
+    assert parse_nomes(props) == {'DP-1': 'Grecko LED'} and edid_nome('zz') == '' and edid_nome('00' * 128) == '', parse_nomes(props)
+    xq = 'Screen Saver:\n  timeout:  %d    cycle:  0\nDPMS:\n  Standby: %d    Suspend: 0    Off: 0\n  DPMS is %s\n'
+    assert apaga_em(xq % (0, 0, 'Enabled'), [900, 1800], False) == 900 and apaga_em(xq % (0, 0, 'Enabled'), [900], True) == 0, 'a sessao inibida nao apaga'
+    assert apaga_em(xq % (600, 300, 'Enabled'), [900], True) == 300 and apaga_em(xq % (600, 300, 'Disabled'), [0], False) == 600 and apaga_em('', [], False) == 0, 'o X nao obedece ao inibidor'
+    q = _dbus_msg(7, 'a.b', '/a/b', 'a.b', 'M', 's', b'\1\0\0\0x\0')
+    assert q[:4] == b'l\1\0\1' and struct.unpack('<II', q[4:12]) == (6, 7) and (len(q) - 6) % 8 == 0 and q.endswith(b'\1\0\0\0x\0'), 'mensagem do D-Bus'
     rs = Resampler(48000, 44100)
     x = np.sin(np.arange(48000) * 2 * np.pi * 440 / 48000).astype(np.float32)
     y = np.concatenate([rs.process(x[i:i + 512]) for i in range(0, len(x), 512)])

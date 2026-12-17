@@ -142,7 +142,7 @@
 
   /* ---------- CENAS: o bloco "CENAS" mais embaixo (revisao de design, fase 2) ---------- */
   .tag.bad { color: #ffb1b4; border-color: #7a2a2e; } .tag.warn { color: #ffd9a0; border-color: #6a4a20; }
-  .stgbar.loadin { flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line2); padding-top: 10px; margin-top: 8px; } .stgbar.loadin select { min-width: 150px; }   /* ENTRADA SIMPLES (revisao geral A1) */
+  .stgbar.loadin { border-top: 1px solid #ffffff10; padding-top: 10px; margin-top: 8px; } .stgbar.loadin select { min-width: 150px; }
   .aud-perfil { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 10px; } .aud-perfil select { min-width: 160px; }
   #aud-simple { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .asc { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border-radius: 10px; background: var(--well, #0d0f12); border: 1px solid var(--line2); }
@@ -660,14 +660,11 @@
      ===================================================================================== */
   #eq .db { padding-top: 10px; }
   #eq section { display: none; }
-  #eq[data-tab="som"] #eq-audio, #eq[data-tab="telao"] #eq-saida, #eq[data-tab="telao"] #eq-telas,
+  #eq[data-tab="som"] #eq-audio, #eq[data-tab="telao"] #eq-telao,
   #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="luzes"] #eq-tom, #eq[data-tab="arquivos"] #eq-lib, #eq[data-tab="midi"] #eq-midi, #eq[data-tab="teclas"] #eq-teclas { display: block; }
-  #eq #eq-telas { margin-top: 14px; }
   #eq .box { background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; min-width: 0; }
   #eq .bh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; min-height: 28px; }
   #eq .bh > b { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx2); }
-  #eq .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-  @media (max-width: 1500px) { #eq .two { grid-template-columns: 1fr; } }
   #eq .knobs { display: grid; grid-template-columns: repeat(auto-fill, 64px); gap: 6px; justify-content: start; }
   #eq .kgroup { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; background: var(--s1); border-radius: var(--r2); }
   #eq .kgroup > .gt { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--tx3); font-weight: 700; }
@@ -675,15 +672,13 @@
   #eq .outbar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
   #eq .outbar label { display: inline-flex; align-items: center; gap: 7px; color: var(--tx2); font-size: 12px; }
   #eq .outbar input[type=number] { width: 74px; }
-  #eq .txtrow { font-size: 12px; color: var(--tx3); margin: 3px 0; }
-  #eq .txtrow b { color: var(--tx); font-weight: 500; font-family: var(--mono); }
-  #eq .fpsbig { font: 700 28px var(--mono); } #eq .fpsbig small { font-size: 13px; color: var(--tx3); font-weight: 500; }
-  #eq .fpsgraph { margin-top: 10px; background: var(--s1); border-radius: var(--r2); padding: 6px 8px 4px; }
-  #eq .fpsgraph canvas { display: block; width: 100%; height: 90px; }
-  #eq .gradegrid { display: grid; grid-template-columns: 2fr 6fr 4fr 4fr; gap: 8px; }
-  #eq .gradegrid .knobs { grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); justify-items: center; }
-  @media (max-width: 1400px) { #eq .gradegrid { grid-template-columns: 1fr 1fr; } }
-  /* audio */
+  #eq .kn4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px; justify-items: center; }
+  /* ONDE A IMAGEM SAI: um cartao por monitor (o nome que ele declara), e o ultimo = numa janela */
+  #eq .mon-c { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; width: 100%; min-height: 48px; padding: 7px 10px; margin-bottom: 6px; border: 1px solid transparent; border-radius: 8px; background: var(--well); color: var(--tx2); text-align: left; cursor: pointer; }
+  #eq .mon-c:hover { background: #15181c; } #eq .mon-c i { grid-row: 1 / span 2; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #59616b; }
+  #eq .mon-c.on { border-color: #7a4a22; color: var(--tx); } #eq .mon-c.on i { border-color: var(--sel); background: radial-gradient(circle, var(--sel) 0 35%, transparent 40%); }
+  #eq .mon-c b { font-weight: 600; } #eq .mon-c small { grid-column: 2; color: var(--tx3); font-size: 12px; } #eq .mon-c em { grid-column: 3; grid-row: 1 / span 2; font: 600 11px var(--sans); color: var(--tx3); } #eq .mon-c em.novo { color: #0b0d10; background: var(--warn); padding: 3px 9px; border-radius: 10px; }
+  #eq .out-jan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 2px 4px 8px 28px; font-size: 12px; color: var(--tx2); } #eq .out-jan input[type=number] { width: 74px; } #eq .out-jan > span { display: inline-flex; align-items: center; gap: 6px; }
   #eq .spec-wrap { position: relative; height: 250px; border-radius: var(--r2); background: #07090b; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
   #eq canvas#spec { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #eq #lanes { position: absolute; inset: 0 0 16px 0; display: flex; flex-direction: column-reverse; }
@@ -774,11 +769,10 @@
   #eq .stg .guide, #eq .cvs .guide { position: absolute; background: var(--midi); pointer-events: none; z-index: 200; }
   #eq #pm-warn b { color: var(--warn); font-weight: 600; }
   #eq .stgbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 6px; }
-  #eq #tl-status:empty { display: none; } #eq #tl-status b { color: var(--live); font-weight: 600; }
   /* fontes no palco (objetos no canvas) */
   #eq .cvpanel { display: flex; flex-direction: column; gap: 8px; }
-  #eq .cvrow { display: flex; gap: 8px; height: clamp(260px, 44vh, 520px); }
-  #eq .objlist { width: 230px; flex: none; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  #eq .cvrow { display: grid; gap: 8px; } #eq .cvrow .cvarea { height: clamp(220px, 36vh, 420px); }
+  #eq .objlist { display: flex; flex-direction: column; gap: 4px; }
   #eq .objlist .oh { font: 700 11px var(--sans); letter-spacing: .06em; color: var(--tx3); padding: 2px 4px 4px; }
   #eq .orow { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 3px 6px; border-radius: var(--r2); border: 1px solid var(--line2); background: var(--s1); cursor: pointer; font-size: 12px; }
   #eq .orow.sel { border-color: var(--sel); background: var(--sel-d); }
@@ -1554,83 +1548,60 @@
       <p class="hint">BPM, TAP e tom: clique no visor da música, na barra.</p>
     </section>
 
-    <section id="eq-saida">
-      <div class="two">
-        <div class="box"><div class="bh"><b>Janela de saída</b></div>
-          <div class="outbar">
-            <label>monitor <select class="inp" id="out-mon"></select></label>
-            <button class="btn sm" id="out-again" title="reabre a janela de saída no monitor escolhido — o HDMI caiu e voltou e a imagem não está lá">↻ reabrir</button>
-            <label>tamanho <input type="number" class="inp num" id="out-w" min="160" step="10">×<input type="number" class="inp num" id="out-h" min="120" step="10"></label>
-            <button class="btn sm" id="out-fitmedia" disabled>= mídia</button>
-            <button class="btn" id="out-full">tela cheia</button></div>
-          <div class="outbar" id="out-pin" hidden>
-            <span class="hint">fixada em</span><span class="seg" id="out-pin-onde"></span>
-            <label>tamanho <select class="inp sm" id="out-pin-tam"><option value="0.2">P</option><option value="0.3">M</option><option value="0.45">G</option></select></label></div>
-          <div class="bh" style="margin-top:14px"><b>Quadros por segundo</b></div>
-          <div class="outbar"><span class="fpsbig" id="fps-big">—</span><span class="seg" id="fps-seg"></span></div>
-          <div class="fpsgraph"><canvas id="fps-graph"></canvas><span class="hint num" id="fps-stats"></span></div>
-          <div id="outinfo"></div></div>
-        <div class="box"><div class="bh"><b>Proteção</b><span class="hint">mede a própria saída: o anti-estrobo SUAVIZA o que pisca (o brilho médio fica); só o teto de brilho baixa o master</span>
-            <span class="grow"></span><span class="hint" id="lim-now"></span></div>
-          <div class="outbar">
-            <label class="chk" title="WCAG 2.3.1: mais de 3 flashes por segundo pode causar crise em quem tem epilepsia fotossensível. Ligado: a imagem que pisca rápido vira um pulso lento (rastro no que se mexe enquanto age) — a saída NÃO escurece"><input type="checkbox" id="lim-flash"> anti-estrobo</label>
-            <label title="a partir de quantos flashes por segundo o anti-estrobo age (WCAG: mais de 3)">a partir de <select class="inp sm" id="lim-limiar"><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select> flashes/s</label>
-            <span id="lim-forca-w" style="width:200px;display:inline-flex"></span>
-            <span id="lim-bright-w" style="width:260px;display:inline-flex"></span>
-            <label class="chk"><input type="checkbox" id="lim-on"> proteção ligada</label></div>
-          <div class="bh" style="margin-top:14px"><b>Webcam virtual</b><span class="hint">a saída vira câmera (Meet, Zoom, OBS) · 16:9, palco encaixado</span>
-            <span class="grow"></span><span class="hint" id="vcam-now"></span></div>
-          <div class="outbar">
-            <label class="chk"><input type="checkbox" id="vcam-on"> ligada</label>
-            <label>tamanho <select class="inp" id="vcam-w"><option value="640">640×360</option><option value="1280">1280×720</option><option value="1920">1920×1080</option></select></label>
-            <label>fps <select class="inp" id="vcam-fps"><option>15</option><option>24</option><option>30</option><option>60</option></select></label></div></div>
-      </div>
-      <div class="box"><div class="bh"><b>Calibração do telão</b><span class="hint">último passe, na saída inteira · centro = neutro · duplo-clique zera</span><span class="grow"></span>
-          <label class="chk"><input type="checkbox" id="grade-on"> ligada</label><label class="chk"><input type="checkbox" id="grade-test"> padrão de teste</label>
-          <button class="btn sm" id="grade-reset">zerar</button></div>
-        <div class="gradegrid" id="grade-knobs"></div></div>
-    </section>
-
-    <section id="eq-telas">
-      <div class="box" id="stage-p" data-view="palco">
-        <div class="bh"><b>Telas do palco</b>
-          <span class="seg" id="stg-view"><button data-s="palco" title="as telas no palco físico, em metros, com o espaço entre elas — é o CANVAS">1 · Palco</button><button data-s="raster" title="pixel map: onde cada tela entra no raster que o telão recebe, em px">2 · Raster</button><button data-s="fontes" title="cada SAÍDA do patch como um retângulo no palco: posição e tamanho (as slices do Resolume)">3 · Saídas no palco</button></span>
-          <span class="hint" id="stg-info"></span><span class="grow"></span>
-          <label class="chk" title="ligado: cada tela sai no bloco dela do raster do telão"><input type="checkbox" id="pm-on"> pixel map</label>
-          <span class="hint" id="pm-info"></span>
-          <button class="btn sm" id="tl-detect" title="lê a resolução que o telão anuncia: vira o raster, liga o pixel map e abre a saída nela em tela cheia"><svg class="ico sm"><use href="#i-raio"/></svg>detectar telão</button></div>
-        <div class="stgbar" data-v="palco" id="stg-addbar"><span class="hint">adicionar:</span><span id="stg-add" style="display:contents"></span></div>
+    <section id="eq-telao">
+      <div class="box"><div class="bh"><b>Onde a imagem sai</b></div>
+        <div id="out-mons"></div>
+        <div class="out-jan" id="out-jan" hidden>
+          <span class="seg" id="out-jan-seg"><button data-v="">janela solta</button><button data-v="@topo" title="a saída de verdade (60 fps), sempre na frente, no lugar do PROGRAMA ou num canto do painel">por cima do PRISMA</button></span>
+          <span id="out-tam"><input type="number" class="inp sm num" id="out-w" min="160" step="10" aria-label="largura">×<input type="number" class="inp sm num" id="out-h" min="120" step="10" aria-label="altura"><button class="btn sm" id="out-fitmedia" disabled>= mídia</button></span>
+          <span id="out-pin"><span class="seg" id="out-pin-onde"></span><select class="inp sm" id="out-pin-tam" aria-label="tamanho"><option value="0.2">P</option><option value="0.3">M</option><option value="0.45">G</option></select></span></div>
+        <div class="irow" style="margin-bottom:0"><button class="btn sm" id="out-again" title="o HDMI caiu e voltou e a imagem não está lá: reabre a janela de saída no monitor escolhido">↻ reabrir a imagem</button><span class="grow"></span>
+          <label class="chk" title="com painéis no sinal: borda, número e grade em cada um, e uma diagonal que anda (parada = quadro travado). Sem painéis: o padrão na imagem inteira. Sai do ar ao deixar esta página"><input type="checkbox" id="tl-test"> padrão de teste</label></div></div>
+      <div class="box"><div class="bh" style="margin-bottom:4px"><b>Conferido</b></div>
+        <div class="eq-ck" id="ck-tela"><span></span></div>
+        <div class="eq-ck" id="ck-fps"><span></span></div>
+        <div class="eq-ck" id="ck-apaga" hidden><span></span><button class="btn sm" id="ck-segura">segurar acesa</button></div></div>
+      <div class="box"><div class="bh"><b>Cor do telão</b><span class="grow"></span><select class="inp sm" id="cor-alvo" title="vale pra: a imagem inteira, ou só um painel (pra igualar painéis diferentes)" hidden></select><button class="btn sm" id="cor-zera">zerar</button></div>
+        <div class="eq-ck warn" id="cor-off" hidden><span>a cor do telão está desligada</span><button class="btn sm" id="cor-liga">ligar</button></div>
+        <div class="kn4" id="cor-4"></div>
+        <details class="eq-dob" data-d="cor" style="margin:10px 0 0"><summary><b>Os outros ajustes</b><span id="cor-res"></span></summary><div class="kn4" id="cor-12"></div></details></div>
+      <details class="eq-dob" data-d="telas" id="telas-dob"><summary><b>Vários painéis</b><span id="telas-res"></span></summary><div id="stage-p" data-view="palco">
+        <div class="stgbar">
+          <span class="seg" id="stg-view"><button data-s="palco" title="os painéis no palco, em metros, com o espaço entre eles">1 · palco</button><button data-s="raster" title="o telão recebe UMA imagem: onde cada painel entra nela, em pixels">2 · no sinal</button><button data-s="fontes" title="cada SAÍDA da cena é um retângulo no palco: lugar e tamanho">3 · saídas</button></span><span class="grow"></span>
+          <button class="btn sm" id="stg-mais" data-v="palco">+ painel ▾</button></div>
         <div class="stgbar" data-v="raster">
-          <span class="hint">dividir em grade</span>
-          <input type="number" class="inp sm num" id="pm-cols" min="1" max="16" step="1" value="2" style="width:52px" title="colunas">×<input type="number" class="inp sm num" id="pm-rows" min="1" max="16" step="1" value="1" style="width:52px" title="linhas">
-          <button class="btn sm" id="pm-grid">dividir</button>
-          <button class="btn sm" id="pm-draw" title="arraste no raster pra criar um bloco do tamanho exato">desenhar bloco</button>
-          <span class="grow"></span><span class="hint" id="pm-hint"></span></div>
-        <div class="hint" data-v="palco">Monte o palco físico em metros: arraste as telas, cantos = tamanho (Shift = proporção), elas grudam nas bordas umas das outras (Alt = sem ímã). O contorno delas é o <b>canvas</b>; cada tela mostra a parte dela. Com <b>telão</b> (pixel map) cada tela sai no <b>bloco</b> dela do raster.</div>
-        <div class="hint" data-v="raster">O telão chega como <b>uma imagem só</b> (a resolução que ele anuncia). Diga onde cada tela entra no raster, como a processadora espera: grade ou desenhar; arraste/redimensione em px (Alt = solto); ↻ = painel deitado. Fora dos blocos sai preto.</div>
-        <div class="hint" data-v="fontes">Cada <b>SAÍDA</b> do patch é um retângulo no palco (como as slices do Resolume: uma saída num painel do telão, outra no projetor). Arraste, cantos = tamanho (Shift = proporção), Alt = sem ímã; encaixar numa tela = a lista ao lado. <b>2 cliques numa saída = entrar</b>: o lugar de cada entrada dentro dela (2 cliques numa entrada = ela inteira). Ao fundo: o palco pronto, ao vivo.</div>
-        <div class="stg" id="stg" data-v="palco"><div class="stg-empty" id="stg-empty">sem telas — o canvas é a janela de saída inteira</div><canvas id="stg-src" style="position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none"></canvas></div>
-        <div class="stg pmap" id="pmap" data-v="raster"><div class="pm-raster" id="pm-raster"><canvas id="pm-out"></canvas><span></span></div><canvas id="pm-src" style="position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none"></canvas><div class="stg-empty" id="pm-empty">sem blocos — divida o raster (grade) ou desenhe</div></div>
+          <span class="hint">dividir o sinal em</span>
+          <input type="number" class="inp sm num" id="pm-cols" min="1" max="16" step="1" value="2" style="width:52px" title="colunas" aria-label="colunas">×<input type="number" class="inp sm num" id="pm-rows" min="1" max="16" step="1" value="1" style="width:52px" title="linhas" aria-label="linhas">
+          <button class="btn sm" id="pm-grid">dividir</button><span class="grow"></span>
+          <button class="btn sm" id="pm-draw" title="arraste no sinal pra criar um painel do tamanho exato">desenhar painel</button></div>
+        <div class="hint" data-v="palco">Arraste os painéis como estão no palco; os cantos mudam o tamanho, em metros.</div>
+        <div class="hint" data-v="raster">O telão recebe uma imagem só: diga onde cada painel entra nela, como a processadora espera.</div>
+        <div class="hint" data-v="fontes">Cada saída da cena é um retângulo no palco. 2 cliques nela = o lugar de cada entrada lá dentro.</div>
+        <div class="hint num" id="stg-info" data-v="palco"></div><div class="hint num" id="pm-info" data-v="raster"></div>
+        <div class="stg" id="stg" data-v="palco"><div class="stg-empty" id="stg-empty">sem painéis: a imagem sai inteira</div><canvas id="stg-src" style="position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none"></canvas></div>
+        <div class="stg pmap" id="pmap" data-v="raster"><div class="pm-raster" id="pm-raster"><canvas id="pm-out"></canvas><span></span></div><canvas id="pm-src" style="position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none"></canvas><div class="stg-empty" id="pm-empty">nenhum painel no sinal: divida em grade ou desenhe</div></div>
         <div class="cvpanel" data-v="fontes">
           <div class="cvrow"><div class="cvarea" id="cvarea"><div class="cvs" id="cvs"></div></div><div class="objlist" id="objlist"></div></div>
           <div class="tray" id="tray" hidden></div>
-          <div class="outbar"><button class="btn sm" id="cvmap-back" hidden></button><button class="btn sm" id="cvadd-out" title="SAÍDA nova (cai na 1ª tela livre)"><svg class="ico sm"><use href="#i-tela"/></svg>saída nova</button>
+          <div class="outbar"><button class="btn sm" id="cvmap-back" hidden></button><button class="btn sm" id="cvadd-out" title="SAÍDA nova (cai no 1º painel livre)"><svg class="ico sm"><use href="#i-tela"/></svg>saída nova</button>
             <button class="btn sm" id="cvmask-btn" hidden>máscara do assunto</button></div></div>
+        <div id="pm-warn"></div>
         <div class="stgbar loadin" id="tl-loadin">
-          <label class="chk" title="PADRÃO DE TESTE POR BLOCO na saída real: borda de 1 px, número, grade e uma diagonal que anda (parada = quadro travado). Desliga sozinho ao sair desta aba"><input type="checkbox" id="tl-test"> teste por bloco</label>
-          <button class="btn sm" id="tl-ident" title="IDENTIFICAR: o bloco da tela escolhida pisca 3 s na saída real">identificar</button>
-          <button class="btn sm" id="tl-png" title="EXPORTAR o mapa em PNG (palco em metros + raster em px, com nome e número de cada tela): o gabarito pro técnico e pra quem faz conteúdo">exportar PNG</button>
-          <span class="grow"></span><span class="hint">casa</span><select class="inp sm" id="tl-casa" title="CASA DE SHOW: o mapa de um lugar (telas, raster, calibração do telão)"></select>
-          <button class="btn sm" id="tl-casa-save">salvar como…</button><button class="btn sm" id="tl-casa-del">apagar</button>
-          <span class="hint" style="flex-basis:100%">setas = move a tela escolhida 1 px no raster (1 cm no palco) · Shift = ×10</span></div>
-        <div class="hint" id="tl-status"></div>
-        <div class="hint" id="pm-warn"></div>
+          <button class="btn sm" id="tl-ident" title="o painel escolhido pisca 3 s na saída de verdade">identificar</button>
+          <button class="btn sm" id="tl-png" title="o mapa em PNG (palco em metros + sinal em px, com nome e número de cada painel): pro técnico e pra quem faz o conteúdo">exportar mapa</button>
+          <span class="grow"></span><span class="hint">setas = 1 cm (no sinal, 1 px) · Shift = 10</span></div>
         <div id="stg-list" data-v="palco"></div>
-        <div id="pm-list" data-v="raster"></div>
-      </div>
-      <div class="box"><div class="bh"><b>Calibração por tela</b><span class="hint">só dentro da tela escolhida · antes da calibração do telão</span><span class="grow"></span>
-          <select class="inp sm" id="sgr-scr" title="tela do palco"></select><button class="btn sm" id="sgr-reset">zerar</button></div>
-        <div class="gradegrid" id="sgr-knobs"></div></div>
+        <div id="pm-list" data-v="raster"></div></div></details>
+      <details class="eq-dob" data-d="prot"><summary><b>Proteção</b><span id="prot-res"></span></summary><div>
+        <div class="irow"><label class="chk" title="WCAG 2.3.1: mais de 3 flashes por segundo pode causar crise em quem tem epilepsia fotossensível. Ligado: o que pisca rápido vira um pulso lento (rastro no que se mexe enquanto age) — a saída NÃO escurece"><input type="checkbox" id="lim-flash"> anti-estrobo: suaviza o que pisca rápido</label><span class="grow"></span><span class="hint" id="lim-now"></span></div>
+        <div id="lim-forca-w" style="margin-bottom:8px"></div><div id="lim-bright-w"></div></div></details>
+      <details class="eq-dob" data-d="fps"><summary><b>Quadros por segundo</b><span id="fps-res"></span></summary><div><span class="seg" id="fps-seg"></span></div></details>
+      <details class="eq-dob" data-d="vcam"><summary><b>Webcam virtual</b><span id="vcam-now"></span></summary><div>
+        <div class="irow"><label class="chk"><input type="checkbox" id="vcam-on"> a saída vira câmera no Meet, Zoom e OBS</label><span class="grow"></span>
+          <select class="inp sm" id="vcam-w" aria-label="tamanho"><option value="640">640×360</option><option value="1280">1280×720</option><option value="1920">1920×1080</option></select>
+          <select class="inp sm" id="vcam-fps" aria-label="quadros por segundo"><option value="15">15 fps</option><option value="24">24 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></div></div></details>
+      <div class="stgbar loadin"><span class="hint">casa</span><select class="inp sm" id="tl-casa" title="CASA DE SHOW: o mapa de um lugar (painéis, sinal, cor do telão)"></select>
+          <button class="btn sm" id="tl-casa-save">salvar como…</button><button class="btn sm" id="tl-casa-del">apagar</button></div>
     </section>
 
     <section id="eq-luzes">
@@ -2133,6 +2104,8 @@ function openDrawer(d, tab){
   if (drawer === 'eq') onEqShow();
   renderSosBtn();
 }
+function abreDobra(tab, d){   // abre a gaveta numa parte, com uma linha ja' desdobrada e na vista (avisos, Socorro, menu da saida)
+  openDrawer('eq', tab); const e = $(`#eq .eq-dob[data-d="${d}"]`); if (e){ e.open = true; e.scrollIntoView({ block: 'nearest' }); } }
 function setEqTab(t){
   t = EQ_GROUP[t] || 'telao'; if (t !== eqTab) $('#eq .db').scrollTop = 0;
   eqTab = t; $('#eq').dataset.tab = t; LS.set('v5eqTab', t);
@@ -2154,7 +2127,8 @@ const EQ_LUZ = {
     if (lastGrade.test) return ['warn', 'padrão de teste no ar'];
     if (o.monitor && o.monitor !== PIN_MON && mons.length && !m) return ['bad', o.monitor + ' sumiu'];
     if (ledNow && o.monitor !== ledNow.name) return ['warn', 'telão novo'];
-    if (m) return ['ok', `${m.name} · ${m.w}×${m.h}`];
+    if (m && telaInfo && telaInfo.s) return ['warn', 'a tela vai apagar'];
+    if (m) return ['ok', `${m.label || m.name} · ${m.w}×${m.h}`];
     return ['off', o.monitor === PIN_MON ? 'por cima do PRISMA' : 'numa janela'];
   },
   som(d){
@@ -2189,7 +2163,7 @@ $('#eq-x').onclick = () => openDrawer('');
 $('#sos-btn').onclick = () => openDrawer('sos');
 $('#sos-x').onclick = () => openDrawer('');
 $('#music').onclick = e => tempoPop(e);
-$('#lim-top').onclick = () => openDrawer('eq', 'saida');   // = Telão › Proteção
+$('#lim-top').onclick = () => abreDobra('telao', 'prot');
 $('#sil-btn').onclick = () => silCal('medir');
 // CALIBRAR SILENCIO (POST /silencio; SSE silencio = {cfg: {quando, amp, fonte}, cal: {on, left, ok, msg}}): o native ouve o chiado da
 // entrada e grava o piso (tuning.SILENCIO). Botao no Audio e no popup do tempo (.sil-btn / .sil-st: os dois atualizam juntos)
@@ -3233,22 +3207,47 @@ function gradeBox(box, groups, mk){   // grupos de knobs (calibrar.frag) num con
     box.append(h('div', { class: 'kgroup' }, h('span', { class: 'gt', text: t }), h('div', { class: 'knobs' }, ns.map(mk))));
   }
 }
-function renderGrade(){
-  gradeEls = {};
-  const known = new Set(GRADE_GROUPS.flatMap(g => g[1]));
-  gradeBox($('#grade-knobs'), GRADE_GROUPS.concat([['Outros', Object.keys(gradeDefaults).filter(n => !known.has(n))]]), n =>
-    gradeEls[n] = knob({ id: 'grade:' + n, label: GRADE_LABEL[n] || n, mlabel: 'calibração · ' + n, dflt: gradeDefaults[n], io: IO_GRADE,
-      get: () => gradeVal(n), set: v => { lastGrade.fx[n] = Math.round(v * 1000) / 1000; } }));
-  syncGrade();
+// COR DO TELAO (2026-12-17): os mesmos 16 ajustes valem pra imagem INTEIRA (OUTPUT_GRADE, ultimo passe) ou pra UM PAINEL (SCREENS[i].grade, antes dela:
+// igualar paineis de lotes diferentes). Antes eram dois blocos iguais. 4 a' vista, o resto dobrado com quantos estao fora do zero
+const COR_4 = ['exposicao', 'contraste', 'temperatura', 'gama'];
+let corAlvo = -1, corSig = '', corAntes = null;   // -1 = a imagem inteira | o indice do painel; corAntes = o que o "zerar" apagou (o botao vira "desfazer")
+const sgrVal = n => { const g = (lastScreens[corAlvo] || {}).grade || {}; return n in g ? g[n] : (gradeDefaults[n] ?? 1); };
+const IO_SGR = { touch(){ scrTouched = now(); }, live: () => sendScreensLive(), commit: () => sendScreens(true) };
+let sgrEls = {};
+function renderCor(){
+  if (corAlvo >= lastScreens.length) corAlvo = -1;
+  const sig = JSON.stringify([lastScreens.map(t => t.name), corAlvo, Object.keys(gradeDefaults)]);
+  if (sig !== corSig){
+    corSig = sig; gradeEls = {}; sgrEls = {};
+    const sel = $('#cor-alvo'); sel.hidden = !lastScreens.length;
+    sel.replaceChildren(h('option', { value: -1, text: 'a imagem inteira' }), ...lastScreens.map((t, i) => h('option', { value: i, text: 'só ' + t.name }))); sel.value = corAlvo;
+    const mk = n => { const lb = n === 'exposicao' ? 'brilho' : GRADE_LABEL[n] || n; corAntes = null;
+      return corAlvo < 0 ? (gradeEls[n] = knob({ id: 'grade:' + n, label: lb, mlabel: 'cor do telão · ' + lb, dflt: gradeDefaults[n], io: IO_GRADE, get: () => gradeVal(n), set: v => { corAntes = null; lastGrade.fx[n] = Math.round(v * 1000) / 1000; corRes(); } }))
+        : (sgrEls[n] = knob({ id: 'sgr:' + n, label: lb, mlabel: 'cor do painel · ' + lb, dflt: gradeDefaults[n], io: IO_SGR, get: () => sgrVal(n),
+          set: v => { corAntes = null; const t = lastScreens[corAlvo]; if (t) t.grade = Object.assign({}, t.grade || {}, { [n]: Math.round(v * 1000) / 1000 }); corRes(); } })); };
+    const todos = [...new Set([...GRADE_GROUPS.flatMap(g => g[1]), ...Object.keys(gradeDefaults)])].filter(n => n in gradeDefaults);
+    $('#cor-4').replaceChildren(...COR_4.filter(n => n in gradeDefaults).map(mk)); $('#cor-12').replaceChildren(...todos.filter(n => !COR_4.includes(n)).map(mk));
+  }
+  syncCor();
 }
-function syncGrade(){
-  $('#grade-on').checked = !!lastGrade.on; $('#grade-test').checked = !!lastGrade.test;
+function syncCor(){
   for (const [n, k] of Object.entries(gradeEls)) if (activeDrag !== 'grade:' + n) k._show(gradeVal(n));
-  syncMaster();
+  for (const [n, k] of Object.entries(sgrEls)) if (activeDrag !== 'sgr:' + n) k._show(sgrVal(n));
+  $('#cor-off').hidden = !!lastGrade.on || corAlvo >= 0; corRes();
 }
-$('#grade-on').onchange = () => { lastGrade.on = $('#grade-on').checked ? 1 : 0; sendGrade(true); };
-$('#grade-test').onchange = () => { lastGrade.test = $('#grade-test').checked ? 1 : 0; sendGrade(true); };
-$('#grade-reset').onclick = () => { lastGrade.fx = {}; syncGrade(); sendGrade(true); };
+function corRes(){
+  const val = corAlvo < 0 ? gradeVal : sgrVal, fora = Object.keys(gradeDefaults).filter(n => Math.abs(val(n) - gradeDefaults[n]) > 0.004), r = fora.filter(n => !COR_4.includes(n)).length;
+  $('#cor-res').textContent = r ? r + ' fora do zero' : 'no zero';
+  const b = $('#cor-zera'); b.textContent = corAntes ? 'desfazer' : 'zerar'; b.disabled = !corAntes && !fora.length;
+}
+function syncGrade(){ if (!tlOn) $('#tl-test').checked = !!lastGrade.test; syncCor(); syncMaster(); }
+$('#cor-alvo').onchange = e => { corAlvo = +e.target.value; corAntes = null; renderCor(); };
+$('#cor-zera').onclick = () => {
+  const t = lastScreens[corAlvo], volta = corAntes, era = corAlvo < 0 ? lastGrade.fx : (t || {}).grade || {};
+  if (corAlvo < 0){ lastGrade.fx = volta || {}; sendGrade(true); } else if (t){ if (volta) t.grade = volta; else delete t.grade; sendScreens(true); }
+  corAntes = volta ? null : era; syncCor();
+};
+$('#cor-liga').onclick = () => { lastGrade.on = 1; sendGrade(true); syncCor(); };
 // IMAGEM DA CENA (SCENE_GRADE = campo 'grade' da cena ativa): mesmos knobs, na mistura da cena
 let lastSGrade = { on: 1, fx: {} }, sgTouched = 0, sgEls = {}; const sgV = aoVivo(() => sendSGrade(false));
 function sendSGrade(save){ sgTouched = now(); sgV.corta(); post('/scene-grade', { grade: lastSGrade, save }).catch(() => {}); }
@@ -3276,7 +3275,7 @@ $('#sg-btn').onclick = () => { const b = $('#sg-box'); b.hidden = !b.hidden; LS.
 $('#sg-box').hidden = !LS.get('v5sgrade', 0);
 $('#sg-on').onchange = () => { lastSGrade.on = $('#sg-on').checked ? 1 : 0; syncSGrade(); sendSGrade(true); };
 $('#sg-reset').onclick = () => { lastSGrade.fx = {}; syncSGrade(); sendSGrade(true); };
-fetch('/output-grade').then(r => r.json()).then(d => { gradeDefaults = d.defaults || {}; lastGrade = d.grade || lastGrade; renderGrade(); renderSGrade(); renderScrGrade(); }).catch(() => {});
+fetch('/output-grade').then(r => r.json()).then(d => { gradeDefaults = d.defaults || {}; lastGrade = d.grade || lastGrade; renderCor(); syncMaster(); renderSGrade(); }).catch(() => {});
 
 // =====================================================================================
 // ESTADO DA MESA: OVERLAYS = fileiras (1a = fundo), BINDINGS = pilha de modulos de cada fileira.
@@ -4928,7 +4927,7 @@ function wheelSectors(){
     ...(wheelRef ? [{ t: 'nó vazio', d: 'só passa a imagem (ponto de ramo; solte átomos nele depois)', ic: 'ramo', go: xy => newNode(wheelRef, xy, null) }, ...mirrorItems()] : [])] });
   // SAIDA = familia propria (2026-12-05: escondida dentro de "mistura e saída", ninguem achava depois de apagar a saida)
   S.push({ id: 'saida', l: 'saída', ic: 'tela', fam: 'saida', alert: !outRows().length, items: () => [...outItems(null, wheelRef),
-    ...(screenOuts().every(z => z.o) ? [{ t: 'saída extra', d: 'mais uma saída (as telas já têm a delas) · lugar em Equipamento › Telão › Saídas no palco', ic: 'tela', go: xy => newMix('out', wheelRef, xy) }] : [])] });
+    ...(screenOuts().every(z => z.o) ? [{ t: 'saída extra', d: 'mais uma saída (as telas já têm a delas) · lugar em Equipamento › Telão › Vários painéis', ic: 'tela', go: xy => newMix('out', wheelRef, xy) }] : [])] });
   if (lastRecipes.length) S.push({ id: 'receita', l: 'receitas', ic: 'grupo', fam: 'fonte', items: () => lastRecipes.map(r => ({ t: r.nome || r.name, d: r.items.map(x => fxName(x.file)).join(' → ') + (r.items.some(x => x.mod) ? ' + movimento' : ''), ic: 'grupo',
     spec: { kind: 'recipe', r }, go: (xy, w) => w ? insertOnWire(w, recipeItems(r), w.ev) : looseNode(xy, recipeItems(r), wheelRef) })) });
   const sem = atoms.filter(f => !catOf(f) || !(WHEEL_FAMS.includes(catOf(f)) || catOf(f) === 'mascara' || catOf(f) === 'mistura'));
@@ -6015,7 +6014,7 @@ $('#var-keep').onclick = () => {
 // =====================================================================================
 let linkUp = false, lastHealthD = null, healthRows = [];
 const FPS_WARN = 28, FPS_CRIT = 15;
-const HOLD = { fps: 1500, silence: 8000 };
+const HOLD = { fps: 1500, ckfps: 1500, silence: 8000 };
 const holdSince = {};
 function held(id, cond){ if (!cond){ delete holdSince[id]; return false; } holdSince[id] ??= now(); return now() - holdSince[id] >= (HOLD[id] || 0); }
 const SEV = { ok: 0, off: 0, warn: 1, crit: 2 };
@@ -6053,7 +6052,7 @@ function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo,
   } else if (r.id === 'telao'){
     const m = g.master ?? 1;
     D.now = `MASTER ${Math.round(m * 100)}%${m <= 0.001 ? ' — BLACKOUT: saída preta' : ''}${g.test ? '\nPadrão de teste NO LUGAR da imagem' : ''}`;
-    if (g.test){ D.why.push('“padrão de teste” ligado na calibração'); D.todo.push('desligue o padrão de teste'); D.acts.push(['desligar padrão de teste', () => { lastGrade.test = 0; syncGrade(); sendGrade(true); }]); }
+    if (g.test){ D.why.push('“padrão de teste” ligado em Equipamento › Telão'); D.todo.push('desligue o padrão de teste'); D.acts.push(['desligar padrão de teste', () => { tlOn = ''; lastGrade.test = 0; syncGrade(); sendGrade(true); }]); }
     if (m <= 0.001){ D.why.push('BLACKOUT ligado (botão, tecla . ou MIDI)'); D.todo.push('aperte . ou BLACKOUT de novo'); D.acts.push(['voltar do blackout', blackout]); }
     else if (m < 1){ D.why.push('fader MASTER abaixo de 100%'); D.todo.push('duplo-clique no MASTER = 100%'); D.acts.push(['master 100%', () => { delete lastGrade.master; syncMaster(); sendGrade(true); }]); }
   } else if (r.id === 'fps'){
@@ -6083,7 +6082,7 @@ function healthDetail(r, d){   // { now, why: [], todo: [], pre, acts: [[rotulo,
     if (bad){ D.why = (R.culpados || []).map(c => c.txt); D.todo = [...new Set((R.culpados || []).map(c => c.fazer).filter(Boolean))];
       const ids = (R.culpados || []).map(c => c.id.split(':')[0]);
       if (ids.includes('master') && (lastGrade.master ?? 1) < 1) D.acts.push(['master 100%', () => { delete lastGrade.master; syncMaster(); sendGrade(true); }]);
-      if (ids.includes('protecao')) D.acts.push(['abrir proteção', () => openDrawer('eq', 'telao')]);
+      if (ids.includes('protecao')) D.acts.push(['abrir proteção', () => abreDobra('telao', 'prot')]);
       D.acts.push(['entendi', () => { escAt = -1e9; renderHealth(); }]); }
   } else if (r.id === 'shader'){
     D.now = bad ? o.shader_status : 'Todos os módulos compilaram.';
@@ -6141,7 +6140,7 @@ function renderSos(){
   });
   p.append(h('h6', { text: 'consertar' }), h('div', { class: 'sos-grid' },
     A('recarregar listas', 'fontes, mídia, módulos, grupos e cenas de novo', () => { reloadLists(); toast('listas recarregadas'); }),
-    A('detectar telão', 'relê a resolução que o telão anuncia e manda a saída pra ele', () => { openDrawer('eq', 'telao'); $('#tl-detect').click(); }),
+    A('detectar telão', 'relê a resolução que o telão anuncia e manda a saída pra ele', () => { openDrawer('eq', 'telao'); detectaTelao(); }),
     A('recarregar painel', 'reabre este painel (o show não para)', () => location.reload())));
 }
 function reloadLists(){ loadInputs(); loadMedia(); loadShaders(); loadScenes(); loadTransitions(); }
@@ -6251,17 +6250,20 @@ function syncMacros(v){ if (!v || now() - macroTouched < TOUCH_MS) return; macro
 // PROTECAO DA SAIDA (native Limiter): anti-estrobo WCAG 2.3.1 + teto de brilho medio
 let limCfg = { on: 1, flash: 1, forca: 0.8, limiar: 3, bright: 1 }, limTouched = -1e9;
 const limSend = o => { limTouched = now(); Object.assign(limCfg, o); post('/limits', o).catch(e => toast('proteção: ' + e, 'err')); };
-const limBright = fader({ id: 'lim-bright', label: 'brilho máximo', dflt: 1, io: { touch(){ limTouched = now(); }, live(){}, commit: () => limSend({ bright: limCfg.bright }) },
-  get: () => limCfg.bright, set: v => { limCfg.bright = Math.max(0.2, Math.round(v * 100) / 100); },
+const limBright = fader({ id: 'lim-bright', label: 'brilho máximo', dflt: 1, io: { touch(){ limTouched = now(); }, live(){}, commit: () => limSend({ bright: limCfg.bright, ...(limCfg.on ? {} : { on: 1, flash: 0 }) }) },
+  get: () => limCfg.on ? limCfg.bright : 1, set: v => { limCfg.bright = Math.max(0.2, Math.round(v * 100) / 100); },
   title: 'teto da luminância MÉDIA da saída (100% = sem teto)' });
 $('#lim-bright-w').append(limBright);
 const limForca = fader({ id: 'lim-forca', label: 'força', dflt: 0.8, io: { touch(){ limTouched = now(); }, live(){}, commit: () => limSend({ forca: limCfg.forca }) },
   get: () => limCfg.forca, set: v => { limCfg.forca = Math.round(v * 100) / 100; },
   title: 'quanto o anti-estrobo segura o flash: mais = flash mais contido e mais rastro no que se mexe enquanto ele age' });
 $('#lim-forca-w').append(limForca);
-$('#lim-limiar').onchange = e => limSend({ limiar: +e.target.value });
-$('#lim-flash').onchange = e => limSend({ flash: e.target.checked ? 1 : 0 });
-$('#lim-on').onchange = e => limSend({ on: e.target.checked ? 1 : 0 });
+// o "protecao ligada" (on) e o "a partir de N flashes/s" (limiar) sairam da tela: on = 0 gravado abre com os DOIS desligados, e ligar um liga so' ele
+$('#lim-flash').onchange = e => { limSend(e.target.checked ? { flash: 1, ...(limCfg.on ? {} : { on: 1, bright: 1 }) } : { flash: 0 }); limRes(); };
+function limRes(){
+  const f = !!(limCfg.on && limCfg.flash), b = limCfg.on ? limCfg.bright : 1, t = `anti-estrobo ${f ? 'ligado' : 'desligado'}${b < 1 ? ` · brilho até ${Math.round(b * 100)}%` : ''}`;
+  $('#lim-forca-w').hidden = !f; if ($('#prot-res').textContent !== t) $('#prot-res').textContent = t;
+}
 let limSeen = -1e9, limWhy = '';
 const LIM_HOLD = 1500;
 function limText(L){   // (fase 0B) o que a protecao esta' fazendo AGORA, em palavras
@@ -6271,9 +6273,8 @@ function limText(L){   // (fase 0B) o que a protecao esta' fazendo AGORA, em pal
 }
 function renderLimit(L){
   if (!L) return;
-  if (L.cfg && now() - limTouched > TOUCH_MS){ limCfg = Object.assign({}, L.cfg); $('#lim-flash').checked = !!limCfg.flash; $('#lim-on').checked = !!limCfg.on;
-    if (document.activeElement !== $('#lim-limiar')) $('#lim-limiar').value = String(limCfg.limiar || 3);
-    if (activeDrag !== 'lim-bright') limBright._show(limCfg.bright); if (activeDrag !== 'lim-forca') limForca._show(limCfg.forca ?? 0.8); }
+  if (L.cfg && now() - limTouched > TOUCH_MS){ limCfg = Object.assign({}, L.cfg); $('#lim-flash').checked = !!(limCfg.on && limCfg.flash); limRes();
+    if (activeDrag !== 'lim-bright') limBright._show(limCfg.on ? limCfg.bright : 1); if (activeDrag !== 'lim-forca') limForca._show(limCfg.forca ?? 0.8); }
   const on = !!L.why, txt = limText(L);
   const ml = $('#pgm-lim'); ml.classList.toggle('on', on); ml.textContent = txt;
   // NA BARRA (2026-11-19, "as vezes a tela escurece do nada" = era a protecao; fase 0B 2026-12-03: o anti-estrobo nao escurece mais,
@@ -6283,7 +6284,7 @@ function renderLimit(L){
     const t = txt || 'PROTEÇÃO · voltando';
     if (top.textContent !== t) top.textContent = t; }
   const show = now() - limSeen < LIM_HOLD; if (top.hidden === show) top.hidden = !show;
-  $('#lim-now').textContent = on ? txt.toLowerCase() : (limCfg.on ? 'sem agir agora' : 'desligada');
+  $('#lim-now').textContent = on ? txt.toLowerCase() : '';
 }
 
 // WEBCAM VIRTUAL (native vcam_thread -> v4l2loopback | OBS): liga, tamanho (16:9) e fps -> tuning.VCAM
@@ -6305,48 +6306,18 @@ function renderVcam(V){
 // EQUIPAMENTO — logica dos editores portada da v3 (mesmos endpoints e formatos); pele e nomes da v4
 // =====================================================================================
 const chip = (text, on, title, onclick, cls) => h('button', { class: 'chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), text, title, onclick });
-// ---- CALIBRACAO POR TELA (SCREENS[i].grade): mesmos knobs, so' dentro daquela tela (native,
-// antes da calibracao do telao) — igualar paineis de lotes/modelos diferentes. Vai junto do /screens ----
-let sgrIdx = 0, sgrEls = {}, sgrSig = '';
-const sgrVal = n => { const g = (lastScreens[sgrIdx] || {}).grade || {}; return n in g ? g[n] : (gradeDefaults[n] ?? 1); };
-const IO_SGR = { touch(){ scrTouched = now(); }, live: () => sendScreensLive(), commit: () => sendScreens(true) };
-function renderScrGrade(){
-  if (sgrIdx >= lastScreens.length) sgrIdx = 0;
-  const sig = JSON.stringify([lastScreens.map(t => t.name), sgrIdx, Object.keys(gradeDefaults)]);
-  if (sig !== sgrSig){
-    sgrSig = sig; sgrEls = {};
-    const sel = $('#sgr-scr'), box = $('#sgr-knobs'); box.innerHTML = '';
-    sel.replaceChildren(...lastScreens.map((t, i) => h('option', { value: i, text: t.name })));
-    sel.value = sgrIdx; sel.hidden = !lastScreens.length;
-    if (!lastScreens.length){ box.append(h('div', { class: 'empty', text: 'sem telas — crie no Palco acima' })); return; }
-    for (const [t, ns0] of GRADE_GROUPS){
-      const ns = ns0.filter(n => n in gradeDefaults); if (!ns.length) continue;
-      const kn = h('div', { class: 'knobs' });
-      for (const n of ns){
-        const k = knob({ id: 'sgr:' + n, label: GRADE_LABEL[n] || n, mlabel: 'calibração da tela · ' + n, dflt: gradeDefaults[n], io: IO_SGR,
-          get: () => sgrVal(n), set: v => { const s = lastScreens[sgrIdx]; if (s) s.grade = Object.assign({}, s.grade || {}, { [n]: Math.round(v * 1000) / 1000 }); } });
-        sgrEls[n] = k; kn.append(k);
-      }
-      box.append(h('div', { class: 'kgroup' }, h('span', { class: 'gt', text: t }), kn));
-    }
-  }
-  for (const [n, k] of Object.entries(sgrEls)) if (activeDrag !== 'sgr:' + n) k._show(sgrVal(n));
-}
-$('#sgr-scr').onchange = () => { sgrIdx = +$('#sgr-scr').value || 0; renderScrGrade(); };
-$('#sgr-reset').onclick = () => { const s = lastScreens[sgrIdx]; if (s){ delete s.grade; sendScreens(true); renderScrGrade(); } };
-
 // ---- fps da saida (tuning.OUTPUT_FPS, ao vivo) ----
 const FPS_CHOICES = [24, 30, 50, 60];
 let outFps = 60, fpsTouched = 0;
 function renderFpsSeg(){
-  const s = $('#fps-seg'); s.innerHTML = '';
-  for (const f of FPS_CHOICES) s.append(h('button', { class: f === outFps ? 'on' : '', text: f + ' fps', onclick: () => {
+  $('#fps-res').textContent = String(outFps);
+  $('#fps-seg').replaceChildren(...FPS_CHOICES.map(f => h('button', { class: f === outFps ? 'on' : '', text: String(f), onclick: () => {
     outFps = f; fpsTouched = now(); renderFpsSeg(); post('/output-fps', { fps: f }).catch(e => toast('fps: ' + e, 'err'));
-  } }));
+  } })));
 }
 renderFpsSeg();
 // ---- janela de saida (monitor / tamanho / tela cheia) — POST /output, igual v1 ----
-let outTouched = 0, lastOutput = null, outFull = false, outStr = '';
+let outTouched = 0, lastOutput = null, outFull = false, outMon = '', outSig = '';   // outMon = o monitor escolhido ('' = numa janela | PIN_MON)
 // POR CIMA DO PRISMA (2026-11-04): a janela de saida de verdade (60 fps, a imagem do publico) SEMPRE NO TOPO, ancorada no dash —
 // em cima do painel PROGRAMA (no lugar da previa) ou num canto da janela do dash; da' pra mexer no resto olhando a saida. E' uma
 // opcao do "monitor" (dash_data.PIN_MON). O dash mede o lugar em px de TELA (screenX + o elemento x devicePixelRatio) e manda de
@@ -6362,28 +6333,68 @@ function pinBox(){   // o lugar em px de TELA: o painel PROGRAMA ou a area da pa
 function pinSpec(){   // aspecto = o do PALCO (telas); sem palco, 16:9 (o da janela fixada se alimentaria dela mesma)
   const st = canvasOf();
   return { box: pinBox(), onde: pinCfg.onde, tam: pinCfg.tam, aspect: st ? +(st.cw / Math.max(1, st.ch)).toFixed(4) : 16 / 9 }; }
+const monDe = n => ((lastOutput || {}).monitors || []).find(m => m.name === n);
 function sendOutput(again){   // again === true (botao ↻ reabrir): o native reabre a janela mesmo com o pedido igual ao de agora
   outTouched = now();
-  const pin = $('#out-mon').value === PIN_MON ? pinSpec() : null;
+  const pin = outMon === PIN_MON ? pinSpec() : null, m = outFull && monDe(outMon);
   pinSent = pin ? JSON.stringify(pin) : '';
-  post('/output', { monitor: $('#out-mon').value, fullscreen: pin ? false : outFull, w: +$('#out-w').value || 0, h: +$('#out-h').value || 0, ...(pin ? { pin } : {}), ...(again === true ? { again: 1 } : {}) }).catch(() => {});
-  renderPinBar();
+  post('/output', { monitor: outMon, fullscreen: pin ? false : outFull, w: m ? m.w : +$('#out-w').value || 0, h: m ? m.h : +$('#out-h').value || 0, ...(pin ? { pin } : {}), ...(again === true ? { again: 1 } : {}) }).catch(e => toast('saída: ' + e, 'err'));
+  renderOnde();
 }
-// HDMI que cai e volta: a janela fica onde o gerenciador de janelas largou. Escolher o MESMO monitor de novo nao dispara
-// 'change' no <select> (e o native ignorava pedido igual) — o botao manda o pedido igual com again.
+// HDMI que cai e volta: a janela fica onde o gerenciador de janelas largou, e o native ignora pedido igual — o botao manda com again.
 $('#out-again').onclick = () => sendOutput(true);
-function renderPinBar(){
-  const on = $('#out-mon').value === PIN_MON; $('#out-pin').hidden = !on; $('#out-full').disabled = on;
-  if (on) $('#out-w').disabled = $('#out-h').disabled = true;
-  const seg = $('#out-pin-onde'); seg.innerHTML = '';
-  for (const [v, t, ti] of PIN_SPOTS) seg.append(h('button', { class: pinCfg.onde === v ? 'on' : '', text: t, title: ti, onclick: () => { pinCfg.onde = v; LS.set('v5pin', pinCfg); sendOutput(); } }));
-  $('#out-pin-tam').value = String(pinCfg.tam); $('#out-pin-tam').disabled = pinCfg.onde === 'programa';
+function usaMonitor(nome, m){   // escolher um monitor = ocupar ele, em tela cheia; com paineis no sinal, o sinal passa a ter o tamanho dele
+  const p = LS.get('outSize', null); if ((!nome || (lastOutput || {}).monitor === PIN_MON) && p && p.w && p.h){ $('#out-w').value = p.w; $('#out-h').value = p.h; }   // de volta a' janela: o tamanho de antes
+  outMon = nome; outFull = !!nome && nome !== PIN_MON; m = m || monDe(nome);
+  if (m && lastOutput && !monDe(nome)) lastOutput.monitors = [...(lastOutput.monitors || []), m];   // acabou de ligar: o stream ainda nao contou
+  if (m && lastScreens.some(inMap) && (!lastPM.on || lastPM.w !== m.w || lastPM.h !== m.h)){ Object.assign(lastPM, { on: 1, w: m.w, h: m.h }); sendPM(); }
+  sendOutput();
 }
+function renderPinBar(){
+  const on = outMon === PIN_MON, jan = !outMon || on; $('#out-jan').hidden = !jan; if (!jan) return;
+  $$('#out-jan-seg button').forEach(b => b.classList.toggle('on', b.dataset.v === outMon));
+  $('#out-tam').hidden = on; $('#out-pin').hidden = !on;
+  $('#out-pin-onde').replaceChildren(...PIN_SPOTS.map(([v, t, ti]) => h('button', { class: pinCfg.onde === v ? 'on' : '', text: t, title: ti, onclick: () => { pinCfg.onde = v; LS.set('v5pin', pinCfg); sendOutput(); } })));
+  $('#out-pin-tam').value = String(pinCfg.tam); $('#out-pin-tam').hidden = pinCfg.onde === 'programa';
+}
+$$('#out-jan-seg button').forEach(b => b.onclick = () => { if (b.dataset.v !== outMon) usaMonitor(b.dataset.v); });
 $('#out-pin-tam').onchange = () => { pinCfg.tam = +$('#out-pin-tam').value; LS.set('v5pin', pinCfg); sendOutput(); };
 setInterval(() => {   // a janela do dash andou / mudou de tamanho / o painel mudou: a fixada acompanha
-  if ((lastOutput || {}).monitor !== PIN_MON || $('#out-mon').value !== PIN_MON || now() - outTouched < TOUCH_MS) return;
+  if ((lastOutput || {}).monitor !== PIN_MON || outMon !== PIN_MON || now() - outTouched < TOUCH_MS) return;
   const p = JSON.stringify(pinSpec()); if (p !== pinSent) sendOutput();
 }, 500);
+function renderOnde(){   // os CARTOES: telao primeiro, depois o monitor do PC, e numa janela. So' refaz quando algo muda (recriar perde o clique)
+  const o = lastOutput || {}, mons = o.monitors || [], noar = o.monitor || '', sig = JSON.stringify([mons, noar, outMon, outFull, ledNow, outApag, pinCfg]);
+  if (sig === outSig) return; outSig = sig;
+  const c = (on, nome, det, tag, novo, go) => h('button', { class: 'mon-c' + (on ? ' on' : ''), 'aria-pressed': String(!!on), onclick: go }, h('i'), h('b', { text: nome }), h('small', { text: det }), h('em', { class: novo ? 'novo' : '', text: tag }));
+  const jan = !outMon || outMon === PIN_MON;
+  $('#out-mons').replaceChildren(...mons.slice().sort((a, b) => !!a.primary - !!b.primary).map(m => { const on = outMon === m.name, novo = !on && ledNow && ledNow.name === m.name;
+      return c(on, m.label || (m.primary ? 'monitor deste PC' : 'monitor ' + m.name), `${m.name} · ${m.w}×${m.h}${m.primary && m.label ? ' · o deste PC' : ''}${m.virtual ? ' · simulador' : ''}`, on ? (noar === m.name ? 'no ar' : 'abrindo…') : novo ? 'novo: usar' : '', novo, () => usaMonitor(m.name)); }),
+    ...outApag.map(n => c(false, 'monitor ' + n, 'ligado no cabo, mas apagado no sistema', 'ligar', true, detectaTelao)),
+    ...(outMon && outMon !== PIN_MON && mons.length && !monDe(outMon) ? [c(true, outMon, 'não está ligado: confira o cabo', 'sumiu', false, () => sendOutput(true))] : []),
+    c(jan, 'numa janela', jan && outFull ? 'em tela cheia agora (F11 na janela volta)' : 'tamanho livre, ou sempre por cima do PRISMA', jan ? 'no ar' : '', false, () => { if (!jan) usaMonitor(''); }));
+  renderPinBar();
+}
+const ckPoe = (id, cor, t) => { const e = $(id), k = 'eq-ck ' + cor, s = e.firstElementChild; if (e.className !== k) e.className = k; if (s.textContent !== t) s.textContent = t; };
+function renderConferido(o){
+  const mons = o.monitors || [], m = mons.find(x => x.name === o.monitor), esp = m && mons.some(x => x !== m && x.x === m.x && x.y === m.y);
+  if (o.monitor && o.monitor !== PIN_MON && mons.length && !m) ckPoe('#ck-tela', 'bad', `${o.monitor} não está ligado. Confira o cabo; quando voltar, aperte “reabrir a imagem”`);
+  else if (!m) ckPoe('#ck-tela', 'off', 'a imagem está numa janela');
+  else if (esp) ckPoe('#ck-tela', 'warn', 'as telas estão espelhadas: ponha “estender” nas configurações de tela');
+  else if (o.window_w !== m.w || o.window_h !== m.h) ckPoe('#ck-tela', 'warn', `a imagem sai em ${o.window_w}×${o.window_h}, e a tela é ${m.w}×${m.h}`);
+  else ckPoe('#ck-tela', '', 'tela cheia, no tamanho certo');
+  const t = o.fps_target || outFps, lento = held('ckfps', o.fps && o.fps < t * 0.85);
+  ckPoe('#ck-fps', !o.fps ? 'off' : lento ? 'warn' : '', !o.fps ? 'medindo os quadros por segundo…' : lento ? `só ${o.fps.toFixed(0)} de ${t} quadros por segundo` : `${t} quadros por segundo`);
+  const a = telaInfo; $('#ck-apaga').hidden = !a;
+  if (a){ const mn = Math.max(1, Math.round(a.s / 60)); ckPoe('#ck-apaga', a.s ? 'warn' : '', a.s ? `a tela apaga sozinha em ${mn} min` : a.segura ? 'a tela não apaga: o PRISMA está segurando' : 'a tela não vai apagar sozinha');
+    const b = $('#ck-segura'), bt = a.segura && !a.s ? 'soltar' : 'segurar acesa'; b.hidden = !a.s && !a.segura; if (b.textContent !== bt) b.textContent = bt; }
+}
+// A TELA VAI APAGAR SOZINHA? (GET /tela: o que se MEDE no sistema, nao so' o tempo configurado). Pergunta a cada 5 s, so' com o Equipamento aberto
+let telaInfo = null;
+const telaLe = d => { telaInfo = d && d.s != null ? d : null; renderEqTri(lastHealthD); if (eqOn('telao') && lastOutput) renderConferido(lastOutput); };
+function telaPoll(){ if (drawer === 'eq' && !document.hidden) fetch('/tela').then(r => r.ok ? r.json() : null).then(telaLe).catch(() => {}); }
+setInterval(telaPoll, 5000);
+$('#ck-segura').onclick = () => post('/tela', { segurar: telaInfo && telaInfo.segura && !telaInfo.s ? 0 : 1 }).then(telaLe).catch(e => toast(String(e), 'err'));
 function renderOutput(o){
   if (!o || !o.window_w) return;
   lastOutput = o;
@@ -6391,53 +6402,20 @@ function renderOutput(o){
   const md = o.media_dims, fb = $('#out-fitmedia');
   fb.disabled = !md; fb.title = md ? `janela do tamanho da mídia (${md[0]}×${md[1]})` : 'sem mídia ativa';
   if (now() - outTouched >= TOUCH_MS){
-    const sig = JSON.stringify([o.monitors, o.monitor]);
-    if (sig !== outStr){ outStr = sig;
-      fillSel($('#out-mon'), [{ id: '', name: '— não fixa (janela normal)' }, { id: PIN_MON, name: '📌 por cima do PRISMA (sempre no topo)' },
-        ...(o.monitors || []).map(m => ({ id: m.name, name: `${m.name} ${m.w}×${m.h}` + (m.primary ? ' *' : '') }))], o.monitor || ''); renderPinBar(); }
-    outFull = !!o.fullscreen; $('#out-full').classList.toggle('on', outFull);
+    outMon = o.monitor || ''; outFull = !!o.fullscreen;
     if (document.activeElement !== $('#out-w')) $('#out-w').value = o.window_w;
     if (document.activeElement !== $('#out-h')) $('#out-h').value = o.window_h;
-    $('#out-w').disabled = $('#out-h').disabled = outFull;
   }
-  const fb2 = $('#fps-big'); fb2.innerHTML = ''; fb2.append((o.fps || 0).toFixed(0), h('small', { text: ` / ${o.fps_target} fps` }));
-  const shBad = o.shader_status && o.shader_status !== 'ok';
-  const isig = JSON.stringify([o.content_w, o.content_h, o.window_w, o.window_h, o.mode, o.pos, o.shader, o.shader_status, o.monitors, o.comp, o.map]);
-  if (isig === renderOutput._sig) return;
-  renderOutput._sig = isig;
-  renderPmap();   // aviso janela != raster
-  $('#outinfo').innerHTML = '';
-  $('#outinfo').append(
-    h('div', { class: 'txtrow' }, h('span', { class: 'lbl', text: 'render' }), h('b', { text: `${o.content_w}×${o.content_h}` }), ' px'),
-    h('div', { class: 'txtrow' }, h('span', { class: 'lbl', text: 'janela' }), h('b', { text: `${o.window_w}×${o.window_h}` }), ` · ${o.mode} · pos ${o.pos ? o.pos.join(',') : '0,0'}`),
-    ...(o.comp ? [h('div', { class: 'txtrow' }, h('span', { class: 'lbl', text: 'mistura' }), h('b', { text: `${o.comp[0]}×${o.comp[1]}` }),
-      o.map ? ` px = o canvas do palco → pixel map ${o.map[0]}×${o.map[1]} (${o.map[2]} blocos)` : ' px = a janela (canvas encaixado)')] : []),
-    h('div', { class: 'txtrow' }, h('span', { class: 'lbl', text: 'shader' }), `${o.shader} · `, h('b', { text: o.shader_status || 'ok', style: `color:${shBad ? 'var(--bad)' : 'var(--live)'}` })),
-    ...(o.monitors || []).map(m => h('div', { class: 'txtrow' }, h('span', { class: 'lbl', text: 'monitor' }), `${m.name}  ${m.w}×${m.h}  +${m.x}+${m.y}` + (m.primary ? '  (principal)' : ''))));
+  renderOnde(); renderConferido(o);
+  const isig = JSON.stringify([o.window_w, o.window_h, o.map]); if (isig !== renderOutput._sig){ renderOutput._sig = isig; renderPmap(); }   // aviso: a janela nao tem o tamanho do sinal
 }
-$('#out-mon').addEventListener('pointerdown', () => { outTouched = now(); });
-$('#out-mon').addEventListener('change', () => {   // escolher monitor = ocupar ele (senao vira janelinha 640x480 no canto)
-  if ((lastOutput || {}).monitor === PIN_MON && $('#out-mon').value !== PIN_MON){   // saindo da fixada: a janela volta ao tamanho de antes
-    const p = LS.get('outSize', null); if (p && p.w && p.h){ $('#out-w').value = p.w; $('#out-h').value = p.h; } outFull = false; $('#out-full').classList.remove('on');
-    $('#out-w').disabled = $('#out-h').disabled = false; }
-  if ($('#out-mon').value && $('#out-mon').value !== PIN_MON){ outFull = true; $('#out-full').classList.add('on'); $('#out-w').disabled = $('#out-h').disabled = true; }
-  sendOutput();
-});
-$('#out-full').onclick = () => {
-  outFull = !outFull;
-  if (!outFull){ const p = LS.get('outSize', null); if (p && p.w && p.h){ $('#out-w').value = p.w; $('#out-h').value = p.h; } }
-  $('#out-full').classList.toggle('on', outFull); $('#out-w').disabled = $('#out-h').disabled = outFull;
-  sendOutput();
-};
 $('#out-fitmedia').onclick = () => {
   const o = lastOutput, md = o && o.media_dims; if (!md) return;
-  const mons = o.monitors || [];
-  const mon = mons.find(m => m.name === $('#out-mon').value) || mons.find(m => m.primary) || mons[0];
-  const k = mon ? Math.min(1, mon.w / md[0], mon.h / md[1]) : 1;
+  const mons = o.monitors || [], mon = mons.find(m => m.primary) || mons[0], k = mon ? Math.min(1, mon.w / md[0], mon.h / md[1]) : 1;
   $('#out-w').value = Math.round(md[0] * k); $('#out-h').value = Math.round(md[1] * k);
   outFull = false; sendOutput();
 };
-for (const id of ['#out-w', '#out-h']){ $(id).addEventListener('input', () => { outTouched = now(); }); $(id).addEventListener('change', sendOutput); }
+for (const id of ['#out-w', '#out-h']){ $(id).addEventListener('input', () => { outTouched = now(); }); $(id).addEventListener('change', () => { outFull = false; sendOutput(); }); }
 
 // ---- ARRASTAR RETANGULO (telas na aba Saida, fontes no Palco) — mesma mecanica nos dois:
 // meio = move, canto (i[data-c]) = redimensiona com o canto oposto parado, Shift = proporcao do
@@ -6524,15 +6502,17 @@ const SHAPES = { 'retângulo': null, 'triângulo': [[0.5, 0], [1, 1], [0, 1]], '
 const shapeName = t => { const p = JSON.stringify(polyOf(t)); return Object.keys(SHAPES).find(k => JSON.stringify(SHAPES[k]) === p) || 'livre'; };
 function sendScreens(save){
   scrTouched = now(); post('/screens', { screens: lastScreens, save }).catch(e => toast('telas: ' + e, 'err'));
-  if (typeof renderScrGrade === 'function') renderScrGrade();   // telas novas/renomeadas -> seletor da calibracao por tela
+  renderCor();   // painel novo/renomeado -> o "vale pra" da cor
 }
 let scrLiveT = null;
 function sendScreensLive(){ scrTouched = now(); if (!scrLiveT) scrLiveT = setTimeout(() => { scrLiveT = null; sendScreens(false); }, 60); }
-for (const [n, w, hh, pw, ph] of SCR_ADD) $('#stg-add').append(h('button', { class: 'btn sm', text: '+ ' + n, title: `${w}×${hh} m · ${pw}×${ph} px`, onclick: () => {
-  const st = stageOf(lastScreens), x = st ? rnd(st.x0 + st.W + 0.2) : 0, y = st ? rnd(st.y0) : 0;   // entra a direita das que ja existem
+function poePainel(n, w, hh, pw, ph){
+  const st = stageOf(lastScreens), x = st ? rnd(st.x0 + st.W + 0.2) : 0, y = st ? rnd(st.y0) : 0;   // entra a direita dos que ja existem
   lastScreens.push({ name: n + ' ' + (lastScreens.filter(t => t.name.startsWith(n)).length + 1), x, y, w, h: hh, pw, ph });
   scrSel = lastScreens.length - 1; stgView = null; sendScreens(true); renderStage(true); renderStageList(); renderCanvas();
-} }));
+}
+$('#stg-mais').onclick = e => ctxMenu(e, [...SCR_ADD.map(([n, w, hh, pw, ph]) => [n, `${w}×${hh} m · ${pw}×${ph} px`.replace('.', ','), () => poePainel(n, w, hh, pw, ph)]), '-',
+  ['desenhar a forma', 'clique = ponto; no 1º ponto, 2 cliques ou Enter = fecha; Backspace volta um; Esc desiste', () => penToggle(true)]], { t: 'painel novo' });
 function stgFit(){   // enquadra as telas (+ paineis do telao) com folga na area do editor; congelado durante o arrasto
   const el = $('#stg'), W = el.clientWidth, H = el.clientHeight;
   const bs = lastScreens.map(shapeBox);
@@ -6560,9 +6540,9 @@ function renderStage(full){
   const v = stgView, st = stageOf(lastScreens);
   $('#stg-empty').hidden = !!lastScreens.length || !!stgPen;
   const oc = (lastOutput || {}).canvas, nb = lastScreens.filter(isBlock).length;
-  $('#stg-info').textContent = !st ? '· sem telas (canvas = janela)'
-    : `· canvas ${st.W.toFixed(2)}×${st.H.toFixed(2)} m · ${st.cw}×${st.ch} px` + (nb ? ` · telão ${lastPM.w}×${lastPM.h}, ${nb} bloco(s)` : '')
-      + (nb && oc && oc[0] < st.cw - 1 ? ` · atenção: canvas reduzido p/ ${oc[0]}×${oc[1]} (menos px que os painéis)` : '');
+  $('#stg-info').textContent = !st ? ''
+    : `palco ${st.W.toFixed(2)}×${st.H.toFixed(2)} m · ${st.cw}×${st.ch} px` + (nb ? ` · ${nb} no sinal de ${lastPM.w}×${lastPM.h}` : '')
+      + (nb && oc && oc[0] < st.cw - 1 ? ` · atenção: reduzido pra ${oc[0]}×${oc[1]} (menos px que os painéis)` : '');
   const step = v.u >= 40 ? 1 : v.u >= 12 ? 5 : 10;   // grade de 1 m (ou 5/10 m se o palco for grande)
   el.style.backgroundImage = 'linear-gradient(to right, #1a1e23 1px, transparent 1px), linear-gradient(to bottom, #1a1e23 1px, transparent 1px)';
   el.style.backgroundSize = `${v.u * step}px ${v.u * step}px`;
@@ -6684,8 +6664,7 @@ function scrDbl(e, i){   // 2 cliques: no vertice = tira (minimo 3); na tela com
 // nova = o retangulo que envolve o desenho (pw x ph pela maior densidade do palco) + o poligono.
 function penToggle(on){
   stgPen = on ? { pts: [], hover: null } : null;
-  $('#stg').classList.toggle('pen', !!stgPen); $('#stg-pen-btn').classList.toggle('on', !!stgPen);
-  $('#stg-pen-hint').hidden = !stgPen;
+  $('#stg').classList.toggle('pen', !!stgPen); $('#stg-mais').classList.toggle('on', !!stgPen); if (stgPen) toast('clique = ponto · no 1º ponto, 2 cliques ou Enter = fecha · Esc desiste');
   renderStage();
 }
 function penFinish(){
@@ -6732,9 +6711,6 @@ window.addEventListener('keydown', e => {   // captura: antes dos atalhos da mes
   else return;
   e.preventDefault(); e.stopPropagation();
 }, true);
-$('#stg-add').after(h('span', { class: 'grow' }),
-  h('span', { class: 'hint', id: 'stg-pen-hint', hidden: true, text: 'clique = ponto · 1º ponto / 2 cliques / Enter = fecha · Backspace desfaz · Esc cancela' }),
-  h('button', { class: 'btn sm', id: 'stg-pen-btn', text: 'desenhar tela', title: 'desenhe a forma da tela ponto a ponto no palco', onclick: () => penToggle(!stgPen) }));
 function renderStageList(){
   const box = $('#stg-list'); if (box.contains(document.activeElement)) return;   // nao atropela quem digita
   box.innerHTML = '';
@@ -6756,10 +6732,11 @@ function renderStageList(){
       num('pw', 1, 'px', 1), '×', num('ph', 1, '', 1),
       h('span', { class: 'hint num', text: `${Math.round(t.pw / t.w)} px/m` }), h('span', { class: 'grow' }),
       h('button', { class: 'btn sm', text: 'duplicar', title: 'duplicar (entra ao lado)', onclick: () => { const { ox, oy, ...c } = t; lastScreens.push({ ...c, poly: c.poly && c.poly.map(q => q.slice()), name: t.name + ' b', x: rnd(t.x + t.w) }); scrSel = lastScreens.length - 1; sendScreens(true); renderStage(true); renderStageList(); } }),
-      h('button', { class: 'x', text: '×', title: 'tirar esta tela', onclick: () => { lastScreens.splice(i, 1); scrSel = -1; sendScreens(true); renderStage(true); renderStageList(); renderCanvas(); } })));
+      h('button', { class: 'x', text: '×', title: 'tirar este painel', onclick: () => { lastScreens.splice(i, 1); scrSel = -1; pmAuto(); sendScreens(true); renderStage(true); renderStageList(); renderCanvas(); } })));
   });
 }
 new ResizeObserver(() => { stgView = null; renderStage(); }).observe($('#stg'));
+$('#telas-dob').ontoggle = () => { if (eqOn('telao')){ renderPmap(); renderCanvas(); renderStageList(); } };   // dobrado nao mede: refaz ao abrir
 
 // ---- PIXEL MAP / TELAO (tuning.PIXEL_MAP = {on, w, h}; native _out_blocks + OUTPUT_MAP_SRC). Um telao
 // de verdade chega ao computador como UMA resolucao (o EDID da processadora): quais gabinetes, onde cada
@@ -6779,22 +6756,28 @@ function rotPoly(poly, q){   // poligono do painel (u, v) -> no bloco girado (= 
   return poly.map(([u, v]) => q === 1 ? [rnd(1 - v, 1e4), u] : q === 2 ? [rnd(1 - u, 1e4), rnd(1 - v, 1e4)] : [v, rnd(1 - u, 1e4)]);
 }
 function sendPM(){ pmTouched = now(); post('/pixelmap', lastPM).then(r => { if (r.pixel_map) lastPM = r.pixel_map; renderPmap(); renderStage(); renderCanvas(); }).catch(e => toast('pixel map: ' + e, 'err')); }
-$('#pm-on').onchange = () => { lastPM.on = $('#pm-on').checked ? 1 : 0; sendPM(); };
+// o "pixel map" ligado = existe painel no sinal (2026-12-17: o botao saiu). So' quem POE ou TIRA um painel do sinal muda isso: um mapa gravado
+// desligado segue desligado, com o aviso e o botao "ligar" (pm-warn)
+function pmAuto(){
+  const on = lastScreens.some(inMap) ? 1 : 0; if (on === (lastPM.on ? 1 : 0)) return;
+  const m = on && monDe((lastOutput || {}).monitor); if (m) Object.assign(lastPM, { w: m.w, h: m.h });
+  lastPM.on = on; sendPM();
+}
 const pmHit = (a, b) => { const [aw, ah] = fpOf(a), [bw, bh] = fpOf(b); return a.ox < b.ox + bw && b.ox < a.ox + aw && a.oy < b.oy + bh && b.oy < a.oy + ah; };
 function newBlock(ox, oy, pw, ph, name){   // bloco = tela com lugar no raster; o preview nasce no mesmo arranjo do raster
   return { name, x: rnd(ox / PM_DENS), y: rnd(oy / PM_DENS), w: rnd(Math.max(0.05, pw / PM_DENS), 100), h: rnd(Math.max(0.05, ph / PM_DENS), 100), pw, ph, ox, oy };
 }
 $('#pm-grid').onclick = () => {
   const c = Math.max(1, Math.min(16, Math.round(+$('#pm-cols').value || 1))), r = Math.max(1, Math.min(16, Math.round(+$('#pm-rows').value || 1)));
-  if (c * r > 16) return toast('no máximo 16 blocos', 'err');
+  if (c * r > 16) return toast('no máximo 16 painéis', 'err');
   const old = lastScreens.filter(inMap);
   const go = () => {
     const xs = Array.from({ length: c + 1 }, (_, i) => Math.round(i * lastPM.w / c)), ys = Array.from({ length: r + 1 }, (_, i) => Math.round(i * lastPM.h / r));
     lastScreens = lastScreens.filter(t => !inMap(t));
-    for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) lastScreens.push(newBlock(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], `bloco ${j * c + i + 1}`));
-    scrSel = -1; stgView = null; sendScreens(true); renderStage(true); renderStageList(); renderCanvas();
+    for (let j = 0; j < r; j++) for (let i = 0; i < c; i++) lastScreens.push(newBlock(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j], `painel ${j * c + i + 1}`));
+    scrSel = -1; stgView = null; pmAuto(); sendScreens(true); renderStage(true); renderStageList(); renderCanvas();
   };
-  if (old.length) askConfirm(`Trocar os ${old.length} bloco(s) do raster por uma grade ${c}×${r}?`, go); else go();
+  if (old.length) askConfirm(`Trocar os ${old.length} painéis do sinal por uma grade ${c}×${r}?`, go); else go();
 };
 let pmDraw = false;
 $('#pm-draw').onclick = () => { pmDraw = !pmDraw; $('#pm-draw').classList.toggle('on', pmDraw); $('#pmap').classList.toggle('draw', pmDraw); };
@@ -6815,8 +6798,8 @@ $('#pmap').addEventListener('pointerdown', e => {   // desenhar bloco: arrasto n
     el.onpointermove = el.onpointerup = el.onpointercancel = null; box.remove();
     const ox = Math.min(p0[0], p1[0]), oy = Math.min(p0[1], p1[1]), pw = Math.abs(p1[0] - p0[0]), ph = Math.abs(p1[1] - p0[1]);
     if (pw < 8 || ph < 8) return;
-    if (lastScreens.length >= 16) return toast('no máximo 16 telas/blocos', 'err');
-    lastScreens.push(newBlock(ox, oy, pw, ph, `bloco ${lastScreens.filter(inMap).length + 1}`));
+    if (lastScreens.length >= 16) return toast('no máximo 16 painéis', 'err');
+    lastScreens.push(newBlock(ox, oy, pw, ph, `painel ${lastScreens.filter(inMap).length + 1}`)); pmAuto();
     scrSel = lastScreens.length - 1; sendScreens(true); renderStage(true); renderStageList(); renderCanvas();
   };
 }, true);
@@ -6830,74 +6813,52 @@ function setStgView(v){
 }
 $$('#stg-view button').forEach(b => b.onclick = () => setStgView(b.dataset.s));
 // ---- RECONHECER O TELAO: o servidor le as saidas (xrandr + simulador) — so' a RESOLUCAO, como o EDID.
-// mapTelao: raster = ela, pixel map ligado, saida em tela cheia nela (janela = raster, 1:1); sem blocos
-// ainda = abre o Pixel map pra dividir.
+// usaMonitor: saida em tela cheia nela; com paineis no sinal, o sinal passa a ter o tamanho dela (1:1).
 const ledSigOf = m => m ? `${m.name} ${m.w}x${m.h}` : '';
-async function mapTelao(m, why){
-  Object.assign(lastPM, { on: 1, w: m.w, h: m.h }); sendPM();
-  outTouched = now(); outFull = true;
-  await post('/output', { monitor: m.name, fullscreen: true, w: m.w, h: m.h });
-  ledSig = ledSigOf(m);
-  const n = lastScreens.filter(inMap).length, st = $('#tl-status'); st.innerHTML = '';
-  st.append(h('b', { text: `${why || 'telão'} ${m.name}${m.virtual ? ' (simulador)' : ''} · ${m.w}×${m.h}` }),
-    ' — pixel map ligado, saída em tela cheia lá: cada tela do palco sai no bloco dela do raster. ' +
-    (n ? `${n} bloco(s) no raster.` : 'Divida o raster em blocos (Pixel map: grade ou desenhar bloco).'));
-  toast(`${why || 'telão'}: ${m.name} ${m.w}×${m.h}`);
-  if (!n) setStgView('raster');
-  else { stgView = null; renderStage(true); renderStageList(); renderCanvas(); }
+async function detectaTelao(){   // liga no sistema o que esta' no cabo e apagado (xrandr --auto) e manda a imagem pra la'
+  try { const d = await post('/detect-output', {}).catch(t => { let e = t; try { e = JSON.parse(t).error || t; } catch {} throw e; });
+    usaMonitor(d.monitor.name, d.monitor); toast(`telão: ${d.monitor.label || d.monitor.name} ${d.monitor.w}×${d.monitor.h}`); }
+  catch (e){ toast('telão: ' + e, 'err'); }
 }
-$('#tl-detect').onclick = async () => {
-  const b = $('#tl-detect'), st = $('#tl-status'); b.disabled = true; st.textContent = 'procurando a saída do telão…';
-  try {
-    const d = await post('/detect-output', {}).catch(t => { let e = t; try { e = JSON.parse(t).error || t; } catch {} throw e; });
-    await mapTelao(d.monitor, 'telão em');
-  } catch (e){
-    st.textContent = 'atenção: ' + e; toast('telão: ' + e, 'err');
-  } finally { b.disabled = false; }
-};
-// ---- RECONHECER sozinho: /outputs a cada 2 s. Telao novo = oferece mapear (nao sequestra a saida);
-// formato trocado NO telao onde a saida ja esta = remapeia (como a processadora trocando o EDID); sumiu = avisa.
-let ledSig = null, ledBusy = false, ledNow = null;   // ledNow = o telao ligado no cabo AGORA (a luz da lista do Equipamento)
-function offerTelao(m){
-  const st = $('#tl-status'); st.innerHTML = '';
-  st.append(h('b', { text: `telão detectado: ${m.name}${m.virtual ? ' (simulador)' : ''} · ${m.w}×${m.h}` }), ' — ',
-    h('button', { class: 'btn sm', text: 'mapear agora', onclick: () => mapTelao(m, 'telão em').catch(e => toast('telão: ' + e, 'err')) }));
-}
+// ---- RECONHECER sozinho: /outputs a cada 2 s. Telao novo = oferece no cartao (nao sequestra a saida); formato trocado NO telao onde a
+// saida ja' esta' = reabre no tamanho novo (a processadora trocou o EDID); sumiu = avisa.
+let ledSig = null, ledBusy = false, ledNow = null, outApag = [];   // ledNow = o telao ligado no cabo AGORA (a luz da lista do Equipamento)
 async function pollOutputs(){
-  if (document.hidden || ledBusy || !$('#tl-status')) return;
+  if (document.hidden || ledBusy || !$('#out-mons')) return;
   ledBusy = true;
   try {
-    const d = await (await fetch('/outputs')).json(), m = d.led, sig = ledSigOf(m); ledNow = m;
-    const onIt = m && lastOutput && lastOutput.monitor === m.name, mapped = onIt && lastPM.on && lastPM.w === m.w && lastPM.h === m.h;
+    const d = await (await fetch('/outputs')).json(), m = d.led, sig = ledSigOf(m); ledNow = m; outApag = d.apagadas || [];
+    if (eqOn('telao')) renderOnde();
+    const onIt = m && lastOutput && lastOutput.monitor === m.name, blocos = lastScreens.some(inMap), certo = onIt && (blocos ? lastPM.on && lastPM.w === m.w && lastPM.h === m.h : lastOutput.window_w === m.w && lastOutput.window_h === m.h);
     if (sig === ledSig) return;
     const first = ledSig === null; ledSig = sig;
-    if (!m){ if (!first){ $('#tl-status').textContent = 'atenção: telão desconectado — a saída ficou sem destino'; toast('telão desconectado', 'err'); } return; }
-    if (mapped) return;                                       // ja' esta' tudo certo nele
-    if (onIt) await mapTelao(m, 'formato mudou →');           // mesmo telao, outra resolucao
-    else { offerTelao(m); toast(`telão detectado: ${m.name} ${m.w}×${m.h} — Equipamento › Telão`); }   // aviso em qualquer aba
+    if (!m){ if (!first) toast('telão desconectado: a imagem ficou sem destino', 'err'); return; }
+    if (certo || (onIt && first && !blocos)) return;
+    if (onIt){ usaMonitor(m.name, m); toast(`o telão mudou de formato: ${m.w}×${m.h}`); }
+    else toast(`telão novo: ${m.label || m.name} ${m.w}×${m.h} — Equipamento › Telão`);   // aviso em qualquer aba
   } catch {} finally { ledBusy = false; }
 }
 setInterval(pollOutputs, 2000);
 function pmIssues(){
   const on = lastScreens.filter(inMap), bad = new Set(), msg = [], o = lastOutput;
   if (lastPM.on){
-    on.forEach(t => { const [fw, fh] = fpOf(t); if (t.ox + fw > lastPM.w || t.oy + fh > lastPM.h){ bad.add(t); msg.push(`${t.name} passa do raster`); } });
-    on.forEach((a, i) => on.slice(i + 1).forEach(b => { if (pmHit(a, b)){ bad.add(a); bad.add(b); msg.push(`${a.name} × ${b.name} se sobrepõem no raster`); } }));
-    if (!on.length) msg.push('sem blocos no raster: o pixel map não vale (sai o canvas inteiro na janela) — divida o raster (Pixel map)');
+    on.forEach(t => { const [fw, fh] = fpOf(t); if (t.ox + fw > lastPM.w || t.oy + fh > lastPM.h){ bad.add(t); msg.push(`${t.name} passa do tamanho do sinal`); } });
+    on.forEach((a, i) => on.slice(i + 1).forEach(b => { if (pmHit(a, b)){ bad.add(a); bad.add(b); msg.push(`${a.name} × ${b.name} se sobrepõem no sinal`); } }));
     const out = lastScreens.filter(t => !inMap(t));
-    if (out.length && on.length) msg.push(`fora do raster (só no palco, não saem): ${out.map(t => t.name).join(', ')}`);
+    if (out.length && on.length) msg.push(`só no palco, não saem no telão: ${out.map(t => t.name).join(', ')}`);
     if (o && o.window_w && (o.window_w !== lastPM.w || o.window_h !== lastPM.h))
-      msg.push(`janela ${o.window_w}×${o.window_h} ≠ raster ${lastPM.w}×${lastPM.h}: sai escalado, não pixel a pixel`);
+      msg.push(`a imagem sai em ${o.window_w}×${o.window_h} e o sinal é ${lastPM.w}×${lastPM.h}: os painéis saem esticados`);
   }
   return { bad, msg };
 }
 function renderPmap(){
-  if (!$('#pm-on')) return;
-  const { w: RW, h: RH } = lastPM, on = lastScreens.filter(inMap), { bad, msg } = pmIssues();
-  $('#pm-on').checked = !!lastPM.on;
-  $('#pm-info').textContent = lastPM.on ? `raster ${RW}×${RH} · ${on.length} bloco(s)` : '(canvas = palco)';
-  $('#pm-hint').textContent = lastPM.on ? '' : 'pixel map desligado: ligue (ou detectar telão) pra o raster valer';
-  $('#pm-warn').innerHTML = ''; msg.forEach(m => $('#pm-warn').append(h('div', {}, h('b', { text: 'atenção: ' }), m)));
+  if (!$('#pm-warn')) return;
+  const { w: RW, h: RH } = lastPM, on = lastScreens.filter(inMap), { bad, msg } = pmIssues(), n = lastScreens.length;
+  $('#telas-res').textContent = !n ? '1 imagem inteira' : (n === 1 ? '1 painel' : n + ' painéis') + (msg.length || (on.length && !lastPM.on) ? ' · confira' : '');
+  $('#pm-info').textContent = `sinal ${RW}×${RH} px · ${on.length} ${on.length === 1 ? 'painel' : 'painéis'}`;
+  const wsig = JSON.stringify([msg, on.length > 0 && !lastPM.on]);
+  if (wsig !== renderPmap._w){ renderPmap._w = wsig; $('#pm-warn').replaceChildren(...msg.map(m => h('div', { class: 'eq-ck warn' }, h('span', { text: m }))),
+    ...(on.length && !lastPM.on ? [h('div', { class: 'eq-ck warn' }, h('span', { text: 'os painéis não estão valendo no sinal: sai a imagem inteira' }), h('button', { class: 'btn sm', text: 'ligar', onclick: () => { lastPM.on = 1; sendPM(); } }))] : [])); }
   const el = $('#pmap'); if (!el || !el.clientWidth) return;
   $('#pm-empty').hidden = !!on.length;
   const W = el.clientWidth, H = el.clientHeight, sc = Math.min((W - 24) / RW, (H - 24) / RH), x0 = (W - RW * sc) / 2, y0 = (H - RH * sc) / 2;
@@ -6945,10 +6906,10 @@ function renderPmList(){
         const sel = h('select', { class: 'inp sm' }, [0, 90, 180, 270].map(a => h('option', { value: a, text: a + '°', ...(a === qOf(t) * 90 ? { selected: true } : {}) })));
         sel.onchange = () => { if (+sel.value) t.orot = +sel.value; else delete t.orot; sendScreens(true); sel.blur(); renderPmap(); };
         return sel; })()) : '',
-      h('span', { class: 'hint num', text: inMap(t) ? `até ${t.ox + fpOf(t)[0]},${t.oy + fpOf(t)[1]}` : 'fora do raster' }), h('span', { class: 'grow' }),
-      inMap(t) ? h('button', { class: 'btn sm', text: 'tirar do raster', onclick: () => { delete t.ox; delete t.oy; delete t.orot; sendScreens(true); renderPmap(); renderStage(); renderCanvas(); } })
-               : h('button', { class: 'btn sm', text: 'pôr no raster', onclick: () => { t.ox = 0; t.oy = 0; sendScreens(true); renderPmap(); renderStage(); renderCanvas(); } }),
-      h('button', { class: 'x', text: '×', title: 'tirar este bloco', onclick: () => { lastScreens.splice(i, 1); scrSel = -1; sendScreens(true); renderStage(true); renderStageList(); renderCanvas(); } })));
+      h('span', { class: 'hint num', text: inMap(t) ? `até ${t.ox + fpOf(t)[0]},${t.oy + fpOf(t)[1]}` : 'fora do sinal' }), h('span', { class: 'grow' }),
+      inMap(t) ? h('button', { class: 'btn sm', text: 'tirar do sinal', onclick: () => { delete t.ox; delete t.oy; delete t.orot; pmAuto(); sendScreens(true); renderPmap(); renderStage(); renderCanvas(); } })
+               : h('button', { class: 'btn sm', text: 'pôr no sinal', onclick: () => { t.ox = 0; t.oy = 0; pmAuto(); sendScreens(true); renderPmap(); renderStage(); renderCanvas(); } }),
+      h('button', { class: 'x', text: '×', title: 'tirar este painel', onclick: () => { lastScreens.splice(i, 1); scrSel = -1; pmAuto(); sendScreens(true); renderStage(true); renderStageList(); renderCanvas(); } })));
   });
 }
 // ---- PREVIA NO PALCO: o canvas pronto (/frame?which=cv = native cv_pv: o palco, sem o raster)
@@ -7125,28 +7086,6 @@ function cvStart(e, key){
     end: () => { drawGuides(box, [], null, null); mesa('o'); } });
 }
 
-function drawFps(){
-  const c = $('#fps-graph'), r = c && fitCanvas(c); if (!r || FPS_HIST.length < 2) return;   // c some com o "encerrado"
-  const [g, w, hh] = r, t1 = now(), tgt = FPS_HIST[FPS_HIST.length - 1].tgt;
-  const top = Math.max(tgt * 1.15, ...FPS_HIST.map(p => p.v)), y = v => hh - 2 - (v / top) * (hh - 4), x = t => w - (t1 - t) / FPS_SPAN * w;
-  g.strokeStyle = 'rgba(255,255,255,.25)'; g.setLineDash([4, 4]); g.lineWidth = 1;   // alvo
-  g.beginPath(); g.moveTo(0, y(tgt)); g.lineTo(w, y(tgt)); g.stroke(); g.setLineDash([]);
-  g.fillStyle = 'rgba(255,255,255,.35)'; g.font = '10px ui-monospace, monospace'; g.fillText(tgt + ' alvo', 4, y(tgt) - 3);
-  g.beginPath(); FPS_HIST.forEach((p, k) => k ? g.lineTo(x(p.t), y(p.v)) : g.moveTo(x(p.t), y(p.v)));
-  g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--live') || '#3fd08f'; g.lineWidth = 1.5; g.stroke();
-  const lowC = getComputedStyle(document.documentElement).getPropertyValue('--warn') || '#e8c14a';   // quedas abaixo de 85% do alvo
-  g.fillStyle = lowC; for (const p of FPS_HIST) if (p.v < p.tgt * 0.85) g.fillRect(x(p.t) - 1, y(p.v) - 1, 3, 3);
-  const vs = FPS_HIST.map(p => p.v), avg = vs.reduce((a, b) => a + b, 0) / vs.length;
-  $('#fps-stats').textContent = `últimos ${Math.round((t1 - FPS_HIST[0].t) / 1000)} s · mín ${Math.min(...vs).toFixed(0)} · média ${avg.toFixed(1)} · máx ${Math.max(...vs).toFixed(0)}`;
-}
-
-function fitCanvas(c){
-  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, hh = c.clientHeight;
-  if (!w) return null;
-  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hh * dpr)){ c.width = Math.round(w * dpr); c.height = Math.round(hh * dpr); }
-  const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
-  return [g, w, hh];
-}
 $('#sel-audio').addEventListener('pointerdown', () => { selTouched.audio = now(); });
 $('#sel-audio').addEventListener('change', e => { selTouched.audio = now(); postForm('/input', { kind: 'audio', id: e.target.value }); });
 const HZ_LO = 20, HZ_HI = 20000, _L = Math.log(HZ_LO), _R = Math.log(HZ_HI);
@@ -7889,14 +7828,19 @@ buildSimple(); fxEscolhe(fxSel); perfilPost('listar', '').catch(() => {});
 // TELAO · LOAD-IN (revisao geral P1-P5; Resolume Advanced Output, NovaStar mapping, disguise feed): o PADRAO DE TESTE por bloco e o IDENTIFICAR
 // moram no native (OUTPUT_MAP_SRC, POST /map-test; o teste desliga sozinho em 5 min e ao sair da aba); EXPORTAR = PNG do palco + raster;
 // CASA = o mapa de um lugar (POST /casa, tuning.CASAS); SETAS = 1 px no raster / 1 cm no palco, Shift = x10.
-let tlTestT = 0;
-function tlTest(on){ $('#tl-test').checked = !!on; tlTestT = performance.now(); post('/map-test', { test: on ? 1 : 0 }).catch(e => toast('teste: ' + e, 'err')); }
-$('#tl-test').onchange = e => { tlTest(e.target.checked); if (e.target.checked && !lastPM.on) toast('o teste por bloco aparece com o PIXEL MAP ligado (o raster)'); };
-setInterval(() => { const on = $('#tl-test').checked, here = eqOn('telao');
-  if (on && !here) tlTest(false);                                     // saiu da aba: o teste sai do ar
-  else if (on && performance.now() - tlTestT > 60000) tlTest(true); }, 2000);   // na aba: renova (o servidor apaga em 5 min)
-$('#tl-ident').onclick = () => { if (scrSel < 0) return toast('escolha uma tela (clique nela) pra identificar');
-  post('/map-test', { ident: scrSel }).then(() => toast(`bloco ${scrSel + 1} (${(lastScreens[scrSel] || {}).name || ''}) piscando na saída`)).catch(e => toast('identificar: ' + e, 'err')); };
+// UM padrao de teste (2026-12-17; eram dois): com paineis no sinal = por painel (/map-test); sem = o geral (OUTPUT_GRADE.test), na imagem inteira
+let tlTestT = 0, tlOn = '';   // tlOn = o teste que ESTA aba pos no ar: 'painel' | 'geral' | ''
+function tlTest(on){
+  const era = tlOn; tlOn = !on ? '' : lastPM.on && lastScreens.some(inMap) ? 'painel' : 'geral'; $('#tl-test').checked = !!on; tlTestT = performance.now();
+  if (tlOn === 'painel' || era === 'painel') post('/map-test', { test: tlOn === 'painel' ? 1 : 0 }).catch(e => toast('teste: ' + e, 'err'));
+  const g = tlOn === 'geral' ? 1 : 0; if (!!lastGrade.test !== !!g){ lastGrade.test = g; sendGrade(true); }
+}
+$('#tl-test').onchange = e => tlTest(e.target.checked);
+setInterval(() => {
+  if (tlOn && !eqOn('telao')) tlTest(false);                                     // saiu da pagina: o teste sai do ar
+  else if (tlOn && performance.now() - tlTestT > 60000) tlTest(true); }, 2000);   // na pagina: renova (o servidor apaga em 5 min)
+$('#tl-ident').onclick = () => { if (scrSel < 0) return toast('escolha um painel (clique nele) pra identificar');
+  post('/map-test', { ident: scrSel }).then(() => toast(`painel ${scrSel + 1} (${(lastScreens[scrSel] || {}).name || ''}) piscando na saída`)).catch(e => toast('identificar: ' + e, 'err')); };
 let casas = [];
 function paintCasas(){ const s = $('#tl-casa'), cur = s.value; s.innerHTML = '';
   s.append(h('option', { value: '', text: casas.length ? '— abrir uma casa —' : 'nenhuma casa salva' }), ...casas.map(n => h('option', { value: n, text: n }))); if (casas.includes(cur)) s.value = cur; }
@@ -7929,7 +7873,7 @@ function mapPng(){
     g.font = font(12); g.fillText(`${t.name} · ${t.ox},${t.oy} · ${bw}×${bh}`, x + bw * k2 / 2, y + bh * k2 - 8); g.textAlign = 'left'; });
   return c;
 }
-$('#tl-png').onclick = () => { if (!lastScreens.length) return toast('sem telas: monte o palco primeiro');
+$('#tl-png').onclick = () => { if (!lastScreens.length) return toast('sem painéis: monte o palco primeiro');
   const a = document.createElement('a'); a.href = mapPng().toDataURL('image/png'); a.download = `prisma-mapa${$('#tl-casa').value ? '-' + $('#tl-casa').value.replace(/[^\w-]+/g, '_') : ''}.png`;
   document.body.append(a); a.click(); a.parentNode.removeChild(a); toast('mapa exportado (pasta de downloads)'); };
 // SETAS: a tela escolhida anda 1 px no raster / 1 cm no palco (Shift = 10); antes so' arrastar ou digitar no campo
@@ -7948,7 +7892,9 @@ window.addEventListener('keydown', e => {
 function onEqShow(){   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
   renderEqTri(lastHealthD);
   if (eqTab === 'som') loadInputs();   // rele as entradas ao abrir (o "recarregar" saiu; o Socorro tambem tem)
-  if (eqTab === 'telao'){ renderOutput._sig = ''; stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); casaPost('listar', '').catch(() => {}); }
+  telaPoll();
+  if (eqTab === 'telao'){ outSig = renderOutput._sig = ''; if (lastScreens.length && !onEqShow.telas){ onEqShow.telas = 1; $('#telas-dob').open = true; }   // ha' painel: a linha ja' abre (1a vez)
+    stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); casaPost('listar', '').catch(() => {}); }
   if (eqTab === 'arquivos'){ renderArq(true); loadUso(); loadShaders(); loadTransitions(); fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || lastMedia; renderArq(); }).catch(() => {}); }   // rele ao abrir (os 3 "recarregar" sairam); so' a LISTA da midia: a mesa quem manda e' o stream
   if (eqTab === 'midi'){ midiInit(); renderMidi(); }
   if (eqTab === 'teclas') renderKeys();
@@ -8091,7 +8037,7 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
     if (isOut){ const st = canvasOf(), r = o.rect, same = q => r && q.every((v, k) => Math.abs(v - r[k]) < 0.002);
       it.push(['no palco', !r ? 'palco inteiro' : 'numa tela', null, { sub: () => [['palco inteiro', '', () => setO(x => delete x.rect), { on: !r }],
         ...(st ? st.rects.map((q, i) => [(lastScreens[i] || {}).name || 'tela ' + (i + 1), 'encaixar a saída nesta tela', () => setO(x => { x.rect = q.map(v => Math.round(v * 10000) / 10000); }), { on: !!same(q) }]) : [])] }]);
-      it.push(['posição e tamanho no palco', 'abre o Equipamento › Telão', () => { openDrawer('eq', 'telao'); setStgView('fontes'); }]);
+      it.push(['posição e tamanho no palco', 'abre o Equipamento › Telão', () => { abreDobra('telao', 'telas'); setStgView('fontes'); }]);
       it.push(['copiar saída', 'outra saída com a MESMA imagem (outra tela do palco)', () => copyOut(key)]); }
   }
   if (o.kind !== 'out' && !isMk(key)) it.push(['mandar pra uma saída', outRows().length ? 'saída nova lendo este módulo (outra tela)' : 'a cena está SEM SAÍDA: cria uma lendo este módulo', () => { outFrom(key); revealSel(); }]);
@@ -8288,7 +8234,7 @@ function process(stateOnly){
   outEscShow(+((d.output || {}).esc) || 0);
   if (d.pixel_map && now() - pmTouched > TOUCH_MS && JSON.stringify(d.pixel_map) !== JSON.stringify(lastPM)){ lastPM = d.pixel_map; renderPmap(); }
   if (d.screens && now() - scrTouched > TOUCH_MS && activeDrag !== 'rect' && JSON.stringify(d.screens) !== JSON.stringify(lastScreens)){
-    lastScreens = d.screens; if (scrSel >= lastScreens.length) scrSel = -1; stgView = null; renderStage(true); renderStageList(); renderCanvas(); renderScrGrade(); }
+    lastScreens = d.screens; if (scrSel >= lastScreens.length) scrSel = -1; stgView = null; renderStage(true); renderStageList(); renderCanvas(); renderCor(); }
   syncKnobs(d.knobs); syncDyn(d.band_tweaks);
   if (d.inputs && d.inputs.audio && now() - selTouched.audio >= TOUCH_MS){ const s = $('#sel-audio'); if (s.value !== d.inputs.audio && [...s.options].some(o => o.value === d.inputs.audio)) s.value = d.inputs.audio; }
   syncCue(d.cue); syncMacros(d.macros);
@@ -8309,8 +8255,7 @@ function process(stateOnly){
     const am = $('#audio-media'); am.hidden = !lastAudioMedia; am.textContent = lastAudioMedia ? 'quem alimenta agora é o som do vídeo ' + srcInfo(lastAudioMedia).name : '';
     $('#sel-audio').style.opacity = lastAudioMedia ? .45 : '';
   }
-  if (eqOn('saida')) renderOutput(d.output);
-  if (eqOn('telas') && activeDrag !== 'rect') renderCanvas();
+  if (eqOn('telao')){ renderOutput(d.output); if (activeDrag !== 'rect') renderCanvas(); }
   if (eqOn('luzes')) syncLz(d.lights);
 }
 let lastT = 0;
@@ -8320,7 +8265,6 @@ function loop(t){
   process(false);
   animMeters(dt); pumpPreviews(); if (G6) G6.frame(t);
   if (eqOn('audio')) drawSpec(dt);
-  if (eqOn('saida') && t - (loop.fpsT || 0) > 200){ loop.fpsT = t; drawFps(); }
   if (modLive.length && t - (loop.modT || 0) > 40){ loop.modT = t; syncCtl(lastAudio); }   // o marcador do LFO anda liso
 }
 

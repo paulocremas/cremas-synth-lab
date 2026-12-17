@@ -2560,13 +2560,20 @@ def _outputs_now(run=subprocess.run, probe=False):
     return dash_data.parse_xrandr(txt) + dash_data.virtual_outputs(dash_data.xrandr_screen_w(txt))
 
 
+def _nome_do_monitor(saida):   # o que o telao DECLARA ("Grecko LED") diz mais que "DP-1". (o app aberto recarrega este arquivo com o plat velho: hasattr)
+    try:
+        return (plat.monitor_names() if hasattr(plat, 'monitor_names') else {}).get(saida, '')
+    except (OSError, ValueError):
+        return ''
+
+
 def _mon(o):
     return {'name': o['name'], 'w': o['w'], 'h': o['h'], 'x': o['x'], 'y': o['y'],
-            'virtual': bool(o.get('virtual')), 'label': o.get('label') or ''}
+            'virtual': bool(o.get('virtual')), 'label': o.get('label') or _nome_do_monitor(o['name'])}
 
 
 def _publish_monitors(outs):
-    mons = [{k: x.get(k, False) for k in ('name', 'w', 'h', 'x', 'y', 'primary', 'virtual')} for x in outs if x['active']]
+    mons = [dict({k: x.get(k, False) for k in ('name', 'w', 'h', 'x', 'y', 'primary', 'virtual')}, label=x.get('label') or _nome_do_monitor(x['name'])) for x in outs if x['active']]
     if isinstance(_state, dict) and isinstance(_state.get('output'), dict):
         _state['output']['monitors'] = mons      # a barra "saida" (v1/v2) passa a listar
     return mons
@@ -2577,7 +2584,7 @@ def list_outputs(run=subprocess.run):
     {'outputs': [...], 'led': a que seria o telao | None}. Atualiza state.output.monitors."""
     outs = _outputs_now(run)
     led = dash_data.pick_led_output(outs)
-    return {'outputs': _publish_monitors(outs),
+    return {'outputs': _publish_monitors(outs), 'apagadas': [o['name'] for o in outs if not o['active']],   # no cabo, mas desligada no sistema: o cartao oferece ligar
             'led': _mon(led) if led and led['active'] else None}
 
 
@@ -2934,6 +2941,28 @@ def src_swap(g):
 
 
 _EVC = ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')
+
+
+_acesa = _fica('_acesa', {})   # 's' = a conexao que segura a tela acesa (plat.segura_acesa); sobrevive ao hot-reload, morre com o processo
+
+
+def tela(segurar=None):
+    """GET /tela | POST /tela {segurar: 1|0}: a tela vai apagar sozinha? {s: segundos (0 = nao apaga), inibida, segura: o PRISMA segurando} |
+    {} = nao da' pra saber (Windows). O inibidor vale enquanto o PRISMA esta' aberto: nada fica mudado no sistema."""
+    if not hasattr(plat, 'tela_apaga'):
+        return {}
+    if segurar is not None:
+        velho = _acesa.pop('s', None)
+        if velho:
+            velho.close()
+        if segurar:
+            s = plat.segura_acesa()
+            if not s:
+                raise ValueError('o sistema não deixou segurar a tela acesa: ponha “nunca” nas configurações de proteção de tela e de energia')
+            _acesa['s'] = s
+            time.sleep(0.2)   # o gerenciador de sessao registra o pedido: a resposta ja' conta com ele
+    r = plat.tela_apaga()
+    return dict(r, segura=int(bool(_acesa.get('s')))) if r else {}
 
 
 def _payload():
@@ -3438,6 +3467,11 @@ def _r_detect_output(raw, path, base):
         return 404, 'application/json', json.dumps({'error': str(e)}).encode()
 
 
+@rota('/tela')   # {segurar: 1|0}: segura a tela acesa enquanto o PRISMA esta' aberto
+def _r_tela(raw, path, base):
+    return tela(int(bool(_j(raw).get('segurar'))))
+
+
 @rota('/output-fps')   # {fps: 24|30|50|60}
 def _r_output_fps(raw, path, base):
     return {'fps': set_output_fps(_j(raw)['fps'])}
@@ -3592,6 +3626,8 @@ class _Handler(BaseHTTPRequestHandler):
                 {'list': _read_media(s), 'keys': _read_keys_for('MEDIA_KEYS', s),
                  'current': _media_active_name(), 'overlays': _current_overlays(),
                  'set': s, 'sets': _list_media_sets()}).encode())
+        elif path == '/tela':   # o painel pergunta a cada 5 s, so' com o Equipamento aberto
+            self._send(200, 'application/json', json.dumps(tela()).encode())
         elif path == '/uso':
             self._send(200, 'application/json', json.dumps(uso_dos_arquivos()).encode())
         elif path == '/transitions':

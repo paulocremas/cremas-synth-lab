@@ -27,7 +27,7 @@ import updater
 # (o app roda dos .py soltos; packaging/check_imports.py confere que nada falta aqui)
 if False:
     import argparse, ast, atexit, collections, colorsys, concurrent.futures, copy, ctypes, ctypes.wintypes, glob, hashlib, importlib  # noqa
-    import io, json, math, re, select, signal, socket, subprocess  # noqa
+    import io, json, math, re, select, signal, socket, struct, subprocess  # noqa
     import fcntl  # noqa  (so' existe no Linux: plat._v4l2_captures)
     import msvcrt  # noqa  (so' existe no Windows: plat.readable)
     import tempfile, threading, traceback, types, time, urllib.parse, urllib.request, webbrowser, http.server  # noqa
