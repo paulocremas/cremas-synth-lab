@@ -27,7 +27,8 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 
 - **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
   1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
-  2. O "1" do compasso e a metade/dobro do tempo, pelo grave e pela troca de acorde; depois a seção (drop, pausa) em cima disso.
+  2. FEITO em 17/12: o "1", a metade/dobro e o contratempo pelo `Tempo.MOLDE`. Ficou: só com bateria o "1" acerta 45%; a seção (drop, pausa) ainda
+     não usa a confiança do "1"; falta medir com gravação anotada de verdade.
   3. Com confiança baixa, o que espera a batida usa o KICK/golpe em vez do relógio (ou age na hora), e a tela mostra que não há tempo.
   4. TAP sai da barra (fica no MIDI/Equipamento como conserto, com x2, /2 e "1").
   5. Se 1–3 não bastarem em rock ao vivo e rap: rede neural causal (BeatNet, beat_this), em ONNX pra não exigir torch.

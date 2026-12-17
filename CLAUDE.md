@@ -52,7 +52,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
   entre dois blocos de 1024 a `espiada` (janela que acaba na amostra mais nova) só ADIANTA kick (`ritmo.Kick.espia`) e níveis que sobem:
   nada que acumula por bloco anda nela. `Kick` devolve (bateu, NOVA): só a NOVA conta (`beats`; 1 por bumbo, `Kick._nova`).
   BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam); a fase só DESLIZA (`falta`, nunca pra trás).
-  Mexeu no detector = `tests/medir_tempo.py --contra <commit> [músicas]` (os metrônomos e bumbos da bateria; não ajustar só pras músicas).
+  O "1" = `p0` (compasso/frase/seção contam dele; `lfo_pos` = o relógio dos LFOs > 1 batida); `conf` = chance de a batida estar certa.
+  Mexeu no detector = `tests/tempo_banco/nota.py` (bateristas reais; `--prova` só no fim, nunca pra ajustar; `treina.py` refaz o `MOLDE`) e
+  `tests/medir_tempo.py --contra <commit> [músicas]`.
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
   CALIBRAR SILÊNCIO (`POST /silencio` → `tuning.SILENCIO`) só vale na `fonte` medida.

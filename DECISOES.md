@@ -1064,3 +1064,14 @@ remover o botão de velocidade do vídeo".
 - **Dobro e metade contam como acerto por enquanto**: escolher entre eles é a etapa 3.
 - **`show.sh --app`**: o show é neste PC, onde o repo está no branch da refatoração; sem `--app` o script abriria esse código e as cenas do repo.
 - Reverter o detector: `git revert` do commit dele (só `ritmo.py` e o script de medida).
+
+### 2026-12-17 — o "1", o dobro/metade e o contratempo por um MOLDE (decidido pelo padrão, reverter se pedido)
+- **Um molde de 82 números em vez de regras ou rede neural** (`ritmo.Tempo.MOLDE`): quanto bumbo, caixa, prato e troca de acorde costumam cair em
+  cada semicolcheia. A mesma nota decide andamento, contratempo e "1". Sem dependência nova; treino e prova em `tests/tempo_banco/`.
+- **Bateristas separados**: 4 pro treino e pros ajustes, 6 só pra conferência final. Ajustar olhando a prova estraga a medida.
+- **`conf` mudou de sentido**: agora é a chance de a batida estar certa (a tela mostra esse número). `conf1` = idem pro "1", ainda sem tela.
+- **O "1" mora no `p0`**: compasso, frase, seção, grade "compasso" e `u_bar` contam a partir dele. `pos()` (batidas) não salta quando ele muda.
+- **LFO e envelope de mais de 1 batida deslizam até o "1" corrigido** (`lfo_pos`, no máximo 20% da velocidade); os de até 1 batida nem mexem. Motivo:
+  a queixa "pq o lfo buga tanto?", de 06/12.
+- **O "1" só anda pra frente** (p0 + 1, 2 ou 3): assim o contador de compasso nunca dispara por causa da correção.
+- O que segue a decisão de antes: o "1" e o TAP postos à mão mandam.

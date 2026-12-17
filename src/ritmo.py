@@ -30,34 +30,52 @@ _SCRIABIN = [(255, 0, 0), (143, 0, 255), (255, 255, 0), (183, 70, 139), (195, 24
 
 
 class Tempo:
-    """BPM + fase. update() a cada chunk de audio; phase(t) no render. Tempos em segundos (monotonic).
-    Detector de 2026-12-17 (numeros em design/refatora/MEDIDAS.md; prova: tests/medir_tempo.py): os ataques em 3 faixas, o grave pesando
-    mais, cada uma contra a media dela -> quanto isso se repete a cada batida E a cada 2, 3, 4 e 8 -> o BPM so' troca se outro for
-    claramente melhor por 4 s seguidos -> a fase sai de TODAS as batidas da janela, nao do ultimo ataque. A correcao da fase DESLIZA
-    (no maximo 20% da velocidade): o relogio nunca anda pra tras (antes andava, e o mesmo compasso disparava duas vezes)."""
+    """BPM + fase + o "1" do compasso. update() a cada chunk de audio; phase(t) no render. Tempos em segundos (monotonic).
+    Uma conta por segundo, nos ultimos 10 s (2026-12-17; numeros em design/refatora/MEDIDAS.md; provas: tests/medir_tempo.py e
+    tests/tempo_banco/): 1) a autocorrelacao dos ataques da' ate' 7 andamentos candidatos; 2) cada um dobra a musica no compasso
+    dele e o MOLDE julga as 48 posicoes possiveis do "1" (bumbo, caixa, prato e troca de acorde caem onde costumam cair?): a mesma
+    nota escolhe entre dobro/metade, batida/contratempo e o "1"; 3) as notas SOMAM ao longo da musica (prova), e o relogio so'
+    muda com folga. A fase DESLIZA (no maximo 20% da velocidade) e nunca anda pra tras; batida inteira errada muda so' o p0.
+    conf = a chance de a batida estar certa (medido: 0.95+ acerta 80-95%, abaixo de 0.6 uns 20%); conf1 = idem pro "1"."""
     JANELA = 10.0               # segundos de ataques na conta
-    FOLGA, VEZES = 1.15, 4      # trocar de BPM: 15% melhor que o de agora, em 4 contas seguidas (1 por segundo)
+    MARGEM, VEZES = 1.5, 4      # trocar de BPM: a nota (log) passa a de agora nisso, em 4 contas seguidas
+    VAZA, VIRA = 0.85, 3.0      # a prova velha perde 15% por segundo; mudar a batida/o "1" pede essa folga na soma
+    SEGURA = 0.5                # depois de firmar (conf >= FIRME), janela pior que isso (pausa, chiado) nao mexe no relogio
+    FIRME = 0.9
+    TEMP = 0.5                  # nota -> chance (as janelas se repetem: cada uma vale menos que uma prova nova)
     DESLIZE = 0.2               # a correcao da fase gasta no maximo isso da velocidade do relogio
-    CONF = 0.42                 # daqui pra cima ha' TEMPO de verdade; abaixo, nao da' pra saber (medido: chiado 0.31-0.41, rock ao vivo e rap
-                                # 0.25-0.39, musica marcada 0.42+, mas um funk sincopado 0.37 e certo)
+    FAIXAS = ((1, 4), (4, 24), (24, 100), (100, None))   # bins de 43 Hz: bumbo, corpo da caixa, estalo, prato
+    HARM = 6                    # a troca de acorde = o espectro de 6 chunks contra o dos 6 de antes
+    # quanto cada faixa (linhas; a 5a = troca de acorde) costuma cair em cada semicolcheia a partir do "1". Treinado em bateristas
+    # de verdade (Groove MIDI Dataset) + ritmos eletronicos: tests/tempo_banco/. Mexeu nas FAIXAS ou no HARM = treinar de novo.
+    MOLDE = np.array((
+        (1.1, -0.9, -1.0, 0.7, 0.3, -0.3, 0.8, 0.7, 0.7, 0.5, 0.5, 0.6, 0.7, 0.4, 0.4, 0.6),
+        (-0.2, 0.2, -0.1, 0.3, 0.2, 0.2, -0.4, 0.0, 0.1, 0.6, 0.2, 0.4, 0.7, 0.4, 0.6, 0.6),
+        (-0.8, 0.4, 0.3, 0.3, 1.1, 0.4, -0.2, 0.1, 0.1, 0.5, -0.1, 0.5, 1.0, -0.1, -0.2, 0.6),
+        (1.7, -0.2, 0.5, 0.3, 0.8, -0.3, 0.7, 0.5, 0.8, 0.1, 0.5, -0.3, 0.6, -0.7, 0.6, 0.1),
+        (3.0, -1.0, -0.4, 0.1, 0.2, 0.0, -0.2, 0.3, -0.6, 0.3, -0.2, -0.3, 0.2, -0.4, 0.8, -1.2)))
+    P_NOTA, P_BPM = 10.0, 2.8   # o peso da autocorrelacao e o de log2(bpm/120)^2 na mesma nota (treinados junto)
 
     def __init__(self, fps=44100 / 1024, lo=70.0, hi=180.0):
         self.fps, self.lo, self.hi = fps, lo, hi
-        self.env = collections.deque(maxlen=int(fps * self.JANELA))   # forca dos ataques, um valor por chunk
+        self.env = collections.deque(maxlen=int(fps * self.JANELA))   # por chunk: a forca do ataque em cada faixa + a troca de acorde
+        self.meio = collections.deque(maxlen=2 * self.HARM)           # o espectro de 170 a 2600 Hz dos ultimos chunks
         self.prev = self.media = None
-        self.bpm, self.conf = 0.0, 0.0
-        self.t0 = None              # instante de uma batida "1" (fase 0 do compasso)
+        self.bpm, self.conf, self.conf1 = 0.0, 0.0, 0.0
+        self.t0 = None              # instante da batida 0 do relogio
+        self.p0 = 0.0               # a batida do "1 da frase": o compasso e a frase (PHRASE_BARS compassos) contam a partir dela
+        self.p0s = 0.0              # o p0 que os LFOs veem: desliza ate' o compasso certo (lfo_pos)
         self.manual = False         # TAP fixou o BPM (o automatico so' ajusta a fase)
-        self.firme = False          # ja' houve tempo de verdade: com a confianca baixa (pausa, chiado) o relogio segue no que estava
         self.mao = False            # a fase foi posta a mao (TAP, '1'): o automatico so' faz o ajuste fino dela
+        self.firme = False          # ja' houve tempo de verdade
         self.taps = []
         self.n = 0
         self.rel = None             # relogio das AMOSTRAS: t - n/fps, em media (o chunk chega com atraso que varia)
         self.falta = 0.0            # correcao da fase ainda por fazer (batidas)
-        self.cand = self.fora = 0   # contas seguidas pedindo outro BPM / com a fase longe
+        self.cand = 0               # contas seguidas pedindo outro BPM
+        self.prova = None           # [48] a soma das notas, no referencial do relogio: bin b = o "1" cai b/12 de batida depois do p0
         self.bpms = np.arange(lo, hi, 0.25)
-        self.peso = np.exp(-0.5 * (np.log2(self.bpms / 120.0) / 0.8) ** 2)   # preferencia suave por ~120 (dobro/metade)
-        self.p0 = 0.0               # FRASE: batida (pos) do "1 da frase" — frase = PHRASE_BARS compassos a partir dela
+        self.peso = np.exp(-0.5 * (np.log2(self.bpms / 120.0) / 0.8) ** 2)   # preferencia suave por ~120
 
     def update(self, t, spectrum):
         s = np.log1p(np.asarray(spectrum, np.float64) * 100.0)
@@ -67,70 +85,136 @@ class Tempo:
             self.rel = t - c
         else:
             self.rel += (t - c - self.rel) * 0.02
+        self.meio.append(s[4:60])
         if self.prev is not None and len(self.prev) == len(s):
+            h = 0.0
+            if len(self.meio) == 2 * self.HARM:
+                q = np.asarray(self.meio)
+                a, b = q[:self.HARM].mean(0), q[self.HARM:].mean(0)
+                a, b = a - a.mean(), b - b.mean()
+                h = 1.0 - float(a @ b) / (math.sqrt(float(a @ a) * float(b @ b)) + 1e-9)
             d = np.maximum(0.0, s - self.prev)
-            v = np.array([d[1:5].mean(), d[5:60].mean(), d[60:].mean()])   # 43-215 Hz, ate' 2,6 kHz, o resto
+            v = np.array([d[i:j].mean() for i, j in self.FAIXAS] + [h])
             self.media = v if self.media is None else self.media * 0.996 + v * 0.004
-            self.env.append(float(np.log1p(v / np.maximum(self.media, 1e-3)) @ (0.5, 0.3, 0.2)))   # log: um clique curto
-            # chega forte ou fraco conforme onde cai no chunk (linear: 22% dos metronomos erravam o BPM)
+            self.env.append(np.log1p(v / np.maximum(self.media, 1e-3)))   # log: um clique curto chega forte ou fraco conforme
+            # onde cai no chunk (linear: 22% dos metronomos erravam o BPM)
         self.prev = s
-        if self.falta and self.bpm:
+        if self.bpm:
             m = self.DESLIZE * self.bpm / 60.0 / self.fps
-            k = max(-m, min(m, self.falta))
-            self.falta -= k
-            self.t0 -= k * 60.0 / self.bpm
+            if self.falta:
+                k = max(-m, min(m, self.falta))
+                self.falta -= k
+                self.t0 -= k * 60.0 / self.bpm
+            d = (self.p0 - self.p0s + 2.0) % 4.0 - 2.0         # o "1" mudou: os LFOs vao ate' ele pelo lado mais curto
+            self.p0s += max(-m, min(m, d))
         if self.n % int(self.fps) == 0 and len(self.env) >= self.fps * 4:
             self._estimate(t, c + self.rel)
 
+    def _perfil(self, E, bpm):
+        """os ultimos 10 s dobrados num compasso deste andamento -> [5 faixas x 48 x 16]: [k, b, s] = quanto da faixa k cai na semicolcheia
+        s do compasso, se o "1" cair daqui a b/12 de batida"""
+        n = len(E)
+        atras = (np.arange(n) - (n - 1)) / self.fps
+        w = np.exp(atras / 6.0)                                # o recente pesa mais
+        P = np.empty((5, 48))
+        for ks, atraso in (((0, 1, 2, 3), 0.0), ((4,), self.HARM / self.fps)):   # (a troca de acorde so' aparece HARM chunks depois)
+            p = ((atras - atraso) * bpm / 5.0) % 48            # 48 bins por compasso: bpm / 60 / 4 * 48
+            i = p.astype(int)
+            f = p - i
+            i %= 48
+            j = (i + 1) % 48
+            den = np.bincount(i, w * (1 - f), 48) + np.bincount(j, w * f, 48) + 1e-6
+            for k in ks:
+                P[k] = (np.bincount(i, w * (1 - f) * E[:, k], 48) + np.bincount(j, w * f * E[:, k], 48)) / den
+        P = (P + 0.5 * np.roll(P, 1, 1) + 0.5 * np.roll(P, -1, 1)) / 2
+        P = P / (P.mean(1, keepdims=True) + 0.05) - 1.0        # em relacao 'a media da faixa no compasso
+        return P[:, (np.arange(48)[:, None] + 3 * np.arange(16)) % 48]
+
+    def _molde(self, E, bpm):
+        """a nota (log) de cada posicao do "1" neste andamento -> [48]: bin b = ele cai daqui a b/12 de batida (mod 4)"""
+        return np.einsum('kbs,ks->b', self._perfil(E, bpm), self.MOLDE)
+
+    @staticmethod
+    def _perto(v, b):
+        """a soma de v em volta do bin b (+-1/6 de batida)"""
+        return float(v[(b + np.arange(-2, 3)) % 48].sum())
+
+    def _chance(self, z, b=None):
+        """nota -> (chance de a BATIDA cair no bin b, de o "1" cair nele); b None = onde a nota e' maior"""
+        q = np.exp((z - z.max()) * self.TEMP)
+        q /= q.sum()
+        b = int(z.argmax()) if b is None else b
+        return sum(self._perto(q, b + k) for k in (0, 12, 24, 36)), self._perto(q, b)
+
     def _estimate(self, t, tc):
-        """1 vez por segundo: BPM e fase pela janela inteira. t = agora; tc = o instante do ultimo chunk no relogio das amostras."""
-        x, k = np.asarray(self.env), int(self.fps * 0.6) | 1
+        """1 vez por segundo (~2 ms): BPM, fase e o "1". t = agora; tc = o instante do ultimo chunk no relogio das amostras."""
+        E, k = np.asarray(self.env), int(self.fps * 0.6) | 1
+        x = E @ (0.5, 0.15, 0.15, 0.2, 0.0)
         x = np.maximum(0.0, x - np.convolve(np.pad(x, k // 2, 'edge'), np.ones(k) / k, 'valid'))   # so' o que passa da media local
         n = len(x)
         if not x.any():
-            self.conf = 0.0
+            self.conf = self.conf1 = 0.0
             return
-        bpm = self.bpm
+        ac = np.fft.irfft(np.abs(np.fft.rfft(x, 4 * n)) ** 2)[:n] / np.maximum(np.arange(n, 0, -1), n * 0.3)   # autocorrelacao
+        ac /= ac[0]
+        L = 60.0 * self.fps / self.bpms
+        pente = self.peso * sum(q * np.interp(m * L, np.arange(n), ac) for m, q in ((1, 1.0), (2, 0.7), (3, 0.5), (4, 0.7), (8, 0.3)))
+
+        def julga(b):
+            z = self._molde(E, b) + self.P_NOTA * np.interp(b, self.bpms, pente) + self.P_BPM * np.log2(b / 120.0) ** 2
+            return float(np.log(np.exp(z - z.max()).sum()) + z.max()), b, z
+        agora, melhor, novo = None, None, False
+        if self.bpm:
+            b = self.bpm
+            if not self.manual:                                # acompanha de perto: o melhor a +-2 BPM
+                j = max(0, int(np.abs(self.bpms - b).argmin()) - 8)
+                b = b * 0.7 + float(self.bpms[j + int(np.argmax(pente[j:j + 17]))]) * 0.3
+            agora = julga(b)
         if not self.manual:
-            ac = np.fft.irfft(np.abs(np.fft.rfft(x, 4 * n)) ** 2)[:n] / np.maximum(np.arange(n, 0, -1), n * 0.3)   # autocorrelacao
-            ac /= ac[0]
-            L = 60.0 * self.fps / self.bpms
-            nota = self.peso * sum(q * np.interp(m * L, np.arange(n), ac) for m, q in ((1, 1.0), (2, 0.7), (3, 0.5), (4, 0.7), (8, 0.3)))
-            i = int(np.argmax(nota))
-            self.conf = float(max(0.0, min(1.0, nota[i] / self.peso[i] / 3.2)))
-            if self.conf >= self.CONF:
-                self.firme = True
-            elif self.firme:
-                return
-            bpm = float(self.bpms[i])
-            if self.bpm:
-                j = int(np.abs(self.bpms - self.bpm).argmin())
-                perto = max(0, j - 8) + int(np.argmax(nota[max(0, j - 8):j + 9]))   # o melhor a +-2 BPM do de agora
-                troca = abs(bpm / self.bpm - 1) > 0.03
-                self.cand = self.cand + 1 if troca and nota[i] > self.FOLGA * nota[perto] else 0
-                if troca and self.cand < self.VEZES:
-                    bpm, troca = float(self.bpms[perto]), False
-                if troca:
-                    self.cand, self.mao = 0, False
-                else:
-                    bpm = self.bpm * 0.7 + bpm * 0.3
-        if not bpm:
+            pico = np.where((pente[1:-1] >= pente[:-2]) & (pente[1:-1] > pente[2:]))[0] + 1
+            for i in pico[np.argsort(-pente[pico])][:7]:
+                if agora is None or abs(self.bpms[i] / agora[1] - 1) >= 0.03:
+                    r = julga(float(self.bpms[i]))
+                    melhor = r if melhor is None or r[0] > melhor[0] else melhor
+            if agora and melhor and melhor[0] > agora[0] + self.MARGEM and (not self.firme or self._chance(melhor[2])[0] >= self.SEGURA):
+                self.cand += 1
+            else:
+                self.cand = 0
+            if melhor and (agora is None or self.cand >= self.VEZES):
+                agora, novo = melhor, True
+                self.cand, self.prova, self.falta, self.mao = 0, None, 0.0, False
+        if agora is None:
             return
-        T = 60.0 / bpm
-        ts = tc - (n - 1 - np.arange(n)) / self.fps
-        fases = np.arange(64) / 64.0
-        e = (ts / T - fases[:, None] + 0.5) % 1.0 - 0.5
-        alvo = fases[int(np.argmax((x * np.exp((ts - tc) / 5.0) * np.exp(-0.5 * (e * T / 0.03) ** 2)).sum(1)))]   # o recente pesa mais
+        _, bpm, z = agora
+        segura = self.firme and not novo and self._chance(z)[0] < self.SEGURA   # pausa, chiado: o relogio segue no que estava
+        if segura:
+            bpm = self.bpm
         if self.t0 is None:
-            self.bpm, self.t0 = bpm, tc - ((tc / T - alvo) % 1.0) * T
-            return
+            self.t0 = tc
         self._set_bpm(bpm, t)
-        e = (alvo - self.t0 / T + 0.5) % 1.0 - 0.5            # > 0: as batidas da musica caem depois das do relogio
-        self.fora = self.fora + 1 if abs(e) > 0.2 else 0
-        if abs(e) <= 0.2:
-            self.falta = -e * 0.6
-        elif self.fora >= 3 and not (self.manual or self.mao):   # 3 s longe = o relogio e' que esta' errado
-            self.falta, self.fora = -e, 0
+        T = 60.0 / bpm
+        p = (tc - self.t0) / T + self.falta - self.p0          # onde o relogio esta' (ja' contando o que falta deslizar)
+        z = np.interp((np.arange(48) - p * 12) % 48, np.arange(49), np.append(z, z[0]))   # de "daqui a b/12" pro referencial do relogio
+        self.prova = z if self.prova is None else self.prova * self.VAZA + z
+        self.conf, self.conf1 = self._chance(self.prova, 0)
+        self.firme = self.firme or self.conf >= self.FIRME
+        if segura:
+            return
+        b = int(np.argmax(self.prova))
+        if not self.mao and (novo or self.prova[b] > self.prova[np.arange(-2, 3)].max() + self.VIRA):
+            f = (b / 12.0 + 0.5) % 1.0 - 0.5                   # o pedaco de batida desliza; as batidas inteiras mudam so' o p0
+            k = round(b / 12.0 - f) % 4                        # (sempre pra frente: o contador de compasso nao sobe por causa disto)
+            self.falta -= f
+            self.p0 += k
+            self.prova = np.roll(self.prova, -b)
+            p -= f + k
+            self.conf, self.conf1 = self._chance(self.prova, 0)
+        onde = (np.arange(n) - (n - 1)) / self.fps / T + p     # ajuste fino: ate' 0,2 batida em volta, pelos ataques
+        fs = np.arange(-10, 11) / 50.0
+        e = (onde - fs[:, None] + 0.5) % 1.0 - 0.5
+        g = float(fs[int(np.argmax((x * np.exp((np.arange(n) - n) / self.fps / 5.0) * np.exp(-0.5 * (e * T / 0.03) ** 2)).sum(1)))])
+        if abs(g) < 0.2:
+            self.falta -= g * 0.6
 
     def _set_bpm(self, bpm, t=None):
         """Troca o BPM SEM SALTO no relogio (2026-12-06, "pq o lfo buga tanto?"): pos = (t - t0) x bpm / 60, entao um ajuste
@@ -146,7 +230,7 @@ class Tempo:
         if self.taps and t - self.taps[-1] > 2.0:
             self.taps = []
         self.taps = (self.taps + [t])[-8:]
-        self.mao, self.falta = True, 0.0
+        self.mao, self.falta, self.p0, self.p0s, self.prova = True, 0.0, 0.0, 0.0, None
         if len(self.taps) == 1:
             self.t0 = t
         else:
@@ -155,16 +239,17 @@ class Tempo:
             self.t0 = self.taps[0]                            # o 1o toque da sequencia = o '1'
 
     def auto(self):
-        self.manual, self.mao, self.firme, self.taps = False, False, False, []
+        self.manual, self.mao, self.firme, self.taps, self.prova = False, False, False, [], None
 
     def scale(self, k):
         """x2 / /2 (erro de oitava): o BPM muda, o '1' de agora continua o '1'. Trava como o TAP."""
         if self.bpm:
+            self.t0, self.p0, self.p0s, self.prova = (self.t0 or 0.0) + self.p0 * 60.0 / self.bpm, 0.0, 0.0, None   # conta a partir do '1'
             self.bpm, self.manual, self.falta = max(self.lo / 2, min(self.hi * 2, self.bpm * k)), True, 0.0
 
     def one(self, t):
         """'1': este instante passa a ser o '1' do compasso (o BPM fica)."""
-        self.t0, self.mao, self.falta = t, True, 0.0
+        self.t0, self.mao, self.falta, self.p0, self.p0s, self.prova = t, True, 0.0, 0.0, 0.0, None
 
     def nudge(self, sec):
         """Empurra a fase (+ = as batidas caem mais tarde)."""
@@ -175,14 +260,14 @@ class Tempo:
         """'1 da frase': o compasso mais perto de t vira o comeco da frase."""
         p = self.pos(t)
         if p is not None:
-            self.p0 = round(p / 4.0) * 4.0
+            self.p0 += round((p - self.p0) / 4.0) * 4.0
 
     def phase(self, t, beats_per_bar=4):
         """(posicao na batida 0..1, posicao no compasso 0..1). (0, 0) sem tempo."""
         if not self.bpm or self.t0 is None:
             return 0.0, 0.0
         b = (t - self.t0) * self.bpm / 60.0
-        return b % 1.0, (b % beats_per_bar) / beats_per_bar
+        return b % 1.0, ((b - self.p0) % beats_per_bar) / beats_per_bar
 
     def pos(self, t):
         """Batidas desde o '1' de referencia, CONTINUO (None sem tempo): o relogio dos LFOs (dash v4)."""
@@ -190,13 +275,18 @@ class Tempo:
             return None
         return (t - self.t0) * self.bpm / 60.0
 
+    def lfo_pos(self, t):
+        """pos() contada do '1' do compasso: o relogio dos movimentos mais longos que 1 batida (o '1' corrigido nao os faz saltar)."""
+        p = self.pos(t)
+        return None if p is None else p - self.p0s
+
     def next_boundary(self, t, unit, bars=8):
         """Instante da proxima batida ('beat'), do proximo '1' ('bar') ou do proximo '1 da frase' ('phrase', frase de
         `bars` compassos a partir de p0) a partir de t (None sem tempo)."""
         if not self.bpm or self.t0 is None or unit not in ('beat', 'bar', 'phrase'):
             return None
         T = 60.0 / self.bpm * {'beat': 1, 'bar': 4, 'phrase': 4 * max(1, int(bars))}[unit]
-        o = self.t0 + (self.p0 * 60.0 / self.bpm if unit == 'phrase' else 0.0)
+        o = self.t0 + (self.p0 * 60.0 / self.bpm if unit != 'beat' else 0.0)
         return o + math.ceil((t - o) / T + 1e-6) * T
 
 
@@ -205,7 +295,7 @@ def clock(bpos, p0=0.0, bars=8, beats_per_bar=4):
     Um evento do relogio = o contador mudou de um quadro pro outro."""
     L = beats_per_bar * max(1, int(bars))
     f = (bpos - p0) / L
-    return {'batida': math.floor(bpos), 'compasso': math.floor(bpos / beats_per_bar), 'frase': math.floor(f)}, f % 1.0
+    return {'batida': math.floor(bpos), 'compasso': math.floor((bpos - p0) / beats_per_bar), 'frase': math.floor(f)}, f % 1.0
 
 
 class Ataque:
@@ -508,6 +598,25 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
     tr, o_ = ouve(np.concatenate([ritmo_(125, 'x...', 20), rng.normal(0, 0.002, 20 * rate), ritmo_(98, 'x...', 16)]))
     assert np.abs(o_[(o_[:, 0] > 10) & (o_[:, 0] < 40)][:, 1] - 125).max() < 3, 'silencio: o BPM fica'
     assert all(oit(v, 98) for v in o_[o_[:, 0] > 52][:, 1]), ('troca de musica', tr.bpm)
+    # o "1": bumbo no 1 e no 3, caixa no 2 e no 4, acorde novo a cada compasso; a musica comeca fora do lugar (0,9 s). O relogio acha a
+    # batida E o "1" em 25 s, e o relogio dos LFOs chega nele sem saltar nem andar pra tras
+    tr, be, ini, tb = Tempo(fps), 60.0 / 112, 0.9, np.arange(rate // 4) / rate
+    x_ = rng.normal(0, 0.002, 34 * rate)
+    for i_ in range(int(33 / be)):
+        j_ = int((ini + i_ * be) * rate)
+        g_ = 0.8 * np.sin(2 * np.pi * 55 * tb) * np.exp(-tb / 0.08) if i_ % 2 == 0 else 0.5 * rng.normal(0, 1, len(tb)) * np.exp(-tb / 0.07)
+        x_[j_:j_ + len(tb)] += g_[:len(x_) - j_]
+        ac_ = 0.04 * sum(np.sin(2 * np.pi * 220 * 2 ** (((0, 5, 7, 3)[i_ // 4 % 4] + q_) / 12) * np.arange(int(be * rate)) / rate) for q_ in (0, 4, 7))
+        x_[j_:j_ + len(ac_)] += ac_[:len(x_) - j_]
+    lf_ = []
+    for i_ in range(1, len(x_) // hop):
+        tr.update(i_ * hop / rate, np.abs(np.fft.rfft(x_[(i_ - 1) * hop:i_ * hop] * win)))
+        lf_.append(tr.lfo_pos(i_ * hop / rate))
+    um_ = ini + 4 * be * math.ceil((30 - ini) / (4 * be))
+    assert abs(tr.bpm - 112) < 1.5 and min(tr.phase(um_)[1], 1 - tr.phase(um_)[1]) < 0.06 and tr.conf > 0.9, ("o '1'", tr.bpm, tr.phase(um_), tr.conf)
+    d_ = np.diff([v for v in lf_ if v is not None])
+    assert d_.min() > 0 and d_.max() < 0.1 and abs((tr.lfo_pos(um_) + 2) % 4 - 2) < 0.25, ('LFO', d_.min(), d_.max(), tr.lfo_pos(um_))
+    nb = tr.next_boundary(um_ - 0.5, 'bar'); assert abs(nb - um_) < 0.12, ("troca no '1'", nb, um_)
     # o '1' posto a mao no contratempo FICA (o automatico so' faz o ajuste fino); no auto, ele volta pra batida
     ctr = lambda t_: abs((tr.pos(t_) + 0.5) % 1 - 0.5)
     tr, x_ = Tempo(fps), ritmo_(120, 'x...', 40)
@@ -605,7 +714,7 @@ if __name__ == '__main__':   # self-check: python src/ritmo.py
     t2.phrase_one(20.1 + 4 * 4 * 1.0 + 0.2); assert t2.p0 == 16.0, ('1 da frase no compasso mais perto', t2.p0)
     nb = t2.next_boundary(36.2, 'phrase', 8); assert abs(nb - (20.1 + 16 + 32)) < 1e-9, ('proxima frase', nb)
     c, f = clock(16.0 + 32 * 1.5, t2.p0, 8)
-    assert c == {'batida': 64, 'compasso': 16, 'frase': 1} and abs(f - 0.5) < 1e-9, (c, f)
+    assert c == {'batida': 64, 'compasso': 12, 'frase': 1} and abs(f - 0.5) < 1e-9, (c, f)
     # SECAO: 8 compassos com kick (intro), 2+ sem kick subindo (sobe), kick volta forte (drop), 2 sem kick quieto (pausa)
     sc, bar = Secao(fps), 0
     def run(bars, amp, kick, build=0.0):

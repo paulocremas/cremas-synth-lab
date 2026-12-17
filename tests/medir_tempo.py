@@ -4,7 +4,8 @@ sinteticos de BPM conhecido e nas musicas dadas; --contra compara com o ritmo.py
     .venv/bin/python tests/medir_tempo.py [--contra <commit>] [musica.mp3 ...]
 
 Nas musicas a referencia sao as subidas fortes do grave (fraca em rock ao vivo e rap). No ACASO: ~25% "na batida", ~32% "na meia".
-"conf" >= Tempo.CONF = ha' tempo de verdade; chiado puro da' 0.31-0.41. "passo min" < 0 = o relogio andou pra tras."""
+"conf" = a chance de a batida estar certa (o antigo media outra coisa); chiado puro da' ~0.4. "passo min" < 0 = o relogio andou pra tras.
+A prova que vale pro "1", o contratempo e o dobro/metade = bateristas de verdade: tests/tempo_banco/nota.py."""
 import argparse
 import os
 import subprocess

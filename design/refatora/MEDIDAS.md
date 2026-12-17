@@ -107,3 +107,25 @@ Bumbos na batida ou na meia batida do relógio (o acaso dá ~32%):
 - Tentado e trocado: a força do ataque linear errava 22% dos metrônomos (o clique cai num ponto diferente de cada bloco). Com `log`, 2%.
 - Sobra pra etapa 3: dobro/metade (78 sai 156; 170 sai 85) e contratempo (o funk de 130 sai meia batida deslocado).
 - Pra etapa 3: `conf` ≥ 0,42 garante tempo; abaixo não prova que não há (um funk sincopado certo dá 0,37).
+
+## 17/12: o "1" do compasso, dobro/metade e contratempo (`tests/tempo_banco/nota.py --prova`)
+Bateristas de verdade (Groove MIDI Dataset) com BPM, batida e "1" conhecidos, tocados por uma bateria simples. 158 levadas de 6 bateristas que
+o molde nunca viu, do 20º segundo em diante. "Banda" = a mesma bateria com baixo e um acorde por compasso, feitos por mim.
+
+| | Ontem (`8f5a3e0`) | Detector da etapa 2 (`915cd32`) | Agora |
+|---|---|---|---|
+| BPM certo, banda / só bateria | 61 / 61% | 67 / 68% | **84 / 71%** |
+| BPM nem certo, nem dobro, nem metade | 18 / 19% | 18 / 17% | **3 / 6%** |
+| batida certa | 45 / 45% | 59 / 60% | **91 / 79%** |
+| no contratempo | 32 / 31% | 11 / 11% | **4 / 10%** |
+| o "1" certo (acaso ~15%) | 12 / 14% | 15 / 14% | **78 / 45%** |
+| trocas de BPM por minuto | 5,6 / 5,9 | 0,2 / 0,3 | 0,1 / 0,2 |
+| mudanças do "1" por minuto | não mudava | não mudava | 0,6 / 1,2 |
+
+- **A confiança passou a dizer a verdade** (bateristas do treino): 0,99+ acerta a batida 95% das vezes; 0,8 a 0,9, 57%; abaixo de 0,6, perto de 20%.
+- **Nas 6 músicas dele**: 3 seguem certas (confiança 0,97+). "musica lua", o rock ao vivo e o rap seguem no acaso, com confiança de 0,44 a 0,51; o
+  chiado puro dá ~0,4. A "musica lua" caiu de 39% para 27% na meia batida (o BPM foi de 140 pra 93), e não sei qual é o certo.
+- Bateria de sintéticos: 54 de 54 metrônomos e 43 de 45 bumbos. Troca de música: 7 a 9 s.
+- Custo: 2 ms uma vez por segundo na thread do som, 0,06 ms por bloco no resto. Atraso do som igual (9 rodadas alternadas, 135 bumbos por
+  versão): kick 26,7 → 26,2 ms, grave 47,3 → 46,2.
+- Limite da prova: som sintético. Falta medir com gravação de verdade anotada (o Ballroom recusou o download: 403).

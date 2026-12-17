@@ -967,10 +967,17 @@ def _mv_key(m):
     return m.get('id') or repr([m.get(k) for k in ('b', 'modo', 'ev', 'env', 'seg', 'lfo')])
 
 
+def _bpos_ciclo(levels, r):
+    """o relogio de um ciclo de r batidas: ate' 1 batida = as batidas (o '1' nao importa); maior = contado do '1' do compasso, que
+    desliza quando o detector o corrige (ritmo.Tempo.lfo_pos)"""
+    return levels.get('bpos', 0.0) if float(r) <= 1 else levels.get('bpos1', levels.get('bpos', 0.0))
+
+
 def _src_level(b, m, levels, trk):
     """Valor 0..1 de UMA fonte: 'lfo' (forma no relogio), rastreio ('mao.y': sinal da caixa), ou o state."""
     if b == 'lfo':   # fase continua: mudar a frequencia (lfo.r) nao quebra a onda (dash_data.fase_continua)
-        bp, L = levels.get('bpos', 0.0), m.get('lfo') or {}
+        L = m.get('lfo') or {}
+        bp = _bpos_ciclo(levels, L.get('r') or 4)
         return dash_data.lfo(L, bp, dash_data.fase_continua(_MV.setdefault(_mv_key(m), {}), L.get('r') or 4, bp))
     if '.' in b:
         return float(trk(b)) if trk else 0.0
@@ -1042,10 +1049,11 @@ def _mod_value(v, m, levels, trk=None):
             st['c'] = c
         en = m.get('env') or {}
         try:
-            o = dash_data.fase_continua(st, en['r'], bp) if float(en.get('r') or 0) > 0 else 0.0   # (a fase segue continua ao mudar r)
+            bc = _bpos_ciclo(levels, en.get('r') or 0)
+            o = dash_data.fase_continua(st, en['r'], bc) if float(en.get('r') or 0) > 0 else 0.0   # (a fase segue continua ao mudar r)
         except (TypeError, ValueError):
-            o = 0.0
-        x = dash_data.env_ciclo(en, src, bp, o)           # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
+            o, bc = 0.0, bp
+        x = dash_data.env_ciclo(en, src, bc, o)           # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
         if x is None:
             x = dash_data.env(en.get('a', 0), en.get('d', 0.5), bp - st['t'], en.get('h', 0))
     else:
@@ -3770,7 +3778,7 @@ def audio_thread(device):
                     tempo.phrase_one(tt)
                 elif cmd == 'secao':
                     p_ = tempo.pos(tt)
-                    secao.force(str(arg), math.floor((p_ if p_ is not None else tt * 2.0) / 4.0), pb_)
+                    secao.force(str(arg), math.floor((p_ - tempo.p0 if p_ is not None else tt * 2.0) / 4.0), pb_)
             dt_c = chunk_samples / rate
             for j, ch in enumerate(extra):     # lote do video: cada chunk no instante dele, em ordem
                 xs = np.frombuffer(ch, dtype=np.int16).astype(np.float32) / 32768.0
@@ -3786,7 +3794,7 @@ def audio_thread(device):
             if key.tonic >= 0:
                 state['key_hue'], state['key_minor'], state['key_conf'] = ritmo.key_hue(key.tonic, key.minor, km), float(key.minor), key.conf
             state['tempo'] = {'bpm': round(tempo.bpm, 1), 'conf': round(tempo.conf, 2), 'manual': int(tempo.manual),
-                              'key': key.name(), 'key_conf': round(key.conf, 2), 'key_rgb': list(ritmo.key_rgb(key.tonic, key.minor, km))}
+                              'key': key.name(), 'key_conf': round(key.conf, 2), 'key_rgb': list(ritmo.key_rgb(key.tonic, key.minor, km)), 'conf1': round(tempo.conf1, 2)}
             smooth_spectrum = smooth_spectrum * tuning.SMOOTHING + spec_mix * (1 - tuning.SMOOTHING)
             bass_raw = float(spectrum[bass_bins].mean())
             amp_raw = float(np.sqrt(np.mean(samples ** 2)))  # RMS do sinal normalizado (-1..1), sem escala
@@ -3846,7 +3854,7 @@ def audio_thread(device):
             else:
                 state['build'] = max(0.0, state['build'] - 1 / 65)
             p_ = tempo.pos(now_m)                      # SECAO: decide no '1' de cada compasso (sem tempo: 120 BPM)
-            secao.update(state['amp'], kick_hit_now, state['build'], math.floor((p_ if p_ is not None else now_m * 2.0) / 4.0))
+            secao.update(state['amp'], kick_hit_now, state['build'], math.floor((p_ - tempo.p0 if p_ is not None else now_m * 2.0) / 4.0))
             state['energia'] = secao.energia
             state['tempo'] = dict(state.get('tempo') or {}, secao=secao.nome, energia=round(secao.energia, 2),
                                   forced=int(bool(secao.forced)), sil=int(state['amp'] < sil_amp), p0=tempo.p0,
@@ -5431,6 +5439,7 @@ def main():
                 state['beat'], state['bar'] = tp_.phase(time.monotonic())
             bp_ = tp_.pos(time.monotonic()) if tp_ else None
             state['bpos'] = bp_ if bp_ is not None else now_t * 2.0   # relogio dos LFOs: sem tempo detectado, 120 BPM
+            state['bpos1'] = tp_.lfo_pos(time.monotonic()) if bp_ is not None else state['bpos']   # idem, contado do '1' do compasso
             state['now_t'] = now_t
             _music_events(state, tp_, ev_mem, int(getattr(tuning, 'PHRASE_BARS', PHRASE_BARS) or PHRASE_BARS))
             state['mv'] = MV_OUT
