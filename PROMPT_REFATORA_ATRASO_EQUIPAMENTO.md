@@ -22,7 +22,7 @@ Se o arquivo de HANDOFF existir, ele manda: continue de onde parou.
    **coisas inúteis sejam removidas**, pode **repensar o design** dessa parte."
 
 ## O SHOW VEM PRIMEIRO (18/12/2026) — limites que não se negociam
-- O show é em **18/12/2026**, no **notebook** (não nesta máquina), puxando o branch `roda-painel`. **Nada deste trabalho chega lá antes de
+- O show é em **18/12/2026**, **nesta máquina** (mudou em 17/12: não haverá notebook), com o app instalado. **Nada deste trabalho chega lá antes de
   19/12/2026** (confira `date`): trabalhe no branch **`refatora-atraso`** (crie a partir do `roda-painel` na 1ª sessão), **sem push**,
   sem tag/release, **sem entrega no app** (`dist/prisma/`, `~/.local/share/prisma/`) antes de 19/12. Depois de 19/12, entrega só no fim
   de fase com tudo verde. Merge no `roda-painel`/`master` é do usuário.
