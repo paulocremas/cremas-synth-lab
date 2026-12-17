@@ -2648,14 +2648,6 @@ def set_lights(cfg, tuning_path=None):
     return _write_var('LIGHTS', _norm_lights(cfg), 'LUZES (Art-Net) — formato em src/luzes.py', tuning_path)
 
 
-def set_out_analysis(enabled, tuning_path=None):
-    """Reescreve OUT_ANALYSIS_ENABLED em tuning.py — checkbox "calcular" na tab Output Image
-    (liga a leitura pos-shader pros mesmos medidores do Source Image, ver native_synth.main)."""
-    enabled = 1 if enabled else 0
-    _tx1('OUT_ANALYSIS_ENABLED', enabled, tuning_path)
-    return enabled
-
-
 GRADE_FRAG = 'calibrar.frag'   # shaders/calibrar.frag — calibracao da SAIDA (ultimo passe do loop GL)
 
 
@@ -2950,9 +2942,8 @@ def _payload():
     return {
         'rev': rev,   # (fase 3) revisao da mesa (so' sobe): a aba descarta estado mais velho do que o que ela mesma mandou
         'audio': _state.get('audio_dash', {}),   # kick / bands / spectrum — ver dash_data.audio_dash_data
-        'image': _state.get('image', {}),
-        'out_image': _state.get('out_image', {}) if time.time() - _state.get('out_want', 0) < 1.5 else {},   # so' com o painel na tela (4 KB a 30/s)
-        'out_analysis_enabled': int(getattr(_tuning, 'OUT_ANALYSIS_ENABLED', 0)),
+        # da analise da imagem o dash so' usa LUZ e MOVIMENTO (fontes de knob): os mapas e histogramas sairam da tela em 2026-12-17 (~4 KB por mensagem)
+        'image': {'grids': [{'name': g.get('name'), 'total': g.get('total')} for g in (_state.get('image') or {}).get('grids') or [] if g.get('name') in ('BRILHO', 'MOVIMENTO')]},
         'output_grade': _current_output_grade(),   # calibracao da saida (knobs em /output-grade)
         'scene_grade': _current_scene_grade(),     # imagem da cena ativa (knobs no Palco, /scene-grade)
         'lights': {'cfg': getattr(_tuning, 'LIGHTS', None) or {'on': 0, 'fixtures': []},   # luzes.py (painel: depois)
@@ -3450,11 +3441,6 @@ def _r_detect_output(raw, path, base):
 @rota('/output-fps')   # {fps: 24|30|50|60}
 def _r_output_fps(raw, path, base):
     return {'fps': set_output_fps(_j(raw)['fps'])}
-
-
-@rota('/out-analysis')
-def _r_out_analysis(raw, path, base):
-    return {'enabled': set_out_analysis(_j(raw).get('enabled'))}
 
 
 # DESPEDIDA DAS LUZES DO MIDI (12-06, pedido: "faca o prisma fechar instantaneo e sem esperar a animacao, mas continue a animacao"): o
@@ -4182,13 +4168,6 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert outc2 == [] and 'CHANNELS = [\n]' in open(p, encoding='utf-8').read(), (outc2, open(p, encoding='utf-8').read())
     outc3 = set_channels([{'name': 'a', 'src': '', 'output': ''}], p)  # reescreve de novo, sem sobra
     assert len(outc3) == 1, outc3
-
-    # --- toggle Output Image ---
-    open(p, 'w', encoding='utf-8').write('OUT_ANALYSIS_ENABLED = 0\n')
-    assert set_out_analysis(1, p) == 1
-    assert 'OUT_ANALYSIS_ENABLED = 1' in open(p, encoding='utf-8').read()
-    assert set_out_analysis(0, p) == 0
-    assert 'OUT_ANALYSIS_ENABLED = 0' in open(p, encoding='utf-8').read()
 
     # --- shader select + potenciometros de efeito ---
     open(p, 'w', encoding='utf-8').write('SHADER = "image.frag"\nFX = {\n}\n')

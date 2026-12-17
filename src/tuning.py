@@ -23,11 +23,6 @@ BANDS_OFF = []
 # BAND_GATE: LIMIAR por faixa (coluna do mixer de audio): {nome: {th, m}}; m "ativa" = gate (abaixo vale 0), "teto" = limite
 BAND_GATE = {"Brilliance": {"th": 0.324, "m": "ativa"}}
 
-# OUT_ANALYSIS_ENABLED: liga a leitura da imagem sintetizada (pos-shader) pros mesmos
-# medidores do Source Image (cor dominante, brilho, grids, histogramas), ~5x/s — tab
-# "Output Image" no dash. Desliga por padrao: e' leitura de GPU (glReadPixels), custa
-# CPU/GPU a mais mesmo raro; liga so quando for de fato calibrar/usar essa aba.
-OUT_ANALYSIS_ENABLED = 1
 OUTPUT_FPS = 60            # fps da janela de saida (dash v2 > Saida: 24/30/50/60)
 PARAM_SMOOTH_MS = 80       # knobs/opacidades/intensidade deslizam ate o valor novo nesse tempo (0 = pula seco)
 # LUZES (Art-Net: refletores DMX, fitas LED/WLED) seguindo a cor da saida + o som — formato em src/luzes.py

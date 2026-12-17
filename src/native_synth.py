@@ -414,7 +414,7 @@ state = {'frame': np.zeros(FRAME_SIZE, dtype=np.uint8), 'amp': 0.0, 'bass': 0.0,
          'bpos': 0.0, 'phrase': 0.0, 'now_t': 0.0, 'ev': {}, 'energia': 0.0,   # batidas desde o '1', continuo (relogio dos LFOs do dash v4; sem tempo = 120 BPM)
          # faixas finas de mixagem (Sub-bass..Air) — controlam u_subbass..u_air no shader
          'subbass': 0.0, 'lowmid': 0.0, 'midrange': 0.0, 'highmid': 0.0, 'presence': 0.0,
-         'treble_hi': 0.0, 'brilho': 0.0, 'air': 0.0, 'spectrum': [], 'image': {}, 'out_image': {}, 'bounce_busy': [],
+         'treble_hi': 0.0, 'brilho': 0.0, 'air': 0.0, 'spectrum': [], 'image': {}, 'bounce_busy': [],
          'audio_source': '', 'video': None, 'video_label': '', 'video_id': '', 'output': {},
          # canais por instrumento (ver tuning.CHANNELS) — controlam u_chan/u_chan_hit no shader
          'chan': [0.0] * MAX_CHANNELS, 'chan_hit': [0.0] * MAX_CHANNELS,
@@ -5070,42 +5070,14 @@ def main():
     t0 = time.perf_counter()
     clock = pygame.time.Clock()
     frame_n = 0
-    # estado entre throttles pro image_dash_data do OUTPUT (auto-gain/motion separados do
-    # Source Image — ver tuning.OUT_ANALYSIS_ENABLED). OUT_ANALYSIS_EVERY_N_FRAMES=6 a 30fps
-    # e' ~5Hz: de sobra pros medidores (nao precisam de mais que isso), barato o bastante pra
-    # nao derrubar o fps do glReadPixels (ele trava esperando a GPU acabar de desenhar).
     # SAIDA pro dash: a imagem final e' reduzida NA GPU (blit pra um FBO de OUT_PV_W px) e so' essa
     # versao pequena e' lida (glReadPixels trava esperando a GPU — lendo 320 px em vez da janela
-    # inteira o custo cai ~20x). Le a OUT_PREVIEW_HZ enquanto alguem pede (/frame?which=out, dash
-    # v2) ou com a analise ligada; a analise (medidores do Output Image) roda a OUT_ANALYSIS_HZ
-    # em cima da mesma leitura. Tudo por TEMPO (o fps da saida muda ao vivo, tuning.OUTPUT_FPS).
+    # inteira o custo cai ~20x). Le a OUT_PREVIEW_HZ so' enquanto alguem pede (/frame?which=out), por
+    # TEMPO (o fps da saida muda ao vivo, tuning.OUTPUT_FPS). A ANALISE dela saiu em 2026-12-17: nada na tela nem nos
+    # knobs usava, e ela rodava com o PROGRAMA aberto (OUT_ANALYSIS_ENABLED num tuning.py velho e' ignorado).
     CV_PV_MAX = 480       # previa do canvas: o lado maior (canvas do palco costuma ser bem largo)
-    OUT_ANALYSIS_HZ = 10
-    out_an_q = {'job': None, 'ev': threading.Event()}
-
-    def out_analysis_thread():
-        while running:
-            if not out_an_q['ev'].wait(0.5):
-                continue
-            out_an_q['ev'].clear()
-            job, out_an_q['job'] = out_an_q['job'], None
-            if job is None:
-                continue
-            small_, sw_, sh_ = job
-            out_frame = small_.reshape(-1)
-            arr_s = frame_downsample(out_frame, sw_, sh_)
-            if arr_s is None:
-                continue
-            hue_s, sat_s, val_s = rgb_to_hsv_np(arr_s)
-            gx_s, gy_s = gradient(val_s)
-            out_dom = dominant_color(arr_s.astype(np.uint8), arr_s.shape[1], arr_s.shape[0])
-            state['out_image'] = image_dash_data(arr_s, hue_s, sat_s, val_s, gx_s, gy_s, out_frame, sw_, sh_, out_dom,
-                                                 out_img['peaks'], out_img['prev_val'], out_img['prev_mean'])
-
-    threading.Thread(target=out_analysis_thread, daemon=True, name='out_analysis').start()
     OUT_PREVIEW_HZ = 15
     OUT_PV_W = int(os.environ.get('PRISMA_PV_W') or 320)   # testes: prints maiores do /frame?which=out
-    out_an_t = [0.0]
     out_pv_t = [0.0]
     out_pv = {'fbo': None, 'tex': None, 'wh': None}
     cv_pv = {'fbo': None, 'tex': None, 'wh': None, 't': 0.0}   # previa do CANVAS do palco (/frame?which=cv)
@@ -5185,8 +5157,6 @@ def main():
     work_ms = [0.0]   # (revisao geral R5) ms de trabalho por quadro, media movel -> state.output.ms (HUD do canvas)
     work_hist = collections.deque(maxlen=60)   # trabalho (s) dos ultimos quadros: o p90 decide quando comecar (late_start)
     comp_t = [0.0]             # quando a mistura da CPU foi refeita (sem a sim: no maximo 15x/s)
-    out_img = {'peaks': {'edge': 1e-6, 'motion': 1e-6, 'sharpness': 1e-6, 'colorfulness': 1e-6},
-               'prev_val': [None], 'prev_mean': [None]}
     esc_down = None   # (plano fase 4, 2026-11-26) SEGURAR Esc 2 s fecha o app — 3x Esc tambem cancelava coisas e fechava junto
     ESC_HOLD_S = 2.0   # (12-06) fecha NA HORA: as luzes do MIDI se despedem depois, sozinhas (dash_server.luzes_fim no finally)
     # (2026-12-05, bug: "segurar Esc na tela de saida buga o dash, nao fecha tudo junto") Esc TOCADO sai da tela cheia ao SOLTAR.
@@ -6428,13 +6398,10 @@ def main():
             glActiveTexture(GL_TEXTURE0)
             state['output']['shader'] = f'{len(src_frames)} fonte(s)'
 
-            # Output Image (ver CLAUDE.md): mesmos medidores do Source Image, so que na imagem
-            # JA sintetizada — precisa ler antes do flip trocar o buffer. So' quando ligado
-            # (checkbox "calcular" na tab) e throttled, senao o glReadPixels (sincrono, espera
-            # a GPU) derruba o fps sozinho.
+            # SAIDA pro dash: ler antes do flip trocar o buffer, e so' quando alguem pede (o glReadPixels espera a GPU)
             t_pv = time.perf_counter()
             want_pv = time.time() - state.get('out_want', 0) < 1.5
-            if (tuning.OUT_ANALYSIS_ENABLED or want_pv) and t_pv - out_pv_t[0] >= 1.0 / OUT_PREVIEW_HZ:
+            if want_pv and t_pv - out_pv_t[0] >= 1.0 / OUT_PREVIEW_HZ:
                 out_pv_t[0] = t_pv
                 pw = OUT_PV_W if WIN_W > OUT_PV_W else WIN_W
                 ph = max(2, int(round(pw * WIN_H / max(1, WIN_W))))
@@ -6457,12 +6424,6 @@ def main():
                     small = np.ascontiguousarray(small)
                     sh_, sw_ = small.shape[:2]
                     state['out_small'] = (small.tobytes(), sw_, sh_)
-                # analise da SAIDA (painel Imagem aberto + "analisar" ligado): numa thread — no loop GL era
-                # mais da metade do tempo de CPU dele (FFT, histogramas...) e roubava quadro
-                if small is not None and want_pv and tuning.OUT_ANALYSIS_ENABLED and t_pv - out_an_t[0] >= 1.0 / OUT_ANALYSIS_HZ:
-                    out_an_t[0] = t_pv
-                    out_an_q['job'] = (small, sw_, sh_)
-                    out_an_q['ev'].set()
 
             def read_canvas():
                 """liga o READ framebuffer no CANVAS pronto (o palco, sem o raster) e devolve a regiao (x0, y0,

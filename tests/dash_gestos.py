@@ -2673,7 +2673,7 @@ def t6_escureceu_na_boia(c):
 @v6
 def t6_calibrar_silencio(c):
     """CALIBRAR SILENCIO (2026-11-19): o botao (Audio e popup do tempo) pede a medicao — vira "ouvindo… N s" e trava enquanto o
-    native ouve; "limpar" volta ao "sem calibracao". Aqui nao ha native: a medicao fica pendurada ate' o limpar"""
+    native ouve; "limpar" volta ao "ainda não medido". Aqui nao ha native: a medicao fica pendurada ate' o limpar"""
     c.js("document.getElementById('sil-btn').click(); return 1")
     time.sleep(1.2)
     r = c.js("const b = document.getElementById('sil-btn'); return [b.disabled, b.textContent, document.getElementById('sil-st').textContent]")
@@ -2681,7 +2681,7 @@ def t6_calibrar_silencio(c):
     c.js("silCal('limpar'); return 1")
     time.sleep(1.2)
     r = c.js("const b = document.getElementById('sil-btn'); return [b.disabled, b.textContent, document.getElementById('sil-st').textContent]")
-    assert not r[0] and r[1] == 'calibrar silêncio' and r[2] == 'sem calibração', f'limpar: {r}'
+    assert not r[0] and r[1] == 'medir silêncio' and r[2] == 'silêncio ainda não medido aqui', f'limpar: {r}'
 
 
 @v6
@@ -2690,7 +2690,7 @@ def t6_sem_tempo_a_tela_avisa(c):
     do tempo diz que esta' chutando e onde a grade vai; com tempo volta tudo. Aqui o "motor" e' o dict de estado do servidor"""
     import dash_server
     vis = """const on = s => document.querySelectorAll(s).length; return [document.getElementById('m-bpm').textContent, on('#m-dots i.on'),
-      on('#m-phr i.cur'), document.getElementById('music').classList.contains('semtempo'), document.getElementById('tp-mode').textContent,
+      on('#m-phr i.cur'), document.getElementById('music').classList.contains('semtempo'), tpTxt,
       (document.getElementById('tp-st') || {}).textContent]"""
     base = {'bpm': 124.0, 'manual': 0, 'key': '', 'key_conf': 0, 'conf1': 0.3, 'bars': 8, 'sil': 0, 'secao': 'intro', 'forced': 0}
     try:
@@ -2711,7 +2711,7 @@ def t6_sem_tempo_a_tela_avisa(c):
 
 @v6
 def t6_tap_fora_da_barra(c):
-    """(2026-12-17, pedido: "o TAP nao e' util") o TAP saiu da barra: mora no painel do visor e em Equipamento > Entrada, com x2 e /2; o learn
+    """(2026-12-17, pedido: "o TAP nao e' util") o TAP saiu da barra: mora no painel do visor, com x2 e /2; o learn
     pega ele no painel, e o mapa MIDI de antes segue batendo com os dois fechados"""
     import dash_server
     n = lambda: len(dash_server._state.get('tap_q') or [])
@@ -2731,14 +2731,14 @@ def t6_tap_fora_da_barra(c):
         time.sleep(0.4)
         assert n() == 3, f'o TAP do painel: {n()}'
         dash_server._state['tempo_cmd'] = []
-        c.js("[...document.querySelectorAll('#tpop .btn')].find(b => b.textContent === '×2').click(); [...document.querySelectorAll('#tp-fix .btn')].forEach(b => b.click()); return 1")
+        c.js("[...document.querySelectorAll('#tpop .btn')].find(b => b.textContent === '×2').click(); return 1")
         time.sleep(0.4)
-        assert n() == 4 and sorted(x[0] for x in dash_server._state['tempo_cmd']) == ['d2', 'one', 'x2', 'x2'], f"Equipamento: {n()} {dash_server._state['tempo_cmd']}"
+        assert n() == 3 and [x[0] for x in dash_server._state['tempo_cmd']] == ['x2'], f"o x2 do painel: {n()} {dash_server._state['tempo_cmd']}"
         c.js("setLearn(true); if (!document.getElementById('tpop')) tempoPop(); return 1")
         time.sleep(0.2)
         c.click(*center(c, '#tpop .tp-tap'))
         time.sleep(0.2)
-        assert c.js("return MIDI.armed") == 'tap' and n() == 4, 'com o learn aberto, o clique ESCOLHE o TAP (e nao bate)'
+        assert c.js("return MIDI.armed") == 'tap' and n() == 3, 'com o learn aberto, o clique ESCOLHE o TAP (e nao bate)'
         c.js("midiMsg({ data: [0x90, 8, 127] }); setLearn(false); return 1")
         time.sleep(0.3)
         assert c.js("return [MIDI.map['note/1/8'] || null, MIDI.map['note/1/7'] || null]") == ['tap', None], 'aprendeu a tecla nova'
@@ -3903,22 +3903,46 @@ def t6_lista_unica(c):
 
 @v6
 def t6_entrada_simples(c):
-    """/v6 (revisao geral A1-A5): a ENTRADA abre SIMPLES (volume, kick, grave, medio, agudo + auto-ganho); o medidor cheio = o que o ALTERADOR
-    recebe (depois do limiar), o claro = o que entra; AVANCADO mostra as 8 faixas com nome em portugues; PERFIL salva e lista"""
-    c.js("LS.set('v6audio', 'simples'); setAudModo('simples'); openDrawer('eq', 'entrada'); return 1")
+    """/v6 (revisao geral A1-A5; 2026-12-17, desenho do Equipamento): o SOM abre com volume, kick, grave, medio e agudo + auto-ganho; o medidor
+    cheio = o que o ALTERADOR recebe (depois do limiar), o claro = o que entra; as 8 faixas e o kick ficam DOBRADOS, com o valor na linha, e
+    aparece UMA faixa por vez; sobreposicao e "faixas ativas" sairam da tela sem mudar o gravado; PERFIL salva e lista"""
+    import dash_server
+    c.js("openDrawer('eq', 'som'); return 1")
     time.sleep(0.6)
-    r = c.js("""return [document.getElementById('eq-audio').classList.contains('simples'), document.querySelectorAll('#aud-simple .asc').length,
-      !!document.querySelector('#aud-ag'), document.getElementById('cols').offsetParent === null, [...document.querySelectorAll('#aud-simple .asc .cn')].map(e => e.textContent)]""")
-    assert r[:4] == [True, 5, True, True] and r[4] == ['volume', 'kick', 'grave', 'médio', 'agudo'], f'a entrada simples veio errada: {r}'
+    r = c.js("""const ve = s => document.querySelector(s).checkVisibility(); return [!document.querySelector('#eq-imagem, #channels, #knobgroups, #tp-bpm2, #ovl-cb'), document.querySelectorAll('#aud-simple .asc').length,
+      document.querySelectorAll('#aud-ag button').length, !ve('#cols'), [...document.querySelectorAll('#aud-simple .asc .cn')].map(e => e.textContent), document.querySelector('#fx-res').textContent]""")
+    assert r[:4] == [True, 5, 3, True] and r[5] == 'tudo ligado' and r[4] == ['volume', 'kick', 'grave', 'médio', 'agudo'], f'a entrada simples veio errada: {r}'
     c.js("""bandGate['Sub-bass'] = {m: 'ativa', th: 0.7}; renderSimple({bands: [{name: 'amp', raw_level: 0.5, final: 0.5}, {name: 'Sub-bass', raw_level: 0.8, final: 0.6},
       {name: 'Low-mid', raw_level: 0.1, final: 0.1}], kick: {decay: 0.3, final: 0.9}}); return 1""")
     r = c.js("return [ASC.grave.iIn.tgt, ASC.grave.iOut.tgt, ASC.kick.iOut.tgt, ASC.grave.th.hidden]")
     assert abs(r[0] - 0.8) < 1e-6 and abs(r[1] - 0.1) < 1e-6 and abs(r[2] - 0.9) < 1e-6 and r[3] is False, f'o medidor nao mostra o que entra x o que o alterador recebe: {r}'
-    c.js("delete bandGate['Sub-bass']; setAudModo('avancado'); return 1")
     time.sleep(0.3)
-    r = c.js("return [document.getElementById('cols').offsetParent !== null, [...document.querySelectorAll('#cols .cn')].map(e => e.textContent)]")
-    assert r[0] and 'sub' in r[1] and 'Sub-bass' not in r[1] and 'volume' in r[1], f'o avancado nao mostrou as faixas em portugues: {r}'
-    c.js("setAudModo('simples'); window._pf = null; perfilPost('salvar', 'mic da casa').then(x => window._pf = x); return 1")
+    r = c.js("const b = document.querySelectorAll('#aud-simple .asc .dm i.in')[2]; b.style.transform = 'none'; const q = b.getBoundingClientRect(); return [q.width, q.height]")
+    assert r[0] > 8 and r[1] > 80, f'a barra do medidor tem que ter altura (ja\' ficou sem, e ninguem via): {r}'
+    c.js("delete bandGate['Sub-bass']; return 1")
+    c.click(*center(c, '#eq-audio .eq-dob[data-d="faixas"] > summary'))
+    time.sleep(0.4)
+    VIS = "[...document.querySelectorAll('#cols .col')].filter(e => e.checkVisibility()).map(e => e.dataset.fx)"
+    r = c.js(f"return [[...document.querySelectorAll('#fx-fichas button')].map(e => e.textContent), {VIS}]")
+    assert len(r[0]) == 9 and 'sub' in r[0] and 'Sub-bass' not in r[0] and 'volume' in r[0] and len(r[1]) == 1, f'as fichas em portugues e uma faixa por vez: {r}'
+    c.click(*center(c, '#fx-fichas [data-fx="Air"]'))
+    time.sleep(0.3)
+    r = c.js(f"return [{VIS}, [...document.querySelectorAll('#cols .col.sel .knob')].length, [...document.querySelectorAll('#cols .col.sel input')].map(i => +i.value)]")
+    assert r[0] == ['Air'] and r[1] == 4 and r[2][1] == 20000, f'a ficha escolhe a faixa (limiar, solta, ataque, memoria e os Hz): {r}'
+    T0 = dash_server._tuning
+    T0.HZ_OVERLAP = 1   # gravado por uma versao de antes: mexer numa borda nao pode apagar
+    try:
+        time.sleep(0.5)
+        c.click(*center(c, '#cols .col.sel .mute'))
+        c.js("const i = document.querySelector('#cols .col.sel input'); i.dispatchEvent(new Event('focus')); i.value = 11300; i.dispatchEvent(new Event('change')); return 1")
+        time.sleep(0.5)
+        r = [T0.HZ_OVERLAP, T0.BANDS_ENABLED, T0.FREQ_BAND_HZ[7][0], T0.BANDS_OFF, c.js("return document.querySelector('#fx-res').textContent")]
+        assert r == [1, 1, 11300, ['Air'], 'ar desligada'], f'a faixa muda e o resto fica como estava: {r}'
+        c.click(*center(c, '#cols .col.sel .mute'))
+        time.sleep(0.3)
+    finally:
+        T0.HZ_OVERLAP = 0
+    c.js("window._pf = null; perfilPost('salvar', 'mic da casa').then(x => window._pf = x); return 1")
     time.sleep(0.6)
     r = c.js("return [window._pf && window._pf.perfis, [...document.querySelectorAll('#aud-perfil option')].map(o => o.value)]")
     assert r[0] == ['mic da casa'] and 'mic da casa' in r[1], f'o perfil nao salvou/listou: {r}'

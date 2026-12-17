@@ -141,19 +141,17 @@
   #right > .panel, #left > #scenes-p { flex: none; }
 
   /* ---------- CENAS: o bloco "CENAS" mais embaixo (revisao de design, fase 2) ---------- */
-  #eq-audio.simples .aud-adv { display: none !important; }
   .tag.bad { color: #ffb1b4; border-color: #7a2a2e; } .tag.warn { color: #ffd9a0; border-color: #6a4a20; }
   .stgbar.loadin { flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line2); padding-top: 10px; margin-top: 8px; } .stgbar.loadin select { min-width: 150px; }   /* ENTRADA SIMPLES (revisao geral A1) */
   .aud-perfil { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 10px; } .aud-perfil select { min-width: 160px; }
-  #aud-selo { color: var(--warn); } #eq-audio:not(.simples) #aud-simple { display: none; }
-  #aud-simple { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(150px, 1.3fr); gap: 10px; margin-bottom: 12px; }
+  #aud-simple { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .asc { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border-radius: 10px; background: var(--well, #0d0f12); border: 1px solid var(--line2); }
   .asc .cn { font: 700 13px var(--body, system-ui); } .asc .dm { position: relative; width: 44px; height: 120px; border-radius: 6px; background: #08090b; overflow: hidden; }
-  .asc .dm i { position: absolute; bottom: 0; transform-origin: bottom; } .asc .dm i.in { left: 3px; width: 14px; opacity: .45; } .asc .dm i.out { right: 3px; width: 22px; }
+  .asc .dm i { position: absolute; top: 0; bottom: 0; transform-origin: bottom; transform: scaleY(0); }   /* (2026-12-17) sem o top a barra tinha altura 0: os medidores nunca apareceram */ .asc .dm i.in { left: 3px; width: 14px; opacity: .45; } .asc .dm i.out { right: 3px; width: 22px; }
   .asc .dm b { position: absolute; left: 0; right: 0; height: 2px; background: var(--sel); }
-  .asc .lg { font: 10.5px var(--mono, monospace); color: var(--tx3); text-align: center; line-height: 1.25; } .asc .lv { font: 600 12px var(--mono, monospace); }
-  .asg { display: grid; gap: 8px; align-content: start; padding: 10px; border-radius: 10px; background: var(--well, #0d0f12); border: 1px solid var(--line2); }
-  .asg b { font: 700 13px var(--body, system-ui); } .asg .seg { display: flex; flex-direction: column; width: 100%; } .asg .seg button { min-height: 32px; flex: 1 1 auto; }
+  .asc .lv { font: 600 12px var(--mono, monospace); }
+
+
 
   /* ---------- PECAS (paleta, Montar) ---------- */
   .pgt { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); font-weight: 700; }
@@ -662,9 +660,9 @@
      ===================================================================================== */
   #eq .db { padding-top: 10px; }
   #eq section { display: none; }
-  #eq[data-tab="som"] #eq-audio, #eq[data-tab="som"] #eq-imagem, #eq[data-tab="telao"] #eq-saida, #eq[data-tab="telao"] #eq-telas,
-  #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="arquivos"] #eq-lib, #eq[data-tab="midi"] #eq-midi, #eq[data-tab="teclas"] #eq-teclas { display: block; }
-  #eq #eq-imagem, #eq #eq-telas { margin-top: 14px; }
+  #eq[data-tab="som"] #eq-audio, #eq[data-tab="telao"] #eq-saida, #eq[data-tab="telao"] #eq-telas,
+  #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="luzes"] #eq-tom, #eq[data-tab="arquivos"] #eq-lib, #eq[data-tab="midi"] #eq-midi, #eq[data-tab="teclas"] #eq-teclas { display: block; }
+  #eq #eq-telas { margin-top: 14px; }
   #eq .box { background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; min-width: 0; }
   #eq .bh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; min-height: 28px; }
   #eq .bh > b { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx2); }
@@ -701,12 +699,15 @@
   #eq .lane .hzhint { position: absolute; top: 50%; transform: translate(-50%, -50%); font: 10px var(--mono); color: var(--tx); background: rgba(0,0,0,.7); padding: 1px 4px; border-radius: 3px; pointer-events: none; white-space: nowrap; }
   #eq #hzruler { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; border-top: 1px solid var(--line); pointer-events: none; }
   #eq #hzruler span { position: absolute; transform: translateX(-50%); bottom: 2px; font: 9px var(--mono); color: var(--tx3); }
-  #eq .cols { display: grid; grid-template-columns: repeat(10, minmax(96px, 1fr)); gap: 6px; margin-top: 10px; overflow-x: auto; }
-  #eq .col { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; background: var(--s1); border-radius: var(--r2); min-width: 0; }
-  #eq .col.lead { background: var(--s3); }
-  #eq .col.off .mv, #eq .col.off .lv, #eq .col.off .cn { opacity: .3; }
+  /* UMA FAIXA POR VEZ (2026-12-17: eram 10 colunas com rolagem pro lado e os nomes um por cima do outro): a ficha escolhe, embaixo aparece so' ela */
+  #eq .fx-fichas { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin: 10px 0; }
+  #eq .fx-fichas button { min-height: 30px; padding: 0 4px; border: 1px solid var(--well-edge); border-radius: 6px; background: var(--well); font-size: 12px; cursor: pointer; } #eq .fx-fichas button.on { box-shadow: inset 0 0 0 2px currentColor; } #eq .fx-fichas button.off { opacity: .45; text-decoration: line-through; }
+  #eq .col { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; align-items: center; min-width: 0; } #eq #cols .col:not(.sel) { display: none; }
+  #eq .col > .fx-l1 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 32px; } #eq .col > .mv { grid-row: 1 / span 2; display: grid; justify-items: center; gap: 4px; }
+  #eq .col .fx-l2 { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px; }
+  #eq .col.off .mv, #eq .col.off .cn { opacity: .3; }
   #eq .col .cn { font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  #eq .col .mv { display: flex; align-items: flex-end; gap: 6px; }
+
   #eq .tall { position: relative; width: 24px; height: 110px; background: #07090b; border-radius: 3px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
   #eq .tall i { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0);
                 -webkit-mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 4px); mask: repeating-linear-gradient(to top, #000 0 3px, transparent 3px 4px); }
@@ -714,51 +715,22 @@
   #eq .col .lv { font: 12px var(--mono); color: var(--tx); }
   #eq .sndb { min-width: 26px; height: 20px; padding: 0 7px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); color: var(--tx3); font-size: 11px; cursor: pointer; }
   #eq .sndb.on { background: var(--live-d); border-color: #2c6e50; color: #c5f2dc; }
-  #eq .hzio { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; width: 100%; }
-  #eq .hzio input { width: 100%; min-width: 0; text-align: center; padding: 0 2px; font-size: 11px; min-height: 24px; -moz-appearance: textfield; appearance: textfield; }
+  #eq .hzio { display: inline-flex; align-items: center; gap: 6px; color: var(--tx3); font-size: 12px; } #eq .hzio:empty { display: none; }
+  #eq .hzio input { width: 70px; min-width: 0; text-align: center; -moz-appearance: textfield; appearance: textfield; }
   #eq .hzio input::-webkit-inner-spin-button, #eq .hzio input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  #eq .col .kn { display: flex; justify-content: center; width: 100%; }
+  #eq .col .kn { display: flex; flex-wrap: wrap; gap: 6px; }
   /* LIMIAR da faixa (2026-11-04): knob + chave ATIVA (gate: abaixo da linha vale 0) | TETO (limite: nao passa da linha); a linha no medidor */
-  #eq .col .gt { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; }
+  #eq .col .gt { display: grid; justify-items: center; gap: 3px; } #eq .col .gt:empty { display: none; }
   #eq .tall b.thl { position: absolute; left: 0; right: 0; height: 2px; margin-bottom: -1px; background: var(--warn); z-index: 1; pointer-events: none; }
   #eq .tall b.thl.teto { background: var(--bad); }
   #eq .sndb.gm.teto { background: var(--bad-d); border-color: #5a2a2d; color: #ffb3b6; }
   #eq .sndb.gm.ativa { background: var(--warn-d); border-color: #6b5a1c; color: #f0dc9a; }
-  #eq #knobgroups { display: grid; gap: 8px; }
-  #eq #knobgroups .knobs { justify-items: center; }
-  #eq .chanrow { display: grid; grid-template-columns: 110px 1fr 1fr 90px 40px 12px 30px; gap: 6px; align-items: center; margin: 4px 0; }
   #eq .track { position: relative; display: block; height: 8px; background: var(--bg); border-radius: 4px; overflow: hidden; }
   #eq .track > i { position: absolute; inset: 0; background: var(--live); transform-origin: left; transform: scaleX(0); }
-  #eq .chanrow .val { font-size: 11px; color: var(--tx3); text-align: right; }
-  #eq .chanrow .hit { width: 10px; height: 10px; border-radius: 50%; background: var(--s4); } #eq .chanrow .hit.on { background: var(--sel); }
-  #eq .tp-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
-  #eq .tp-big { display: flex; align-items: center; gap: 8px; } #eq .tp-big b { font-size: 26px; } #eq .tp-big small { color: var(--tx3); }
-  #eq .tp-sw2 { width: 26px; height: 26px; border-radius: 6px; background: var(--s4); display: inline-block; }
-  /* imagem */
-  #eq .ipv { position: relative; border-radius: var(--r2); overflow: hidden; background: #000; aspect-ratio: 16 / 9; width: 100%; max-width: 440px; margin: 0 auto; }
-  #eq .ipv-in { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; height: 100%; }
-  #eq .ipv canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #eq .ipv .ov { pointer-events: none; }
-  #eq .ipv .mon-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tx3); font-size: 12px; }
-  #eq .ipv:has(canvas.ok) .mon-wait { display: none; }
-  #eq .maps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(64px, 1fr); gap: 4px; margin: 8px 0 10px; overflow-x: auto; padding-bottom: 2px; }
-  #eq .mapc { background: var(--s1); border: 1px solid transparent; border-radius: 6px; padding: 4px; cursor: pointer; min-width: 0; color: var(--tx2); }
-  #eq .mapc.on { border-color: var(--sel); background: var(--sel-d); color: var(--tx); }
-  #eq .mapc .mn { font-size: 9px; font-weight: 700; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.25; white-space: nowrap; overflow: hidden; }
-  #eq .mapc .mn .num { font-weight: 500; color: var(--tx3); }
-  #eq .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin-top: 3px; } #eq .g3 div { height: 8px; border-radius: 1px; background: var(--s3); }
-  #eq .mapc.none { display: grid; place-items: center; font-size: 10px; }
-  #eq .blocks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  #eq .blk { background: var(--s1); border-radius: var(--r2); padding: 8px 10px; min-width: 0; }
-  #eq .blk h5 { margin: 0 0 6px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--tx3); }
-  #eq .blk canvas { display: block; width: 100%; }
-  #eq .blk .mm { display: grid; grid-template-columns: 70px 1fr 36px; gap: 6px; align-items: center; font-size: 11px; margin: 4px 0; }
-  #eq .blk .mm .l { color: var(--tx2); } #eq .blk .mm .v { color: var(--tx3); text-align: right; font-family: var(--mono); }
-  #eq .blk .kv { display: flex; justify-content: space-between; font-size: 11px; color: var(--tx3); margin: 3px 0; }
-  #eq .blk .kv b { color: var(--tx); font-family: var(--mono); font-weight: 500; }
-  #eq .blk .sws { display: flex; gap: 6px; margin: 6px 0; }
-  #eq .blk .sws span { flex: 1; height: 22px; border-radius: 5px; display: grid; place-items: center; font-size: 9px; color: rgba(255,255,255,.85); text-shadow: 0 1px 2px #000; }
-  /* telas: palco (metros) e pixel map (raster) — mesma mecanica da v3 */
+  #eq .som-vu { flex: 1; min-width: 80px; height: 10px; border-radius: 5px; background: #050607; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); } #eq .som-vu i { display: block; height: 100%; background: linear-gradient(90deg, #2f8f66, var(--live)); transform-origin: left; transform: scaleX(0); }
+  /* CONFERIDO: ✓ = pronto, ! = falta, com a frase e o botao que resolve */
+  #eq .eq-ck { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 36px; font-size: 13px; } #eq .eq-ck + .eq-ck { border-top: 1px solid #ffffff0a; }
+  #eq .eq-ck::before { content: '✓'; font-weight: 800; color: var(--live); } #eq .eq-ck.warn::before { content: '!'; color: var(--warn); text-align: center; } #eq .eq-ck.bad::before { content: '!'; color: var(--bad); text-align: center; } #eq .eq-ck.off::before { content: '·'; color: var(--tx3); text-align: center; }
   #eq .stg { position: relative; height: clamp(260px, 44vh, 520px); margin: 10px 0; border-radius: var(--r2); background-color: #07080a; overflow: hidden; touch-action: none; }
   #eq .stg-empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tx3); font-size: 12px; }
   #eq .stg .scr { position: absolute; border: 1px solid #5eb0ff; background: rgba(94,176,255,.14); cursor: move; user-select: none; overflow: hidden; }
@@ -1563,40 +1535,24 @@
   <div class="db">
     <section id="eq-audio">
       <div class="box">
-        <div class="bh"><b>Áudio</b><select class="inp sm" id="sel-audio" title="fonte de áudio (o som que move tudo)"></select>
-          <button class="btn sm" id="reload-inputs">recarregar</button><span id="audio-media" class="hint" hidden></span>
-          <button class="btn sm sil-btn" id="sil-btn" title="CALIBRAR SILÊNCIO: pare a música e aperte — ouve 3 s do chiado desta entrada; abaixo dele nada acende nem dispara">calibrar silêncio</button>
-          <span class="hint sil-st" id="sil-st"></span><span class="grow"></span>
-          <span class="seg" id="aud-modo" title="SIMPLES: volume, kick, grave, médio, agudo · AVANÇADO: as 8 faixas, Hz, ataque/soltura"><button data-v="simples">simples</button><button data-v="avancado">avançado</button></span>
-          <span class="aud-adv"><label class="chk"><input type="checkbox" id="bands-cb" checked> faixas ativas</label><label class="chk"><input type="checkbox" id="ovl-cb"> sobreposição</label></span></div>
-        <div class="aud-perfil"><span class="hint">perfil</span><select class="inp sm" id="aud-perfil" title="PERFIL DE ENTRADA: o ajuste do som de uma casa/fonte (mic da casa, linha da mesa…)"></select>
-          <button class="btn sm" id="aud-perfil-save" title="guarda o ajuste de agora com um nome">salvar como…</button><button class="btn sm" id="aud-perfil-del" title="apaga o perfil escolhido">apagar</button>
-          <span class="grow"></span><span class="hint" id="aud-selo"></span></div>
+        <div class="irow" style="margin-top:0"><select class="inp" id="sel-audio" style="flex:2;min-width:0" title="a entrada: o som que move tudo" aria-label="entrada de som"></select><span class="som-vu" title="o volume que chega"><i id="som-vu"></i></span></div>
+        <div class="hint" id="audio-media" hidden></div>
+        <div class="eq-ck" id="sil-ck" title="SILÊNCIO: pare a música e aperte — ouve 3 s do chiado desta entrada; abaixo dele nada acende nem dispara"><span class="sil-st" id="sil-st"></span><button class="btn sm sil-btn" id="sil-btn">medir silêncio</button></div>
+        <div class="eq-ck warn" id="aud-selo" hidden><span></span></div>
+        <div class="eq-ck off" id="aud-canal" hidden><span></span></div>
+      </div>
+      <div class="box"><div class="bh"><b>O que o som manda pros efeitos</b><span class="hint">claro = o que entra · cheio = o que o efeito recebe</span></div>
         <div id="aud-simple"></div>
-        <div class="hint aud-adv" style="margin-bottom:8px">arraste as bordas · o meio move a faixa (solte na raia de outra = troca) · bordas que se tocam andam juntas · duplo-clique na borda descola</div>
-        <div class="spec-wrap aud-adv"><canvas id="spec"></canvas><div id="lanes"></div><div id="hzruler"></div></div>
-        <div class="cols aud-adv" id="cols"></div>
-      </div>
-      <div class="two">
-        <div class="box"><div class="bh"><b>Tempo e tom</b><span class="hint">BPM pelos ataques · errou: TAP, ×2, ÷2, “1” · tom por cromagrama</span></div>
-          <div class="tp-panel">
-            <div class="tp-big"><b class="num" id="tp-bpm2">—</b><small>BPM</small><span class="hint" id="tp-mode"></span>
-              <button class="btn sm" id="tp-auto" title="volta pro BPM detectado (larga o que foi posto à mão)">automático</button></div>
-            <div class="irow" id="tp-fix"></div>
-            <div class="tp-big"><i class="tp-sw2" id="tp-sw2"></i><b id="tp-kname2">—</b><span class="hint" id="tp-kconf"></span></div>
-            <label class="hint">cor do tom <span class="seg" id="tp-colors"><button data-v="quintas" title="posição no círculo das quintas = matiz">círculo das quintas</button><button data-v="scriabin" title="a tabela de cores do Scriabin (Prometheus, 1910)">Scriabin</button></span></label>
-          </div></div>
-        <div class="box aud-adv"><div class="bh"><b>Canais por instrumento</b><span class="grow"></span><button class="btn sm" id="add-chan">+ canal</button></div>
-          <div id="channels"></div><div class="empty" id="chan-empty">nenhum canal — um stem isolado pode alimentar uma variável (kick, bass…)</div></div>
-      </div>
-      <div class="box aud-adv"><div class="bh"><b>Mais ajustes</b><span class="hint">grava no tuning.py · marca no arco = valor ao abrir (duplo-clique volta)</span></div><div id="knobgroups"></div></div>
+        <div class="irow" style="margin-bottom:0"><span title="cada faixa se mede pelo próprio pico: quanto tempo ele é lembrado">auto-ganho</span><span class="grow"></span><span class="seg" id="aud-ag"></span></div></div>
+      <details class="eq-dob" data-d="faixas"><summary><b>As 8 faixas, uma a uma</b><span id="fx-res"></span></summary><div>
+        <div class="spec-wrap" title="arraste as bordas · o meio move a faixa (solte na linha de outra = troca) · bordas que se tocam andam juntas · 2 cliques na borda descola"><canvas id="spec"></canvas><div id="lanes"></div><div id="hzruler"></div></div>
+        <div class="fx-fichas" id="fx-fichas"></div>
+        <div id="cols"></div></div></details>
+      <details class="eq-dob" data-d="kick"><summary><b>Como o kick apaga</b><span id="kick-res"></span></summary><div><div id="kick-col"></div></div></details>
+      <div class="aud-perfil"><span class="hint">perfil</span><select class="inp sm" id="aud-perfil" title="PERFIL DE ENTRADA: o ajuste do som de uma casa/fonte (mic da casa, linha da mesa…)"></select>
+        <button class="btn sm" id="aud-perfil-save" title="guarda o ajuste de agora com um nome">salvar como…</button><button class="btn sm" id="aud-perfil-del" title="apaga o perfil escolhido">apagar</button></div>
+      <p class="hint">BPM, TAP e tom: clique no visor da música, na barra.</p>
     </section>
-
-    <section id="eq-imagem"><div class="two">
-      <div class="box"><div class="bh"><b>Entrada</b><span class="hint">as fontes no ar misturadas, cruas (só opacidade)</span></div><div id="img-src"></div></div>
-      <div class="box"><div class="bh"><b>Saída</b><span class="hint">depois dos módulos e da calibração</span><span class="grow"></span>
-        <label class="chk"><input type="checkbox" id="outimg-cb"> analisar (~10×/s)</label></div><div id="img-out"></div></div>
-    </div></section>
 
     <section id="eq-saida">
       <div class="two">
@@ -1703,6 +1659,9 @@
       </div>
     </section>
 
+    <section id="eq-tom"><div class="box"><div class="irow" style="margin:0"><span title="a cor que o tom da música pinta: o quadradinho do visor, as luzes em “tom” e o efeito Tonalidade">cor do tom da música</span><span class="grow"></span>
+      <span class="seg" id="tp-colors"><button data-v="quintas" title="posição no círculo das quintas = matiz">círculo das quintas</button><button data-v="scriabin" title="a tabela de cores do Scriabin (Prometheus, 1910)">Scriabin</button></span></div></div></section>
+
     <section id="eq-lib">
       <div class="arq-top"><span class="seg" id="arq-seg"></span><input class="inp sm" id="arq-q" placeholder="procurar" aria-label="procurar um efeito" autocomplete="off"></div>
       <div class="arq-fams" id="arq-fams"></div>
@@ -1757,13 +1716,6 @@ function icon(name, cls){
   const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
   s.setAttribute('class', 'ico' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true');
   u.setAttribute('href', '#i-' + name); s.append(u); return s;
-}
-function wheelX(el){
-  el.addEventListener('wheel', e => {
-    if (e.defaultPrevented || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    if (el.scrollWidth <= el.clientWidth || el.scrollHeight > el.clientHeight + 1) return;
-    e.preventDefault(); el.scrollLeft += e.deltaY * (e.deltaMode ? 33 : 1);
-  }, { passive: false });
 }
 // ===== A CAMADA DE COMANDOS (revisao de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §4): TODA mudanca que o
 // dash manda pro servidor passa por post/postForm (teste de ARQUITETURA no self-check do dash_server: nenhum POST fora daqui, fora o
@@ -2245,17 +2197,20 @@ let silMsg = null;
 function silCal(op){ post('/silencio', { op }).catch(e => toast('silêncio: ' + e, 'err')); }
 function renderSil(s){
   if (!s) return; const c = s.cal || {}, cfg = s.cfg || {};
-  for (const b of $$('.sil-btn')){ b.disabled = !!c.on; b.textContent = c.on ? `ouvindo… ${(+c.left || 0).toFixed(1)} s` : 'calibrar silêncio'; }
-  const txt = c.on ? 'silêncio, por favor' : cfg.quando ? `calibrado ${cfg.quando.slice(5)} · ruído ${cfg.amp}` : 'sem calibração';
+  const vale = silVale(cfg, lastHealthD || {}), hj = new Date(), dia = `${hj.getFullYear()}-${String(hj.getMonth() + 1).padStart(2, '0')}-${String(hj.getDate()).padStart(2, '0')}`;
+  const q = cfg.quando ? (cfg.quando.startsWith(dia) ? 'hoje ' : cfg.quando.slice(8, 10) + '/' + cfg.quando.slice(5, 7) + ' ') + cfg.quando.slice(11, 16) : '';
+  for (const b of $$('.sil-btn')){ b.disabled = !!c.on; b.textContent = c.on ? `ouvindo… ${(+c.left || 0).toFixed(1)} s` : vale ? 'medir de novo' : 'medir silêncio'; }
+  const txt = c.on ? 'silêncio, por favor' : vale ? `silêncio medido ${q}` : cfg.quando ? 'silêncio medido em OUTRA entrada' : 'silêncio ainda não medido aqui';
+  $('#sil-ck').className = 'eq-ck' + (vale && !c.on ? '' : ' warn');
   for (const e of $$('.sil-st')){ if (e.textContent !== txt) e.textContent = txt;
-    e.title = cfg.quando ? 'vale só na entrada: ' + (cfg.fonte || '?') + ' · clique: esquecer a calibração' : '';
+    e.title = cfg.quando ? `ruído ${cfg.amp} · vale só na entrada ${cfg.fonte || '?'} · clique: esquecer a medida` : 'pare a música e aperte: ouve 3 s do chiado desta entrada; abaixo dele nada acende nem dispara';
     e.style.cursor = cfg.quando && !c.on ? 'pointer' : ''; e.onclick = cfg.quando && !c.on ? () => silCal('limpar') : null; }
   if (c.on) return;
   if (silMsg !== null && c.msg && c.msg !== silMsg) toast(c.msg, c.ok ? '' : 'err');   // o resultado da medicao (nao o que ja' estava ao abrir)
   silMsg = c.msg || '';
 }
 const tempoCmd = (c, arg) => post('/tempo-cmd', { cmd: c, arg }).catch(e => toast('tempo: ' + e, 'err'));
-// ACERTAR O TEMPO NA MAO (2026-12-17: o TAP saiu da barra): os mesmos botoes no painel do visor e em Equipamento > Entrada. Com o learn
+// ACERTAR O TEMPO NA MAO (2026-12-17: o TAP saiu da barra): os botoes do painel do visor. Com o learn
 // aberto, clicar no TAP do painel escolhe o alvo (data-midi)
 const tempoFix = () => [h('button', { class: 'btn sm tp-tap', 'data-midi': 'tap', title: 'TAP: bata no tempo (4 toques; o 1º é o “1” do compasso) · dá pra mapear no MIDI', onclick: () => tap() }, 'TAP'),
   h('button', { class: 'btn sm', title: 'o BPM está na METADE: dobra', onclick: () => tempoCmd('x2') }, '×2'),
@@ -2275,7 +2230,7 @@ function tempoPop(){   // TEMPO DA MUSICA: o que fazer quando o BPM/fase/secao e
     irow('grade', selEl([['', 'na hora'], ['beat', 'na batida'], ['bar', 'no compasso'], ['phrase', 'na frase']], tpCfg.quant || '', v => { tpSend({ quant: v }); syncTempoCfg(); },
       'ligar/desligar átomo ou caixa e trocar cena esperam a fronteira · Shift = na hora')),
     irow('frase', selEl([[4, '4 compassos'], [8, '8 compassos'], [16, '16 compassos']], tpCfg.bars || 8, v => tpSend({ bars: +v }))),
-    irow('silêncio', h('button', { class: 'btn sm sil-btn', text: 'calibrar silêncio', title: 'pare a música e aperte: ouve 3 s do chiado desta entrada; abaixo dele nada acende nem dispara', onclick: () => silCal('medir') }),
+    irow('silêncio', h('button', { class: 'btn sm sil-btn', text: 'medir silêncio', title: 'pare a música e aperte: ouve 3 s do chiado desta entrada; abaixo dele nada acende nem dispara', onclick: () => silCal('medir') }),
       h('span', { class: 'hint sil-st' })),
     h('div', { class: 'hint', text: 'sem som o relógio segura o tempo e os LFOs continuam; kick/caixa/chimbal/golpe param (ou seguem o relógio, se o alterador pedir)' }),
     h('div', { class: 'irow' }, B('ajustes do som…', 'Equipamento › Som', () => { p.remove(); openDrawer('eq', 'som'); })));
@@ -3879,7 +3834,7 @@ function loadInputs(){
   fetch('/inputs').then(r => r.json()).then(d => {
     if (!d.audio && !d.video) return;
     lastAudioSources = d.audio || []; fillSel($('#sel-audio'), lastAudioSources, (d.current || {}).audio);
-    lastVideoInputs = d.video || []; mesa(''); fillAllChannelSelects();
+    lastVideoInputs = d.video || []; mesa('');
   }).catch(() => {});
 }
 function fillSel(sel, items, current){
@@ -6216,9 +6171,7 @@ function beatPos(){   // batidas continuas (estimadas aqui pelo compasso do stre
   return (bars + barPh + k) * 4;
 }
 function tap(){ post('/tap').catch(() => {}); for (const b of $$('.tp-tap')){ b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 120); } }
-$('#tp-fix').append(...tempoFix(), h('button', { class: 'btn sm', title: 'aperte NUM BUMBO FORTE: vira o 1 do compasso', onclick: () => tempoCmd('one') }, '“1”'));
-reg('tap', { kind: 'trig', fire: tap, label: 'TAP (tempo)', el: $('#tp-fix .tp-tap') });
-$('#tp-auto').onclick = () => post('/tempo', { auto: 1 }).catch(() => {});
+reg('tap', { kind: 'trig', fire: tap, label: 'TAP (tempo)' });   // o botao mora no painel do visor, que nasce e some: o alvo do MIDI existe sem ele
 const tpSend = o => { tpTouched = now(); Object.assign(tpCfg, o); post('/tempo', o).catch(e => toast('tempo: ' + e, 'err')); };
 $('#tp-quant').onchange = e => tpSend({ quant: e.target.value });
 $('#tp-beats').onchange = e => tpSend({ beats: +e.target.value });
@@ -6238,12 +6191,10 @@ function renderTempo(t){
   const nb = t.bar || 0; if (nb < barPh - 0.5) bars++; barPh = nb; barAt = now();
   semTempo = t.tem === 0;
   $('#music').classList.toggle('semtempo', semTempo);
-  $('#m-bpm').textContent = t.bpm && !semTempo ? String(Math.round(t.bpm)) : '—'; $('#tp-bpm2').textContent = t.bpm ? t.bpm.toFixed(1) : '—';
+  $('#m-bpm').textContent = t.bpm && !semTempo ? String(Math.round(t.bpm)) : '—';
   $('#music').classList.toggle('manual', !!t.manual);
   tpTxt = t.manual ? 'posto à mão' : t.bpm ? `${semTempo ? 'chutando' : 'detectado'} · confiança ${Math.round((t.conf || 0) * 100)}%` : 'ouvindo…';
-  $('#tp-mode').textContent = tpTxt;
   const pst = $('#tp-st'); if (pst) pst.textContent = tempoSt(t);
-  $('#tp-auto').hidden = !t.manual;
   const beat = t.bpm && !semTempo ? Math.floor(nb * 4) % 4 : -1;
   [...$('#m-dots').children].forEach((d, i) => d.classList.toggle('on', i === beat));
   const nbars = Math.min(16, t.bars || tpCfg.bars || 8), ph = $('#m-phr');   // FRASE: um traco por compasso
@@ -6257,9 +6208,8 @@ function renderTempo(t){
   if (semTempo) $('#m-bpm').title = 'sem tempo firme: ainda não dá pra confiar na batida — a grade vai no próximo bumbo; clique: acertar na mão';
   else if (t.sil && t.bpm) $('#m-bpm').title = 'sem som: o relógio SEGURA o BPM e a fase (kick e golpe viram batida depois de 2 compassos)'; else $('#m-bpm').removeAttribute('title');
   const col = t.key_rgb ? rgbStr(t.key_rgb) : '';
-  $('#m-kname').textContent = t.key || 'tom…'; $('#tp-kname2').textContent = t.key || '—';
-  $('#tp-kconf').textContent = t.key ? `confiança ${Math.round((t.key_conf || 0) * 100)}%` : 'ouvindo…';
-  for (const id of ['#m-sw', '#tp-sw2']) $(id).style.background = t.key ? col : '';
+  $('#m-kname').textContent = t.key || 'tom…';
+  $('#m-sw').style.background = t.key ? col : '';
 }
 // MACROS M1..M4: fonte de modulacao (um fader move todo knob ligado a ele, cada um na sua faixa)
 let macroV = [0, 0, 0, 0], macroTouched = -1e9; const macroV_ = aoVivo(() => macroSend(false));
@@ -7190,69 +7140,6 @@ function drawFps(){
   $('#fps-stats').textContent = `últimos ${Math.round((t1 - FPS_HIST[0].t) / 1000)} s · mín ${Math.min(...vs).toFixed(0)} · média ${avg.toFixed(1)} · máx ${Math.max(...vs).toFixed(0)}`;
 }
 
-function cellBg(v, bipolar, a){
-  if (bipolar){ const t = Math.min(1, Math.abs(v) * 3), base = v > 0 ? [255, 140, 80] : [120, 170, 255];
-    const c = base.map(x => Math.round(128 + (x - 128) * t)); return `rgba(${c[0]},${c[1]},${c[2]},${a ?? 1})`; }
-  const g = Math.round(clamp01(v) * 255); return `rgba(${g},${g},${g},${a ?? 1})`;
-}
-// uma coluna (fonte selecionada | saida): previa viva + mapa 3x3 escolhido e centro de massa POR CIMA
-// da imagem (o que eles descrevem), depois Luz / Cor / Forma — cada medida perto do grafico dela.
-const GRID_HELP = { 'BRILHO': 'brilho médio por região', 'SATURAÇÃO': 'saturação por região', 'TEMP.': 'quente (laranja) × frio (azul)',
-  'CONTRASTE': 'contraste local', 'NITIDEZ': 'nitidez (detalhe fino)', 'ENTROPIA': 'complexidade/textura', 'BORDAS': 'força de borda', 'MOVIMENTO': 'o que mudou desde o frame anterior' };
-function imgCol(root, which){
-  const S = { which, im: null, map: LS.get('v2map-' + which, 'BRILHO') };
-  const cv = h('canvas'), ov = h('canvas', { class: 'ov' });
-  S.ov = ov; S.cv = cv;
-  const inner = h('div', { class: 'ipv-in' }, cv, ov), box = h('div', { class: 'ipv' }, inner, h('span', { class: 'mon-wait', text: 'aguardando imagem…' }));
-  root.append(box);
-  const fitIpv = () => {   // encaixa a imagem (proporcao do frame) dentro da moldura 16:9
-    const W = box.clientWidth, H = box.clientHeight, r = cv.width / cv.height;
-    if (!W || !H || !r) return;
-    const w = Math.min(W, H * r), hh = w / r;
-    if (inner._wh !== w + 'x' + hh){ inner._wh = w + 'x' + hh; inner.style.width = w + 'px'; inner.style.height = hh + 'px'; }
-  };
-  new ResizeObserver(() => { fitIpv(); drawOverlay(S); }).observe(box);
-  addPreview(cv, '/frame?which=' + which, 15, () => { fitIpv(); drawOverlay(S); });
-  S.maps = h('div', { class: 'maps' }); root.append(S.maps); wheelX(S.maps);
-  const blocks = h('div', { class: 'blocks' }); root.append(blocks);
-  const mm = (box, label) => { const f = h('i'), v = h('span', { class: 'v', text: '—' }); box.append(h('div', { class: 'mm' }, h('span', { class: 'l', text: label }), h('span', { class: 'track' }, f), v)); return { f, v }; };
-  const kv = (box, label) => { const b = h('b', { text: '—' }); box.append(h('div', { class: 'kv' }, h('span', { text: label }), b)); return b; };
-  // LUZ: histograma de brilho (escuro -> claro) com o clipping nas pontas
-  const luz = h('div', { class: 'blk' }, h('h5', { text: 'Luz' })); blocks.append(luz);
-  S.bright = h('canvas', { style: 'height:64px' }); luz.append(S.bright);
-  S.under = kv(luz, '◀ escuro (<5%)'); S.over = kv(luz, 'estourado (>95%) ▶');
-  // COR: dominante/media, matiz, coloridez/quente/paleta, correlacao, espectro espacial RGB
-  const cor = h('div', { class: 'blk' }, h('h5', { text: 'Cor' })); blocks.append(cor);
-  S.swd = h('span', { text: 'dominante' }); S.swm = h('span', { text: 'média' }); cor.append(h('div', { class: 'sws' }, S.swd, S.swm));
-  S.hue = h('canvas', { style: 'height:40px' }); cor.append(S.hue);
-  S.cf = mm(cor, 'coloridez'); S.warm = mm(cor, 'tom quente'); S.pal = mm(cor, 'paleta'); S.chg = mm(cor, 'mud. de cor');
-  S.corr = kv(cor, 'correlação R·G / R·B / G·B');
-  S.fft = h('canvas', { style: 'height:44px', title: 'cores por escala espacial (FFT 2D): esquerda = manchas grandes, direita = detalhe fino' }); cor.append(S.fft);
-  // FORMA: orientacao de borda (rosa), simetria, centro (desenhado na previa)
-  const forma = h('div', { class: 'blk' }, h('h5', { text: 'Forma' })); blocks.append(forma);
-  S.rose = h('canvas', { style: 'height:120px', title: 'orientação das bordas (0–180°)' }); forma.append(S.rose);
-  S.sym = mm(forma, 'simetria'); S.cen = kv(forma, 'centro de massa (x, y)'); S.px = kv(forma, 'cores distintas');
-  return S;
-}
-const MAP_SHORT = { 'BRILHO': 'brilho', 'SATURAÇÃO': 'saturação', 'TEMP.': 'temp.', 'CONTRASTE': 'contraste', 'NITIDEZ': 'nitidez',
-  'ENTROPIA': 'entropia', 'BORDAS': 'bordas', 'MOVIMENTO': 'movimento' };
-function buildMaps(S, grids){
-  S.maps.innerHTML = ''; S.mapEls = {};
-  const none = h('button', { class: 'mapc none' + (S.map === '' ? ' on' : ''), text: 'sem mapa', onclick: () => pickMap(S, '') });
-  S.maps.append(none); S.mapEls[''] = none;
-  for (const g of grids){
-    const cells = [], g3 = h('div', { class: 'g3' }); for (let i = 0; i < 9; i++){ const c = h('div'); g3.append(c); cells.push(c); }
-    const tot = h('span', { class: 'num' });
-    const b = h('button', { class: 'mapc' + (S.map === g.name ? ' on' : ''), title: (GRID_HELP[g.name] || g.name) + ' — clique pra ver por cima da imagem', onclick: () => pickMap(S, g.name) },
-      h('div', { class: 'mn' }, h('span', { text: MAP_SHORT[g.name] || g.name.toLowerCase() }), tot), g3);
-    S.maps.append(b); S.mapEls[g.name] = { b, cells, tot };
-  }
-}
-function pickMap(S, name){
-  S.map = name; LS.set('v2map-' + S.which, name);
-  for (const [n, e] of Object.entries(S.mapEls)) (e.b || e).classList.toggle('on', n === name);
-  drawOverlay(S);
-}
 function fitCanvas(c){
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, hh = c.clientHeight;
   if (!w) return null;
@@ -7260,74 +7147,6 @@ function fitCanvas(c){
   const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, hh);
   return [g, w, hh];
 }
-function drawOverlay(S){
-  const r = fitCanvas(S.ov); if (!r || !S.im) return;
-  const [g, w, hh] = r, im = S.im, grid = (im.grids || []).find(x => x.name === S.map);
-  if (grid){
-    g.font = '600 11px ui-monospace, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    grid.cells.forEach((row, y) => row.forEach((v, x) => {
-      g.fillStyle = cellBg(v, grid.bipolar, 0.42); g.fillRect(x * w / 3, y * hh / 3, w / 3, hh / 3);
-      g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText((grid.bipolar && v > 0 ? '+' : '') + v.toFixed(2), (x + .5) * w / 3, (y + .5) * hh / 3);
-    }));
-    g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1;
-    for (let i = 1; i < 3; i++){ g.beginPath(); g.moveTo(i * w / 3, 0); g.lineTo(i * w / 3, hh); g.moveTo(0, i * hh / 3); g.lineTo(w, i * hh / 3); g.stroke(); }
-  }
-  const s = im.summary, cx = s.cx * w, cy = s.cy * hh;   // centro de massa do brilho
-  g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 7, 0, 7); g.stroke();
-  g.beginPath(); g.moveTo(cx - 12, cy); g.lineTo(cx + 12, cy); g.moveTo(cx, cy - 12); g.lineTo(cx, cy + 12); g.stroke();
-}
-function drawBars(c, vals, colors){
-  const r = fitCanvas(c); if (!r) return;
-  const [g, w, hh] = r, n = vals.length, bw = w / n;
-  vals.forEach((v, i) => { g.fillStyle = colors[i]; const bh = Math.max(1, clamp01(v) * (hh - 2)); g.fillRect(i * bw + 1, hh - bh, bw - 2, bh); });
-}
-function drawFft(c, spec){
-  const r = fitCanvas(c); if (!r) return;
-  const [g, w, hh] = r, n = spec.length;
-  for (const [k, col] of [['r', '#ff5a5a'], ['g', '#4cd96a'], ['b', '#5b8dff']]){
-    g.strokeStyle = col; g.lineWidth = 1.6; g.beginPath();
-    spec.forEach((x, i) => { const px = n > 1 ? i / (n - 1) * w : 0, py = hh - 2 - clamp01(x[k]) * (hh - 4); i ? g.lineTo(px, py) : g.moveTo(px, py); });
-    g.stroke();
-  }
-}
-function drawRose(c, bins){
-  const r = fitCanvas(c); if (!r) return;
-  const [g, w, hh] = r, cx = w / 2, cy = hh / 2, R = Math.min(w, hh) / 2 - 4, n = bins.length, step = Math.PI / n;
-  g.strokeStyle = 'rgba(255,255,255,.08)'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke(); g.beginPath(); g.arc(cx, cy, R / 2, 0, 7); g.stroke();
-  bins.forEach((b, i) => {   // cada faixa de angulo 2x (0-180 e o espelho 180-360): borda nao tem sentido
-    for (const off of [0, Math.PI]){
-      const a0 = -(i * step) - off, a1 = a0 - step, rr = Math.max(2, clamp01(b.level) * R);
-      g.fillStyle = rgbStr(b.rgb); g.globalAlpha = 0.85; g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, rr, a1, a0); g.closePath(); g.fill();
-    }
-  });
-  g.globalAlpha = 1;
-}
-const setMm = (m, v, txt) => { sx(m.f, v); m.v.textContent = txt ?? v.toFixed(2); };
-function renderImage(im, S){
-  if (!im || !im.grids || !im.summary) return;
-  S.im = im;
-  if (!S.mapEls) buildMaps(S, im.grids);
-  const s = im.summary;
-  im.grids.forEach(g => { const e = S.mapEls[g.name]; if (!e) return;
-    e.tot.textContent = (g.bipolar && g.total > 0 ? '+' : '') + g.total.toFixed(2);
-    let k = 0; for (const row of g.cells) for (const v of row) e.cells[k++].style.background = cellBg(v, g.bipolar); });
-  drawBars(S.bright, im.bright_hist.map(x => x.level), im.bright_hist.map(x => `rgb(${Math.max(40, x.gray)},${Math.max(40, x.gray)},${Math.max(40, x.gray)})`));
-  S.under.textContent = (s.underexposed * 100).toFixed(1) + '%'; S.over.textContent = (s.overexposed * 100).toFixed(1) + '%';
-  S.under.style.color = s.underexposed > 0.25 ? 'var(--warn)' : ''; S.over.style.color = s.overexposed > 0.1 ? 'var(--warn)' : '';
-  S.swd.style.background = rgbStr(im.dominant); S.swm.style.background = rgbStr(s.mean_rgb);
-  drawBars(S.hue, im.hue_hist.map(x => x.level), im.hue_hist.map(x => rgbStr(x.rgb)));
-  setMm(S.cf, s.colorfulness); setMm(S.warm, s.warm); setMm(S.pal, s.palette_level, (s.palette_level * 100).toFixed(0) + '%'); setMm(S.chg, s.color_change);
-  S.corr.textContent = `${s.corr_rg.toFixed(2)} / ${s.corr_rb.toFixed(2)} / ${s.corr_gb.toFixed(2)}`;
-  drawFft(S.fft, im.color_spectrum);
-  drawRose(S.rose, im.edge_orient);
-  setMm(S.sym, s.symmetry); S.cen.textContent = `${s.cx.toFixed(2)}, ${s.cy.toFixed(2)}`; S.px.textContent = `${s.palette_unique} / ${s.palette_total}`;
-  drawOverlay(S);
-}
-const IMG = { src: imgCol($('#img-src'), 'comp'), out: imgCol($('#img-out'), 'out') };
-let outimgTouched = 0;
-$('#outimg-cb').addEventListener('change', () => { outimgTouched = now(); post('/out-analysis', { enabled: $('#outimg-cb').checked }).catch(() => {}); });
-
-$('#reload-inputs').onclick = loadInputs;
 $('#sel-audio').addEventListener('pointerdown', () => { selTouched.audio = now(); });
 $('#sel-audio').addEventListener('change', e => { selTouched.audio = now(); postForm('/input', { kind: 'audio', id: e.target.value }); });
 const HZ_LO = 20, HZ_HI = 20000, _L = Math.log(HZ_LO), _R = Math.log(HZ_HI);
@@ -7351,19 +7170,22 @@ function paintGate(){
     c.thl.hidden = !on; c.thl.classList.toggle('teto', g.m === 'teto'); c.thl.style.bottom = (g.th * 100) + '%';
   }
 }
-function mkCol(key, name, color, lead){
+let fxSel = LS.get('v6faixa', 'Sub-bass');
+function fxEscolhe(k){ if (!COLS[k] || k === 'kick') k = 'Sub-bass'; fxSel = k; LS.set('v6faixa', k); for (const [n, c] of Object.entries(COLS)) c.el.classList.toggle('sel', n === k); $$('#fx-fichas button').forEach(b => b.classList.toggle('on', b.dataset.fx === k)); paintSeams(); }
+function mkCol(key, name, color){
   const raw = h('i', { class: 'raw', style: `background:${color}` }), fin = h('i', { style: `background:${color}` });
   const lv = h('span', { class: 'lv num', text: '0.00' }), hz = h('div', { class: 'hzio' }), kn = h('div', { class: 'kn' });
   // amp nao desliga (e' o volume, nao uma faixa); kick + as 8: botao liga/desliga (tuning.BANDS_OFF)
-  const mute = key === 'amp' ? '' : h('button', { class: 'sndb mute on', text: 'on', title: 'desligar esta faixa (vale 0 pros efeitos e pra modulação)', onclick: () => toggleBandOff(key) });
+  const mute = key === 'amp' ? '' : h('button', { class: 'sndb mute on', text: key === 'kick' ? 'ligado' : 'ligada', title: 'desligar esta faixa (vale 0 pros efeitos e pra modulação)', onclick: () => toggleBandOff(key) });
   // LIMIAR (amp + as 8; o kick tem o limiar dele): knob + chave ativa/teto + a linha no medidor (tuning.BAND_GATE, POST /band-gate)
   const thl = h('b', { class: 'thl', hidden: true }), gt = key === 'kick' ? '' : h('div', { class: 'gt' });
-  const el = h('div', { class: 'col' + (lead ? ' lead' : '') }, h('span', { class: 'cn', text: name, style: `color:${color}` }),
-    h('div', { class: 'mv' }, h('span', { class: 'tall' }, raw, fin, thl)), lv, mute, gt, hz, kn);
-  $('#cols').append(el);
+  const el = h('div', { class: 'col', 'data-fx': key }, h('div', { class: 'mv' }, h('span', { class: 'tall' }, raw, fin, thl), lv),
+    h('div', { class: 'fx-l1' }, h('span', { class: 'cn', text: name, style: `color:${color}` }), hz, h('span', { class: 'grow' }), mute), h('div', { class: 'fx-l2' }, gt, kn));
+  $(key === 'kick' ? '#kick-col' : '#cols').append(el);
+  if (key !== 'kick') $('#fx-fichas').append(h('button', { 'data-fx': key, text: name, style: `color:${color}`, onclick: () => fxEscolhe(key) }));
   COLS[key] = { el, raw: meter(raw, 'y', 'audio'), fin: meter(fin, 'y', 'audio', key === 'kick' ? 60 : 32), lv, hz, kn, mute, thl };
   if (gt){
-    const gk = knob({ id: 'gate:' + key, size: 32, cls: 'sm', label: 'limiar', mlabel: 'limiar · ' + name, dflt: 0, bip: false, fmt: v => v.toFixed(2), io: IO_GATE,
+    const gk = knob({ id: 'gate:' + key, size: 44, label: 'limiar', mlabel: 'limiar · ' + name, dflt: 0, bip: false, fmt: v => v.toFixed(2), io: IO_GATE,
       title: `limiar de ${name}: ATIVA = só passa acima da linha (abaixo vale 0) · TETO = nunca passa da linha — arraste ↕ · duplo-clique = desliga`,
       get: () => gateOf(key).th, set: v => { bandGate[key] = Object.assign({}, gateOf(key), { th: Math.round(v * 1000) / 1000 }); paintGate(); } });
     const gm = h('button', { class: 'sndb gm', onclick: () => { const g = gateOf(key), m = g.m === 'teto' ? 'ativa' : 'teto';
@@ -7371,8 +7193,8 @@ function mkCol(key, name, color, lead){
     gt.append(gk, gm); COLS[key].gk = gk; COLS[key].gm = gm;
   }
 }
-mkCol('kick', 'kick', 'var(--sel)', true);
-mkCol('amp', 'volume', 'var(--tx2)', true);
+mkCol('kick', 'kick', 'var(--sel)');
+mkCol('amp', 'volume', 'var(--tx2)');
 for (const n of BAND_NAMES) mkCol(n, bandPt(n), BAND_COLORS[n]);
 paintGate();
 // FAIXAS DESLIGADAS (POST /bands-off): o botao da coluna; o servidor ecoa em bands_hz.off
@@ -7380,9 +7202,16 @@ let bandsOff = new Set(), bandsOffTouched = 0;
 function paintBandsOff(){
   for (const [k, c] of Object.entries(COLS)) if (c.mute){
     const off = bandsOff.has(k); c.el.classList.toggle('off', off);
-    c.mute.classList.toggle('on', !off); c.mute.textContent = off ? 'off' : 'on';
+    c.mute.classList.toggle('on', !off); c.mute.textContent = (off ? 'desligad' : 'ligad') + (k === 'kick' ? 'o' : 'a'); const f = $(`#fx-fichas [data-fx="${k}"]`); if (f) f.classList.toggle('off', off);
     c.mute.title = off ? 'faixa desligada (vale 0) — clique religa' : 'desligar esta faixa (vale 0 pros efeitos e pra modulação)';
   }
+  paintSomRes();
+}
+function paintSomRes(){   // o valor de agora na linha fechada
+  const n = BAND_NAMES.filter(b => bandsOff.has(b)), t = bandsOn === 0 ? 'todas desligadas (BANDS_ENABLED = 0)' : !n.length ? 'tudo ligado' : n.length === 1 ? bandPt(n[0]) + ' desligada' : n.length + ' desligadas';
+  if ($('#fx-res').textContent !== t) $('#fx-res').textContent = t;
+  const k = bandsOff.has('kick') ? 'desligado' : 'KICK_DECAY_FRACTION' in knobVals ? 'pulso ' + fmtNum(Math.round(knobVals.KICK_DECAY_FRACTION * 100) / 100).replace('.', ',') : '';
+  if ($('#kick-res').textContent !== k) $('#kick-res').textContent = k;
 }
 function toggleBandOff(k){
   bandsOff.has(k) ? bandsOff.delete(k) : bandsOff.add(k); bandsOffTouched = now(); paintBandsOff();
@@ -7455,8 +7284,8 @@ function drawSpec(dt){
 }
 // ---- faixas (Hz) por cima do espectro: uma raia por faixa, grave embaixo. Mesma logica da v1 ----
 { const ruler = $('#hzruler'); for (const t of [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000]) ruler.append(h('span', { text: kfmt(t), style: `left:${Math.min(98, Math.max(2, hzPct(t)))}%` })); }
-let dragRow = -1, rangesTouched = 0;
-const isOv = () => $('#ovl-cb').checked;
+let dragRow = -1, rangesTouched = 0, bandsOv = 0, bandsOn = 1;   // sobreposicao (HZ_OVERLAP) e o geral (BANDS_ENABLED): sairam da tela, o gravado segue valendo
+const isOv = () => !!bandsOv;
 const rangeRows = BAND_NAMES.map((name, i) => {
   const color = BAND_COLORS[name];
   const seg = h('div', { class: 'bseg', style: `background:${color}` }), nm = h('span', { class: 'nm', text: bandPt(name), style: `color:${color}` });
@@ -7466,7 +7295,7 @@ const rangeRows = BAND_NAMES.map((name, i) => {
   $('#lanes').append(bar);
   const lo = h('input', { type: 'number', class: 'inp num', min: HZ_LO, max: HZ_HI, step: 1, title: name + ' — Hz de baixo' });
   const hi = h('input', { type: 'number', class: 'inp num', min: HZ_LO, max: HZ_HI, step: 1, title: name + ' — Hz de cima' });
-  COLS[name].hz.append(lo, hi);
+  COLS[name].hz.append('de', lo, 'até', hi, 'Hz');
   const r = { name, bar, seg, nm, tLo, tHi, hint, lo, hi };
   for (const [inp, e] of [[lo, 'lo'], [hi, 'hi']]){
     inp.addEventListener('focus', () => { inp._was = +inp.value; });
@@ -7488,6 +7317,7 @@ const rangeRows = BAND_NAMES.map((name, i) => {
     hint.textContent = kfmt(pctHz(x)) + ' Hz'; hint.style.left = x + '%'; hint.hidden = false;
   });
   bar.addEventListener('pointerleave', () => { if (dragRow !== i) hint.hidden = true; });
+  bar.addEventListener('pointerdown', () => fxEscolhe(name), true);   // mexeu na linha = a ficha dela embaixo
   bar.addEventListener('pointerdown', ev => {    // meio da faixa: move ela inteira; fora: pega a borda mais perto
     if (ev.target.closest('.thumb')) return;
     const rect = bar.getBoundingClientRect(), p = (ev.clientX - rect.left) / rect.width * 100;
@@ -7497,25 +7327,9 @@ const rangeRows = BAND_NAMES.map((name, i) => {
   });
   return r;
 });
-$('#ovl-cb').addEventListener('change', () => { if (!isOv()) reflowFromOverlap(); cascade(); paintSeams(); sendRanges(); });
-$('#bands-cb').addEventListener('change', sendRanges);
 // ordem NO ESPECTRO (grave -> agudo, empate = indice) — nao o indice: faixas podem trocar de
 // lugar (arrastar o meio de uma pra raia de outra). O servidor normaliza igual (_clamp_ranges)
 const specOrder = v => v.map((_, i) => i).sort((a, b) => v[a][0] - v[b][0] || a - b);
-function reflowFromOverlap(){
-  const v = rangeRows.map(r => [+r.lo.value || HZ_LO, +r.hi.value || HZ_LO]);
-  const lw = ([lo, hi]) => Math.log(Math.max(HZ_LO, hi)) - Math.log(Math.max(HZ_LO, lo));
-  const ord = specOrder(v);
-  let prev = HZ_LO;
-  ord.forEach((i, k) => {
-    let [lo, hi] = v[i]; const nx = ord[k + 1];
-    lo = Math.max(lo, prev);
-    if (nx !== undefined && hi > v[nx][0] && lw(v[i]) >= lw(v[nx])) hi = v[nx][0];
-    hi = Math.min(HZ_HI, Math.max(hi, lo + 1)); lo = Math.min(lo, hi - 1);
-    v[i] = [lo, hi]; prev = hi;
-  });
-  rangeRows.forEach((r, i) => { r.lo.value = v[i][0]; r.hi.value = v[i][1]; });
-}
 function cascade(){
   const v = rangeRows.map(r => [+r.lo.value || HZ_LO, +r.hi.value || HZ_LO]);
   if (isOv()){
@@ -7679,8 +7493,7 @@ function beginBodyDrag(i, ev){
 }
 function renderRanges(bh){
   if (!bh || !bh.names) return;
-  if (document.activeElement !== $('#ovl-cb')) $('#ovl-cb').checked = !!bh.overlap;
-  if (document.activeElement !== $('#bands-cb')) $('#bands-cb').checked = bh.enabled !== 0;
+  bandsOv = bh.overlap ? 1 : 0; if (bandsOn !== (bh.enabled === 0 ? 0 : 1)) bandsOn = bh.enabled === 0 ? 0 : 1; paintSomRes();
   $('#lanes').classList.toggle('dim', bh.enabled === 0);
   if (now() - bandsOffTouched > TOUCH_MS){ const o = new Set(bh.off || []); if ([...o].join() !== [...bandsOff].join()){ bandsOff = o; paintBandsOff(); } }
   if (now() - gateTouched > TOUCH_MS && JSON.stringify(bh.gate || {}) !== JSON.stringify(bandGate)){ bandGate = JSON.parse(JSON.stringify(bh.gate || {}));
@@ -7699,7 +7512,7 @@ function sendRanges(){
   rangesTouched = now();
   const ranges = rangeRows.map(r => [+r.lo.value || HZ_LO, +r.hi.value || HZ_LO]);
   rangesSent = ranges;
-  post('/bands', { overlap: isOv() ? 1 : 0, ranges, enabled: $('#bands-cb').checked ? 1 : 0 })
+  post('/bands', { overlap: bandsOv, ranges })
     .then(out => { if (out && out.ranges && rangesSent === ranges) rangesSent = out.ranges; })   // o que o servidor normalizou
     .catch(() => {});
 }
@@ -7718,7 +7531,7 @@ function buildDyn(){
       const send = () => { const arr = (lastBandTweaks[key] || []).slice(); if (arr.length !== 8) return; post('/tweaks', { [LKEY]: arr }).catch(() => {}); };
       const io = { touch(){ dynTouched = now(); }, live(){ dynTouched = now(); clearTimeout(els['_t' + key]); els['_t' + key] = setTimeout(send, 90); },
                    commit(){ dynTouched = now(); clearTimeout(els['_t' + key]); send(); } };
-      const k = knob({ id: `tw:${key}:${i}`, size: 32, cls: 'sm', label: short, mlabel: `${label} · ${name}`, dflt: toV(dflt), bip: false, io,
+      const k = knob({ id: `tw:${key}:${i}`, size: 44, label: short, mlabel: `${label} · ${name}`, dflt: toV(dflt), bip: false, io,
         fmt: v => fmtNum(fromV(v)), title: `${label} de ${name} (${mn}…${mx}) · duplo-clique = valor ao abrir`,
         get: () => toV((lastBandTweaks[key] || [])[i] ?? mn), set: v => { (lastBandTweaks[key] ||= [])[i] = fromV(v); } });
       k._toV = toV; els[key] = k;
@@ -7735,24 +7548,22 @@ function syncDyn(bt){
   dynEls.forEach((els, i) => { for (const [key] of TWEAK_ROWS){ const k = els[key]; if (k && !k.classList.contains('drag')) k._show(k._toV((bt[key] || [])[i] ?? 0)); } });
   paintAg();   // o auto-ganho do modo SIMPLES acende o que vale
 }
-// ---- dinamica GERAL (/knobs): os 3 principais de kick e amp na coluna deles; o resto em "Mais ajustes" ----
+// ---- dinamica GERAL (/knobs): os de kick e volume, na ficha deles ----
 let KNOB_SPECS = [], knobVals = {}, knobEls = {}, knobTouched = 0, knobFlushT = null;
 const pendingKnob = {};
 function flushKnobs(){ knobFlushT = null; for (const [name, value] of Object.entries(pendingKnob)){ postForm('/knob', { name, value }); delete pendingKnob[name]; } }
 const IO_KNOB = { touch(){ knobTouched = now(); }, live(){ knobTouched = now(); if (!knobFlushT) knobFlushT = setTimeout(flushKnobs, 80); },
                   commit(){ knobTouched = now(); clearTimeout(knobFlushT); flushKnobs(); } };
-const IN_COL = { kick: [['KICK_THRESHOLD', 'limiar'], ['KICK_DECAY_FRACTION', 'pulso'], ['KICK_FADE_FLOOR', 'piso']],
-                 amp: [['AMP_SCALE', 'ganho'], ['AMP_SMOOTHING', 'solta'], ['AMP_ATTACK_RATIO', 'ataque']] };
-const MORE_GROUPS = [['kick', 'Kick · avançado'], ['smooth', 'Suavização'], ['autogain', 'Auto-ganho'], ['scale', 'Grave · médio · agudo'], ['amp', 'Volume']];
+// os ajustes que ficam NA TELA (2026-12-17, inventario em design/refatora/EQUIPAMENTO.md); os outros do /knobs so' alimentam u_bass/u_mid/u_treble
+// (classicos) ou os 1os instantes depois de abrir: seguem valendo no tuning.py, sem knob. Ganho e limiar do kick moram nas 5 colunas de cima
+const IN_COL = { kick: [['KICK_DECAY_FRACTION', 'pulso'], ['KICK_FADE_FLOOR', 'piso'], ['KICK_DECAY_MIN', 'mais rápido'], ['KICK_DECAY_MAX', 'mais lento']],
+                 amp: [['AMP_SMOOTHING', 'solta'], ['AMP_ATTACK_RATIO', 'ataque']] };
 fetch('/knobs').then(r => r.json()).then(s => { KNOB_SPECS = s; buildKnobs(); }).catch(() => {});
-const KNOB_SHORT = { KICK_DECAY: 'decay fixo', KICK_WARMUP_CHUNKS: 'aquecimento', KICK_DECAY_MIN: 'decay mín', KICK_DECAY_MAX: 'decay máx',
-  ATTACK_RATIO: 'ataque', SMOOTHING: 'soltura', PEAK_DECAY: 'memória', BASS_SCALE: 'grave ×', MID_SCALE: 'médio ×', TREBLE_SCALE: 'agudo ×',
-  BASS_MID_HZ: 'corte grave|médio', MID_TREBLE_HZ: 'corte médio|agudo', AMP_SCALE: 'ganho', AMP_SMOOTHING: 'soltura', AMP_ATTACK_RATIO: 'ataque' };
-function specKnob(s, short, sm){
+function specKnob(s, short){
   const span = s.max - s.min, toV = x => (x - s.min) / span;
   const fromV = v => { let x = s.min + clamp01(v) * span; x = Math.round(x / s.step) * s.step; if (s.int) x = Math.round(x); return +x.toFixed(6); };
   const dflt = toV(knobVals[s.name]);
-  const k = knob({ id: 'knob:' + s.name, size: sm ? 32 : 44, cls: sm ? 'sm' : '', label: short || KNOB_SHORT[s.name] || s.label.replace(/\s*\(.*$/, '').slice(0, 14), mlabel: s.name,
+  const k = knob({ id: 'knob:' + s.name, size: 44, label: short, mlabel: s.name,
     dflt, bip: false, title: `${s.name} — ${s.label} (${s.min}…${s.max}) · arraste ↕ · duplo-clique = valor ao abrir`, io: IO_KNOB,
     fmt: v => fmtNum(fromV(v)), get: () => toV(knobVals[s.name] ?? s.min), set: v => { knobVals[s.name] = fromV(v); pendingKnob[s.name] = knobVals[s.name]; } });
   k._toV = toV; knobEls[s.name] = k;
@@ -7760,18 +7571,8 @@ function specKnob(s, short, sm){
 }
 function buildKnobs(){
   if (!KNOB_SPECS.length || !Object.keys(knobVals).length || Object.keys(knobEls).length) return;
-  const byName = Object.fromEntries(KNOB_SPECS.map(s => [s.name, s])), placed = new Set();
-  for (const [col, list] of Object.entries(IN_COL))
-    for (const [n, short] of list) if (byName[n]){ COLS[col].kn.append(specKnob(byName[n], short, true)); placed.add(n); }
-  const box = $('#knobgroups'); box.innerHTML = '';
-  const groups = {}; for (const s of KNOB_SPECS) if (!placed.has(s.name)) (groups[s.group] ||= []).push(s);
-  const order = MORE_GROUPS.map(g => g[0]).concat(Object.keys(groups).filter(g => !MORE_GROUPS.some(x => x[0] === g))).filter(g => groups[g]);
-  // cada grupo ocupa colunas na proporcao dos seus knobs -> todos os knobs com a MESMA largura, uma linha so'
-  box.style.gridTemplateColumns = order.map(g => groups[g].length + 'fr').join(' ');
-  for (const g of order){
-    const kn = h('div', { class: 'knobs', style: `grid-template-columns:repeat(${groups[g].length}, minmax(0, 1fr))` }, groups[g].map(s => specKnob(s)));
-    box.append(h('div', { class: 'kgroup' }, h('span', { class: 'gt', text: (MORE_GROUPS.find(x => x[0] === g) || [g, g])[1] }), kn));
-  }
+  const byName = Object.fromEntries(KNOB_SPECS.map(s => [s.name, s]));
+  for (const [col, list] of Object.entries(IN_COL)) for (const [n, short] of list) if (byName[n]) COLS[col].kn.append(specKnob(byName[n], short));
 }
 function syncKnobs(knobs){
   if (!knobs) return;
@@ -7781,48 +7582,6 @@ function syncKnobs(knobs){
   if (now() - knobTouched < TOUCH_MS) return;
   for (const [n, k] of Object.entries(knobEls)) if (activeDrag !== 'knob:' + n && n in knobs) k._show(k._toV(knobs[n]));
 }
-// ---- CANAIS por instrumento (porta da v1) ----
-const MAX_CHANNELS = 8;
-const CHAN_OUTPUTS = [['', '— nenhuma (só u_chan[])'], ['kick', 'kick (onset)'], ['amp', 'amp'], ['bass', 'bass'], ['mid', 'mid'], ['treble', 'treble'],
-  ['subbass', 'Sub-bass'], ['lowmid', 'Low-mid'], ['midrange', 'Midrange'], ['highmid', 'High-mid'], ['presence', 'Presence'],
-  ['treble_hi', 'Treble'], ['brilho', 'Brilliance'], ['air', 'Air']];
-let chanRows = null, chanTouched = 0;
-function makeChanRow(){
-  const name = h('input', { type: 'text', class: 'inp sm', placeholder: 'nome' });
-  const srcSel = h('select', { class: 'inp sm' }), outSel = h('select', { class: 'inp sm' }, CHAN_OUTPUTS.map(([v, l]) => h('option', { value: v, text: l })));
-  const fill = h('i'), val = h('span', { class: 'val num', text: '0.00' }), hit = h('span', { class: 'hit' });
-  const rm = h('button', { class: 'ib del', text: '×', title: 'remover canal' });
-  const row = h('div', { class: 'chanrow' }, name, srcSel, outSel, h('span', { class: 'track' }, fill), val, hit, rm);
-  $('#channels').append(row);
-  const r = { name, srcSel, outSel, m: meter(fill, 'x', 'audio'), val, hit };
-  name.addEventListener('input', () => { chanTouched = now(); }); name.addEventListener('change', sendChannels);
-  for (const s of [srcSel, outSel]){ s.addEventListener('pointerdown', () => { chanTouched = now(); }); s.addEventListener('change', sendChannels); }
-  rm.onclick = () => { const i = chanRows.indexOf(r); if (i < 0) return; chanRows.splice(i, 1); row.remove(); dropMeter(r.m); sendChannels(); };
-  return r;
-}
-$('#add-chan').onclick = () => { if (!chanRows) chanRows = []; if (chanRows.length >= MAX_CHANNELS) return; chanRows.push(makeChanRow()); fillAllChannelSelects(); sendChannels(); };
-function fillAllChannelSelects(){ if (!chanRows) return; const items = [{ id: '', name: '— (canal ocioso)' }, ...lastAudioSources]; for (const r of chanRows) fillSel(r.srcSel, items, r.srcSel.value); }
-function renderChannels(ch){
-  if (!ch || !ch.names || now() - chanTouched < TOUCH_MS) return;
-  if (!chanRows || chanRows.length !== ch.names.length){
-    (chanRows || []).forEach(r => dropMeter(r.m));
-    $('#channels').innerHTML = ''; chanRows = ch.names.map(() => makeChanRow()); fillAllChannelSelects();
-  }
-  $('#chan-empty').hidden = chanRows.length > 0;
-  ch.names.forEach((name, i) => {
-    const r = chanRows[i];
-    if (document.activeElement !== r.name) r.name.value = name;
-    const src = ch.srcs[i] || ''; if ([...r.srcSel.options].some(o => o.value === src)) r.srcSel.value = src;
-    const out = ch.outputs[i] || ''; if ([...r.outSel.options].some(o => o.value === out)) r.outSel.value = out;
-    r.m.tgt = clamp01(ch.levels[i] || 0); r.val.textContent = (ch.levels[i] || 0).toFixed(2);
-    r.hit.classList.toggle('on', (ch.hits[i] || 0) > 0.5);
-  });
-}
-function sendChannels(){
-  if (!chanRows) return; chanTouched = now();
-  post('/channels', { channels: chanRows.map(r => ({ name: r.name.value, src: r.srcSel.value, output: r.outSel.value })) }).catch(() => {});
-}
-
 // ARQUIVOS (2026-12-17, desenho em design/refatora/EQUIPAMENTO.md): uma pagina, tres assuntos (arqTab): midia | efeitos | trans. Tudo em PECAS;
 // clicar escolhe, e so' a peca escolhida ganha nome, uso nas cenas, renomear e apagar (a TIRA embaixo). Os efeitos vem por FAMILIA, com o material
 // e o pictograma da roda; quem nao roda vem primeiro; os classicos (so' cena antiga) ficam dobrados; os internos nem aparecem (nao se apagam).
@@ -8068,21 +7827,18 @@ function syncLz(L){
 }
 
 // =====================================================================================
-// ---- ENTRADA SIMPLES (revisao geral A1-A3, A6; TouchDesigner/VDMX: 3 bandas no simples, editaveis no avancado; MaestroDMX: medidor
+// ---- ENTRADA SIMPLES (revisao geral A1-A3, A6; TouchDesigner/VDMX: 3 bandas no simples, as 8 na linha que dobra; MaestroDMX: medidor
 // ANTES e DEPOIS; WLED: auto-ganho com velocidade): VOLUME, KICK, GRAVE, MEDIO, AGUDO — cada um com DOIS medidores (claro = o que ENTRA,
 // cheio = o que o ALTERADOR RECEBE: o nivel depois do limiar, = dash_data.band_gate) e UM controle (ganho / limiar do kick / limiar do grupo,
 // que vale pras 2-3 faixas dele). AUTO-GANHO = a memoria do teto de cada faixa (BAND_PEAK_DECAY): rapido 0,997 · normal 0,999 · lento 0,9999.
-// SELO: musica COMPRIMIDA (o volume quase nao varia) = use os ATAQUES (kick, caixa, chimbal), nao o nivel. Modo lembrado (LS v6audio).
+// SELO: musica COMPRIMIDA (o volume quase nao varia) = use os ATAQUES (kick, caixa, chimbal), nao o nivel.
 const GRP_BANDS = { grave: ['Sub-bass', 'Low-mid'], medio: ['Midrange', 'High-mid', 'Presence'], agudo: ['Treble', 'Brilliance', 'Air'] };   // = dash_data.SOUND_GROUPS
 const AUTOG = [['rápido', 0.997, 'o teto de cada faixa esquece rápido: segue música que muda de volume toda hora'], ['normal', 0.999, ''], ['lento', 0.9999, 'lembra o pico por muito tempo: música muito dinâmica (show ao vivo)']];
 const gateLv = (v, g) => !g ? v : g.m === 'teto' ? Math.min(v, g.th) : v >= g.th ? v : 0;   // = dash_data.band_gate
-let audModo = LS.get('v6audio', 'simples');
 const ASC = {};
-function setAudModo(m){ audModo = m; LS.set('v6audio', m); $('#eq-audio').classList.toggle('simples', m === 'simples'); $$('#aud-modo button').forEach(b => b.classList.toggle('on', b.dataset.v === m)); }
-$$('#aud-modo button').forEach(b => b.onclick = () => setAudModo(b.dataset.v));
 function ascCol(key, name, color, ctl, legend, get){
   const iIn = h('i', { class: 'in', style: `background:${color}` }), iOut = h('i', { class: 'out', style: `background:${color}` }), th = h('b', { hidden: true }), lv = h('span', { class: 'lv num', text: '0.00' });
-  const el = h('div', { class: 'asc' }, h('span', { class: 'cn', text: name, style: `color:${color}` }), h('div', { class: 'dm', title: 'claro = o que ENTRA · cheio = o que o ALTERADOR recebe' }, iIn, iOut, th), lv, ctl, h('span', { class: 'lg', text: legend }));
+  const el = h('div', { class: 'asc' }, h('span', { class: 'cn', text: name, style: `color:${color}` }), h('div', { class: 'dm', title: 'claro = o que ENTRA · cheio = o que o ALTERADOR recebe' }, iIn, iOut, th), lv, ctl); el.title = legend;
   $('#aud-simple').append(el); ASC[key] = { iIn: meter(iIn, 'y', 'audio'), iOut: meter(iOut, 'y', 'audio', key === 'kick' ? 60 : 32), th, lv, ctl, get };
 }
 const grpTh = g => Math.max(...GRP_BANDS[g].map(b => gateOf(b).m === 'ativa' ? gateOf(b).th : 0));
@@ -8096,19 +7852,19 @@ function buildSimple(){
     ascCol(g, nm, col, knob({ id: 'sa:' + g, size: 36, cls: 'sm', label: 'limiar', mlabel: 'limiar · ' + nm, dflt: 0, bip: false, io: IO_GATE, fmt: v => v.toFixed(2),
       title: `LIMIAR de ${nm}: abaixo da linha o alterador recebe 0 (vale pras faixas ${GRP_BANDS[g].map(bandPt).join(', ')})`,
       get: () => grpTh(g), set: v => { for (const b of GRP_BANDS[g]) bandGate[b] = { m: 'ativa', th: Math.round(v * 1000) / 1000 }; paintGate(); } }), GRP_BANDS[g].map(bandPt).join(' · '), () => grpTh(g));
-  const ag = h('span', { class: 'seg', id: 'aud-ag' }, AUTOG.map(([t, v, d]) => { const b = h('button', { text: t, title: d || 'memória do teto ' + v, 'data-v': v });
+  $('#aud-ag').append(...AUTOG.map(([t, v, d]) => { const b = h('button', { text: t, title: d || 'memória do teto ' + v, 'data-v': v });
     b.onclick = () => { lastBandTweaks.peak_decay = Array(8).fill(v); dynTouched = now(); post('/tweaks', { BAND_PEAK_DECAY: Array(8).fill(v) }).catch(() => {}); paintAg(); }; return b; }));
-  $('#aud-simple').append(h('div', { class: 'asg' }, h('b', { text: 'auto-ganho' }), ag, h('span', { class: 'hint', text: 'cada faixa se mede pelo próprio pico: quanto tempo ele é lembrado' }),
-  ));
 }
 function paintAg(){ const v = ((lastBandTweaks.peak_decay || [])[0]) ?? 0.999; let best = 0; AUTOG.forEach(([, x], i) => { if (Math.abs(x - v) < Math.abs(AUTOG[best][1] - v)) best = i; });
   $$('#aud-ag button').forEach((b, i) => b.classList.toggle('on', i === best)); }
 let ampHist = [];
+const somVu = meter($('#som-vu'), 'x', 'audio');
 function renderSimple(a){
   if (!ASC.amp) return;
   const by = Object.fromEntries((a.bands || []).map(b => [b.name, b]));
   const put = (k, inn, out, th) => { const c = ASC[k]; c.iIn.tgt = clamp01(inn); c.iOut.tgt = clamp01(out); c.lv.textContent = out.toFixed(2);
     c.th.hidden = !(th > 0); c.th.style.bottom = (th * 100) + '%'; if (c.get && !c.ctl.classList.contains('drag')) c.ctl._show(c.get()); };
+  if (by.amp) somVu.tgt = clamp01(by.amp.raw_level);
   if (by.amp) put('amp', by.amp.raw_level, gateLv(by.amp.final, bandGate.amp), 0);
   if (a.kick) put('kick', a.kick.decay, a.kick.final, 0);
   for (const g of Object.keys(GRP_BANDS)){ const bs = GRP_BANDS[g].map(n => by[n]).filter(Boolean); if (!bs.length) continue;
@@ -8116,7 +7872,7 @@ function renderSimple(a){
   // SELO (A6): ~8 s de volume — alto e quase parado = comprimida
   if (by.amp){ ampHist.push(by.amp.raw_level); if (ampHist.length > 240) ampHist.shift();
     if (ampHist.length > 120){ const m = ampHist.reduce((x, y) => x + y, 0) / ampHist.length, sd = Math.sqrt(ampHist.reduce((x, y) => x + (y - m) ** 2, 0) / ampHist.length);
-      $('#aud-selo').textContent = m > 0.45 && sd < 0.06 ? 'música comprimida (o volume quase não varia): ligue os knobs nos ATAQUES — kick, caixa, chimbal' : m < 0.02 ? 'silêncio ou som muito baixo: suba o ganho ou confira a fonte' : ''; } }
+      const av = m > 0.45 && sd < 0.06 ? 'música comprimida (o volume quase não varia): ligue os knobs nos ATAQUES — kick, caixa, chimbal' : m < 0.02 ? 'silêncio ou som muito baixo: suba o ganho ou confira a entrada' : ''; $('#aud-selo').hidden = !av; if ($('#aud-selo span').textContent !== av) $('#aud-selo span').textContent = av; } }
 }
 // PERFIS (A5): POST /audio-perfil
 let audPerfis = [];
@@ -8129,7 +7885,7 @@ $('#aud-perfil-save').onclick = () => { const s = $('#aud-perfil'), inp = h('inp
   inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); }; inp.onblur = () => done(true); };
 $('#aud-perfil-del').onclick = () => { const n = $('#aud-perfil').value; if (!n) return toast('escolha um perfil pra apagar');
   askConfirm(`Apagar o perfil de entrada “${n}”?`, () => perfilPost('apagar', n).catch(er => toast('perfil: ' + er, 'err')), 'apagar'); };
-buildSimple(); setAudModo(audModo); perfilPost('listar', '').catch(() => {});
+buildSimple(); fxEscolhe(fxSel); perfilPost('listar', '').catch(() => {});
 // TELAO · LOAD-IN (revisao geral P1-P5; Resolume Advanced Output, NovaStar mapping, disguise feed): o PADRAO DE TESTE por bloco e o IDENTIFICAR
 // moram no native (OUTPUT_MAP_SRC, POST /map-test; o teste desliga sozinho em 5 min e ao sair da aba); EXPORTAR = PNG do palco + raster;
 // CASA = o mapa de um lugar (POST /casa, tuning.CASAS); SETAS = 1 px no raster / 1 cm no palco, Shift = x10.
@@ -8191,6 +7947,7 @@ window.addEventListener('keydown', e => {
 // =====================================================================================
 function onEqShow(){   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
   renderEqTri(lastHealthD);
+  if (eqTab === 'som') loadInputs();   // rele as entradas ao abrir (o "recarregar" saiu; o Socorro tambem tem)
   if (eqTab === 'telao'){ renderOutput._sig = ''; stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); casaPost('listar', '').catch(() => {}); }
   if (eqTab === 'arquivos'){ renderArq(true); loadUso(); loadShaders(); loadTransitions(); fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || lastMedia; renderArq(); }).catch(() => {}); }   // rele ao abrir (os 3 "recarregar" sairam); so' a LISTA da midia: a mesa quem manda e' o stream
   if (eqTab === 'midi'){ midiInit(); renderMidi(); }
@@ -8546,13 +8303,11 @@ function process(stateOnly){
   if (eqOn('audio')){
     const a = d.audio || {};
     renderLevels(a); if (a.spectrum) setSpec(a.spectrum);
-    renderRanges(d.bands_hz); renderChannels(d.channels);
+    renderRanges(d.bands_hz);
+    const cn = d.channels || {}, can = (cn.srcs || []).map((x, i) => x ? `${cn.names[i] || 'canal'}${cn.outputs[i] ? ' → ' + cn.outputs[i] : ''}` : '').filter(Boolean).join(', ');   // canal por instrumento: sem tela, mas se o tuning.py tem um ligado a pagina conta
+    $('#aud-canal').hidden = !can; if (can) $('#aud-canal span').textContent = `canal por instrumento ligado no tuning.py: ${can}`;
     const am = $('#audio-media'); am.hidden = !lastAudioMedia; am.textContent = lastAudioMedia ? 'quem alimenta agora é o som do vídeo ' + srcInfo(lastAudioMedia).name : '';
     $('#sel-audio').style.opacity = lastAudioMedia ? .45 : '';
-  }
-  if (eqOn('imagem')){
-    renderImage(d.image, IMG.src); if (d.out_analysis_enabled) renderImage(d.out_image, IMG.out);
-    if (now() - outimgTouched > TOUCH_MS) $('#outimg-cb').checked = !!d.out_analysis_enabled;
   }
   if (eqOn('saida')) renderOutput(d.output);
   if (eqOn('telas') && activeDrag !== 'rect') renderCanvas();
