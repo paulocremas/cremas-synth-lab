@@ -25,11 +25,8 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 - **Mais efeitos de transição de cena**: hoje são só 3 (`transitions/`: crossfade, dip_black, wipe). Um `.glsl` novo na pasta entra por
   hot-reload; conferir também a escolha na tela com muitas (não virar outra lista enorme) e o custo no motor com as duas cenas vivas.
 
-- **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medido em `tests/medir_tempo.py`: em 4 ritmos
-  sintéticos o BPM de hoje só acerta 1; em 5 de 6 músicas a batida do relógio cai no acaso, e troca de BPM até 18 vezes por minuto. O "1" do
-  compasso é só o 1º ataque que ele ouviu. Ordem proposta, um commit medido por vez:
-  1. Detector novo (a prova `Novo` do script): ataques pesando o grave, janela de 10 s, só troca de BPM com folga, fase pelo conjunto das batidas.
-     Acertou o tempo nos 4 sintéticos (em 2, no dobro ou na metade) e passou do acaso em 3 das 6 músicas.
+- **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
+  1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
   2. O "1" do compasso e a metade/dobro do tempo, pelo grave e pela troca de acorde; depois a seção (drop, pausa) em cima disso.
   3. Com confiança baixa, o que espera a batida usa o KICK/golpe em vez do relógio (ou age na hora), e a tela mostra que não há tempo.
   4. TAP sai da barra (fica no MIDI/Equipamento como conserto, com x2, /2 e "1").

@@ -1054,3 +1054,13 @@ remover o botão de velocidade do vídeo".
 - "a marcação de botão que está no midi é muito feia": a bolinha saía cortada no BLACKOUT e ia pro canto da janela no TAP; no learn o selo se
   repetia em cada tecla de uma escolha e tampava os nomes. Agora: contorno azul na forma do controle, UM por controle, com UM selo da peça
   (`midiAlvos`/`learnMarks`/`farMidi`). O BOTÃO, os envelopes e a MÃO ganharam a marca. Teste `t6_midi_botao_da_cena`.
+
+### 2026-12-17 — detector de tempo novo e o show neste PC (decidido pelo padrão, reverter se pedido); números em `design/refatora/MEDIDAS.md`
+- **O BPM só troca se outro for 15% melhor por 4 s seguidos.** Custo: numa música nova o BPM velho segue por 7 a 10 s (antes, quando acertava, eram 3 a 4). Antes trocava à toa.
+- **A fase desliza, no máximo 20% da velocidade, e nunca anda pra trás.** Andando pra trás, o mesmo compasso disparava duas vezes.
+- **Confiança baixa depois de firmar = o relógio segue no que estava** (`Tempo.CONF = 0.42`, medido em 6 músicas e chiado). Num trecho sem
+  ritmo ele vira metrônomo em vez de procurar.
+- **O "1" e o TAP postos à mão mandam**: o automático só faz o ajuste fino da fase, até trocar de BPM ou voltar pro automático.
+- **Dobro e metade contam como acerto por enquanto**: escolher entre eles é a etapa 3.
+- **`show.sh --app`**: o show é neste PC, onde o repo está no branch da refatoração; sem `--app` o script abriria esse código e as cenas do repo.
+- Reverter o detector: `git revert` do commit dele (só `ritmo.py` e o script de medida).

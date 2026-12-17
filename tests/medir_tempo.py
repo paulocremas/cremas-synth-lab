@@ -1,17 +1,20 @@
-"""O RELOGIO acerta a batida? (2026-12-17, pedido: "quero saber como fazer uma leitura melhor da musica") Compara o ritmo.Tempo de hoje com
-uma PROVA de detector novo (classe Novo, so' aqui: nao esta' no motor), em ritmos sinteticos de BPM conhecido e nas musicas dadas:
+"""O RELOGIO acerta a batida? (2026-12-17, pedido: "quero saber como fazer uma leitura melhor da musica") Mede o ritmo.Tempo em ritmos
+sinteticos de BPM conhecido e nas musicas dadas; --contra compara com o ritmo.py de outro commit (8f5a3e0 = antes do detector novo):
 
-    .venv/bin/python tests/medir_tempo.py [musica.mp3 ...]
+    .venv/bin/python tests/medir_tempo.py [--contra <commit>] [musica.mp3 ...]
 
-Nas musicas a referencia sao as subidas fortes do grave (fraca em rock ao vivo e rap). No ACASO: ~25% "na batida", ~32% "na meia"."""
-import collections
+Nas musicas a referencia sao as subidas fortes do grave (fraca em rock ao vivo e rap). No ACASO: ~25% "na batida", ~32% "na meia".
+"conf" >= Tempo.CONF = ha' tempo de verdade; chiado puro da' 0.31-0.41. "passo min" < 0 = o relogio andou pra tras."""
+import argparse
 import os
 import subprocess
 import sys
+import types
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(RAIZ, 'src'))
 import ritmo   # noqa: E402
 
 N, rate = 1024, 44100
@@ -35,52 +38,35 @@ def pista(bpm,padrao,tau,f0=55,baixo=0.,seg=40,seed=1):
     return np.clip(x,-1,1),ons
 
 
-def hoje(x):
-    """o Tempo de hoje -> (instantes das batidas do relogio, bpm por segundo)"""
-    t_=ritmo.Tempo(); pos=[];bp=[]
-    for i in range(1,len(x)//1024):
-        t=i*1024/44100; t_.update(t,np.abs(np.fft.rfft(x[(i-1)*1024:i*1024]*W))); p=t_.pos(t); pos.append((t,p if p is not None else np.nan)); bp.append(t_.bpm)
-    return np.array(pos),np.array(bp)
-class Novo:
-    """prova: ataques em 3 faixas (grave pesa mais), hop 512, autocorrelacao em pente 10 s, fase pelo pulso inteiro e troca so' com folga"""
-    H=512
-    def __init__(s): s.f=44100/s.H; s.env=collections.deque(maxlen=int(s.f*10)); s.low=collections.deque(maxlen=int(s.f*10)); s.prev=None; s.bpm=0.; s.t0=None; s.cand=0; s.m=None
-    def up(s,t,w):
-        sp=np.log1p(100*np.abs(np.fft.rfft(w*W))); n=len(sp)
-        if s.prev is not None:
-            d=np.maximum(0,sp-s.prev); v=np.array([d[1:5].mean(),d[5:60].mean(),d[60:].mean()])
-            s.m=v if s.m is None else s.m*.998+v*.002; q=v/np.maximum(s.m,1e-3); s.env.append(float(q@[.5,.3,.2])); s.low.append(float(q[0]))
-        s.prev=sp; s.n=getattr(s,'n',0)+1
-        if s.n%int(s.f)==0 and len(s.env)>s.f*4: s.est(t)
-    def est(s,t):
-        x=np.array(s.env); k=int(s.f*.6); x=np.maximum(0,x-np.convolve(np.pad(x,k//2,'edge'),np.ones(k)/k,'same')[k//2:k//2+len(x)]); n=len(x)
-        F=np.fft.rfft(x,4*n); ac=np.fft.irfft(abs(F)**2)[:n]/np.arange(n,0,-1).clip(n*.3); ac/=ac[0]+1e-9
-        B=np.arange(70,180,.25); L=60*s.f/B; g=lambda l: np.interp(l,np.arange(n),ac)
-        sc=(g(L)+.7*g(2*L)+.5*g(3*L)+.7*g(4*L)+.3*g(8*L))*np.exp(-.5*(np.log2(B/120)/.8)**2)
-        i=int(sc.argmax()); b=B[i]
-        if s.bpm:
-            j=int(abs(B-s.bpm).argmin()); lo,hi=max(0,j-8),j+9; loc=lo+int(sc[lo:hi].argmax())
-            if abs(b/s.bpm-1)>.03:
-                s.cand=s.cand+1 if sc[i]>1.15*sc[loc] else 0
-                if s.cand<4: b=B[loc]
-                else: s.cand=0
-            else: s.cand=0
-        novo=b if not s.bpm or abs(b/s.bpm-1)>.03 else s.bpm*.7+b*.3
-        T=60/novo; ts=t-(n-1-np.arange(n))/s.f; wt=np.exp(-(t-ts)/5)*x     # fase: media circular do ataque, com o grave
-        z=(wt*np.exp(2j*np.pi*ts/T)).sum(); 
-        ph=np.linspace(0,1,64,endpoint=False); pr=[(wt*np.exp(-.5*((((ts/T-p+.5)%1)-.5)*T/.03)**2)).sum() for p in ph]; alvo=ph[int(np.argmax(pr))]
-        if s.t0 is None: s.t0=alvo*T
-        else:
-            p=(t-s.t0)*s.bpm/60; s.t0=t-p*T; e=((alvo-(s.t0/T)%1+.5)%1)-.5
-            s.er=getattr(s,'er',0)+1 if abs(e)>.2 else 0
-            if abs(e)<=.2: s.t0+=e*T*.4
-            elif s.er>=3: s.t0+=e*T; s.er=0
-        s.bpm=novo
-def novo(x):
-    s=Novo(); pos=[];bp=[]
-    for e in range(1024,len(x),512):
-        t=e/44100; s.up(t,x[e-1024:e]); pos.append((t,(t-s.t0)*s.bpm/60 if s.t0 is not None else np.nan)); bp.append(s.bpm)
-    return np.array(pos),np.array(bp)
+def clique(bpm, tau, seg=30, seed=3):
+    """metronomo seco: cada clique cai num ponto diferente do chunk (um detector linear errava 22% destes)"""
+    r = np.random.default_rng(seed); x = r.normal(0, .003, int(seg * rate)); P = 60 / bpm * rate
+    for k in range(int(len(x) / P) - 1):
+        x[int(k * P):int(k * P) + 3000] += r.normal(0, .5, 3000) * np.exp(-np.arange(3000) / tau)
+    return x
+
+
+def do_commit(commit):
+    m = types.ModuleType('ritmo_' + commit)
+    exec(subprocess.run(['git', '-C', RAIZ, 'show', commit + ':src/ritmo.py'], capture_output=True, text=True, check=True).stdout, m.__dict__)
+    return m
+
+
+def relogio(mod, x):
+    """-> (t, posicao do relogio) por chunk, bpm por chunk, confianca mediana"""
+    s = mod.Tempo(rate / N); pos, bp, cf = [], [], []
+    for i in range(1, len(x) // N):
+        t = i * N / rate; s.update(t, np.abs(np.fft.rfft(x[(i - 1) * N:i * N] * W))); p = s.pos(t)
+        pos.append((t, np.nan if p is None else p)); bp.append(s.bpm); cf.append(s.conf)
+    return np.array(pos), np.array(bp), float(np.median(cf[430:]))
+
+
+def firme(bp, bpm):
+    """os ultimos 20 s no BPM certo, no dobro ou na metade (erro < 1%)"""
+    v = np.maximum(bp[-860:], 1.)
+    return (np.abs(np.log2(v / bpm)[:, None] - np.array([-1, 0, 1])).min(1) < .015).mean() > .95
+
+
 def ancora(x):
     """bumbos: subidas fortes do grave (referencia, sem causalidade)"""
     h=256; y=np.convolve(x,np.ones(200)/200,'same'); e=np.sqrt(np.array([(y[i:i+1024]**2).mean() for i in range(0,len(y)-1024,h)])); d=np.maximum(0,e[4:]-e[:-4]); th=np.percentile(d,97)*.6
@@ -93,9 +79,19 @@ def nota(pos,bp,on,ini=12):
 
 
 if __name__ == '__main__':
+    ap = argparse.ArgumentParser(); ap.add_argument('--contra'); ap.add_argument('musicas', nargs='*'); arg = ap.parse_args()
+    MODS = ([(arg.contra[:7], do_commit(arg.contra))] if arg.contra else []) + [('agora', ritmo)]
+    def linha(nome, x, on, extra=''):
+        for n, m in MODS:
+            pos, bp, cf = relogio(m, x)
+            print(f'{nome:16}{n:8}{nota(pos, bp, on)}  conf {cf:.2f}  passo min {np.nanmin(np.diff(pos[:, 1])):+.3f}{extra}', flush=True)
     for nm, (b, pd, tau) in {'4x4 125': (125, 'x...', .08), 'funk 130': (130, 'x..x..x...x.x...', .1), 'lento 78': (78, 'x.....x.x.......', .2), '170': (170, 'x.xx.x..xx......', .06)}.items():
-        x, _ = pista(b, pd, tau, seg=60); on = np.arange(0, 58, 60 / b) + 333 / 44100
-        for n, f in (('hoje', hoje), ('novo', novo)): print(f'{nm:16}{n} {nota(*f(x), on)}')
-    for p in sys.argv[1:]:
-        x = pcm(p, 150); on = ancora(x)
-        for n, f in (('hoje', hoje), ('novo', novo)): print(f'{os.path.basename(p)[:16]:16}{n} {nota(*f(x), on)} ({len(on)} ataques)')
+        linha(nm, pista(b, pd, tau, seg=60)[0], np.arange(0, 58, 60 / b) + 333 / 44100)
+    cli = [(b, clique(b, tau)) for b in range(72, 180, 4) for tau in (100, 300)]
+    bum = [(b, pista(b, pd, .08, seg=32)[0]) for b in range(74, 180, 12)
+           for pd in ('x...', 'x..x..x...x.x...', 'x.....x.x.......', 'x.xx.x..xx......', 'x.......x..x....')]
+    for n, m in MODS:
+        a, d = [firme(relogio(m, x)[1], b) for b, x in cli], [firme(relogio(m, x)[1], b) for b, x in bum]
+        print(f'bateria         {n:8}BPM certo (ou dobro/metade): metronomos {sum(a)} de {len(a)}, ritmos de bumbo {sum(d)} de {len(d)}')
+    for p in arg.musicas:
+        x = pcm(p, 150); on = ancora(x); linha(os.path.basename(p)[:15], x, on, f'  ({len(on)} ataques)')

@@ -732,12 +732,16 @@
   compasso e da frase estamos.</p>
   <h2>Como funciona</h2>
   <ol class="passos">
-    <li>Procura de quanto em quanto tempo os ataques se repetem → o BPM.</li>
-    <li>Um relógio que <b>se corrige sozinho</b> (como um metrônomo que escuta a banda) acompanha esse BPM.</li>
+    <li>Procura de quanto em quanto tempo os ataques dos últimos 10 segundos se repetem (o grave pesa mais) → o BPM.</li>
+    <li>Um relógio que <b>se corrige sozinho</b> (como um metrônomo que escuta a banda) acompanha esse BPM. Ele acerta o passo aos
+      poucos e nunca anda para trás.</li>
+    <li>Numa música nova, leva de 7 a 10 segundos para trocar de BPM. No silêncio, segue no que estava.</li>
     <li>Todo movimento em loop e todo evento de relógio seguem esse relógio, não os picos crus.</li>
   </ol>
   <div class="pq"><p>Seguindo o relógio, "respira a cada 4 batidas" continua no tempo num trecho sem bumbo — como um baterista que não
   para quando a banda faz uma pausa.</p></div>
+  <p>Onde ele ainda erra: pode achar o <b>dobro ou a metade</b>, cair no <b>contratempo</b>, e em rock ao vivo e rap muitas vezes não
+  acha a batida.</p>
   <h2>Corrigir na mão (visor da música)</h2>
   <ul>
     <li><b>TAP</b>: bata no ritmo para ensinar o andamento.</li>
@@ -747,7 +751,7 @@
   <h2>Seções e tom</h2>
   <p>Comparando a energia recente com a do último minuto, classifica o momento em <b>intro, sobe, drop ou pausa</b> (sempre no começo
   de uma frase — 8 compassos por padrão). Também estima o <b>tom</b> da música, que pode virar cor.</p>
-  <details class="dentro"><summary>Por dentro</summary><p><code>src/ritmo.py</code>: <code>Tempo</code> (BPM, PLL, TAP), <code>Key</code>,
+  <details class="dentro"><summary>Por dentro</summary><p><code>src/ritmo.py</code>: <code>Tempo</code> (BPM, fase, TAP; medir: <code>tests/medir_tempo.py</code>), <code>Key</code>,
   <code>Secao</code>, <code>Ataque</code>. O <code>audio_thread</code> alimenta o <code>Tempo</code> com <b>todo</b> pedaço (pular distorce o BPM);
   a fase (<code>u_beat</code>/<code>u_bar</code>/<code>u_phrase</code>) é calculada no render. Comandos: <code>/tempo-cmd</code>.
   Frase: <code>PHRASE_BARS</code>.</p></details>

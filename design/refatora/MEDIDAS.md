@@ -1,6 +1,6 @@
 # Medidas do atraso e do gasto (refatoração, 2026-12-16)
 
-Máquina de desenvolvimento (RTX 3060, monitor 60 Hz), **não o notebook do show**. Feito com `tests/medir_atraso.py` (o motor inteiro numa
+Máquina de desenvolvimento (RTX 3060, monitor 60 Hz), que é também **o PC do show** (confirmado em 17/12; não haverá notebook). Feito com `tests/medir_atraso.py` (o motor inteiro numa
 cópia, câmera e som de mentira). Antes = `59c6e87`, agora = `aa9ce8a`, rodadas alternadas na mesma sessão. ms = mediana (p95).
 
 ## Antes × agora (janela escondida, 3 rodadas)
@@ -80,3 +80,30 @@ CPU dos ffmpeg no `1039987` (% de UM núcleo, vídeos 1080p h264 de cor lisa: v�
 
 Em 4 músicas (2 min cada) o contador foi de 207/472/278/62 para 31/161/79/18, sem perder o começo de nenhum grupo e no mesmo instante. No
 `audio_thread`, 2.583 blocos × 25 sinais: só o `beats` mudou (232 → 85).
+
+## 17/12: detector de tempo novo (`tests/medir_tempo.py --contra 8f5a3e0`)
+| | Antes | Agora |
+|---|---|---|
+| metrônomos de 72 a 176 BPM com o BPM certo (ou dobro/metade) | 48 de 54 | **53 de 54** |
+| ritmos de bumbo, 5 desenhos × 9 andamentos | 8 de 45 | **41 de 45** |
+| trocas de BPM por minuto, 6 músicas | 0 a 18 | **0** |
+| relógio andando pra trás | nas 6 músicas | **nunca** |
+| música nova sem pausa, 5 trocas (125→98, 98→140, 130→127, 140→90, 100→160): firma em | 3 delas não firmam em 42 s; 2 em 3 a 4 s | **7 a 10 s nas 5** |
+| 30 s de silêncio ou chiado depois de 125 BPM | passeia de 72 a 173 | **fica em 125** |
+| som: kick / grave (ms, 4 rodadas alternadas) | 27,9 / 51,1 | 29,5 / 51,6 (dentro da variação) |
+
+Bumbos na batida ou na meia batida do relógio (o acaso dá ~32%):
+
+| Música | Antes | Agora |
+|---|---|---|
+| Agria & Paulean | 31% | **74%** |
+| amarelinha | 19% | **97%** |
+| thaifighter | 39% | **100%** |
+| musica lua | 27% | 39% |
+| Garage Fuzz ao vivo | 28% | 35% |
+| BabyChief ao vivo (rap) | 36% | 41% |
+
+- **As três últimas seguem perto do acaso**: ali o detector não ouve tempo. A confiança delas (0,31 a 0,46) encosta na do chiado puro (0,31 a 0,41).
+- Tentado e trocado: a força do ataque linear errava 22% dos metrônomos (o clique cai num ponto diferente de cada bloco). Com `log`, 2%.
+- Sobra pra etapa 3: dobro/metade (78 sai 156; 170 sai 85) e contratempo (o funk de 130 sai meia batida deslocado).
+- Pra etapa 3: `conf` ≥ 0,42 garante tempo; abaixo não prova que não há (um funk sincopado certo dá 0,37).

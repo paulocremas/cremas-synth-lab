@@ -51,7 +51,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM);
   entre dois blocos de 1024 a `espiada` (janela que acaba na amostra mais nova) só ADIANTA kick (`ritmo.Kick.espia`) e níveis que sobem:
   nada que acumula por bloco anda nela. `Kick` devolve (bateu, NOVA): só a NOVA conta (`beats`; 1 por bumbo, `Kick._nova`).
-  BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam).
+  BPM só muda por `Tempo._set_bpm` (reancora o `t0`: senão `pos` salta e os LFOs/contadores pulam); a fase só DESLIZA (`falta`, nunca pra trás).
+  Mexeu no detector = `tests/medir_tempo.py --contra <commit> [músicas]` (os metrônomos e bumbos da bateria; não ajustar só pras músicas).
   Eventos do som (`dash_data.SOUND_EVENTS`) = SÓ do som; substituto do relógio só com `ev.rel = 1`. `Ataque` usa fluxo LINEAR (não log).
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
   CALIBRAR SILÊNCIO (`POST /silencio` → `tuning.SILENCIO`) só vale na `fonte` medida.
@@ -68,7 +69,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   só reabrindo); `CAM_PRESET` = controles v4l2 por nome. **Câmera PELO NOME**: `tuning.CAM_NAME = {'/dev/video0': 'C922'}` → `_cam_device`
   (`plat.find_cam`) a CADA abertura; ausente NÃO abre outra (backoff). Atraso câmera→saída: `PRISMA_LAT=N` (`lat_thread`); TODO caminho: `tests/medir_atraso.py [--contra <commit>]`
   (números em `design/refatora/MEDIDAS.md`; mexeu no laço/leitor/som = medir antes e depois).
-  Show: `./show.sh --monitor <HDMI>` reabre o native se cair (log `~/prisma-show.log`); exceção num quadro GL é largada (rede no laço,
+  Show: `./show.sh --app --monitor <saída>` (o APP; sem `--app` = o código do repo, no branch em que estiver) reabre o native se cair (log `~/prisma-show.log`); exceção num quadro GL é largada (rede no laço,
   `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Saída › "↻ reabrir" = `/output` com `again`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). UMA FONTE = UM ARQUIVO (sem bandeja nem pool; trocar = `_ponte_frame` segura o último quadro). Canal `file#N` = mesma fonte 2×; pilha por
