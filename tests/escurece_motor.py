@@ -102,7 +102,11 @@ def retratos():
 
 def out_luma():
     """luminancia media (0..1, sRGB) da previa da SAIDA"""
-    b = get('/frame?which=out&w=64&fmt=rgba')
+    for _ in range(20):   # o motor so' le a tela enquanto alguem pede: o 1o pedido depois de um tempo vem vazio, e o de verdade em seguida
+        b = get('/frame?which=out&w=64&fmt=rgba')
+        if b:
+            break
+        time.sleep(0.05)
     if not b or len(b) % 4:
         return None
     px = [b[i:i + 3] for i in range(0, len(b), 4)]

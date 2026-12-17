@@ -2611,8 +2611,9 @@ def _preview_frame(which, key='', max_w=320):
     if which == 'lightmap':                    # foto base do mapeamento das luzes (light_scan_thread)
         return state.get('light_map')
     if which == 'out':
-        state['out_want'] = time.time()
-        return state.get('out_small')
+        velho = time.time() - state.get('out_want', 0) > 1.5   # ninguem olhava: o ultimo guardado e' de antes disso (o loop GL so' le enquanto pedem) —
+        state['out_want'] = time.time()                        # sem quadro agora, e o de verdade chega em ~0,15 s
+        return None if velho else state.get('out_small')
     if which == 'cv':                          # o CANVAS do palco pronto (com telao: antes do raster)
         state['cv_want'] = time.time()
         return state.get('cv_small')
@@ -6412,6 +6413,9 @@ def main():
             t_pv = time.perf_counter()
             want_pv = time.time() - state.get('out_want', 0) < 1.5
             if want_pv and t_pv - out_pv_t[0] >= 1.0 / OUT_PREVIEW_HZ:
+                if t_pv - out_pv_t[0] > 1.0:   # ninguem olhava: o guardado (e o que a placa ainda devolve: read_async anda um atras) e' de antes disso
+                    state.pop('out_small', None)
+                    out_pv['velho'] = True
                 out_pv_t[0] = t_pv
                 pw = OUT_PV_W if WIN_W > OUT_PV_W else WIN_W
                 ph = max(2, int(round(pw * WIN_H / max(1, WIN_W))))
@@ -6430,6 +6434,8 @@ def main():
                     # OpenGL le de baixo pra cima — inverte pra topo->baixo (igual ao Source Image / ffmpeg)
                     small = np.frombuffer(buf, dtype=np.uint8).reshape(WIN_H, WIN_W, 3)[::st_, ::st_][::-1]
                 glBindFramebuffer(GL_FRAMEBUFFER, 0)
+                if small is not None and out_pv.pop('velho', False):
+                    small = None
                 if small is not None:
                     small = np.ascontiguousarray(small)
                     sh_, sw_ = small.shape[:2]

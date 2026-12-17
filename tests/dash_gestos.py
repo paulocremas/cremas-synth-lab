@@ -2387,6 +2387,7 @@ def t6_camera(c):
     cams = {'/dev/video0': 'Webcam interna', '/dev/video2': 'C922 Pro Stream Webcam'}
     plat.list_cams, plat.cam_name = (lambda: sorted(cams)), (lambda d: cams.get(d, ''))
     plat.cam_modes = lambda d: [(1280, 720, 0.0)] if d == '/dev/video2' else []
+    cenas0, dash_server._read_scenes = dash_server._read_scenes, lambda: [{'name': 'x', 'sources': [{'file': 'webcam:/dev/video0'}]}]   # (a cena do teste pode estar com um video)
     dash_server._cam_modo.clear()
     try:
         c.js("camInfo = null; camSig = ''; openDrawer('eq', 'camera'); return 1")
@@ -2404,6 +2405,7 @@ def t6_camera(c):
         r = c.js(ve)
         assert 'bad' in r[0] and r[1] == 'C922 sumiu' and 'não está ligada' in r[2] and r[3][-1] == 'C922 Pro Stream Webcam', f'sumiu: {r}'
     finally:
+        dash_server._read_scenes = cenas0
         plat.list_cams, plat.cam_name, plat.cam_modes = real
         dash_server.set_camera('/dev/video0', '')
         c.js("openDrawer(''); return 1")
