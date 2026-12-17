@@ -489,81 +489,118 @@ def calibrar_silencio(op, tuning_path=None):
     raise ValueError('op: medir | limpar')
 
 
-# PERFIS DE ENTRADA (revisao geral A5, 2026-11-27): "mic da casa", "linha da mesa"... = um retrato do ajuste do som (faixas, limiares,
-# faixas desligadas, dinamica por faixa e os knobs de kick/volume) em tuning.AUDIO_PERFIS; abrir = reaplica pelos setters de sempre.
-AUDIO_PERFIL_KNOBS = ('AMP_SCALE', 'AMP_SMOOTHING', 'AMP_ATTACK_RATIO', 'KICK_THRESHOLD', 'KICK_DECAY_FRACTION', 'KICK_FADE_FLOOR')
+# LUGAR (2026-12-17, desenho em design/refatora/EQUIPAMENTO.md): um nome guarda tudo o que muda de um lugar pro outro — telao (telas, sinal, cor,
+# monitor), som (a entrada, o silencio medido nela, faixas, limiares, dinamica), camera (pelo nome) e luzes — em tuning.LUGARES; abrir = reaplica
+# pelos setters de sempre. Junta as duas listas de antes, que seguem LIDAS: uma casa (CASAS) abre como lugar que so' tem telao, um perfil de
+# entrada (AUDIO_PERFIS) como lugar que so' tem som, e os dois com o mesmo nome viram um lugar so'.
+AUDIO_PERFIL_KNOBS = ('AMP_SCALE', 'AMP_SMOOTHING', 'AMP_ATTACK_RATIO', 'KICK_THRESHOLD', 'KICK_DECAY_FRACTION', 'KICK_FADE_FLOOR',
+                      'KICK_DECAY_MIN', 'KICK_DECAY_MAX')
 
 
-def audio_perfil(op, nome='', tuning_path=None):
-    """POST /audio-perfil {op: listar | salvar | abrir | apagar, nome}. Devolve {perfis: [nomes]} (+ aplicado no abrir)."""
+def _som_retrato(ns):
+    return {'gate': ns.get('BAND_GATE') or {}, 'off': list(ns.get('BANDS_OFF') or []),
+            'ranges': [list(r) for r in ns.get('FREQ_BAND_HZ') or []], 'overlap': int(ns.get('HZ_OVERLAP') or 0),
+            'enabled': int(ns.get('BANDS_ENABLED', 1)),
+            'tweaks': {k: list(ns[k]) for k in ('BAND_SMOOTHING', 'BAND_ATTACK', 'BAND_PEAK_DECAY') if isinstance(ns.get(k), list)},
+            'knobs': {k: ns[k] for k in AUDIO_PERFIL_KNOBS if isinstance(ns.get(k), (int, float))},
+            'silencio': ns.get('SILENCIO') or {}, 'fonte': str((_state or {}).get('audio_source') or '')}
+
+
+def _som_aplica(q, path):
+    """-> [avisos]"""
+    set_band_gate(q.get('gate') or {}, path)
+    set_bands_off(q.get('off') or [], path)
+    if q.get('ranges'):
+        set_band_ranges(q.get('overlap', 0), q['ranges'], path, enabled=q.get('enabled', 1))
+    if q.get('tweaks'):
+        set_band_tweaks(q['tweaks'], path)
+    for k, v in (q.get('knobs') or {}).items():
+        if k in AUDIO_PERFIL_KNOBS:
+            set_knob(k, v, path)
+    if 'silencio' in q:   # (perfil de antes nao tinha: o medido fica como esta')
+        save_silencio(q['silencio'], path)
+    fonte, agora = q.get('fonte'), (_state or {}).get('audio_source')
+    if not fonte or fonte == agora:
+        return []
+    fn, lista = _cfg.get('on_set_input'), _cfg.get('on_inputs')
+    ligadas = {x.get('id') for x in ((lista() if lista else {}) or {}).get('audio') or []}
+    if not fn or fonte not in ligadas:
+        return ['a entrada de som deste lugar não está ligada']
+    fn('audio', fonte)
+    return []
+
+
+def _telao_retrato(ns):
+    o = (_state or {}).get('output') or {}
+    return {'screens': ns.get('SCREENS') or [], 'pixel_map': ns.get('PIXEL_MAP') or {}, 'grade': ns.get('OUTPUT_GRADE') or {}, 'monitor': str(o.get('monitor') or '')}
+
+
+def _telao_aplica(q, path):
+    set_screens(q.get('screens') or [], True, path)
+    if q.get('pixel_map'):
+        set_pixel_map(q['pixel_map'], path)
+    if q.get('grade'):   # a cor e' do lugar; o master, os efeitos e o teste sao de AGORA (abrir um lugar nao apaga nem acende a tela)
+        viva = _current_output_grade()
+        g = {k: v for k, v in q['grade'].items() if k not in ('master', 'fxamt', 'test')}
+        set_output_grade(dict(g, **{k: viva[k] for k in ('master', 'fxamt', 'test') if k in viva}), True, path)
+
+
+def _lugares(ns):
+    """{nome: {telao?, som?, camera?, luzes?}} dos LUGARES + as listas de antes."""
+    out = {}
+    for chave, parte in (('CASAS', 'telao'), ('AUDIO_PERFIS', 'som')):
+        for n, q in (ns.get(chave) or {}).items():
+            if isinstance(q, dict):
+                out.setdefault(n, {})[parte] = q
+    for n, q in (ns.get('LUGARES') or {}).items():
+        if isinstance(q, dict):
+            out[n] = q
+    return out
+
+
+def lugar(op, nome='', tuning_path=None):
+    """POST /lugar {op: listar | salvar | abrir | apagar, nome} -> {lugares: [{nome, partes}], atual} (+ monitor e avisos no abrir)."""
     path = tuning_path or _cfg['tuning_path']
     ns = {}
-    exec(open(path, encoding='utf-8').read(), ns)
-    perfis = {k: v for k, v in (ns.get('AUDIO_PERFIS') or {}).items() if isinstance(v, dict)}
-    nome = str(nome or '').strip()[:40]
-    if op == 'listar':
-        return {'perfis': sorted(perfis)}
-    if not nome:
-        raise ValueError('falta o nome do perfil')
+    with open(path, encoding='utf-8') as f:
+        exec(f.read(), ns)
+    todos, nome, extra = _lugares(ns), str(nome or '').strip()[:40], {}
+    atual = str(ns.get('LUGAR') or '')
+    if op != 'listar' and not nome:
+        raise ValueError('falta o nome do lugar')
+    if op in ('abrir', 'apagar') and nome not in todos:
+        raise ValueError('não existe esse lugar: ' + nome)
     if op == 'salvar':
-        perfis[nome] = {'gate': ns.get('BAND_GATE') or {}, 'off': list(ns.get('BANDS_OFF') or []),
-                        'ranges': [list(r) for r in ns.get('FREQ_BAND_HZ') or []], 'overlap': int(ns.get('HZ_OVERLAP') or 0),
-                        'enabled': int(ns.get('BANDS_ENABLED', 1)),
-                        'tweaks': {k: list(ns[k]) for k in ('BAND_SMOOTHING', 'BAND_ATTACK', 'BAND_PEAK_DECAY') if isinstance(ns.get(k), list)},
-                        'knobs': {k: ns[k] for k in AUDIO_PERFIL_KNOBS if isinstance(ns.get(k), (int, float))}}
+        novos = dict(ns.get('LUGARES') or {})
+        novos[nome] = todos[nome] = {'telao': _telao_retrato(ns), 'som': _som_retrato(ns), 'camera': {'nome': ns.get('CAM_NAME') or {}},
+                                     'luzes': _norm_lights(ns.get('LIGHTS'))}
+        _write_var('LUGARES', novos, 'LUGARES (dash: Equipamento, embaixo da lista): telao, som, camera e luzes de cada lugar', path)
+        atual = nome
     elif op == 'abrir':
-        q = perfis.get(nome)
-        if not q:
-            raise ValueError('perfil nao existe: ' + nome)
-        set_band_gate(q.get('gate') or {}, path)
-        set_bands_off(q.get('off') or [], path)
-        if q.get('ranges'):
-            set_band_ranges(q.get('overlap', 0), q['ranges'], path, enabled=q.get('enabled', 1))
-        if q.get('tweaks'):
-            set_band_tweaks(q['tweaks'], path)
-        for k, v in (q.get('knobs') or {}).items():
-            if k in AUDIO_PERFIL_KNOBS:
-                set_knob(k, v, path)
-        return {'perfis': sorted(perfis), 'aberto': nome}
+        q = todos[nome]
+        if q.get('telao'):
+            _telao_aplica(q['telao'], path)
+            extra['monitor'] = q['telao'].get('monitor') or ''
+        extra['avisos'] = _som_aplica(q['som'], path) if q.get('som') else []
+        if 'camera' in q:
+            _write_var('CAM_NAME', q['camera'].get('nome') or {}, _CAM_DIZ, path)
+        if 'luzes' in q:
+            set_lights(q['luzes'], path)
+        atual = nome
     elif op == 'apagar':
-        perfis.pop(nome, None)
-    else:
+        del todos[nome]
+        for chave in ('LUGARES', 'CASAS', 'AUDIO_PERFIS'):   # nas tres: senao o lugar apagado voltava pela casa de antes
+            if nome in (ns.get(chave) or {}):
+                _write_var(chave, {k: v for k, v in ns[chave].items() if k != nome}, 'lugares', path)
+        atual = '' if atual == nome else atual
+    elif op != 'listar':
         raise ValueError('op: listar | salvar | abrir | apagar')
-    _write_var('AUDIO_PERFIS', perfis, 'perfis de entrada de som (dash: Equipamento > Entrada > perfil) — mic da casa, linha da mesa...', path)
-    return {'perfis': sorted(perfis)}
+    if op != 'listar' and atual != str(ns.get('LUGAR') or ''):
+        _write_var('LUGAR', atual, 'o lugar aberto por ultimo', path)
+    return dict({'lugares': [{'nome': n, 'partes': [p for p in ('telao', 'som', 'camera', 'luzes') if p in todos[n]]} for n in sorted(todos)], 'atual': atual}, **extra)
 
 
-# CASA DE SHOW (revisao geral P4; Resolume: o preset de Advanced Output e' um arquivo separado da composicao): o mapa de um lugar =
-# telas do palco (SCREENS), raster (PIXEL_MAP) e a calibracao do telao (OUTPUT_GRADE) em tuning.CASAS; abrir = reaplica pelos setters.
-def casa(op, nome='', tuning_path=None):
-    """POST /casa {op: listar | salvar | abrir | apagar, nome}. Devolve {casas: [nomes]} (+ aberta no abrir)."""
-    path = tuning_path or _cfg['tuning_path']
-    ns = {}
-    exec(open(path, encoding='utf-8').read(), ns)
-    casas = {k: v for k, v in (ns.get('CASAS') or {}).items() if isinstance(v, dict)}
-    nome = str(nome or '').strip()[:40]
-    if op == 'listar':
-        return {'casas': sorted(casas)}
-    if not nome:
-        raise ValueError('falta o nome da casa')
-    if op == 'salvar':
-        casas[nome] = {'screens': ns.get('SCREENS') or [], 'pixel_map': ns.get('PIXEL_MAP') or {}, 'grade': ns.get('OUTPUT_GRADE') or {}}
-    elif op == 'abrir':
-        q = casas.get(nome)
-        if not q:
-            raise ValueError('casa nao existe: ' + nome)
-        set_screens(q.get('screens') or [], True, path)
-        if q.get('pixel_map'):
-            set_pixel_map(q['pixel_map'], path)
-        if q.get('grade'):
-            set_output_grade(q['grade'], True, path)
-        return {'casas': sorted(casas), 'aberta': nome}
-    elif op == 'apagar':
-        casas.pop(nome, None)
-    else:
-        raise ValueError('op: listar | salvar | abrir | apagar')
-    _write_var('CASAS', casas, 'casas de show (dash: Equipamento > Telao > casa) — o mapa de cada lugar: telas, raster, calibracao', path)
-    return {'casas': sorted(casas)}
+_CAM_DIZ = "CAMERA PELO NOME: {'/dev/video0': 'C922'} = a fonte que a cena chama de /dev/video0 abre a camera com esse nome, onde ela estiver"
 
 
 MAP_TEST_S = 300   # o PADRAO DE TESTE por bloco desliga sozinho (o dash renova enquanto a aba Telao esta' aberta): nunca fica esquecido no ar
@@ -3221,16 +3258,15 @@ def _r_bands_off(raw, path, base):
     return {'off': set_bands_off(_j(raw)['off'])}
 
 
-@rota('/casa', '/map-test')   # casa de show (P4) | padrao de teste por bloco / identificar (P2)
-def _r_casa(raw, path, base):
-    b = _j(raw, vazio=True)
-    return casa(b.get('op', 'listar'), b.get('nome', '')) if path == '/casa' else map_test(b)
+@rota('/lugar')   # {op: listar | salvar | abrir | apagar, nome}
+def _r_lugar(raw, path, base):
+    b = _j(raw)
+    return lugar(b.get('op', 'listar'), b.get('nome', ''))
 
 
-@rota('/audio-perfil')   # {op: listar | salvar | abrir | apagar, nome} — perfis de entrada (A5)
-def _r_audio_perfil(raw, path, base):
-    b = _j(raw, vazio=True)
-    return audio_perfil(b.get('op', 'listar'), b.get('nome', ''))
+@rota('/map-test')   # padrao de teste por painel / identificar (P2)
+def _r_map_test(raw, path, base):
+    return map_test(_j(raw))
 
 
 @rota('/silencio')   # {op: 'medir' | 'limpar'} — CALIBRAR SILENCIO
@@ -4173,23 +4209,32 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         and open(p, encoding='utf-8').read().count('BAND_GATE = ') == 1, 'limiar por faixa: grava so\' o que nao e\' neutro'
     assert set_bands_off(['Sub-bass'], p) == ['Sub-bass'] and open(p, encoding='utf-8').read().count('BANDS_OFF = ') == 1, \
         'sem a linha: cria no fim; com ela: reescreve'
-    # PERFIS DE ENTRADA (A5): salvar retrata o ajuste; mudar; abrir volta; apagar tira
-    assert audio_perfil('salvar', 'mic da casa', p)['perfis'] == ['mic da casa']
-    set_bands_off(['Air'], p); set_band_gate({'Air': {'th': 0.7, 'm': 'ativa'}}, p)
-    assert audio_perfil('abrir', 'mic da casa', p)['aberto'] == 'mic da casa'
-    ns = {}; exec(open(p, encoding='utf-8').read(), ns)
-    assert ns['BANDS_OFF'] == ['Sub-bass'] and ns['BAND_GATE'] == {'Air': {'th': 0.4, 'm': 'teto'}}, ('perfil nao voltou', ns['BANDS_OFF'], ns['BAND_GATE'])
-    assert audio_perfil('apagar', 'mic da casa', p)['perfis'] == [] and audio_perfil('listar', '', p) == {'perfis': []}
-    # CASA DE SHOW (P4): salvar retrata telas + raster; mudar; abrir volta
+    # LUGAR: salvar retrata telao + som + camera + luzes; mudar; abrir volta; a casa e o perfil de ANTES abrem como lugar
+    ler = lambda: (lambda n: (exec(open(p, encoding='utf-8').read(), n), n)[1])({})
     set_screens([{'name': 'esq', 'x': 0, 'y': 0, 'w': 2, 'h': 1, 'pw': 400, 'ph': 200}], True, p); set_pixel_map({'on': 1, 'w': 800, 'h': 600}, p)
-    assert casa('salvar', 'galpão', p)['casas'] == ['galpão']
-    set_screens([], True, p); set_pixel_map({'on': 0, 'w': 1920, 'h': 1080}, p)
-    assert casa('abrir', 'galpão', p)['aberta'] == 'galpão'
-    ns = {}; exec(open(p, encoding='utf-8').read(), ns)
-    assert [t['name'] for t in ns['SCREENS']] == ['esq'] and ns['PIXEL_MAP'] == {'on': 1, 'w': 800, 'h': 600}, ('casa nao voltou', ns['SCREENS'], ns['PIXEL_MAP'])
-    assert casa('apagar', 'galpão', p)['casas'] == []
+    _write_var('CAM_NAME', {'/dev/video0': 'C922'}, 'x', p); set_lights({'on': 1, 'fixtures': [{'name': 'par', 'ch': 'rgb', 'uni': 0, 'addr': 1}]}, p)
+    r = lugar('salvar', 'galpão', p)
+    assert r == {'lugares': [{'nome': 'galpão', 'partes': ['telao', 'som', 'camera', 'luzes']}], 'atual': 'galpão'}, r
+    set_screens([], True, p); set_pixel_map({'on': 0, 'w': 1920, 'h': 1080}, p); set_bands_off(['Air'], p); set_band_gate({'Air': {'th': 0.7, 'm': 'ativa'}}, p)
+    _write_var('CAM_NAME', {}, 'x', p); set_lights({'on': 0, 'fixtures': []}, p)
+    assert lugar('abrir', 'galpão', p)['avisos'] == []
+    ns = ler()
+    assert [t['name'] for t in ns['SCREENS']] == ['esq'] and ns['PIXEL_MAP'] == {'on': 1, 'w': 800, 'h': 600}, ('o telao nao voltou', ns['SCREENS'], ns['PIXEL_MAP'])
+    assert ns['BANDS_OFF'] == ['Sub-bass'] and ns['BAND_GATE'] == {'Air': {'th': 0.4, 'm': 'teto'}}, ('o som nao voltou', ns['BANDS_OFF'], ns['BAND_GATE'])
+    assert ns['CAM_NAME'] == {'/dev/video0': 'C922'} and len(ns['LIGHTS']['fixtures']) == 1 and ns['LUGAR'] == 'galpão', 'camera e luzes'
+    _write_var('CASAS', {'praça': {'screens': [], 'pixel_map': {'on': 0, 'w': 640, 'h': 480}, 'grade': {}}}, 'x', p)
+    _write_var('AUDIO_PERFIS', {'praça': {'gate': {}, 'off': ['kick'], 'ranges': [], 'knobs': {}}, 'mic': {'gate': {}, 'off': []}}, 'x', p)
+    assert [(x['nome'], x['partes']) for x in lugar('listar', '', p)['lugares']] == [('galpão', ['telao', 'som', 'camera', 'luzes']), ('mic', ['som']), ('praça', ['telao', 'som'])], lugar('listar', '', p)
+    lugar('abrir', 'mic', p)
+    ns = ler()
+    assert ns['BANDS_OFF'] == [] and ns['PIXEL_MAP']['w'] == 800 and ns['CAM_NAME'], 'um perfil de antes so\' mexe no som'
+    lugar('abrir', 'praça', p)
+    ns = ler()
+    assert ns['BANDS_OFF'] == ['kick'] and ns['PIXEL_MAP']['w'] == 640 and len(ns['LIGHTS']['fixtures']) == 1, 'casa + perfil do mesmo nome = um lugar; as luzes ficam'
+    assert [x['nome'] for x in lugar('apagar', 'praça', p)['lugares']] == ['galpão', 'mic'] and lugar('listar', '', p)['atual'] == '', 'apagar tira das listas de antes tambem'
+    lugar('apagar', 'mic', p); lugar('apagar', 'galpão', p)
     try:
-        audio_perfil('abrir', 'nao existe', p); raise AssertionError('abrir perfil inexistente devia falhar')
+        lugar('abrir', 'nao existe', p); raise AssertionError('abrir lugar inexistente devia falhar')
     except ValueError:
         pass
 

@@ -143,7 +143,7 @@
   /* ---------- CENAS: o bloco "CENAS" mais embaixo (revisao de design, fase 2) ---------- */
   .tag.bad { color: #ffb1b4; border-color: #7a2a2e; } .tag.warn { color: #ffd9a0; border-color: #6a4a20; }
   .stgbar.loadin { border-top: 1px solid #ffffff10; padding-top: 10px; margin-top: 8px; } .stgbar.loadin select { min-width: 150px; }
-  .aud-perfil { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 2px 0 10px; } .aud-perfil select { min-width: 160px; }
+  #eq-lug { margin-top: auto; padding: 8px 2px 2px; border-top: 1px solid #ffffff10; } #eq-lug select, #eq-lug .inp { width: 100%; } #eq-lug .irow { margin: 6px 0 0; flex-wrap: nowrap; } #eq-lug .irow .btn:first-child { flex: 1; padding-inline: 6px; }
   #aud-simple { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
   .asc { display: grid; justify-items: center; gap: 6px; padding: 10px 6px; border-radius: 10px; background: var(--well, #0d0f12); border: 1px solid var(--line2); }
   .asc .cn { font: 700 13px var(--body, system-ui); } .asc .dm { position: relative; width: 44px; height: 120px; border-radius: 6px; background: #08090b; overflow: hidden; }
@@ -1543,8 +1543,6 @@
         <div class="fx-fichas" id="fx-fichas"></div>
         <div id="cols"></div></div></details>
       <details class="eq-dob" data-d="kick"><summary><b>Como o kick apaga</b><span id="kick-res"></span></summary><div><div id="kick-col"></div></div></details>
-      <div class="aud-perfil"><span class="hint">perfil</span><select class="inp sm" id="aud-perfil" title="PERFIL DE ENTRADA: o ajuste do som de uma casa/fonte (mic da casa, linha da mesa…)"></select>
-        <button class="btn sm" id="aud-perfil-save" title="guarda o ajuste de agora com um nome">salvar como…</button><button class="btn sm" id="aud-perfil-del" title="apaga o perfil escolhido">apagar</button></div>
       <p class="hint">BPM, TAP e tom: clique no visor da música, na barra.</p>
     </section>
 
@@ -1600,8 +1598,6 @@
         <div class="irow"><label class="chk"><input type="checkbox" id="vcam-on"> a saída vira câmera no Meet, Zoom e OBS</label><span class="grow"></span>
           <select class="inp sm" id="vcam-w" aria-label="tamanho"><option value="640">640×360</option><option value="1280">1280×720</option><option value="1920">1920×1080</option></select>
           <select class="inp sm" id="vcam-fps" aria-label="quadros por segundo"><option value="15">15 fps</option><option value="24">24 fps</option><option value="30">30 fps</option><option value="60">60 fps</option></select></div></div></details>
-      <div class="stgbar loadin"><span class="hint">casa</span><select class="inp sm" id="tl-casa" title="CASA DE SHOW: o mapa de um lugar (painéis, sinal, cor do telão)"></select>
-          <button class="btn sm" id="tl-casa-save">salvar como…</button><button class="btn sm" id="tl-casa-del">apagar</button></div>
     </section>
 
     <section id="eq-luzes" class="vazio">
@@ -2117,6 +2113,7 @@ for (const [id, nome, ic] of EQ_LIN){
   const s = h('small'), l = h('span', { class: 'eqt-luz', hidden: true }), b = h('button', { class: 'eqt-l', 'data-t': id, onclick: () => setEqTab(id) }, icon(ic), h('b', { text: nome }), s, l);
   $('#eq-tri').append(b); EQ_TRI[id] = { b, s, l };
 }
+$('#eq-tri').append(h('div', { id: 'eq-lug' }));
 // A LUZ de cada parte: [cor, frase]. ok = pronto | warn = falta voce fazer algo | bad = nao funciona | off = nao usa | '' = nao e' do lugar.
 // Sempre com a frase (nunca so' a cor). Le so' o que o stream ja' manda: nenhuma consulta a mais.
 const EQ_LUZ = {
@@ -7833,21 +7830,10 @@ function renderSimple(a){
     if (ampHist.length > 120){ const m = ampHist.reduce((x, y) => x + y, 0) / ampHist.length, sd = Math.sqrt(ampHist.reduce((x, y) => x + (y - m) ** 2, 0) / ampHist.length);
       const av = m > 0.45 && sd < 0.06 ? 'música comprimida (o volume quase não varia): ligue os knobs nos ATAQUES — kick, caixa, chimbal' : m < 0.02 ? 'silêncio ou som muito baixo: suba o ganho ou confira a entrada' : ''; $('#aud-selo').hidden = !av; if ($('#aud-selo span').textContent !== av) $('#aud-selo span').textContent = av; } }
 }
-// PERFIS (A5): POST /audio-perfil
-let audPerfis = [];
-function paintPerfis(){ const s = $('#aud-perfil'), cur = s.value; s.innerHTML = '';
-  s.append(h('option', { value: '', text: audPerfis.length ? '— abrir um perfil —' : 'nenhum perfil salvo' }), ...audPerfis.map(n => h('option', { value: n, text: n }))); if (audPerfis.includes(cur)) s.value = cur; }
-const perfilPost = (op, nome) => post('/audio-perfil', { op, nome }).then(r => { audPerfis = r.perfis || []; paintPerfis(); return r; });
-$('#aud-perfil').onchange = e => { const n = e.target.value; if (n) perfilPost('abrir', n).then(() => toast('perfil de entrada: ' + n)).catch(er => toast('perfil: ' + er, 'err')); };
-$('#aud-perfil-save').onclick = () => { const s = $('#aud-perfil'), inp = h('input', { class: 'inp sm', placeholder: 'nome (Enter)', value: s.value || '' });
-  s.replaceWith(inp); inp.focus(); const done = ok => { inp.replaceWith(s); const n = inp.value.trim(); if (ok && n) perfilPost('salvar', n).then(() => { s.value = n; toast('perfil salvo: ' + n); }).catch(er => toast('perfil: ' + er, 'err')); };
-  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); }; inp.onblur = () => done(true); };
-$('#aud-perfil-del').onclick = () => { const n = $('#aud-perfil').value; if (!n) return toast('escolha um perfil pra apagar');
-  askConfirm(`Apagar o perfil de entrada “${n}”?`, () => perfilPost('apagar', n).catch(er => toast('perfil: ' + er, 'err')), 'apagar'); };
-buildSimple(); fxEscolhe(fxSel); perfilPost('listar', '').catch(() => {});
+buildSimple(); fxEscolhe(fxSel);
 // TELAO · LOAD-IN (revisao geral P1-P5; Resolume Advanced Output, NovaStar mapping, disguise feed): o PADRAO DE TESTE por bloco e o IDENTIFICAR
 // moram no native (OUTPUT_MAP_SRC, POST /map-test; o teste desliga sozinho em 5 min e ao sair da aba); EXPORTAR = PNG do palco + raster;
-// CASA = o mapa de um lugar (POST /casa, tuning.CASAS); SETAS = 1 px no raster / 1 cm no palco, Shift = x10.
+// SETAS = 1 px no raster / 1 cm no palco, Shift = x10.
 // UM padrao de teste (2026-12-17; eram dois): com paineis no sinal = por painel (/map-test); sem = o geral (OUTPUT_GRADE.test), na imagem inteira
 let tlTestT = 0, tlOn = '';   // tlOn = o teste que ESTA aba pos no ar: 'painel' | 'geral' | ''
 function tlTest(on){
@@ -7861,17 +7847,36 @@ setInterval(() => {
   else if (tlOn && performance.now() - tlTestT > 60000) tlTest(true); }, 2000);   // na pagina: renova (o servidor apaga em 5 min)
 $('#tl-ident').onclick = () => { if (scrSel < 0) return toast('escolha um painel (clique nele) pra identificar');
   post('/map-test', { ident: scrSel }).then(() => toast(`painel ${scrSel + 1} (${(lastScreens[scrSel] || {}).name || ''}) piscando na saída`)).catch(e => toast('identificar: ' + e, 'err')); };
-let casas = [];
-function paintCasas(){ const s = $('#tl-casa'), cur = s.value; s.innerHTML = '';
-  s.append(h('option', { value: '', text: casas.length ? '— abrir uma casa —' : 'nenhuma casa salva' }), ...casas.map(n => h('option', { value: n, text: n }))); if (casas.includes(cur)) s.value = cur; }
-const casaPost = (op, nome) => post('/casa', { op, nome }).then(r => { casas = r.casas || []; paintCasas(); return r; });
-$('#tl-casa').onchange = e => { const n = e.target.value; if (!n) return;
-  askConfirm(`Abrir a casa “${n}”? As telas, o raster e a calibração do telão de agora são trocados pelos dela.`, () => casaPost('abrir', n).then(() => { toast('casa: ' + n + ' (as telas chegam pelo stream)'); }).catch(er => toast('casa: ' + er, 'err')), 'abrir'); };
-$('#tl-casa-save').onclick = () => { const s = $('#tl-casa'), inp = h('input', { class: 'inp sm', placeholder: 'nome da casa (Enter)', value: s.value || '' });
-  s.replaceWith(inp); inp.focus(); const done = ok => { if (!inp.parentNode) return; inp.replaceWith(s); const n = inp.value.trim(); if (ok && n) casaPost('salvar', n).then(() => { s.value = n; toast('casa salva: ' + n); }).catch(er => toast('casa: ' + er, 'err')); };
-  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); }; inp.onblur = () => done(true); };
-$('#tl-casa-del').onclick = () => { const n = $('#tl-casa').value; if (!n) return toast('escolha uma casa pra apagar');
-  askConfirm(`Apagar a casa “${n}”?`, () => casaPost('apagar', n).catch(er => toast('casa: ' + er, 'err')), 'apagar'); };
+// LUGAR (2026-12-17): um nome guarda telao + som + camera + luzes (POST /lugar, tuning.LUGARES). As casas e os perfis de entrada de antes aparecem
+// aqui tambem, e so' mexem na parte deles. Mora embaixo da lista, a' vista em qualquer parte
+let lugares = [], lugarAtual = '';
+const LUG_PARTE = { telao: 'telão', som: 'som', camera: 'câmera', luzes: 'luzes' };
+const lugPartes = n => ((lugares.find(x => x.nome === n) || {}).partes || []).map(p => LUG_PARTE[p]).join(', ');
+const lugarPost = (op, nome) => post('/lugar', { op, nome }).then(r => { lugares = r.lugares || []; lugarAtual = r.atual || ''; renderLugar(); return r; });
+const lugErro = e => { renderLugar(); toast('lugar: ' + e, 'err'); };
+function renderLugar(){
+  const box = $('#eq-lug'); if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const sel = h('select', { class: 'inp sm', 'aria-label': 'lugar', title: lugarAtual ? `guarda: ${lugPartes(lugarAtual)}` : 'um nome guarda o telão, o som, a câmera e as luzes deste lugar' },
+    h('option', { value: '', text: lugares.length ? 'lugar: escolher' : 'lugar: nenhum' }), ...lugares.map(x => h('option', { value: x.nome, text: x.nome })));
+  sel.value = lugarAtual; sel.onchange = () => { const n = sel.value; sel.value = lugarAtual; if (n) lugAbre(n); };
+  box.replaceChildren(sel, h('div', { class: 'irow' }, h('button', { class: 'btn sm', text: 'guardar lugar', title: 'guarda o telão, o som, a câmera e as luzes de agora com um nome', onclick: lugGuarda }),
+    lugarAtual ? h('button', { class: 'btn sm', text: '⋯', title: 'abrir de novo, apagar', 'aria-label': 'mais deste lugar', onclick: e => ctxMenu(e, [['abrir de novo', 'volta tudo pro que foi guardado', () => lugAbre(lugarAtual)],
+      ['apagar', 'só o guardado; o que está valendo agora fica', () => { const n = lugarAtual; askConfirm(`Apagar o lugar “${n}”?`, () => lugarPost('apagar', n).catch(lugErro), 'apagar'); }, { danger: 1 }]], { t: lugarAtual, d: lugPartes(lugarAtual) }) }) : null));
+}
+function lugAbre(n){
+  askConfirm(`Abrir “${n}”? Troca: ${lugPartes(n)}.`, () => lugarPost('abrir', n).then(r => {
+    const a = [...(r.avisos || [])];
+    if (r.monitor && (lastOutput || {}).monitor !== r.monitor){ if (monDe(r.monitor)) usaMonitor(r.monitor); else if (r.monitor !== PIN_MON) a.push(`o monitor ${r.monitor} não está ligado`); }
+    toast(a.length ? `“${n}” aberto, mas ${a.join(' e ')}` : `lugar: ${n}`, a.length ? 'err' : ''); }).catch(lugErro), 'abrir');
+}
+function lugGuarda(){
+  const inp = h('input', { class: 'inp sm', placeholder: 'nome do lugar (Enter)', value: lugarAtual, 'aria-label': 'nome do lugar' }); let fim = false;
+  const sai = ok => { if (fim) return; fim = true; const n = inp.value.trim(); inp.blur(); renderLugar();
+    if (!ok || !n) return; const vai = () => lugarPost('salvar', n).then(() => toast(`guardado: ${n} (${lugPartes(n)})`)).catch(lugErro);
+    if (lugares.some(x => x.nome === n)) askConfirm(`Guardar por cima de “${n}”?`, vai, 'guardar'); else vai(); };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') sai(true); else if (e.key === 'Escape') sai(false); }; inp.onblur = () => sai(false);
+  $('#eq-lug').replaceChildren(inp, h('div', { class: 'hint', style: 'margin-top:6px', text: 'guarda telão, som, câmera e luzes' })); inp.focus(); inp.select();
+}
 // EXPORTAR PNG: palco (metros, proporcional) em cima, raster (px, a escala do telao) embaixo; nome, medida e numero de cada tela
 function mapPng(){
   const T = lastScreens, W = 1600, pad = 40, font = s => `600 ${s}px system-ui, sans-serif`;
@@ -7880,7 +7885,7 @@ function mapPng(){
   const k1 = (W - 2 * pad) / sW, h1 = Math.round(sH * k1), k2 = (W - 2 * pad) / Math.max(1, lastPM.w), h2 = Math.round(lastPM.h * k2);
   const c = document.createElement('canvas'); c.width = W; c.height = pad * 4 + h1 + h2 + 60; const g = c.getContext('2d');
   g.fillStyle = '#0b0c0e'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#e6e9ed'; g.font = font(22);
-  g.fillText(`PRISMA · mapa${$('#tl-casa').value ? ' · ' + $('#tl-casa').value : ''} · palco ${sW.toFixed(2)}×${sH.toFixed(2)} m`, pad, pad - 8);
+  g.fillText(`PRISMA · mapa${lugarAtual ? ' · ' + lugarAtual : ''} · palco ${sW.toFixed(2)}×${sH.toFixed(2)} m`, pad, pad - 8);
   T.forEach((t, i) => { const x = pad + (t.x - sx0) * k1, y = pad + 10 + (t.y - sy0) * k1, w = t.w * k1, hh = t.h * k1;
     g.fillStyle = '#1b2a40'; g.fillRect(x, y, w, hh); g.strokeStyle = '#4f8fe8'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, hh - 2);
     g.fillStyle = '#fff'; g.font = font(18); g.fillText(`${i + 1} · ${t.name}`, x + 10, y + 26); g.font = font(14); g.fillStyle = '#a3acb6';
@@ -7894,7 +7899,7 @@ function mapPng(){
   return c;
 }
 $('#tl-png').onclick = () => { if (!lastScreens.length) return toast('sem painéis: monte o palco primeiro');
-  const a = document.createElement('a'); a.href = mapPng().toDataURL('image/png'); a.download = `prisma-mapa${$('#tl-casa').value ? '-' + $('#tl-casa').value.replace(/[^\w-]+/g, '_') : ''}.png`;
+  const a = document.createElement('a'); a.href = mapPng().toDataURL('image/png'); a.download = `prisma-mapa${lugarAtual ? '-' + lugarAtual.replace(/[^\w-]+/g, '_') : ''}.png`;
   document.body.append(a); a.click(); a.parentNode.removeChild(a); toast('mapa exportado (pasta de downloads)'); };
 // SETAS: a tela escolhida anda 1 px no raster / 1 cm no palco (Shift = 10); antes so' arrastar ou digitar no campo
 window.addEventListener('keydown', e => {
@@ -7909,12 +7914,13 @@ window.addEventListener('keydown', e => {
 }, true);
 // GAVETA DE EQUIPAMENTO: o que precisa refazer quando uma aba aparece (layout medido so' visivel)
 // =====================================================================================
-function onEqShow(){   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
+function onEqShow(){
+  if (!onEqShow.lug || now() - onEqShow.lug > 2000){ onEqShow.lug = now(); lugarPost('listar', '').catch(() => {}); }   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
   renderEqTri(lastHealthD);
   if (eqTab === 'som') loadInputs();   // rele as entradas ao abrir (o "recarregar" saiu; o Socorro tambem tem)
   telaPoll();
   if (eqTab === 'telao'){ outSig = renderOutput._sig = ''; if (lastScreens.length && !onEqShow.telas){ onEqShow.telas = 1; $('#telas-dob').open = true; }   // ha' painel: a linha ja' abre (1a vez)
-    stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); casaPost('listar', '').catch(() => {}); }
+    stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); }
   if (eqTab === 'arquivos'){ renderArq(true); loadUso(); loadShaders(); loadTransitions(); fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || lastMedia; renderArq(); }).catch(() => {}); }   // rele ao abrir (os 3 "recarregar" sairam); so' a LISTA da midia: a mesa quem manda e' o stream
   if (eqTab === 'midi'){ midiInit(); renderMidi(); }
   if (eqTab === 'teclas') renderKeys();

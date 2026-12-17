@@ -2331,6 +2331,52 @@ def t6_luzes_vazio(c):
 
 
 @v6
+def t6_lugar(c):
+    """(2026-12-17, desenho do Equipamento) LUGAR: embaixo da lista, um nome guarda telao + som + camera + luzes; abrir pergunta dizendo o que troca,
+    volta tudo e ocupa o monitor do lugar se ele estiver ligado (senao avisa); a casa de antes aparece como lugar e so' mexe no telao"""
+    import dash_server
+    T0 = dash_server._tuning
+    c.js("openDrawer('eq', 'teclas'); return 1")
+    time.sleep(0.5)
+    try:
+        dash_server.set_bands_off(['Air'])
+        dash_server.set_pixel_map({'on': 0, 'w': 800, 'h': 600})
+        dash_server._state['output'] = {'monitor': 'DP-9', 'fullscreen': 1, 'monitors': [], 'window_w': 800, 'window_h': 600}
+        c.click(*center(c, '#eq-lug .btn'))
+        c.js("const i = document.querySelector('#eq-lug input'); i.value = 'galpão'; return 1")
+        c.send('Input.dispatchKeyEvent', type='keyDown', key='Enter', code='Enter', windowsVirtualKeyCode=13)
+        c.send('Input.dispatchKeyEvent', type='keyUp', key='Enter', code='Enter', windowsVirtualKeyCode=13)
+        time.sleep(0.8)
+        r = c.js("return [lugarAtual, document.querySelector('#eq-lug select').value, lugPartes('galpão')]")
+        assert r == ['galpão', 'galpão', 'telão, som, câmera, luzes'], f'guardar: {r}'
+        dash_server.set_bands_off([])
+        dash_server.set_pixel_map({'on': 0, 'w': 1920, 'h': 1080})
+        dash_server._state['output']['monitor'] = ''
+        dash_server._write_var('CASAS', {'praça': {'screens': [], 'pixel_map': {'on': 0, 'w': 640, 'h': 480}, 'grade': {}}}, 'x')
+        time.sleep(0.5)
+        c.js("const s = document.querySelector('#eq-lug select'); s.value = 'galpão'; s.onchange(); return 1")
+        time.sleep(0.2)
+        assert 'telão, som, câmera, luzes' in c.js("return document.getElementById('confirm-msg').textContent"), 'a pergunta diz o que troca'
+        assert T0.PIXEL_MAP['w'] == 1920, 'nada muda antes do sim'
+        c.click(*center(c, '#confirm-yes'))
+        time.sleep(1.2)
+        assert T0.BANDS_OFF == ['Air'] and T0.PIXEL_MAP['w'] == 800, f'abrir devolve o som e o telao: {T0.BANDS_OFF} {T0.PIXEL_MAP}'
+        assert 'DP-9 não está ligado' in c.js("return document.getElementById('toast').textContent"), 'o monitor do lugar sumiu: avisa'
+        r = c.js("return lugares.map(x => [x.nome, x.partes.join()])")
+        assert ['praça', 'telao'] in r, f'a casa de antes e' + "' lugar: {r}"
+        c.js("lugarPost('abrir', 'praça'); return 1")
+        time.sleep(0.8)
+        assert T0.PIXEL_MAP['w'] == 640 and T0.BANDS_OFF == ['Air'], 'a casa de antes so mexe no telao'
+        w = c.js("const t = document.getElementById('eq-tri'); return [t.scrollHeight - t.clientHeight, document.getElementById('eq-lug').getBoundingClientRect().bottom <= innerHeight]")
+        assert w[0] <= 1 and w[1], f'o lugar cabe embaixo da lista: {w}'
+    finally:
+        c.js("lugarPost('apagar', 'galpão').then(() => lugarPost('apagar', 'praça')); openDrawer(''); return 1")
+        time.sleep(0.8)
+        dash_server.set_bands_off([])
+        dash_server._state.pop('output', None)
+
+
+@v6
 def t6_enter_lista(c):
     """/v6: ENTER abre a lista de modulos ONDE ESTA' O MOUSE; Esc fecha; escolher = o no' nasce ali"""
     e = c.js(f"return {FREE}")
@@ -4012,7 +4058,7 @@ def t6_lista_unica(c):
 def t6_entrada_simples(c):
     """/v6 (revisao geral A1-A5; 2026-12-17, desenho do Equipamento): o SOM abre com volume, kick, grave, medio e agudo + auto-ganho; o medidor
     cheio = o que o ALTERADOR recebe (depois do limiar), o claro = o que entra; as 8 faixas e o kick ficam DOBRADOS, com o valor na linha, e
-    aparece UMA faixa por vez; sobreposicao e "faixas ativas" sairam da tela sem mudar o gravado; PERFIL salva e lista"""
+    aparece UMA faixa por vez; sobreposicao e "faixas ativas" sairam da tela sem mudar o gravado"""
     import dash_server
     c.js("openDrawer('eq', 'som'); return 1")
     time.sleep(0.6)
@@ -4049,11 +4095,7 @@ def t6_entrada_simples(c):
         time.sleep(0.3)
     finally:
         T0.HZ_OVERLAP = 0
-    c.js("window._pf = null; perfilPost('salvar', 'mic da casa').then(x => window._pf = x); return 1")
-    time.sleep(0.6)
-    r = c.js("return [window._pf && window._pf.perfis, [...document.querySelectorAll('#aud-perfil option')].map(o => o.value)]")
-    assert r[0] == ['mic da casa'] and 'mic da casa' in r[1], f'o perfil nao salvou/listou: {r}'
-    c.js("perfilPost('apagar', 'mic da casa'); openDrawer(''); return 1")
+    c.js("openDrawer(''); return 1")
     time.sleep(0.3)
 
 
@@ -4061,7 +4103,7 @@ def t6_entrada_simples(c):
 def t6_telao(c):
     """/v6 (revisao geral P1-P5; 2026-12-17, desenho do Equipamento: Saida + Telao numa pagina) "Varios paineis" dobrado com os passos 1 palco / 2 no
     sinal / 3 saidas; setas movem o painel escolhido 1 px no sinal (Shift = 10); pixel map ligado = ha' painel no sinal (um mapa gravado desligado
-    fica como esta'); UM padrao de teste (por painel ou geral); a COR vale pra imagem inteira ou pra um painel, com desfazer; a casa salva e lista"""
+    fica como esta'); UM padrao de teste (por painel ou geral); a COR vale pra imagem inteira ou pra um painel, com desfazer"""
     c.js("lastScreens = []; sendScreens(true); openDrawer('eq', 'telao'); return 1")
     time.sleep(0.6)
     r = c.js("""return [document.getElementById('eq-telao').offsetParent !== null, document.getElementById('eq-audio').offsetParent === null,
@@ -4098,11 +4140,7 @@ def t6_telao(c):
     assert 'não estão valendo' in r[0] and 'ligar' in r[0] and r[1] == 0, f'mapa gravado desligado: avisa e nao liga sozinho: {r}'
     r = c.js("const cv = mapPng(); return [cv.width, cv.height]")
     assert r[0] == 1600 and r[1] > 300, f'o PNG do mapa nao saiu: {r}'
-    c.js("window._cs = null; casaPost('salvar', 'galpao').then(x => window._cs = x); return 1")
-    time.sleep(0.6)
-    r = c.js("return [window._cs && window._cs.casas, [...document.querySelectorAll('#tl-casa option')].map(o => o.value)]")
-    assert r[0] == ['galpao'] and 'galpao' in r[1], f'a casa nao salvou/listou: {r}'
-    c.js("casaPost('apagar', 'galpao'); scrSel = -1; openDrawer(''); return 1")
+    c.js("scrSel = -1; openDrawer(''); return 1")
     time.sleep(0.3)
 
 
