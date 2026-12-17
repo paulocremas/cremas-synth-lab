@@ -2115,7 +2115,7 @@ def t6_modo_unico(c):
 @v6
 def t6_equipamento_abas(c):
     """/v6 (revisao 2026-11-26; a lista 'a esquerda em 2026-12-17): cada parte do EQUIPAMENTO desenha o que mostra — o CONTROLE ja' abriu VAZIO
-    (o onEqShow esperava outros nomes); a ajuda das teclas sem TOCAR; renomear/apagar so' com o mouse"""
+    (o onEqShow esperava outros nomes); a ajuda das teclas sem TOCAR"""
     for id_ in c.js("return EQ_LIN.filter(l => l[1]).map(l => l[0])"):
         c.js(f"openDrawer('eq', {json.dumps(id_)}); return 1")
         time.sleep(0.2)
@@ -2127,11 +2127,6 @@ def t6_equipamento_abas(c):
     r = c.js("return [document.getElementById('midi-box').children.length, document.getElementById('keyhelp').children.length, document.getElementById('keyhelp').textContent]")
     assert r[0] > 0 and r[1] > 5, f'a aba CONTROLE abriu vazia: midi {r[0]}, teclas {r[1]}'
     assert 'TOCAR' not in r[2] and 'MONTAR' not in r[2], 'a ajuda das teclas ainda fala de TOCAR/MONTAR'
-    c.js("openDrawer('eq', 'arquivos'); return 1")
-    time.sleep(0.6)
-    r = c.js("""const b = document.querySelector('#eq .lrow .btn'); return [!!document.getElementById('group-admin'), b ? getComputedStyle(b).opacity : null]""")
-    assert not r[0], 'o cartao de GRUPOS (v4) saiu na limpeza (revisao geral, Frente 6)'
-    assert r[1] in (None, '0'), f'renomear/apagar deviam aparecer so com o mouse em cima: opacidade {r[1]}'
     c.js("openDrawer(''); return 1")
 
 
@@ -2181,6 +2176,60 @@ def t6_equipamento_luzes(c):
         if hasattr(dash_server._tuning, 'SILENCIO'):
             del dash_server._tuning.SILENCIO
         c.js("ledBusy = false; ledSig = null; ledNow = null; openDrawer(''); return 1")
+
+
+@v6
+def t6_arquivos_pecas(c):
+    """(2026-12-17, pedido: "88 efeitos numa lista so'") Arquivos em PECAS: efeitos por familia com a busca, os classicos dobrados, os internos
+    fora; renomear/apagar so' na peca ESCOLHIDA, que diz em quais cenas esta'; a transicao roda na peca e o clique escolhe a de sempre"""
+    import dash_server
+    c.js("LS.set('v6arq', 'efeitos'); arqTab = 'efeitos'; openDrawer('eq', 'arquivos'); return 1")
+    time.sleep(0.8)
+    r = c.js("""const P = [...document.querySelectorAll('#arq-list .arq-pc')], vis = P.filter(p => p.checkVisibility()), at = lastShaderList.filter(f => isAtomFile(f));
+      return [vis.length, at.filter(f => !arqInterno(f)).length, P.some(p => /^(image|.*\\/(Luma|Fundo))\\.frag$/.test(p.dataset.s)), document.querySelectorAll('#arq-fams button').length > 8,
+        [...document.querySelectorAll('#eq-lib button')].filter(b => b.offsetParent && /^(renomear|apagar)$/.test(b.textContent)).length, document.querySelector('#arq-list details').open,
+        vis.every(p => p.querySelector('.ico use').getAttribute('href').length > 3)]""")
+    assert r[0] == r[1] > 30 and r[2:] == [False, True, 0, False, True], f'as pecas dos efeitos: {r}'
+    c.click(*center(c, '#arq-fams button[data-fam="cor"]'))
+    time.sleep(0.2)
+    r = c.js("return [...document.querySelectorAll('#arq-list .arq-pc')].map(p => catOf(p.dataset.s))")
+    assert r and set(r) == {'cor'}, f'a familia filtra: {r}'
+    c.click(*center(c, '#arq-list .arq-pc[data-s$="/Matiz.frag"]'))
+    time.sleep(0.3)
+    r = c.js("const t = document.getElementById('arq-tira'); return [t.hidden, t.innerText, document.querySelectorAll('#arq-list .arq-pc.on').length]")
+    assert not r[0] and 'Matiz' in r[1] and 'renomear' in r[1] and 'apagar' in r[1] and 'cena' in r[1] and r[2] == 1, f'a tira da peca escolhida: {r}'
+    c.click(*center(c, '#arq-q'))
+    c.js("const q = document.getElementById('arq-q'); q.value = 'distorção'; q.oninput(); return 1")
+    n = c.js("return [document.querySelectorAll('#arq-list .arq-pc').length, document.querySelectorAll('#arq-fams button.on').length]")
+    assert 0 < n[0] < r[2] + 60 and n[1] == 0, f'a busca procura em todas as familias (e nos classicos): {n}'
+    c.js("const q = document.getElementById('arq-q'); q.value = 'zzzz'; q.oninput(); return 1")
+    assert c.js("return document.querySelector('#arq-list').innerText") == 'nada com esse nome'
+    c.js("const q = document.getElementById('arq-q'); q.value = ''; q.oninput(); return 1")
+    # em quais cenas: o servidor conta (pilha, mascara, transicao)
+    T0, S0 = dash_server._tuning, getattr(dash_server._tuning, 'SCENES', [])
+    d0 = getattr(T0, 'TRANSITION_DEFAULT', 'none')
+    try:
+        T0.SCENES = list(S0) + [{'name': 'um', 'sources': [{'file': 'default/a.mp4'}], 'transition': 'wipe.glsl',
+                                 'bindings': {'default/a.mp4': {'shaders': [{'file': 'presets/atomos/Nitidez.frag'}], 'fx': {}, 'matte': {'items': [{'file': 'presets/atomos/Degrau.frag'}]}}}}]
+        u = dash_server.uso_dos_arquivos()
+        assert 'um' in u['default/a.mp4'] and 'um' in u['presets/atomos/Nitidez.frag'] and 'um' in u['presets/atomos/Degrau.frag'] and u['wipe.glsl'] == ['um'], f'uso: {u}'
+    finally:
+        T0.SCENES = S0
+    # transicoes: a peca RODA (a figura muda) e o clique escolhe a de sempre
+    c.click(*center(c, '#arq-seg button[data-a="trans"]'))
+    time.sleep(0.5)
+    muda = c.js("""const c = document.querySelector('#arq-list canvas[data-tr="wipe.glsl"]'), v = new Set();
+      for (let i = 0; i < 28; i++){ v.add(c.getContext('2d').getImageData(66, 37, 1, 1).data.join()); await new Promise(r => setTimeout(r, 100)); } return [v.size, TRP.gl ? 1 : 0]""")
+    assert muda[0] > 1 or not muda[1], f'a peca da cortina devia passar de uma cor pra outra: {muda}'
+    try:
+        c.click(*center(c, '#arq-list .arq-pc[data-s="wipe.glsl"]'))
+        time.sleep(0.6)
+        r = c.js("return [lastTransDefault, document.querySelector('#arq-list .arq-pc.on').dataset.s, document.getElementById('arq-tira').hidden]")
+        assert r == ['wipe.glsl', 'wipe.glsl', False] and dash_server._tuning.TRANSITION_DEFAULT == 'wipe.glsl', f'o clique escolhe a de sempre: {r}'
+    finally:
+        c.js(f"transPost('/transition-default', {{ name: {json.dumps(d0)} }}); return 1")
+        time.sleep(0.4)
+    c.js("arqTab = 'efeitos'; LS.set('v6arq', 'efeitos'); openDrawer(''); return 1")
 
 
 @v6

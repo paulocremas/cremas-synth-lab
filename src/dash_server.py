@@ -2238,6 +2238,30 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
         _write_scenes(scenes, tuning_path=tuning_path)
 
 
+def uso_dos_arquivos():
+    """GET /uso: {arquivo: [nomes das cenas que usam]} — midia (file), efeito (caminho do .frag, em qualquer profundidade: pilha, mascara,
+    paralelo) e transicao. E' o "em 2 cenas" da peca em Equipamento > Arquivos, pra apagar sabendo o que cai."""
+    def anda(x, out):
+        if isinstance(x, dict):
+            f = x.get('file')
+            if isinstance(f, str) and f and not f.startswith('@'):
+                out.add(f)
+            for v in x.values():
+                anda(v, out)
+        elif isinstance(x, (list, tuple)):
+            for v in x:
+                anda(v, out)
+    uso = {}
+    for sc in _read_scenes():
+        usa = set()
+        anda([sc.get('sources'), sc.get('bindings')], usa)
+        if sc.get('transition') not in (None, '', 'none'):
+            usa.add(sc['transition'])
+        for f in usa:
+            uso.setdefault(f, []).append(sc.get('name', ''))
+    return uso
+
+
 def _scenes_payload():
     return {'list': [{'name': sc.get('name', ''), 'key': sc.get('key', ''),
                       'transition': sc.get('transition', '')} for sc in _read_scenes()],
@@ -2325,7 +2349,14 @@ def _list_transitions(trans_dir=None):
 
 
 def _transitions_payload(trans_dir=None):
-    return {'list': _list_transitions(trans_dir),
+    src = {}   # o codigo de cada uma: a peca do painel RODA a transicao (dash5 transAnda)
+    for f in _list_transitions(trans_dir):
+        try:
+            with open(os.path.join(trans_dir or _TRANS, f), encoding='utf-8', errors='replace') as fh:
+                src[f] = fh.read(20000)
+        except OSError:
+            pass
+    return {'list': _list_transitions(trans_dir), 'src': src,
             'default': str(getattr(_tuning, 'TRANSITION_DEFAULT', 'none') or 'none')}
 
 
@@ -3575,6 +3606,8 @@ class _Handler(BaseHTTPRequestHandler):
                 {'list': _read_media(s), 'keys': _read_keys_for('MEDIA_KEYS', s),
                  'current': _media_active_name(), 'overlays': _current_overlays(),
                  'set': s, 'sets': _list_media_sets()}).encode())
+        elif path == '/uso':
+            self._send(200, 'application/json', json.dumps(uso_dos_arquivos()).encode())
         elif path == '/transitions':
             self._send(200, 'application/json', json.dumps(_transitions_payload()).encode())
         elif path == '/scenes':
@@ -4389,7 +4422,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     open(p, 'w', encoding='utf-8').write('TRANSITION_DEFAULT = "none"\nMEDIA = [\n]\n')
     assert new_transition(' My Fade!! ', td) == 'MyFade.glsl' and os.path.isfile(os.path.join(td, 'MyFade.glsl'))
     open(os.path.join(td, 'fx.glsl'), 'w', encoding='utf-8').write('// x\n')
-    assert _list_transitions(td) == ['MyFade.glsl', 'fx.glsl']
+    assert _list_transitions(td) == ['MyFade.glsl', 'fx.glsl'] and _transitions_payload(td)['src']['fx.glsl'] == '// x\n'
     assert set_transition_default('MyFade.glsl', p, td) == 'MyFade.glsl'
     assert 'TRANSITION_DEFAULT = "MyFade.glsl"' in open(p, encoding='utf-8').read()
     try:

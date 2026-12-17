@@ -664,7 +664,7 @@
   #eq section { display: none; }
   #eq[data-tab="som"] #eq-audio, #eq[data-tab="som"] #eq-imagem, #eq[data-tab="telao"] #eq-saida, #eq[data-tab="telao"] #eq-telas,
   #eq[data-tab="luzes"] #eq-luzes, #eq[data-tab="arquivos"] #eq-lib, #eq[data-tab="midi"] #eq-midi, #eq[data-tab="teclas"] #eq-teclas { display: block; }
-  #eq[data-tab] section + section { margin-top: 14px; }
+  #eq #eq-imagem, #eq #eq-telas { margin-top: 14px; }
   #eq .box { background: var(--s2); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 10px; min-width: 0; }
   #eq .bh { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; min-height: 28px; }
   #eq .bh > b { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--tx2); }
@@ -859,23 +859,30 @@
   #eq .lz-sw { width: 22px; height: 22px; border-radius: 6px; background: #222; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15); flex: none; }
   #eq .lz-row .chips .chip { min-height: 22px; font-size: 11px; padding: 0 7px; }
   /* biblioteca */
-  #eq .libcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; align-items: start; }
-  #eq .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
-  #eq .mcard { background: var(--s1); border-radius: var(--r2); overflow: hidden; display: flex; flex-direction: column; }
-  #eq .mcard .mt { position: relative; aspect-ratio: 16 / 9; background: #07080a; }
-  #eq .mcard .mt img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  #eq .mcard .mt .ico { position: absolute; left: 5px; top: 5px; color: #fff; filter: drop-shadow(0 1px 2px #000); }
-  #eq .mcard .mb { display: flex; align-items: center; gap: 2px; padding: 3px 3px 3px 8px; font-size: 12px; }
-  #eq .mcard .mb .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #eq .lrow { display: flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 2px 0 8px; border-radius: 6px; font-size: 13px; }
-  #eq .lrow:hover { background: var(--s1); }
-  #eq .lrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #eq .lrow .tag { font-size: 10px; color: var(--live); border: 1px solid #2c6e50; border-radius: 9px; padding: 1px 7px; }
-  #eq .newrow { display: flex; gap: 6px; margin-top: 10px; } #eq .newrow .inp { flex: 1; }
-  #eq .drop { margin-top: 10px; border: 2px dashed var(--line2); border-radius: var(--r2); padding: 14px; text-align: center; color: var(--tx3); font-size: 12px; }
-  #eq .drop.over { border-color: var(--live); color: var(--tx); background: var(--live-d); }
-  #eq .msg { font-size: 12px; margin-left: 6px; } #eq .msg.err { color: var(--bad); }
-  /* MIDI e teclas */
+  /* ARQUIVOS em PECAS (2026-12-17, pedido: "88 efeitos numa lista so'"): midia | efeitos por familia | transicoes; renomear/apagar so' na peca escolhida */
+  #eq .arq-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; } #eq .arq-top .inp { width: 124px; margin-left: auto; }
+  #eq .arq-fams { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  #eq .arq-fams button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 9px 0 5px; border: 1px solid #0b0c0e; border-radius: 7px; background: var(--keyb); color: var(--tx2); font-size: 12px; cursor: pointer; }
+  #eq .arq-fams button:hover { background: var(--keyb-h); } #eq .arq-fams button.on { border-color: var(--sel); color: var(--tx); } #eq .arq-fams button:first-child { padding-left: 9px; }
+  #eq .arq-fams i { width: 15px; height: 15px; border-radius: 4px; background-size: 300%; background-position: center; box-shadow: inset 0 0 0 1px #0009; } #eq .arq-fams small { color: var(--tx3); }
+  #eq .arq-gt { margin: 12px 2px 6px; font: 700 11.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .09em; text-transform: uppercase; color: var(--tx2); } #eq .arq-gt:first-child { margin-top: 0; }
+  #eq .arq-gr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } #eq .arq-gr.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #eq .arq-pc { display: block; min-width: 0; padding: 0 2px 6px; overflow: hidden; border: 1px solid #0b0c0e; border-radius: 9px; background: #171a1f; box-shadow: inset 0 1px 0 #ffffff0a; color: var(--tx2); font-size: 12px; text-align: center; cursor: pointer; }
+  #eq .arq-pc:hover { color: var(--tx); } #eq .arq-pc.on { box-shadow: 0 0 0 2px var(--sel); color: var(--tx); } #eq .arq-pc.ruim { border-color: var(--bad); }
+  #eq .arq-pc > span { display: block; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #eq .arq-q { position: relative; display: grid; place-items: center; height: 44px; margin: 0 -2px 5px; overflow: hidden; background: #07080a center / cover; }
+  #eq .arq-q > .ico { width: 34px; height: 32px; padding: 6px; border-radius: 7px; background: #101216e6; color: #f2f4f6; }
+  #eq .g3 .arq-q { height: 74px; } #eq .arq-q img, #eq .arq-q canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } #eq .g3 .arq-q > .ico { position: absolute; left: 5px; top: 5px; width: 22px; height: 22px; padding: 3px; }
+  #eq .arq-novo { display: grid; place-items: center; min-height: 72px; border: 1px dashed #4b535e; background: none; box-shadow: none; } #eq .arq-novo.over { border-color: var(--live); color: var(--tx); background: var(--live-d); }
+  #eq #arq-tira { position: sticky; bottom: -14px; z-index: 3; margin: 12px -14px -14px; padding: 10px 14px; background: #1c2025; border-top: 1px solid #3a414b; display: grid; gap: 6px; }
+  #eq #arq-tira .irow { margin: 0; } #eq #arq-tira b { font-size: 14px; } #eq #arq-tira .ruim { color: #ffb1b4; white-space: pre-line; }
+  /* LINHA QUE DOBRA: o que se mexe pouco fica fechado e ja' diz o valor de agora */
+  #eq .eq-dob { margin-bottom: 8px; background: linear-gradient(180deg, #1c1f23, #191b1f); border: 1px solid #0e1013; box-shadow: inset 0 1px 0 #ffffff08; border-radius: 10px; }
+  #eq .eq-dob > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; cursor: pointer; } #eq .eq-dob > summary::-webkit-details-marker { display: none; }
+  #eq .eq-dob > summary b { font-size: 13px; font-weight: 600; } #eq .eq-dob > summary span { margin-left: auto; color: var(--tx3); font-size: 12px; text-align: right; }
+  #eq .eq-dob > summary::after { content: '▸'; color: var(--tx3); } #eq .eq-dob[open] > summary::after { content: '▾'; }
+  #eq .eq-dob > div { padding: 2px 12px 12px; }
+
   #eq .mrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
   #eq .mrow .mk { font-family: var(--mono); color: var(--midi); min-width: 96px; }
   #eq .mrow .ml { flex: 1; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1186,9 +1193,6 @@
   /* os CARTOES das gavetas: um degrau abaixo do painel (sem borda clara) */
   #eq .box { background: linear-gradient(180deg, #1c1f23, #191b1f); border: 1px solid #0e1013; box-shadow: inset 0 1px 0 #ffffff08; border-radius: 10px; }
   .sos-a { font-family: var(--panel-font); font-stretch: 87.5%; letter-spacing: .06em; }
-  /* BIBLIOTECA: renomear/apagar (x50) so' com o mouse em cima da linha (ou o foco dentro) */
-  #eq .lrow .btn, #eq .mcard .mb .btn { opacity: 0; transition: opacity .12s; }
-  #eq .lrow:hover .btn, #eq .lrow:focus-within .btn, #eq .mcard:hover .mb .btn, #eq .mcard:focus-within .mb .btn { opacity: 1; }
   /* a BARRA: os 2 faders com o mesmo corpo (poco + preenchimento sobrio com a ponta acesa); a tecla do BLACKOUT como tecla */
   #faders .fader { background: var(--well); border: 1px solid var(--pnl-edge); box-shadow: var(--well-sh); border-radius: 7px; }
   #faders .fader .f-fill { opacity: 1; }
@@ -1700,21 +1704,11 @@
     </section>
 
     <section id="eq-lib">
-      <div class="libcols">
-        <div class="box"><div class="bh"><b>Mídia</b><span class="grow"></span><button class="btn sm" id="media-reload">recarregar</button></div>
-          <div class="mgrid" id="media-list"></div>
-          <div class="drop" id="drop">arraste imagens/vídeos aqui ou <button class="btn sm" id="media-pick">escolher arquivo</button><span class="msg" id="media-msg"></span></div>
-          <input type="file" id="media-file" hidden multiple accept="image/*,video/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.mov,.mkv,.webm,.avi,.m4v"></div>
-        <div class="box"><div class="bh"><b>Módulos (.frag)</b><span class="grow"></span><button class="btn sm" id="shader-reload">recarregar</button></div>
-          <div id="shader-admin"></div>
-          <div class="newrow"><input class="inp" id="new-fx-name" placeholder="nome do novo módulo"><button class="btn" id="new-fx">+ criar</button></div>
-          <span class="msg" id="new-fx-msg"></span></div>
-        <div class="box"><div class="bh"><b>Transições (.glsl)</b><span class="grow"></span><button class="btn sm" id="trans-reload">recarregar</button></div>
-          <label class="chk">padrão <select class="inp sm" id="trans-default"></select></label>
-          <div id="trans-list"></div>
-          <div class="newrow"><input class="inp" id="new-trans-name" placeholder="nome da nova transição"><button class="btn" id="new-trans">+ criar</button></div>
-          <span class="msg" id="new-trans-msg"></span></div>
-      </div>
+      <div class="arq-top"><span class="seg" id="arq-seg"></span><input class="inp sm" id="arq-q" placeholder="procurar" aria-label="procurar um efeito" autocomplete="off"></div>
+      <div class="arq-fams" id="arq-fams"></div>
+      <div id="arq-list"></div>
+      <div id="arq-tira" hidden></div>
+      <input type="file" id="media-file" hidden multiple accept="image/*,video/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.mov,.mkv,.webm,.avi,.m4v">
     </section>
 
     <section id="eq-midi"><div class="box" id="midi-box"></div></section>
@@ -3854,7 +3848,7 @@ function ensurePool(kind, key){ if (kind === 'sources' && isTapKey(key)) return;
 function setSourceFit(id, fit){ fitTouched = now(); if (fit === 'fit') lastSourceFit[id] = 'fit'; else delete lastSourceFit[id]; post('/source-fit', { src: id, fit }).catch(() => {}); }
 function sendMedia(){
   mediaTouched = now();
-  post('/media', { media: lastMedia }).then(list => { lastMedia = list; renderMediaAdmin(true); mesa(''); loadScenes(); })
+  post('/media', { media: lastMedia }).then(list => { lastMedia = list; renderArq(true); mesa(''); loadScenes(); })
     .catch(e => { toast('mídia: ' + e, 'err'); loadMedia(); });
 }
 // RECEITAS (2026-11-04): os presets CLASSICOS refeitos em ATOMOS — o som/giro que morava dentro deles virou CONTROLADOR.
@@ -3877,10 +3871,10 @@ function loadShaders(){
   loadRecipes();
   fetch('/shaders').then(r => r.json()).then(d => {
     lastShaderList = d.list || []; lastManifests = d.manifests || {}; lastFxDefaults = d.fxDefaults || {}; lastMeta = d.meta || {};
-    cvSig = ''; ctlSig = ''; renderBoxes(); shaderAdminSig = ''; renderShaderAdmin();
+    cvSig = ''; ctlSig = ''; renderBoxes(); renderArq();
   }).catch(() => {});
 }
-function loadMedia(){ fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || []; if (d.overlays) lastOverlays = d.overlays; renderMediaAdmin(true); mesa(''); }).catch(() => {}); }
+function loadMedia(){ fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || []; if (d.overlays) lastOverlays = d.overlays; renderArq(); mesa(''); }).catch(() => {}); }
 function loadInputs(){
   fetch('/inputs').then(r => r.json()).then(d => {
     if (!d.audio && !d.video) return;
@@ -3899,7 +3893,7 @@ function fillSel(sel, items, current){
 var lastScenes = [], activeScene = '', sceneSig = '', sceneAdding = false, lastCue = '';
 // SO' CENAS (2026-12-05, pedido: "esquecer a ideia de sets e usar so' cenas — o tonebank nao tem sets"): os BANCOS (playlists) sairam.
 // lastScenes = TODAS as cenas, na ordem do servidor (SCENES): ◀ ▶, PROXIMA, GO, os REC ARM e o arrasto andam nela.
-let lastTrans = [], lastTransDefault = 'none', transSig = '';
+let lastTrans = [], lastTransDefault = 'none';
 function loadScenes(){ fetch('/scenes').then(r => r.json()).then(gotScenes).catch(() => {}); }
 function gotScenes(d){
   lastScenes = d.list || [];
@@ -7829,101 +7823,148 @@ function sendChannels(){
   post('/channels', { channels: chanRows.map(r => ({ name: r.name.value, src: r.srcSel.value, output: r.outSel.value })) }).catch(() => {});
 }
 
-let mediaAdminSig = '', shaderAdminSig = '', editing = '';   // editing = 'm:<nome>' | 's:<arq>' | 't:<arq>'
-function inlineRename(cur, onSave){
-  const inp = h('input', { class: 'inp sm', value: cur, style: 'flex:1;min-width:0' });
-  inp.onkeydown = e => { if (e.key === 'Enter'){ const v = inp.value.trim(); editing = ''; if (v && v !== cur) onSave(v); else refreshLib(); } else if (e.key === 'Escape'){ editing = ''; refreshLib(); } };
+// ARQUIVOS (2026-12-17, desenho em design/refatora/EQUIPAMENTO.md): uma pagina, tres assuntos (arqTab): midia | efeitos | trans. Tudo em PECAS;
+// clicar escolhe, e so' a peca escolhida ganha nome, uso nas cenas, renomear e apagar (a TIRA embaixo). Os efeitos vem por FAMILIA, com o material
+// e o pictograma da roda; quem nao roda vem primeiro; os classicos (so' cena antiga) ficam dobrados; os internos nem aparecem (nao se apagam).
+let arqSig = '', arqTab = LS.get('v6arq', 'efeitos'), arqFam = '', arqSel = '', arqEd = false, arqUso = null, arqMsg = '', arqClas = false, arqTransAntes = '';
+const ARQ_FAMS = [...WHEEL_FAMS, 'mascara', 'mistura', ''], ARQ_TABS = [['midia', 'Mídia'], ['efeitos', 'Efeitos'], ['trans', 'Transições']];
+const arqInterno = f => f === 'image.frag' || f === LUMA || !!metaOf(f).oculto;
+const arqAtomos = () => lastShaderList.filter(f => isAtomFile(f) && !arqInterno(f)), arqClassicos = () => lastShaderList.filter(f => !isAtomFile(f) && !arqInterno(f));
+function loadUso(){ fetch('/uso').then(r => r.ok ? r.json() : null).then(d => { arqUso = d; renderArq(); }).catch(() => {}); }   // em quais cenas cada arquivo esta'
+const usoDe = id => (arqUso && arqUso[id]) || [];
+const usoTxt = id => !arqUso ? '' : !usoDe(id).length ? 'em nenhuma cena' : usoDe(id).length === 1 ? 'em 1 cena' : `em ${usoDe(id).length} cenas`;
+const usoAviso = (id, quem) => { const u = usoDe(id); return u.length ? ` Sai também ${u.length === 1 ? 'da cena' : 'das cenas'} ${u.slice(0, 4).map(x => `“${x}”`).join(', ')}${u.length > 4 ? ` e mais ${u.length - 4}` : ''}.` : ` ${quem} cena usa.`; };
+function nomeInline(cur, dica, onSave){   // Enter grava, Esc desiste, sair do campo = desiste
+  const inp = h('input', { class: 'inp sm', value: cur, placeholder: dica, 'aria-label': dica, style: 'flex:1;min-width:0' }); let fim = false;
+  const sai = v => { if (fim) return; fim = true; arqEd = false; if (v && v !== cur) onSave(v); renderArq(true); };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') sai(inp.value.trim()); else if (e.key === 'Escape') sai(''); };
+  inp.onblur = () => sai('');
   setTimeout(() => { inp.focus(); inp.select(); }, 0);
   return inp;
 }
-function refreshLib(){ mediaAdminSig = shaderAdminSig = transSig = ''; renderMediaAdmin(true); renderShaderAdmin(); renderTransitions(); }
-function renderMediaAdmin(force){
-  if (!eqOn('lib') && !force) return;
-  const sig = JSON.stringify([lastMedia, editing]); if (sig === mediaAdminSig) return; mediaAdminSig = sig;
-  const box = $('#media-list'); box.innerHTML = '';
-  if (!lastMedia.length) box.append(h('div', { class: 'empty', text: '— nenhuma mídia ainda' }));
-  for (const m of lastMedia){
-    const img = h('img', { alt: '', loading: 'lazy', src: thumbSrc(m.file) }); img.onerror = () => img.remove();
-    const isEd = editing === 'm:' + m.name;
-    const nm = isEd ? inlineRename(m.name, v => { m.name = v; sendMedia(); }) : h('span', { class: 'nm', text: m.name, title: m.file });
-    box.append(h('div', { class: 'mcard' }, h('div', { class: 'mt' }, img, icon(m.kind === 'video' ? 'video' : 'imagem')),
-      h('div', { class: 'mb' }, nm,
-        h('button', { class: 'btn sm', text: 'renomear', title: 'renomear', onclick: () => { editing = 'm:' + m.name; refreshLib(); } }),
-        h('button', { class: 'btn sm danger', text: 'excluir', title: 'excluir', onclick: () => askConfirm(`Excluir “${m.name}”? Apaga o arquivo e tira das scenes que a usam.`, () => {
-          mediaTouched = now(); post('/media-del', { name: m.name }).then(() => loadMedia()).catch(e => toast('não excluiu: ' + e, 'err')); }) }))));
-  }
-}
 function uploadFiles(files){
-  const msg = $('#media-msg'), list = [...files]; if (!list.length) return;
-  let left = list.length; msg.className = 'msg'; msg.textContent = `enviando ${left}…`;
+  const list = [...files]; if (!list.length) return;
+  let left = list.length; arqMsg = `enviando ${left}…`; renderArq(true);
   for (const f of list){
     mediaTouched = now();
     fetch('/media-add?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f })
       .then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(t)))
-      .catch(e => { msg.className = 'msg err'; msg.textContent = 'erro: ' + f.name + ': ' + e; })
-      .finally(() => { if (--left === 0){ if (!msg.classList.contains('err')) msg.textContent = ''; loadMedia(); } });
+      .catch(e => toast('não enviou ' + f.name + ': ' + e, 'err'))
+      .finally(() => { arqMsg = --left ? `enviando ${left}…` : ''; if (left) renderArq(true); else loadMedia(); });
   }
 }
-$('#media-pick').onclick = () => { const inp = $('#media-file'); inp.value = ''; inp.onchange = () => uploadFiles(inp.files); inp.click(); };
-{ const dz = $('#drop');
-  dz.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')){ e.preventDefault(); dz.classList.add('over'); } });
-  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
-  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); uploadFiles(e.dataTransfer.files); }); }
-$('#media-reload').onclick = loadMedia;
-function shaderPost(url, body){ return post(url, body).then(() => { shaderAdminSig = ''; loadShaders(); loadMedia(); loadScenes(); }); }
-function renderShaderAdmin(){
-  const sig = JSON.stringify([lastShaderList, editing]); if (sig === shaderAdminSig) return; shaderAdminSig = sig;
-  const box = $('#shader-admin'); box.innerHTML = '';
-  for (const name of lastShaderList){
-    const isPreset = name.startsWith('presets/'), isEd = editing === 's:' + name, row = h('div', { class: 'lrow' });
-    if (isEd) row.append(inlineRename(fxName(name), v => shaderPost('/rename-shader', { name, newname: v }).catch(e => toast('não renomeou: ' + e, 'err'))));
-    else row.append(...[h('span', { class: 'nm', text: isPreset ? fxName(name) : name, title: name }), isPreset ? null : h('span', { class: 'tag', text: 'base' })].filter(Boolean));
-    {   // (revisao geral F3) o que NAO RODA (quebra: fica fora da roda) e o que foge do padrao, a' vista — antes o quebrado sumia calado
-      const m = metaOf(name) || {}, q = m.quebra || [], w = m.avisos || [];
-      if (q.length) row.append(h('span', { class: 'tag bad', text: 'não roda', title: 'fora da biblioteca até consertar:\n· ' + q.join('\n· ') }));
-      else if (w.length && !isEd) row.append(h('span', { class: 'tag warn', text: '⚠ ' + w.length, title: 'roda, mas foge do padrão:\n· ' + w.join('\n· ') }));
-    }
-    if (isPreset && !isEd) row.append(
-      h('button', { class: 'btn sm', text: 'renomear', title: 'renomear', onclick: () => { editing = 's:' + name; refreshLib(); } }),
-      h('button', { class: 'btn sm danger', text: 'apagar', title: 'apagar', onclick: () => askConfirm(`Apagar “${fxName(name)}”? Sai também das scenes que o usam.`,
-        () => shaderPost('/delete-shader', { name }).catch(e => toast('não apagou: ' + e, 'err'))) }));
-    box.append(row);
-  }
-}
-function newShader(){
-  const inp = $('#new-fx-name'), msg = $('#new-fx-msg'), name = inp.value.trim(); if (!name) return inp.focus();
-  msg.textContent = ''; msg.className = 'msg';
-  shaderPost('/new-shader', { name }).then(() => { inp.value = ''; toast('criado: ' + name + '.frag'); }).catch(e => { msg.textContent = 'erro: ' + e; msg.className = 'msg err'; });
-}
-$('#new-fx').onclick = newShader; $('#new-fx-name').onkeydown = e => { if (e.key === 'Enter') newShader(); };
-$('#shader-reload').onclick = loadShaders;
-function gotTransitions(d){ lastTrans = d.list || []; lastTransDefault = d.default || 'none'; transSig = ''; renderTransitions(); sceneSig = ''; renderScenes(); }
+{ const dz = $('#eq-lib'), ov = on => { const e = $('#arq-list .arq-novo.envia'); if (e) e.classList.toggle('over', on); };   // soltar em QUALQUER lugar da pagina da midia
+  dz.addEventListener('dragover', e => { if (arqTab === 'midia' && e.dataTransfer.types.includes('Files')){ e.preventDefault(); ov(true); } });
+  dz.addEventListener('dragleave', () => ov(false));
+  dz.addEventListener('drop', e => { if (arqTab !== 'midia') return; e.preventDefault(); ov(false); uploadFiles(e.dataTransfer.files); }); }
+function shaderPost(url, body){ return post(url, body).then(r => { loadShaders(); loadMedia(); loadScenes(); loadUso(); return r; }); }
+function gotTransitions(d){ lastTrans = d.list || []; lastTransDefault = d.default || 'none'; lastTransSrc = d.src || {}; renderArq(); sceneSig = ''; renderScenes(); }
+let lastTransSrc = {};   // {x.glsl: o codigo}: a peca RODA a transicao de verdade (um servidor velho nao manda: fica o retrato parado)
 function loadTransitions(){ fetch('/transitions').then(r => r.json()).then(gotTransitions).catch(() => {}); }
-const transPost = (url, body) => post(url, body).then(d => { gotTransitions(d); loadScenes(); });
-function renderTransitions(){
-  const sig = JSON.stringify([lastTrans, lastTransDefault, editing]); if (sig === transSig) return; transSig = sig;
-  const dsel = $('#trans-default'); dsel.innerHTML = '';
-  for (const [v, l] of [['none', 'corte seco'], ...lastTrans.map(f => [f, f.replace(/\.glsl$/, '')])]) dsel.append(h('option', { value: v, text: l, ...(v === lastTransDefault ? { selected: true } : {}) }));
-  dsel.onchange = () => transPost('/transition-default', { name: dsel.value }).catch(e => toast('padrão: ' + e, 'err'));
-  const box = $('#trans-list'); box.innerHTML = '';
-  if (!lastTrans.length) box.append(h('div', { class: 'empty', text: '— nenhuma' }));
-  for (const f of lastTrans){
-    const base = f.replace(/\.glsl$/, ''), isEd = editing === 't:' + f, row = h('div', { class: 'lrow' });
-    if (isEd) row.append(inlineRename(base, v => transPost('/rename-transition', { name: f, newname: v }).catch(e => toast('não renomeou: ' + e, 'err'))));
-    else row.append(...[h('span', { class: 'nm', text: base }), f === lastTransDefault ? h('span', { class: 'tag', text: 'padrão' }) : null].filter(Boolean),
-      h('button', { class: 'btn sm', text: 'renomear', title: 'renomear', onclick: () => { editing = 't:' + f; refreshLib(); } }),
-      h('button', { class: 'btn sm danger', text: 'apagar', title: 'apagar', onclick: () => askConfirm(`Apagar a transição “${base}”? Scenes que a usam voltam pro padrão.`,
-        () => transPost('/delete-transition', { name: f }).catch(e => toast('não apagou: ' + e, 'err'))) }));
-    box.append(row);
+const transPost = (url, body) => post(url, body).then(d => { gotTransitions(d); loadScenes(); loadUso(); });
+const transNome = f => f === 'none' ? 'corte seco' : f.replace(/\.glsl$/, '');
+function arqPeca(id, nome, dica, q, cls){
+  const b = h('button', { class: 'arq-pc' + (cls ? ' ' + cls : '') + (arqSel === id ? ' on' : ''), 'data-s': id, title: dica || nome }, q, h('span', { text: nome }));
+  b.onclick = () => { arqEd = false; if (arqTab === 'trans') return transEscolhe(id); arqSel = arqSel === id ? '' : id; arqPinta(); };
+  return b;
+}
+function arqPinta(){ $$('#arq-list .arq-pc').forEach(b => b.classList.toggle('on', b.dataset.s === arqSel)); renderTira(); }   // so' a marca e a tira: a lista nao pula
+const arqEfeito = f => { const m = metaOf(f), ruim = (m.quebra || []).length, sw = isAtomFile(f) && G6 && G6.swatch ? G6.swatch(catOf(f) || 'outros') : '';
+  return arqPeca(f, fxName(f), m.desc || fxName(f), h('div', { class: 'arq-q', ...(sw ? { style: `background-image:url(${sw})` } : {}) }, icon(atomIcon(f))), ruim ? 'ruim' : ''); };
+function arqNovo(txt, dica, go){   // "+ efeito novo": o botao vira o campo do nome
+  const b = h('button', { class: 'btn sm', style: 'margin-top:8px', text: txt }); b.onclick = () => { arqEd = true; b.replaceWith(nomeInline('', dica, go)); }; return b;
+}
+function renderArq(force){
+  if (!eqOn('arquivos') || (arqEd && !force)) return;   // digitando um nome: o stream nao mexe na pagina
+  const q = fold($('#arq-q').value.trim()), efe = arqAtomos(), cla = arqClassicos();
+  const sig = JSON.stringify([arqTab, arqFam, q, arqTab === 'efeitos' ? [lastShaderList, Object.keys(lastMeta).length] : arqTab === 'midia' ? lastMedia : [lastTrans, lastTransDefault, lastTransSrc], lastMedia.length, efe.length, lastTrans.length, arqUso, arqMsg]);
+  if (!force && sig === arqSig) return; arqSig = sig;
+  const n = { midia: lastMedia.length, efeitos: efe.length, trans: lastTrans.length };
+  $('#arq-seg').replaceChildren(...ARQ_TABS.map(([k, t]) => h('button', { class: k === arqTab ? 'on' : '', 'data-a': k, onclick: () => { arqTab = k; LS.set('v6arq', k); arqSel = ''; arqEd = false; $('#eq .db').scrollTop = 0; renderArq(true); } }, `${t} ${n[k]}`)));
+  $('#arq-q').hidden = $('#arq-fams').hidden = arqTab !== 'efeitos';
+  const box = $('#arq-list'), L = [], gr = (els, g3) => h('div', { class: 'arq-gr' + (g3 ? ' g3' : '') }, els);
+  if (arqTab === 'midia'){
+    L.push(gr([...lastMedia.map(m => { const img = h('img', { alt: '', loading: 'lazy', src: thumbSrc(m.file) }); img.onerror = () => img.remove();
+      return arqPeca(m.file, m.name, m.name, h('div', { class: 'arq-q' }, img, icon(m.kind === 'video' ? 'video' : 'imagem'))); }),
+      h('button', { class: 'arq-pc arq-novo envia', title: 'enviar imagem ou vídeo', onclick: () => { const i = $('#media-file'); i.value = ''; i.onchange = () => uploadFiles(i.files); i.click(); } }, h('span', {}, arqMsg || '+ enviar', h('br'), h('small', { class: 'hint', text: 'ou solte aqui' })))], true));
+  } else if (arqTab === 'efeitos'){
+    const acha = f => !q || fold(fxName(f) + ' ' + CAT_NAME[catOf(f)] + ' ' + (metaOf(f).desc || '')).includes(q), ruins = efe.filter(f => (metaOf(f).quebra || []).length), fams = ARQ_FAMS.filter(c => efe.some(f => catOf(f) === c));
+    if (arqFam && !fams.includes(arqFam)) arqFam = '';
+    $('#arq-fams').replaceChildren(h('button', { class: arqFam || q ? '' : 'on', 'data-fam': '', onclick: () => fam('') }, 'tudo'), ...fams.map(c => h('button', { class: arqFam === c && c && !q ? 'on' : '', 'data-fam': c, onclick: () => fam(c) },
+      h('i', { style: `background-image:url(${G6 && G6.swatch ? G6.swatch(c || 'outros') : ''})` }), CAT_NAME[c], h('small', { text: String(efe.filter(f => catOf(f) === c).length) }))));
+    function fam(c){ arqFam = c; $('#arq-q').value = ''; renderArq(true); }
+    const r = ruins.filter(acha); if (r.length && !arqFam) L.push(h('div', { class: 'arq-gt', text: r.length === 1 ? 'não roda' : 'não rodam' }), gr(r.map(arqEfeito)));
+    for (const c of fams){ if (arqFam && !q && arqFam !== c) continue; const fs = efe.filter(f => catOf(f) === c && !ruins.includes(f) && acha(f)); if (fs.length) L.push(h('div', { class: 'arq-gt', text: CAT_NAME[c] }), gr(fs.map(arqEfeito))); }
+    const k = cla.filter(acha);
+    if (k.length && (!arqFam || q)){ const d = h('details', { class: 'eq-dob', style: 'margin-top:14px', 'data-d': 'classicos' }, h('summary', {}, h('b', { text: 'Clássicos' }), h('span', { text: `${k.length} · só cenas antigas usam` })), h('div', {}, gr(k.map(arqEfeito))));
+      d.open = arqClas || !!q; d.ontoggle = () => { if (!q) arqClas = d.open; }; L.push(d); }
+    if (!L.length) L.push(h('div', { class: 'empty', text: 'nada com esse nome' }));
+    if (!q) L.push(arqNovo('+ efeito novo (arquivo .frag)', 'nome do efeito novo', v => shaderPost('/new-shader', { name: v }).then(() => toast('criado: ' + v + '.frag')).catch(e => toast('não criou: ' + e, 'err'))));
+  } else {
+    arqSel = lastTransDefault;   // a escolhida aqui E' a de sempre
+    L.push(h('div', { class: 'hint', style: 'margin-bottom:8px', text: 'O clique escolhe a de sempre. Cada cena pode ter a sua.' }),
+      gr(['none', ...lastTrans].map(f => { const ms = +((/\/\/\s*ms:\s*(\d+)/.exec(lastTransSrc[f] || '') || [])[1] || 0);
+        return arqPeca(f, transNome(f) + (f === lastTransDefault ? ' · padrão' : ''), transNome(f) + (ms ? ` · ${ms / 1000} s` : ''), h('div', { class: 'arq-q' }, h('canvas', { width: 132, height: 74, 'data-tr': f }))); }), true),
+      arqNovo('+ transição nova (arquivo .glsl)', 'nome da transição nova', v => transPost('/new-transition', { name: v }).catch(e => toast('não criou: ' + e, 'err'))));
+  }
+  box.replaceChildren(...L); renderTira(); transAnda(true);
+}
+$('#arq-q').oninput = () => renderArq(true);
+$('#arq-q').onkeydown = e => { if (e.key === 'Escape' && e.target.value){ e.stopPropagation(); e.target.value = ''; renderArq(true); } };
+function transEscolhe(f){ if (f === lastTransDefault) return; arqTransAntes = lastTransDefault; transPost('/transition-default', { name: f }).catch(e => toast('padrão: ' + e, 'err')); }
+function renderTira(){   // a peca escolhida: nome, uso, renomear, apagar, e o que ela faz em uma frase
+  const p = $('#arq-tira'), f = arqSel, md = arqTab === 'midia' && lastMedia.find(m => m.file === f), ef = arqTab === 'efeitos' && lastShaderList.includes(f), tr = arqTab === 'trans' && lastTrans.includes(f);
+  p.hidden = !(md || ef || tr); p.replaceChildren(); if (p.hidden) return;
+  const m = ef ? metaOf(f) : {}, nome = md ? md.name : ef ? fxName(f) : transNome(f);
+  const salva = md ? v => { md.name = v; sendMedia(); } : ef ? v => shaderPost('/rename-shader', { name: f, newname: v }).then(r => { arqSel = (r && r.shader) || ''; renderArq(true); }).catch(e => toast('não renomeou: ' + e, 'err'))
+    : v => transPost('/rename-transition', { name: f, newname: v }).catch(e => toast('não renomeou: ' + e, 'err'));
+  const apaga = md ? () => { mediaTouched = now(); post('/media-del', { name: md.name }).then(() => { loadMedia(); loadUso(); }).catch(e => toast('não apagou: ' + e, 'err')); }
+    : ef ? () => shaderPost('/delete-shader', { name: f }).catch(e => toast('não apagou: ' + e, 'err'))
+    : () => transPost('/delete-transition', { name: f }).then(() => { if (lastTrans.includes(arqTransAntes)) transEscolhe(arqTransAntes); }).catch(e => toast('não apagou: ' + e, 'err'));   // a de sempre volta a ser a de antes do clique
+  const nm = h('b', { text: nome }), bts = [h('button', { class: 'btn sm', text: 'renomear', onclick: () => { arqEd = true; const i = nomeInline(nome, 'nome novo', salva); nm.replaceWith(i); bts.forEach(b => b.remove()); } }),
+    h('button', { class: 'btn sm danger', text: 'apagar', onclick: () => askConfirm(`Apagar “${nome}”?${md ? ' O arquivo é apagado.' : ''}` + (tr ? ' Cena que a usa volta pra de sempre.' : usoAviso(f, 'Nenhuma')), () => { arqSel = ''; apaga(); }, 'apagar') })];
+  p.append(h('div', { class: 'irow' }, nm, h('span', { class: 'hint', title: usoDe(f).join(', '), text: [ef ? (isAtomFile(f) ? CAT_NAME[catOf(f)] : 'clássico') : '', usoTxt(f)].filter(Boolean).join(' · ') }), h('span', { class: 'grow' }), bts));
+  if ((m.quebra || []).length) p.append(h('span', { class: 'hint ruim', text: 'não roda, e por isso não aparece na roda:\n· ' + m.quebra.join('\n· ') }));
+  else { const d = ef ? firstSentence(m.desc) : ''; if (d) p.append(h('span', { class: 'hint', text: d })); if ((m.avisos || []).length) p.append(h('span', { class: 'hint', text: '⚠ ' + m.avisos.join(' · ') })); }
+}
+// A TRANSICAO RODANDO na peca: o .glsl de verdade (o mesmo embrulho do native) num WebGL so', de 132x74, copiado pra cada peca. So' com a pagina na
+// tela; sem WebGL, ou com erro no arquivo, fica o retrato parado (metade de cada cena). Movimento reduzido = parado no meio.
+const TRP = { gl: undefined, prog: {} };
+function trpCenas(){ if (TRP.A) return; const mk = (a, b) => { const c = document.createElement('canvas'); c.width = 132; c.height = 74; const g = c.getContext('2d'), m = g.createLinearGradient(0, 0, 132, 74); m.addColorStop(0, a); m.addColorStop(1, b); g.fillStyle = m; g.fillRect(0, 0, 132, 74); return c; };
+  TRP.A = mk('#2f6fb5', '#16324f'); TRP.B = mk('#d07a35', '#5b2a12'); }
+function trpProg(f){
+  const src = lastTransSrc[f]; if (!src) return null;
+  if (TRP.prog[f] && TRP.prog[f].src === src) return TRP.prog[f].p;
+  const g = TRP.gl; let p = null;
+  const sh = (t, x) => { const o = g.createShader(t); g.shaderSource(o, x); g.compileShader(o); return o; };
+  p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, 'attribute vec2 a_pos; void main(){ gl_Position = vec4(a_pos, 0.0, 1.0); }'));
+  g.attachShader(p, sh(g.FRAGMENT_SHADER, 'precision highp float;\nuniform vec2 u_resolution; uniform float u_progress; uniform sampler2D u_from; uniform sampler2D u_to;\n#define progress u_progress\nvec4 getFromColor(vec2 uv){ return texture2D(u_from, uv); }\nvec4 getToColor(vec2 uv){ return texture2D(u_to, uv); }\n'
+    + src + '\nvoid main(){ gl_FragColor = transition(gl_FragCoord.xy / u_resolution.xy); }'));
+  g.bindAttribLocation(p, 0, 'a_pos'); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) p = null;
+  TRP.prog[f] = { src, p }; return p;
+}
+function trpGl(){
+  if (TRP.gl !== undefined) return TRP.gl;
+  const c = document.createElement('canvas'); c.width = 132; c.height = 74; const g = TRP.gl = c.getContext('webgl', { preserveDrawingBuffer: true }); if (!g) return null;
+  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true);
+  [TRP.A, TRP.B].forEach((im, i) => { g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, im);
+    for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); });
+  return g;
+}
+function transAnda(uma){
+  if (!eqOn('arquivos') || arqTab !== 'trans' || document.hidden) return;
+  const par = matchMedia('(prefers-reduced-motion: reduce)').matches; if (par && !uma) return;
+  trpCenas(); const gl = trpGl(), k = par ? 0.5 : clamp01((performance.now() % 2600 / 2600 - 0.25) / 0.45);   // 0,65 s parada na 1a, ~1,2 s passando, o resto na 2a
+  for (const c of $$('#arq-list canvas[data-tr]')){
+    const f = c.dataset.tr, g = c.getContext('2d'), p = gl && f !== 'none' ? trpProg(f) : null;
+    if (p){ gl.useProgram(p); gl.uniform2f(gl.getUniformLocation(p, 'u_resolution'), 132, 74); gl.uniform1f(gl.getUniformLocation(p, 'u_progress'), k); gl.uniform1i(gl.getUniformLocation(p, 'u_from'), 0); gl.uniform1i(gl.getUniformLocation(p, 'u_to'), 1);
+      gl.drawArrays(gl.TRIANGLES, 0, 3); g.drawImage(gl.canvas, 0, 0); }
+    else if (f === 'none' && !par) g.drawImage(k < 0.5 ? TRP.A : TRP.B, 0, 0);
+    else { g.drawImage(TRP.A, 0, 0); g.drawImage(TRP.B, 66, 0, 66, 74, 66, 0, 66, 74); }
   }
 }
-function newTransition(){
-  const inp = $('#new-trans-name'), msg = $('#new-trans-msg'), name = inp.value.trim(); if (!name) return inp.focus();
-  msg.textContent = ''; msg.className = 'msg';
-  transPost('/new-transition', { name }).then(() => { inp.value = ''; }).catch(e => { msg.textContent = 'erro: ' + e; msg.className = 'msg err'; });
-}
-$('#new-trans').onclick = newTransition; $('#new-trans-name').onkeydown = e => { if (e.key === 'Enter') newTransition(); };
-$('#trans-reload').onclick = loadTransitions;
+setInterval(transAnda, 50);
 
 let lzCfg = { on: 0, host: "255.255.255.255", fps: 40, fixtures: [] }, lzTouched = -1e9, lzSel = -1, lzRun = 0, lzResult = null, lzSig = '';
 const lzBand = { subbass: 'sub', lowmid: 'lowmid', midrange: 'mid', highmid: 'highmid', presence: 'presence', treble_hi: 'treble', brilho: 'brilliance', air: 'air', kick: 'kick' };
@@ -8151,7 +8192,7 @@ window.addEventListener('keydown', e => {
 function onEqShow(){   // os nomes aqui sao os do EQ_LIN (um nome velho aqui = pagina vazia)
   renderEqTri(lastHealthD);
   if (eqTab === 'telao'){ renderOutput._sig = ''; stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); casaPost('listar', '').catch(() => {}); }
-  if (eqTab === 'arquivos'){ renderMediaAdmin(true); renderShaderAdmin(); renderTransitions(); }
+  if (eqTab === 'arquivos'){ renderArq(true); loadUso(); loadShaders(); loadTransitions(); fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || lastMedia; renderArq(); }).catch(() => {}); }   // rele ao abrir (os 3 "recarregar" sairam); so' a LISTA da midia: a mesa quem manda e' o stream
   if (eqTab === 'midi'){ midiInit(); renderMidi(); }
   if (eqTab === 'teclas') renderKeys();
   if (eqTab === 'luzes') lzCams();
@@ -8516,7 +8557,6 @@ function process(stateOnly){
   if (eqOn('saida')) renderOutput(d.output);
   if (eqOn('telas') && activeDrag !== 'rect') renderCanvas();
   if (eqOn('luzes')) syncLz(d.lights);
-  if (eqOn('lib')){ renderMediaAdmin(); renderShaderAdmin(); renderTransitions(); }
 }
 let lastT = 0;
 function loop(t){
