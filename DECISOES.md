@@ -1082,4 +1082,6 @@ remover o botão de velocidade do vídeo".
 - **Sem tempo**, a GRADE e a troca de cena (na batida, no compasso ou na frase) vão no próximo bumbo, ou em 1 s se ele não vier
   (`SEM_TEMPO_S`). Antes obedeciam a um relógio que podia estar chutando: até 16 s de espera por uma frase que não existia.
 - **Custo**: com o som parado desde a abertura a troca era na hora; agora leva 1 s (com a grade ligada). Shift segue na hora.
+- **A tela avisa apagando**: sem tempo firme, o visor da barra mostra "—" no lugar do BPM e apaga os pontos da batida e a frase (a seção fica: ela vem
+  da energia). O número e a confiança seguem no painel do tempo. Sem texto novo na barra.
 - **O que NÃO mudou**: LFO, envelopes e eventos de relógio seguem no relógio mesmo sem tempo firme (parar os movimentos seria pior que andar fora).

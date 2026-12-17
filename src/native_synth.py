@@ -3810,7 +3810,7 @@ def audio_thread(device):
             km = str(getattr(tuning, 'KEY_COLORS', 'quintas') or 'quintas')
             if key.tonic >= 0:
                 state['key_hue'], state['key_minor'], state['key_conf'] = ritmo.key_hue(key.tonic, key.minor, km), float(key.minor), key.conf
-            state['tempo'] = {'bpm': round(tempo.bpm, 1), 'conf': round(tempo.conf, 2), 'manual': int(tempo.manual),
+            state['tempo'] = {'bpm': round(tempo.bpm, 1), 'conf': round(tempo.conf, 2), 'tem': int(tempo.tem), 'manual': int(tempo.manual),
                               'key': key.name(), 'key_conf': round(key.conf, 2), 'key_rgb': list(ritmo.key_rgb(key.tonic, key.minor, km)), 'conf1': round(tempo.conf1, 2)}
             smooth_spectrum = smooth_spectrum * tuning.SMOOTHING + spec_mix * (1 - tuning.SMOOTHING)
             bass_raw = float(spectrum[bass_bins].mean())

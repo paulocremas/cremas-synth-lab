@@ -2582,6 +2582,31 @@ def t6_calibrar_silencio(c):
 
 
 @v6
+def t6_sem_tempo_a_tela_avisa(c):
+    """(2026-12-17, etapa 3: "sem confianca no tempo a tela avisa") com tempo.tem = 0 o visor apaga o BPM, os pontos da batida e a frase; o painel
+    do tempo diz que esta' chutando e onde a grade vai; com tempo volta tudo. Aqui o "motor" e' o dict de estado do servidor"""
+    import dash_server
+    vis = """const on = s => document.querySelectorAll(s).length; return [document.getElementById('m-bpm').textContent, on('#m-dots i.on'),
+      on('#m-phr i.cur'), document.getElementById('music').classList.contains('semtempo'), document.getElementById('tp-mode').textContent,
+      (document.getElementById('tp-st') || {}).textContent]"""
+    base = {'bpm': 124.0, 'manual': 0, 'key': '', 'key_conf': 0, 'conf1': 0.3, 'bars': 8, 'sil': 0, 'secao': 'intro', 'forced': 0}
+    try:
+        c.js("if (!document.getElementById('tpop')) tempoPop(); return 1")
+        dash_server._state['tempo'] = dict(base, conf=0.97, tem=1)
+        time.sleep(0.8)
+        r = c.js(vis)
+        assert r[:4] == ['124', 1, 1, False] and r[4] == 'detectado · confiança 97%' and r[5] == '124 BPM · detectado · confiança 97%', f'com tempo: {r}'
+        dash_server._state['tempo'] = dict(base, conf=0.44, tem=0)
+        time.sleep(0.8)
+        r = c.js(vis)
+        assert r[:4] == ['—', 0, 0, True] and r[5] == '124 BPM · chutando · confiança 44% · grade no bumbo', f'sem tempo: {r}'
+        assert c.js("tpCfg.quant = 'bar'; const t = gridTxt(); tpCfg.quant = ''; return t") == 'no próximo bumbo (sem tempo firme)'
+    finally:
+        dash_server._state.pop('tempo', None)
+        c.js("const p = document.getElementById('tpop'); if (p) p.remove(); return 1")
+
+
+@v6
 def t6_alteradores_familias(c):
     """/v6 (2026-11-19, "como podemos reorganizar os alteradores"): a lista dos ALTERADORES vem por FAMILIA (Relogio, Som, Imagem e
     corpo, Mao) com cabecalho; o envelope num ATAQUE por faixa (chimbal) nasce controlador e PASSA pelo servidor; o "quando" do

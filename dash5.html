@@ -502,9 +502,11 @@
   #m-sec { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tx2); min-width: 40px; }
   #m-sec.drop { color: var(--live); } #m-sec.sobe { color: var(--warn); } #m-sec.pausa { color: var(--tx3); } #m-sec.forced::after { content: ' •'; color: var(--sel); }
   #music.sil #m-bpm { color: var(--warn); }
+  #music.semtempo #m-bpm, #music.semtempo small { color: var(--tx3); text-shadow: none; opacity: .6; }   /* o relogio esta' chutando: visor do BPM apagado */
   #tpop { position: fixed; z-index: 60; background: var(--s1); border: 1px solid var(--line2); border-radius: var(--r); padding: 10px 12px; width: 360px; max-width: calc(100vw - 16px);
           box-shadow: 0 12px 40px rgba(0,0,0,.5); }
   #tpop .irow .btn { min-width: 38px; }
+  #tp-st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* ZOOM SEMANTICO do canvas: longe = so' a estrutura (caixas, atomos, fios); perto = o movimento de cada knob escrito e vivo */
   #cv-in.zl-far .at .fader, #cv-in.zl-far .at .dt { display: none !important; }
   #cv-in.zl-far .knob.nk .k-val, #cv-in.zl-far .port[data-l]::after { visibility: hidden; }   /* longe: so' nomes, knobs e LEDs */
@@ -1464,7 +1466,7 @@
         <button class="btn sm ed" id="sg-btn" title="imagem da cena: temperatura, luz e cor da cena inteira (fica guardada em cada cena)"><svg class="ico sm"><use href="#i-luz"/></svg> cor da cena</button></div>
       <details id="sc-tr" class="sc-fold ed"><summary><span class="lbl">Transição</span><span class="hint" id="tr-sum"></span></summary>
       <div id="sc-opts">
-        <label title="GRADE: trocar cena e ligar/desligar átomo ou caixa esperam o tempo da música (precisa de BPM: detectado ou TAP) · Shift = na hora">grade <select class="inp sm" id="tp-quant">
+        <label title="GRADE: trocar cena e ligar/desligar átomo ou caixa esperam o tempo da música (sem tempo firme: o próximo bumbo) · Shift = na hora">grade <select class="inp sm" id="tp-quant">
           <option value="">na hora</option><option value="beat">na batida</option><option value="bar">no compasso</option><option value="phrase">na frase</option></select></label>
         <label title="duração da transição em batidas (segue o BPM) — ou o tempo fixo do arquivo .glsl">dura <select class="inp sm" id="tp-beats">
           <option value="0">do arquivo</option><option value="1">1 batida</option><option value="2">2 batidas</option><option value="4">1 compasso</option><option value="8">2 compassos</option><option value="16">4 compassos</option></select></label>
@@ -2213,6 +2215,7 @@ function tempoPop(){   // TEMPO DA MUSICA: o que fazer quando o BPM/fase/secao e
   const cmd = (c, arg) => post('/tempo-cmd', { cmd: c, arg }).catch(e => toast('tempo: ' + e, 'err'));
   const B = (t, title, fn) => h('button', { class: 'btn sm', title, onclick: fn }, t);
   p.append(h('div', { class: 'ihead' }, h('b', { text: 'Tempo da música' }), h('span', { class: 'grow' }), h('button', { class: 'x', text: '×', onclick: () => p.remove() })),
+    h('div', { class: 'hint', id: 'tp-st', text: tempoSt(tpLast) }),
     irow('BPM', B('×2', 'o BPM está na METADE: dobra', () => cmd('x2')),
       B('÷2', 'o BPM está no DOBRO: divide', () => cmd('d2')), B('auto', 'volta pro BPM detectado', () => post('/tempo', { auto: 1 }).catch(() => {}))),
     irow('fase', B('“1”', 'aperte NUM BUMBO FORTE: vira o 1 do compasso', () => cmd('one')), B('◀', 'empurra as batidas 20 ms pra antes', () => cmd('nudge', -0.02)),
@@ -5162,8 +5165,9 @@ window.addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = tru
 window.addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; }, true);
 window.addEventListener('blur', () => { shiftDown = false; });
 const GRID_TXT = { beat: 'na próxima batida', bar: 'no próximo compasso', phrase: 'na próxima frase' };
+const gridTxt = () => semTempo ? 'no próximo bumbo (sem tempo firme)' : GRID_TXT[tpCfg.quant] || '';
 const onGrid = () => !!tpCfg.quant && lastBpm > 0 && !shiftDown;
-function gridAct(q, what){ post('/grid', q).then(() => toast(`${what} ${GRID_TXT[tpCfg.quant] || ''} · Shift = na hora`)).catch(e => toast('grade: ' + e, 'err')); }
+function gridAct(q, what){ post('/grid', q).then(() => toast(`${what} ${gridTxt()} · Shift = na hora`)).catch(e => toast('grade: ' + e, 'err')); }
 function layersOf(key){   // as CAMADAS (de qualquer staging/saida) que leem o no' key: [{node, i, L}]
   const o = rowOf(key), ids = new Set([o && o.id, ...stackOf(key).map(s => s.id)].filter(Boolean)), out = [];
   for (const x of lastOverlays) if (x.kind) (x.layers || []).forEach((L, i) => { if (ids.has(refId(L.from))) out.push({ node: x, i, L }); });
@@ -5175,7 +5179,7 @@ function toggleRow(key){   // tecla 1-9 / Enter / olho: liga/desliga o no' NAS S
   if (!use.length) return toast(`${nodeTitle(key)} não está em nenhuma saída — puxe um fio dele até uma`, 'err');
   const off = use.every(l => !l.L.off) ? 1 : 0;
   if (onGrid()){ for (const l of use) post('/grid', { op: 'layer_off', node: chKey(l.node), from: l.L.from, off }).catch(() => {});
-    return toast(`${nodeTitle(key)} ${off ? 'sai' : 'entra'} ${GRID_TXT[tpCfg.quant] || ''} · Shift = na hora`); }
+    return toast(`${nodeTitle(key)} ${off ? 'sai' : 'entra'} ${gridTxt()} · Shift = na hora`); }
   for (const l of use){ if (off) l.L.off = 1; else delete l.L.off; }
   sendOverlays(true); cvSig = ''; renderBoxes(); renderCtl();
 }
@@ -5614,7 +5618,7 @@ function srcGo(key, f, now){
   const o = rowOf(key); if (!o || isTapKey(o.file)) return null;
   if (o.file === f) return key;
   if (now || !onGrid()){ const nk = renameRowKey(o, f); ensurePool('sources', f); mesa('ob'); return nk; }
-  post('/grid', { op: 'src_set', key, id: o.id, file: f }).then(() => toast(`${srcLabel(f)} entra ${GRID_TXT[tpCfg.quant] || ''}`)).catch(e => toast('fonte: ' + e, 'err'));
+  post('/grid', { op: 'src_set', key, id: o.id, file: f }).then(() => toast(`${srcLabel(f)} entra ${gridTxt()}`)).catch(e => toast('fonte: ' + e, 'err'));
   return key;
 }
 function srcPick(key, e){
@@ -6153,6 +6157,7 @@ function renderTop(d){
   for (const b of a.bands || []) if (TM.bands[b.name]) TM.bands[b.name].tgt = clamp01(b.final);
 }
 let tpCfg = { quant: '', beats: 0, colors: 'quintas', bars: 8 }, tpTouched = -1e9, lastBpm = 0, barPh = 0, barAt = 0, bars = 0, tpSub = 0;   // tpSub = sem som: kick~/golpe~ no relogio (SSE tempo.sub)
+let semTempo = false, tpTxt = '';   // semTempo = o relogio esta' chutando (SSE tempo.tem = 0): a grade vai no bumbo e o visor apaga o BPM; tpTxt = o estado por extenso
 function beatPos(){   // batidas continuas (estimadas aqui pelo compasso do stream) — so' pro marcador vivo dos LFOs
   const k = lastBpm ? (now() - barAt) / 1000 * lastBpm / 240 : 0;
   return (bars + barPh + k) * 4;
@@ -6171,26 +6176,33 @@ function syncTempoCfg(){
   $$('#tp-colors button').forEach(b => b.classList.toggle('on', b.dataset.v === tpCfg.colors));
   trSummary();
 }
+const tempoSt = t => `${t && t.bpm ? Math.round(t.bpm) + ' BPM · ' : ''}${tpTxt}${semTempo ? ' · grade no bumbo' : ''}`;   // a linha do painel do tempo (UMA linha: 2 empurrariam os botoes)
+let tpLast = null;
 function renderTempo(t){
-  if (!t) return;
+  if (!t) return; tpLast = t;
   if (t.cfg && now() - tpTouched > TOUCH_MS && JSON.stringify(t.cfg) !== JSON.stringify(tpCfg)){ tpCfg = Object.assign({}, t.cfg); syncTempoCfg(); }
   lastBpm = t.bpm || 0; tpSub = t.sub ? 1 : 0;
   const nb = t.bar || 0; if (nb < barPh - 0.5) bars++; barPh = nb; barAt = now();
-  $('#m-bpm').textContent = t.bpm ? String(Math.round(t.bpm)) : '—'; $('#tp-bpm2').textContent = t.bpm ? t.bpm.toFixed(1) : '—';
+  semTempo = t.tem === 0;
+  $('#music').classList.toggle('semtempo', semTempo);
+  $('#m-bpm').textContent = t.bpm && !semTempo ? String(Math.round(t.bpm)) : '—'; $('#tp-bpm2').textContent = t.bpm ? t.bpm.toFixed(1) : '—';
   $('#music').classList.toggle('manual', !!t.manual);
-  $('#tp-mode').textContent = t.manual ? 'pelo TAP' : (t.bpm ? `detectado · confiança ${Math.round((t.conf || 0) * 100)}%` : 'ouvindo…');
+  tpTxt = t.manual ? 'posto à mão' : t.bpm ? `${semTempo ? 'chutando' : 'detectado'} · confiança ${Math.round((t.conf || 0) * 100)}%` : 'ouvindo…';
+  $('#tp-mode').textContent = tpTxt;
+  const pst = $('#tp-st'); if (pst) pst.textContent = tempoSt(t);
   $('#tp-auto').hidden = !t.manual;
-  const beat = t.bpm ? Math.floor(nb * 4) % 4 : -1;
+  const beat = t.bpm && !semTempo ? Math.floor(nb * 4) % 4 : -1;
   [...$('#m-dots').children].forEach((d, i) => d.classList.toggle('on', i === beat));
   const nbars = Math.min(16, t.bars || tpCfg.bars || 8), ph = $('#m-phr');   // FRASE: um traco por compasso
   if (ph.children.length !== nbars){ ph.innerHTML = ''; for (let i = 0; i < nbars; i++) ph.append(h('i')); }
   const cur = Math.floor((t.phrase || 0) * nbars);
-  [...ph.children].forEach((d, i) => { d.classList.toggle('on', !!t.bpm && i < cur); d.classList.toggle('cur', !!t.bpm && i === cur); });
+  [...ph.children].forEach((d, i) => { d.classList.toggle('on', beat >= 0 && i < cur); d.classList.toggle('cur', beat >= 0 && i === cur); });
   const sec = $('#m-sec'), sn = t.secao || '—';
   if (sec.textContent !== sn) sec.textContent = sn;
   sec.className = sn + (t.forced ? ' forced' : '');
   $('#music').classList.toggle('sil', !!t.sil && !!t.bpm);
-  if (t.sil && t.bpm) $('#m-bpm').title = 'sem som: o relógio SEGURA o BPM e a fase (kick e golpe viram batida depois de 2 compassos)'; else $('#m-bpm').removeAttribute('title');
+  if (semTempo) $('#m-bpm').title = 'sem tempo firme: ainda não dá pra confiar na batida — a grade vai no próximo bumbo; clique: acertar na mão';
+  else if (t.sil && t.bpm) $('#m-bpm').title = 'sem som: o relógio SEGURA o BPM e a fase (kick e golpe viram batida depois de 2 compassos)'; else $('#m-bpm').removeAttribute('title');
   const col = t.key_rgb ? rgbStr(t.key_rgb) : '';
   $('#m-kname').textContent = t.key || 'tom…'; $('#tp-kname2').textContent = t.key || '—';
   $('#tp-kconf').textContent = t.key ? `confiança ${Math.round((t.key_conf || 0) * 100)}%` : 'ouvindo…';
