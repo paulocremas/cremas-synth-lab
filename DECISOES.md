@@ -1118,6 +1118,11 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Nada é sobrescrito**: mesmo nome e outro conteúdo = entra com número no nome e a cena aponta pra ele. Efeito que veio com o app e mudou de versão =
   fica o daqui; efeito editado pela pessoa = entra com outro nome (`.entregue.json` diz qual é qual; rodando do repositório não dá pra saber).
 
+### 2026-12-17 — a entrega no app saiu antes do show (decisão dele: "esqueça a ideia de depois de 19/12, é pra fazer tudo agora")
+- O app recebeu o branch inteiro às 19h30, fechado, com as 5 cenas ensaiadas em cópia. Volta: `~/prisma-backup/2026-12-17-antes-da-entrega/VOLTAR.sh`.
+- Fechamento da refatoração: pesquisa de síntese visual feita (`design/refatora/PESQUISA.md`), nenhum átomo dela construído: são três caminhos de tamanho
+  muito diferente, e quem escolhe é ele. Saiu a dica errada do GO; "Conferido" sem resposta do motor não mostra mais um ✓ vazio.
+
 ### 2026-12-17 — 13 transições de cena, em 4 famílias (etapa 7; decidido pelo padrão, reverter se pedido)
 - Novas: luz (Simples); íris, persiana, relógio (Cortina); empurrar, mergulho, redemoinho (Movimento); blocos, tinta, falha (Desmanchar).
 - **A escolha não é uma lista**: no menu da cena aparecem as 4 famílias (com os nomes embaixo) e cada uma abre as dela; em Arquivos › Transições, peças

@@ -1430,7 +1430,7 @@
     <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶ escolhe a PRÓXIMA, SEND ALL leva"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
     <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
     <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
-    <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button>
+    <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
   <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Telão › Proteção"></button>
@@ -1507,7 +1507,7 @@
         <button class="x" id="next-x" title="desmarcar a próxima">×</button></div>
       <div class="pb" id="next-box"><div class="mon"><canvas id="next-pv"></canvas><div class="wait">aquecendo…</div></div>
         <div id="next-side"><div id="next-name">—</div><span class="hint" id="next-sub">clique direito numa cena = próxima</span>
-          <button id="go" title="GO: a próxima vai pro ar (com transição e quantização) e a seguinte da lista vira a próxima · Espaço · MIDI">GO</button></div></div>
+          <button id="go" title="GO: a próxima vai pro ar (com transição e quantização) · Espaço · MIDI">GO</button></div></div>
       <div class="pb" id="try-box" hidden><div class="mon"><canvas id="try-pv"></canvas><div class="wait">desenhando fora do ar…</div></div></div>
       <div class="pb" id="var-box" hidden>
         <div id="try-grid"></div>
@@ -1561,8 +1561,8 @@
         <div class="irow" style="margin-bottom:0"><button class="btn sm" id="out-again" title="o HDMI caiu e voltou e a imagem não está lá: reabre a janela de saída no monitor escolhido">↻ reabrir a imagem</button><span class="grow"></span>
           <label class="chk" title="com painéis no sinal: borda, número e grade em cada um, e uma diagonal que anda (parada = quadro travado). Sem painéis: o padrão na imagem inteira. Sai do ar ao deixar esta página"><input type="checkbox" id="tl-test"> padrão de teste</label></div></div>
       <div class="box"><div class="bh" style="margin-bottom:4px"><b>Conferido</b></div>
-        <div class="eq-ck" id="ck-tela"><span></span></div>
-        <div class="eq-ck" id="ck-fps"><span></span></div>
+        <div class="eq-ck off" id="ck-tela"><span>esperando o motor…</span></div>
+        <div class="eq-ck off" id="ck-fps"><span>esperando o motor…</span></div>
         <div class="eq-ck" id="ck-apaga" hidden><span></span><button class="btn sm" id="ck-segura">segurar acesa</button></div></div>
       <div class="box"><div class="bh"><b>Cor do telão</b><span class="grow"></span><select class="inp sm" id="cor-alvo" title="vale pra: a imagem inteira, ou só um painel (pra igualar painéis diferentes)" hidden></select><button class="btn sm" id="cor-zera">zerar</button></div>
         <div class="eq-ck warn" id="cor-off" hidden><span>a cor do telão está desligada</span><button class="btn sm" id="cor-liga">ligar</button></div>

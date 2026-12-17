@@ -1,15 +1,33 @@
-ESTADO: EM ANDAMENTO
-FASE ATUAL: etapa 7 FEITA e tudo ENTREGUE NO APP em 17/12, 19h30 · PRÓXIMO PASSO: etapa 8
+ESTADO: EM ANDAMENTO (código pronto e entregue; falta conferir o app com ele, no equipamento de verdade)
+FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PRÓXIMO PASSO: conferir o app funcionando, com ele
 
-## 1. SVG no app: JÁ ESTÁ LÁ (foi junto com a entrega completa; `svg_no_app.py` agora só responde "já está remendado")
-O chat do SVG só confere: fechar e abrir o PRISMA, enviar um SVG dele em Equipamento › Arquivos › Mídia e olhar a transparência e a proporção.
+## PRÓXIMO PASSO: entregar o software FUNCIONANDO (ele fechou o PRISMA em 17/12 à noite e pediu isto; o show é 18/12, neste PC)
+Não há código novo a escrever: é conferir, com ele na frente da tela, e consertar o que aparecer.
+1. **Antes de ele abrir** (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo
+   (`for f in src/*.py dash5.html; do [ $f = src/tuning.py ] || cmp $f dist/prisma/$f; done`, e `diff -rq shaders dist/prisma/shaders`, idem `transitions`);
+   `tests/tudo.sh` (1 min). Se a última linha de `/tmp/claude-1000/s/124040188298/scratchpad/lento3.log` não for "tudo ok" (ou o arquivo sumiu), rodar
+   `tests/tudo.sh --lento` (15 min) e resolver o que falhar antes de seguir.
+2. **Pedir pra ele abrir o PRISMA** (ícone, ou `./show.sh --app --monitor <saída>`) e ir um por um, ele dizendo o que vê. Parar no primeiro que falhar:
+   a. abre, e as 5 cenas estão lá (Idle, Seaport, The Bombers, Zander, Garage Fuzz; as três últimas estão sem fonte ligada na saída: saem pretas, já era assim)
+   b. Equipamento › Câmera mostra a imagem; › Som mexe com a música; › Telão acha a saída da processadora (`DP-n`); › MIDI vê o controlador e os botões
+      dele seguem valendo
+   c. trocar de cena com GO; botão direito numa cena › transição de entrada › escolher uma nova (ex.: íris) e trocar
+   d. Equipamento › Arquivos › Mídia: enviar um SVG dele (transparente, proporção certa, sem esticar)
+   e. roda de efeitos: Multiplicar (subir a velocidade) e Espelho duplo
+   f. Equipamento › Arquivos › Cenas: salvar um arquivo com as cenas de agora (é a cópia de segurança do show)
+3. **Conserto**: no repo, com teste; depois pro app com ele FECHADO: `src/*.py` (menos `tuning.py`) pra `dist/prisma/src/` e `~/.local/share/prisma/src/`,
+   `dash5.html` pros dois, `shaders/` e `transitions/` só pro `dist/prisma/` (o app sincroniza ao abrir). `native_synth.py`, `ritmo.py` e
+   `dash_server.py` só valem reabrindo. Antes de mexer: copiar `~/.local/share/prisma/src/tuning.py` pra `~/prisma-backup/<data-hora>/`.
+4. **Se a versão nova atrapalhar o show**: fechar o PRISMA e rodar `~/prisma-backup/2026-12-17-antes-da-entrega/VOLTAR.sh` (testado numa cópia; as
+   cenas ficam, o programa volta ao de antes). Perde: SVG, transições novas, Multiplicar, Espelho duplo, Equipamento novo.
+5. Com o show rodando: não rodar teste, suíte nem motor em cópia neste PC. Push, release e merge são dele: perguntar, não fazer.
 
-## 2. Etapa 8 do `PROMPT_CONTINUA_REFATORA.md` (pesquisa de síntese visual = fase 0, e fechamento = fase 6: wiki, docs, revisão de uso)
-
-## A ENTREGA (a regra "nada antes de 19/12" caiu: ele, em 17/12, "é pra fazer tudo agora"; push, release e merge seguem sendo dele)
-- O app (`dist/prisma` e `~/.local/share/prisma`) = este branch. Ensaio antes, com o executável e as 5 cenas dele em cópia: mesma imagem, 0 diferença
-  nas cenas, 60 fps, log limpo. Não ensaiado: câmera, telão e MIDI de verdade
-- Backup inteiro em `~/prisma-backup/2026-12-17-antes-da-entrega/`. **Voltar: fechar o PRISMA e rodar o `VOLTAR.sh` de lá** (as cenas de agora ficam)
+## A ENTREGA (a regra "nada antes de 19/12" caiu: ele, em 17/12, "é pra fazer tudo agora")
+- Ensaio antes de entregar, com o executável e as 5 cenas dele em cópia, versão velha e nova lado a lado: mesma imagem, 0 diferença nas cenas, 60 fps,
+  log limpo. NÃO ensaiado: câmera (a cópia nunca abre `/dev/video*`), telão e MIDI de verdade
+- Backup inteiro em `~/prisma-backup/2026-12-17-antes-da-entrega/` (`dist-prisma/`, `dados/`, `VOLTAR.sh`)
+- Mudou pra ele: Equipamento inteiro (lista com luzes); um bumbo = 1 batida (cena que anda pelo kick fica 2 a 4 vezes mais lenta) e o BPM detectado muda;
+  o TAP é um clique no visor da música; com a grade ligada e nenhum som a troca leva 1 s; a bandeja de fontes sumiu (mais fontes = mixer)
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -32,10 +50,12 @@ FEITO:
   Commit `daff1cf`
 - 17/12, etapa 7: 13 transições em 4 famílias, compiladas na abertura; `tests/transicoes.py` e `transicoes_motor.py`; a lista de cenas fecha quando o
   botão "arquivo" abre a página
+- 17/12, etapa 8: pesquisa de síntese visual em `design/refatora/PESQUISA.md` (3 propostas no `BACKLOG.md`, nenhuma construída); revisão de uso por
+  foto: saíram a dica errada do GO e o ✓ vazio em Telão › Conferido
 
-NÃO FEITO: fase 0 (pesquisa), fase 6 (fechamento); pedidos de 17/12 no `BACKLOG.md`
+NÃO FEITO: conferir no equipamento de verdade; os 3 caminhos da pesquisa; o resto do `BACKLOG.md`
 
-ESPERA O USUÁRIO: o arquivo de cenas é cópia (padrão) ou o documento do show?
+ESPERA O USUÁRIO: o arquivo de cenas é cópia (padrão) ou o documento do show? · qual caminho da pesquisa construir · push, release e merge
 
 SHOW (18/12, NESTE PC, com o app instalado = este branch desde 17/12, 19h30; não haverá notebook; ele ainda não conseguiu ligar no telão):
 - Processadora: Grecko, "LED video processor" de 1U (foto de 17/12). Entradas DVI, HDMI1 (a acesa), HDMI2, VGA, USB, SDI. Os números da telinha não dão
@@ -53,8 +73,7 @@ câmera sem ganho (varia de 7 a 19 entre sessões) · trocar de vídeo na cena 1
 
 DECISÕES PELO PADRÃO: `DECISOES.md`, as entradas de 2026-12-16 e 12-17
 
-TESTES: 17/12, com as transições: `tudo.sh --lento` verde em tudo menos 1 gesto de 120 (`menus_sem_corte`: frase comprida no menu), corrigido e verde
-sozinho. O `tudo.sh` engolia falha de gesto: consertado. O remendo do SVG passou numa cópia do `59c6e87`, nunca no app dele
+TESTES: 17/12 à noite, `tudo.sh --lento` no código entregue: ainda rodando quando isto foi escrito (self-checks e todos os testes de motor já tinham passado; faltavam os gestos): ver o passo 1. Antes, no `ad2945a`: tudo verde menos 1 gesto de 120, corrigido
 NÃO testado: telão, MIDI Mix e câmera de verdade; arquivo de cenas grande (1 GB); Windows (CI); `--stress`. As fotos e os testes usam monitores e
 controlador de mentira
 
