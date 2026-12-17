@@ -1096,7 +1096,7 @@ remover o botão de velocidade do vídeo".
 - **Efeito colateral aceito**: cerca de 1% de pancadas fracas que o bloco perdia agora contam.
 - Vídeo com 🔊 segue só nos blocos, como o kick.
 
-### 2026-12-17 — Equipamento novo: DESENHO esperando o sim do usuário (nada disto está no app); inventário em `design/refatora/EQUIPAMENTO.md`
+### 2026-12-17 — Equipamento novo: desenho APROVADO pelo usuário em 17/12, com as respostas padrão (código ainda não feito); inventário em `design/refatora/EQUIPAMENTO.md`
 Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`. Escolhas feitas pelo padrão:
 - **Lista à esquerda no lugar das 6 abas**, cada linha com uma luz e uma frase (pronto, falta algo, não funciona, não usa). Saída e Telão viram uma
   página só; Controle se divide em MIDI e Teclas; Câmera é página nova.

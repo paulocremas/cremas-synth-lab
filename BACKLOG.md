@@ -22,7 +22,7 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 - **Equipamento › Arquivos: o design está ruim, os efeitos viram uma lista enorme** (88 `.frag` hoje: 49 átomos, 16 default, 23 sortidos).
   A definir com foto antes de mexer: agrupar por família, busca, miniatura/pictograma (`atomIcon`) no lugar da linha de texto. Entra junto da
   fase 4 (Equipamento) do refactor do atraso.
-  DESENHADO em 17/12, junto do Equipamento inteiro (`design/refatora/equipamento/index.html`): espera o sim dele; a ordem do código está no fim de
+  DESENHADO em 17/12, junto do Equipamento inteiro (`design/refatora/equipamento/index.html`): APROVADO em 17/12, falta o código; a ordem do código está no fim de
   `design/refatora/EQUIPAMENTO.md`.
 - **Mais efeitos de transição de cena**: hoje são só 3 (`transitions/`: crossfade, dip_black, wipe). Um `.glsl` novo na pasta entra por
   hot-reload; conferir também a escolha na tela com muitas (não virar outra lista enorme) e o custo no motor com as duas cenas vivas.

@@ -1,11 +1,11 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: etapa 5, Equipamento: inventário e desenho prontos, sem código · PRÓXIMO PASSO: o sim dele, abaixo
+FASE ATUAL: etapa 5, Equipamento: desenho aprovado em 17/12, código não começado · PRÓXIMO PASSO: abaixo
 
-## PRÓXIMO PASSO: ele aprovar o desenho do Equipamento; depois, o código
-1. Ele abre `design/refatora/equipamento/index.html` (antes × depois, protótipo que clica, 5 perguntas com o padrão ao lado).
-2. Com o sim: o código na ordem do fim de `design/refatora/EQUIPAMENTO.md`, um commit por passo (lista à esquerda, Arquivos, Som, Telão, MIDI e
-   Teclas, Lugar, Câmera). Esse arquivo também diz o que não pode quebrar (chaves antigas lidas, links que abrem abas, testes).
-Enquanto ele não responde: a etapa 6 do `PROMPT_CONTINUA_REFATORA.md` (arquivo com todas as cenas) não depende disto.
+## PRÓXIMO PASSO: o código do Equipamento (desenho APROVADO em 17/12, com as respostas padrão da página)
+1. O código na ordem do fim de `design/refatora/EQUIPAMENTO.md`, um commit por passo: 1 lista à esquerda com as luzes, 2 Arquivos, 3 Som, 4 Telão,
+   5 MIDI e Teclas, 6 Lugar, 7 Câmera. Esse arquivo também diz o que não pode quebrar (chaves antigas lidas, links que abrem abas, testes).
+2. O alvo visual é `design/refatora/equipamento/prototipo.html`; as escolhas estão na entrada de 12-17 do `DECISOES.md`.
+Depois: a etapa 6 do `PROMPT_CONTINUA_REFATORA.md` (arquivo com todas as cenas).
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -23,7 +23,7 @@ FEITO:
 
 NÃO FEITO: fase 0 (pesquisa), 5–6 (código do Equipamento, docs finais); pedidos de 17/12 no `BACKLOG.md`
 
-ESPERA O USUÁRIO: o sim do desenho do Equipamento · o arquivo de cenas é cópia (padrão) ou o documento do show?
+ESPERA O USUÁRIO: o arquivo de cenas é cópia (padrão) ou o documento do show?
 
 SHOW (18/12, NESTE PC, com o app instalado = `59c6e87`; não haverá notebook; ele ainda não conseguiu ligar no telão):
 - Processadora: Grecko, "LED video processor" de 1U (foto de 17/12). Entradas DVI, HDMI1 (a acesa), HDMI2, VGA, USB, SDI. Os números da telinha não dão
