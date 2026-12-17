@@ -37,7 +37,8 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
 
 **Canvas (o "jogo" G6, desenhado num `<canvas>`):**
 - **AO VIVO** (2026-12-16): o painel manda o 1º movimento na hora e os seguintes a cada 25 ms; o knob chega ao valor em 80 ms (`PARAM_SMOOTH_MS`).
-- **UMA FONTE = UM ARQUIVO** (2026-12-16, pedido: "não quero selecionar mais de um vídeo"): a bandeja, o ▶▶ e o evento "próximo" saíram;
+- **UMA FONTE = UM ARQUIVO** (2026-12-16, pedido: "não quero selecionar mais de um vídeo"; 12-17: **mais fontes = cada uma ligada num MIXER,
+  antes da cadeia de efeitos**): a bandeja, o ▶▶ e o evento "próximo" saíram;
   a tecla **trocar a fonte ▾** embaixo da tela substitui o arquivo (cabos e módulos ficam).
 - Módulo horizontal (`hzLayout`): tela na largura toda, jacks de imagem à esquerda (in, B, másc, opac), OUT à direita, knob-jack (a tampa
   do knob é a porca do jack), seletores (tecla / entalhes / rotativo). Família = material e cor do gabinete.
