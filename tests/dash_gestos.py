@@ -1691,6 +1691,7 @@ def t6_cena_vai_volta(c):
     assert r == [names[-1], True], f'a PROXIMA devia aparecer na barra e acender o GO: {r}'
     c.js("cueScene(''); openDrawer('eq', 'controle'); return 1")
     time.sleep(0.6)
+    c.js("document.querySelector('#midi-box .eq-dob[data-d=cenas]').open = true; return 1")
     n = c.js("return document.querySelectorAll('#midi-box .mscenes button').length")
     assert n == 7 + len(names), f'um botao de MIDI por cena + ◀▶ PROXIMA (o BANK, 12-06) + ‹ › pagina + ◀ ▶ + GO: {n}'
     c.click(*center(c, '#midi-box .mscenes button', 4))
@@ -2158,7 +2159,7 @@ def t6_equipamento_abas(c):
         assert r[2] <= 1, f'a parte {id_} rola pro lado: {r}'
     c.js("openDrawer('eq', 'midi'); openDrawer('eq', 'teclas'); return 1")
     time.sleep(0.5)
-    r = c.js("return [document.getElementById('midi-box').children.length, document.getElementById('keyhelp').children.length, document.getElementById('keyhelp').textContent]")
+    r = c.js("return [document.getElementById('midi-box').children.length, document.querySelectorAll('#keyhelp b').length, document.getElementById('keyhelp').textContent]")
     assert r[0] > 0 and r[1] > 5, f'a aba CONTROLE abriu vazia: midi {r[0]}, teclas {r[1]}'
     assert 'TOCAR' not in r[2] and 'MONTAR' not in r[2], 'a ajuda das teclas ainda fala de TOCAR/MONTAR'
     c.js("openDrawer(''); return 1")
@@ -2264,6 +2265,69 @@ def t6_arquivos_pecas(c):
         c.js(f"transPost('/transition-default', {{ name: {json.dumps(d0)} }}); return 1")
         time.sleep(0.4)
     c.js("arqTab = 'efeitos'; LS.set('v6arq', 'efeitos'); openDrawer(''); return 1")
+
+
+@v6
+def t6_midi_desenho_clica(c):
+    """(2026-12-17, desenho do Equipamento) o DESENHO do MIDI Mix e' clicavel: diz o que a peca faz, tira, e "escolher o alvo" fecha a gaveta, o
+    proximo controle clicado na tela vira o alvo (so' do tipo certo) e a pagina volta; "trocar" substitui, "+ outro" soma; o que e' fixo nao
+    oferece nada; e a lista dos mapas nao herda mais o tracejado da mascara"""
+    c.js("""MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null };
+      MIDI.map = { 'note/1/1': 'blackout' }; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 0; LS.set('v6recCenas', false); openDrawer('eq', 'midi'); saveMidi(); return 1""")
+    time.sleep(0.4)
+    alvo = "return document.getElementById('mx-alvo').innerText.replace(/\\s+/g, ' ')"
+    cel = lambda k: center(c, '.mx-c', c.js(f"return [...document.querySelectorAll('.mx-c')].indexOf(MXD.cells[{json.dumps(k)}])"))
+    try:
+        c.click(*cel('note/1/1'))
+        assert c.js(alvo).startswith('MUTE 1 → BLACKOUT') and 'trocar' in c.js(alvo), f'MUTE 1: {c.js(alvo)}'
+        c.click(*cel('sendall/0/0'))
+        assert c.js(alvo) == 'SEND ALL → GO (fixo)', f'o fixo nao oferece nada: {c.js(alvo)}'
+        c.click(*cel('cc/1/47'))
+        assert 'não faz nada ainda' in c.js(alvo) and 'escolher o alvo' in c.js(alvo), f'peca livre: {c.js(alvo)}'
+        c.click(*center(c, '#mx-alvo .btn'))
+        time.sleep(0.3)
+        assert c.js("return [drawer, MIDI.learn, MIDI.pickFor]") == ['', True, 'cc/1/47'], 'escolher o alvo fecha a gaveta e espera o clique na tela'
+        c.click(*center(c, '#blk'))
+        time.sleep(0.2)
+        assert c.js("return MIDI.learn && !!MIDI.miss && midiMap()['cc/1/47'] === undefined"), 'knob nao vira botao'
+        c.click(*center(c, '#faders .fader.master'))
+        time.sleep(0.4)
+        r = c.js("return [drawer, eqTab, MIDI.learn, MIDI.map['cc/1/47'], MXD.cells['cc/1/47'].classList.contains('esc')]")
+        assert r == ['eq', 'midi', False, 'master', True] and 'Master' in c.js(alvo), f'o alvo pegou e a pagina voltou na peca: {r} {c.js(alvo)}'
+        c.js("[...document.querySelectorAll('#mx-alvo .btn')].find(b => b.textContent === '+ outro').click(); learnArm('fxamt'); return 1")
+        time.sleep(0.2)
+        assert c.js("return MIDI.map['cc/1/47']") == ['master', 'fxamt'], 'mais um no mesmo knob'
+        c.js("[...document.querySelectorAll('#mx-alvo .btn')].find(b => b.textContent === 'trocar').click(); learnArm('macro:1'); return 1")
+        time.sleep(0.2)
+        assert c.js("return MIDI.map['cc/1/47']") == 'macro:1', 'trocar = sai o de antes'
+        c.click(*center(c, '#mx-alvo .ib.del'))
+        time.sleep(0.2)
+        assert c.js("return MIDI.map['cc/1/47'] || null") is None and 'não faz nada' in c.js(alvo), 'tirar ali mesmo'
+        c.js("document.querySelector('#midi-box .eq-dob[data-d=mapas]').open = true; return 1")
+        time.sleep(0.2)
+        r = c.js("const m = document.querySelector('#midi-box .mrow .hwk'); return [getComputedStyle(m).borderTopStyle, document.querySelector('#midi-box .eq-dob[data-d=mapas] summary span').textContent]")
+        assert r == ['none', '1 ligado'], f'a linha do mapa com o tracejado da mascara: {r}'
+        c.js("saveMidi(); return 1")
+        assert c.js("return document.querySelector('#midi-box .eq-dob[data-d=mapas]').open"), 'a linha aberta continua aberta quando a pagina se refaz'
+    finally:
+        c.js("setLearn(false); MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; LEDCFG.intro = 1; saveMidi(); openDrawer(''); return 1")
+
+
+@v6
+def t6_luzes_vazio(c):
+    """(2026-12-17, desenho do Equipamento) LUZES sem aparelho = tres caminhos e mais nada; com a 1a luz aparecem o mapa e a lista"""
+    c.js("openDrawer('eq', 'luzes'); return 1")
+    time.sleep(0.6)
+    ve = "return ['.lz-nao', '#lz-map', '#lz-list'].map(q => document.querySelector(q).checkVisibility())"
+    assert c.js(ve) == [True, False, False], f'vazio: {c.js(ve)}'
+    c.click(*center(c, '.lz-nao .lz-cam'))
+    time.sleep(0.3)
+    assert c.js("return document.getElementById('lz-scan').checkVisibility()"), 'achar com a camera abre o mapeamento'
+    c.click(*center(c, '.lz-nao .lz-add'))
+    time.sleep(1.0)
+    assert c.js(ve) == [False, True, True] and c.js("return EQ_TRI.luzes.s.textContent") == '1 aparelho, desligado', 'com a 1a luz'
+    c.js("lzCfg.fixtures = []; lzSend(); openDrawer(''); return 1")
+    time.sleep(0.5)
 
 
 @v6

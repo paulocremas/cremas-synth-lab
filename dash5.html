@@ -811,6 +811,7 @@
   #eq .lz-prog { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; margin: 12px 0 6px; }
   #eq .lz-prog i { display: block; height: 100%; background: linear-gradient(90deg, var(--live-d), var(--live)); transform-origin: left; transform: scaleX(0); transition: transform .3s; }
   #eq .lz-st { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+  #eq #eq-luzes:not(.vazio) .lz-nao, #eq #eq-luzes.vazio .lz-tem { display: none; } #eq .lz-nao { text-align: center; padding: 22px 16px; color: var(--tx2); } #eq .lz-nao > .ico { width: 34px; height: 34px; color: var(--tx3); } #eq .lz-nao .irow { justify-content: center; }
   #eq .lz-map { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r2); overflow: hidden; background: #050607; }
   #eq .lz-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .75; }
   #eq .lz-map .mon-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tx3); font-size: 12px; }
@@ -850,11 +851,11 @@
   #eq .eq-dob > div { padding: 2px 12px 12px; }
 
   #eq .mrow { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
-  #eq .mrow .mk { font-family: var(--mono); color: var(--midi); min-width: 96px; }
+  #eq .mrow .hwk { font-family: var(--mono); color: var(--midi); min-width: 96px; }   /* (2026-12-17) era .mk, a classe da MASCARA do modulo: vinha com o tracejado roxo dela */
   #eq .mrow .ml { flex: 1; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #eq .krow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; font-size: 12px; }
-  #eq .keyhelp { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 16px; font-size: 12.5px; color: var(--tx2); }
-  #eq .keyhelp b { color: var(--tx); font-family: var(--mono); font-weight: 600; display: inline-block; min-width: 120px; }
+  #eq .keyhelp { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 7px 12px; align-items: baseline; font-size: 13px; color: var(--tx2); }
+  #eq .keyhelp b { justify-self: start; padding: 1px 7px; border-radius: 4px; background: #0b0c0e; border: 1px solid #2a2f36; box-shadow: 0 1px 0 #ffffff0a; color: var(--tx); font: 600 11.5px var(--mono); }
 
   /* telas estreitas: uma coluna (o PROGRAMA vai pro topo) */
   @media (max-width: 1100px) {
@@ -1052,8 +1053,8 @@
   .pad[data-st="has"] .led:not(.apagado) { background: #c9ced5; box-shadow: 0 0 4px #ffffff55; }
   .pad[data-st="air"] .led:not(.apagado) { background: var(--live); box-shadow: 0 0 7px var(--live); }
   .pad[data-st="cue"] .led:not(.apagado) { background: var(--sel); box-shadow: 0 0 7px var(--sel); }
-  details.led-cfg { margin-top: 10px; } details.led-cfg summary { cursor: pointer; padding: 4px 0; } details.led-cfg .krow { align-items: center; gap: 8px; margin-top: 4px; }
-  details.led-cfg .lt { min-width: 118px; color: var(--tx); font-size: 12px; } details.led-cfg input[type=range] { width: 160px; }
+  .led-cfg .krow { align-items: center; gap: 8px; margin-top: 4px; }
+  .led-cfg .lt { min-width: 150px; color: var(--tx); font-size: 12px; } .led-cfg input[type=range] { width: 160px; }
   .pad .led.lento { animation: ledblink var(--led-lento, 1s) steps(1) infinite; } .pad .led.rapido { animation: ledblink var(--led-rapido, .32s) steps(1) infinite; }
   @keyframes ledblink { 50% { opacity: .28; } }
   .pad .nm { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; }
@@ -1143,10 +1144,6 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23aab1b9' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   select.inp.sm { padding-right: 24px; }   /* (o .inp.sm zerava o espaco da seta) */
   select option { background: #1d2024; color: #e6e9ed; }
-  /* TECLAS (ajuda): a tecla numa tampinha, numa coluna propria (a tecla comprida invadia o texto) */
-  #eq .keyhelp { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 6px 18px; }
-  #eq .keyhelp > div { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: baseline; }
-  #eq .keyhelp b { min-width: 0; justify-self: start; padding: 1px 6px; border-radius: 4px; background: #0b0c0e; border: 1px solid #2a2f36; box-shadow: 0 1px 0 #ffffff0a; font-size: 11.5px; }
   input[type="range"] { accent-color: #c9ccce; }
   /* TECLA (o mesmo corpo da barra, sem caixa alta: dentro dos paineis o texto e' frase) */
   .btn { background: var(--keyb); border-color: #0f1114; color: #cdd3da; box-shadow: inset 0 1px 0 #ffffff12, 0 1px 1px #0009; }
@@ -1230,11 +1227,14 @@
   #pvw-tab i { width: 7px; height: 7px; border-radius: 50%; background: var(--live); box-shadow: 0 0 6px var(--live); }
   #pvw-back { top: auto; bottom: 58px; }
   /* Equipamento › MIDI: CENAS NO MIDI */
+  .mx-alvo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 46px; margin-top: 8px; padding: 6px 10px; background: var(--well); border: 1px solid var(--well-edge); border-radius: 8px; } .mx-alvo > b { font-size: 13px; }
+  .mx-alvo .mx-al { display: inline-flex; align-items: center; gap: 4px; color: var(--midi); }
   .mscenes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
   .mixdraw { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px 4px; margin-top: 6px; padding: 10px 8px 12px; border-radius: 10px;
     background: linear-gradient(180deg, #222326, #18191b); border: 1px solid #000; box-shadow: inset 0 1px 0 #ffffff12, 0 6px 16px #0007; }
   .mx-logo { grid-column: 1 / -1; text-align: right; font: 800 15px/1 var(--sans); letter-spacing: .06em; color: #e9ecef; padding: 0 4px 2px; }
-  .mx-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; }
+  .mx-c { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; min-width: 0; padding: 3px 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+  .mx-c:hover { background: #ffffff0d; } .mx-c.esc { box-shadow: inset 0 0 0 2px var(--sel); }
   .mx-c em { font: 700 8px/1 var(--sans); font-style: normal; letter-spacing: .02em; color: #e2e5e9; white-space: nowrap; }
   .mx-c span { font: 500 9.5px/1.15 var(--sans); color: #6d727b; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mx-c.on span { color: var(--midi); font-weight: 650; }
@@ -1604,30 +1604,28 @@
           <button class="btn sm" id="tl-casa-save">salvar como…</button><button class="btn sm" id="tl-casa-del">apagar</button></div>
     </section>
 
-    <section id="eq-luzes">
-      <div class="two">
-        <div class="box"><div class="bh"><b>Rede</b><span class="hint">nós Art-Net e fitas WLED que responderem agora</span><span class="grow"></span><button class="btn sm" id="lz-find">procurar</button></div>
-          <div id="lz-net"><div class="empty">sem rider? procurar lista quem está na rede e o que cada um aceita</div></div></div>
-        <div class="box"><div class="bh"><b>Mapear com a câmera</b><span class="hint">acende canal por canal e vê onde a luz cai · o telão fica preto enquanto mapeia</span></div>
-          <div class="outbar">
-            <label>câmera <select class="inp" id="lz-cam"></select></label>
-            <label>universos <input class="inp num" id="lz-unis" value="0" style="width:84px" title="separe por vírgula: 0,1"></label>
-            <label>canais <input type="number" class="inp num" id="lz-n" value="128" min="1" max="512" style="width:72px"></label>
-            <label>espera <input type="number" class="inp num" id="lz-settle" value="0.25" step="0.05" min="0.05" max="2" style="width:72px">s</label>
-            <button class="btn" id="lz-scan">mapear</button></div>
-          <div class="lz-prog"><i id="lz-bar"></i></div>
-          <div class="lz-st"><span class="hint" id="lz-txt">câmera apontada pro palco, luz da sala baixa · 128 canais ≈ 1 min</span><span class="grow"></span>
-            <button class="btn sm on" id="lz-use" hidden>usar estes aparelhos</button></div></div>
-      </div>
-      <div class="two">
-        <div class="box"><div class="bh"><b>Mapa do palco</b><span class="hint">arraste um ponto pra mudar de onde a luz tira a cor</span><span class="grow"></span>
-            <label class="chk"><input type="checkbox" id="lz-on"> luzes seguindo a saída</label></div>
-          <div class="lz-map" id="lz-map"><canvas id="lz-photo"></canvas><div id="lz-pins"></div><div class="mon-wait" id="lz-wait">mapeie com a câmera pra ver o palco aqui</div></div></div>
-        <div class="box"><div class="bh"><b>Aparelhos</b><span class="hint num" id="lz-count"></span><span class="grow"></span>
-            <label class="hint">IP <input class="inp sm" id="lz-host" style="width:128px" title="pra onde vai o Art-Net (255.255.255.255 = todos da rede)"></label>
-            <button class="btn sm" id="lz-add">+ aparelho</button></div>
-          <div id="lz-list"></div></div>
-      </div>
+    <section id="eq-luzes" class="vazio">
+      <div class="box lz-nao"><svg class="ico"><use href="#i-lampada"/></svg><p>Nenhuma luz ligada ao PRISMA.</p>
+        <div class="irow"><button class="btn lz-find">procurar na rede</button><button class="btn lz-cam">achar com a câmera</button><button class="btn lz-add">pôr à mão</button></div>
+        <p class="hint">Refletores DMX por Art-Net e fitas WLED. Com a 1ª luz aparecem aqui o mapa do palco e a lista.</p></div>
+      <div class="box" id="lz-net-cx" hidden><div class="bh"><b>Na rede agora</b></div><div id="lz-net"></div></div>
+      <div class="box lz-tem"><div class="bh"><b>Mapa do palco</b><span class="grow"></span><label class="chk"><input type="checkbox" id="lz-on"> luzes seguindo a imagem</label></div>
+        <div class="lz-map" id="lz-map"><canvas id="lz-photo"></canvas><div id="lz-pins"></div><div class="mon-wait" id="lz-wait">ache com a câmera pra ver o palco aqui</div></div>
+        <div class="hint" style="margin-top:6px">Arraste um ponto pra mudar de onde a luz tira a cor.</div></div>
+      <div class="box lz-tem"><div class="bh"><b>Aparelhos</b><span class="hint num" id="lz-count"></span><span class="grow"></span>
+          <label class="hint">IP <input class="inp sm" id="lz-host" style="width:128px" title="pra onde vai o Art-Net (255.255.255.255 = todos da rede)"></label></div>
+        <div id="lz-list"></div>
+        <div class="irow" style="margin-bottom:0"><button class="btn sm lz-add">+ aparelho</button><button class="btn sm lz-find">procurar na rede</button></div></div>
+      <details class="eq-dob" data-d="lzcam"><summary><b>Achar com a câmera</b><span>acende canal por canal e vê onde a luz cai</span></summary><div>
+        <div class="outbar">
+          <label>câmera <select class="inp sm" id="lz-cam"></select></label>
+          <label>universos <input class="inp sm num" id="lz-unis" value="0" style="width:74px" title="separe por vírgula: 0,1"></label>
+          <label>canais <input type="number" class="inp sm num" id="lz-n" value="128" min="1" max="512" style="width:72px"></label>
+          <label>espera <input type="number" class="inp sm num" id="lz-settle" value="0.25" step="0.05" min="0.05" max="2" style="width:72px">s</label>
+          <button class="btn sm" id="lz-scan">mapear</button></div>
+        <div class="lz-prog"><i id="lz-bar"></i></div>
+        <div class="lz-st"><span class="hint" id="lz-txt">câmera apontada pro palco, luz da sala baixa; o telão fica preto enquanto mapeia · 128 canais ≈ 1 min</span><span class="grow"></span>
+          <button class="btn sm on" id="lz-use" hidden>usar estes aparelhos</button></div></div></details>
     </section>
 
     <section id="eq-tom"><div class="box"><div class="irow" style="margin:0"><span title="a cor que o tom da música pinta: o quadradinho do visor, as luzes em “tom” e o efeito Tonalidade">cor do tom da música</span><span class="grow"></span>
@@ -1641,9 +1639,9 @@
       <input type="file" id="media-file" hidden multiple accept="image/*,video/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.mov,.mkv,.webm,.avi,.m4v">
     </section>
 
-    <section id="eq-midi"><div class="box" id="midi-box"></div></section>
-    <section id="eq-teclas"><div class="box"><div class="bh"><b>Teclas</b><span class="hint">valem fora dos campos de texto</span></div><div class="keyhelp" id="keyhelp"></div></div>
-      <div class="box"><div class="bh"><b>Seleção das fileiras</b></div><div id="keys-cfg"></div></div></section>
+    <section id="eq-midi"><div id="midi-box"></div></section>
+    <section id="eq-teclas"><div id="keyhelp"></div>
+      <details class="eq-dob" data-d="num"><summary><b>Os números dos módulos</b><span id="num-res"></span></summary><div><span class="seg" id="keys-cfg"></span></div></details></section>
   </div></div>
 </div>
 
@@ -2574,8 +2572,10 @@ function recLearnPress(i){
 // CLIQUE NUM ALVO COM O LEARN ABERTO (canvas, gaveta): arma o learn — ou, vindo do REC ARM (pickFor), ja' liga o fader nele
 function learnArm(id){
   if (MIDI.pickFor){ const k = MIDI.pickFor, c = CTRL[id];
-    if (!c || c.kind !== 'cont'){ MIDI.miss = 'fader só move knob ou fader — clique em outro'; midiBar(); return; }
-    MIDI.armed = id; midiAssign(k); setLearn(false); return; }
+    const bot = !k.startsWith('cc');   // (2026-12-17) vale pra qualquer peca: knob/fader move valor, botao dispara
+    if (!c || (bot ? c.kind === 'cont' : c.kind === 'trig')){ MIDI.miss = bot ? 'botão só dispara ação — clique em outra coisa' : 'fader só move knob ou fader — clique em outro'; midiBar(); return; }
+    if (MIDI.troca) for (const l of ['scene', 'global']) delete midiLayerMap(l)[k];   // "trocar" no desenho: sai o de antes (sem isso a peca SOMA os alvos)
+    MIDI.armed = id; midiAssign(k); const v = MIDI.volta; setLearn(false); if (v){ mxEsc = k; openDrawer('eq', 'midi'); } return; }
   MIDI.armed = id; MIDI.done = null; MIDI.miss = ''; paintMidiMarks(); renderMidi(); midiBar(); }
 function modOfCtrl(id){   // o movimento ligado no alvo de um controle (bar: knob/opacidade do atomo | lay:/row: a entrada do mixer/saida) | null
   id = String(id || '');
@@ -2649,7 +2649,7 @@ function midiBar(){
   // TROCA a frase (nao soma); o resto (onde ficou guardado, quantos controladores) saiu
   const step = MIDI.err ? ['erro', MIDI.err] : !MIDI.access ? ['', 'ligando o MIDI…'] : !devs.length ? ['erro', 'nenhum controlador MIDI ligado']
     : MIDI.miss ? ['erro', '⚠ ' + MIDI.miss]
-    : MIDI.pickFor ? ['armed', 'clique no que o ', hwName(MIDI.pickFor), ' vai mover · Esc cancela']
+    : MIDI.pickFor ? ['armed', 'clique no que o ', hwName(MIDI.pickFor), (MIDI.pickFor.startsWith('cc') ? ' vai mover' : ' vai disparar') + ' · Esc cancela']
     : MIDI.armed ? ['armed', ((k_ => k_ === 'trig' ? 'APERTE um botão pra ' : k_ === 'rel' ? 'GIRE um knob ou aperte um botão pra ' : 'GIRE um knob ou mexa um fader pra ')((CTRL[MIDI.armed] || {}).kind)),
         midiLabel(MIDI.armed)]
     : MIDI.done ? ['ok', '✓ ' + hwName(MIDI.done[0]) + ' → ', midiLabel(MIDI.done[1])]
@@ -2934,7 +2934,7 @@ function paintMidiMark(el){
 function paintMidiMarks(){ $$('[data-midi]').forEach(paintMidiMark); }
 function setLearn(on){
   if (on) ledIntroEnd();
-  MIDI.learn = on; MIDI.armed = ''; MIDI.done = null; MIDI.pickFor = ''; MIDI.miss = '';
+  MIDI.learn = on; MIDI.armed = ''; MIDI.done = null; MIDI.pickFor = ''; MIDI.miss = ''; MIDI.volta = MIDI.troca = false;
   document.body.classList.toggle('learn', on); $('#eq-btn').classList.toggle('learn', on);
   paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true);
   if (on) openDrawer('');
@@ -2997,9 +2997,9 @@ function hwImg(key){   // o selo pronto (canvas 2x, guardado): o canvas desenha 
   return (HW_IMG[key] = cv);
 }
 function hwTag(key){   // HTML: o selo + o nome da peca (sem MIDI Mix: "CC 19 · ch1")
-  const im = hwImg(key); if (!im) return h('span', { class: 'mk', text: msgName(key) });
+  const im = hwImg(key); if (!im) return h('span', { class: 'hwk', text: msgName(key) });
   if (!im._url) im._url = im.toDataURL();
-  return h('span', { class: 'mk hw', title: msgName(key) }, h('img', { src: im._url, alt: '' }), hwName(key));
+  return h('span', { class: 'hwk hw', title: msgName(key) }, h('img', { src: im._url, alt: '' }), hwName(key));
 }
 // LEDs DO REC ARM CONFIGURAVEIS (2026-12-03, pedido: "ele fica piscando, podemos configurar isso?"): cada estado escolhe o seu jeito.
 // LEDs DE TODO BOTAO (2026-12-05, pedido: "podemos controlar o que significa a piscada dos botoes / velocidade da piscada?"): o mesmo
@@ -3035,7 +3035,6 @@ const ledPat = (m, t) => m === 'rapido' ? t % LEDCFG.rapido < LEDCFG.rapido / 2 
 function ledCss(){ const r = document.documentElement.style; r.setProperty('--led-lento', LEDCFG.lento + 'ms'); r.setProperty('--led-rapido', LEDCFG.rapido + 'ms'); }
 ledCss();
 function ledSet(k, v){ LEDCFG[k] = v; LS.set('v6recLed', LEDCFG); ledCss(); sceneSig = ''; renderScenes(); midiLeds(true); renderMidi();  if (k === 'intro') luzesFimRegistra(); }
-const ledTxt = () => `LED: tem cena = ${(LED_MODOS.find(x => x[0] === LEDCFG.has) || [])[1]}, no ar = ${(LED_MODOS.find(x => x[0] === LEDCFG.air) || [])[1]}, PRÓXIMA = ${(LED_MODOS.find(x => x[0] === LEDCFG.cue) || [])[1]}`;
 function mixShort(id){
   if (!id) return '';
   if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); return sc ? sc.name : '—'; }
@@ -3046,7 +3045,7 @@ function mixShort(id){
 function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colunas; knobs x3 | SEND ALL, BANK LEFT, BANK RIGHT; MUTE | SOLO; REC ARM; 1–8 | MASTER; faders
   const M = midiMap(), MA = midiMapAll(), MX = { cells: {} };
   const cell = (k, cls, name, print, dflt) => { const id = M[k], ids = MA[k] || [], lab = mixShort(id) + (ids.length > 1 ? ' +' + (ids.length - 1) : '');   // (12-08) varios alvos = "+n"
-    const el = h('div', { class: 'mx-c ' + cls + (id ? ' on' : ''), title: `${name} · ${msgName(k)}` + (id ? ' → ' + ids.map(midiLabel).join(' · ') : ' · livre (MIDI learn)') },
+    const el = h('button', { type: 'button', class: 'mx-c ' + cls + (id ? ' on' : ''), 'aria-label': name + (id ? ': ' + ids.map(midiLabel).join(', ') : ': livre'), title: `${name} · ${msgName(k)}` + (id ? ' → ' + ids.map(midiLabel).join(' · ') : ' · livre') },
       print ? h('em', { text: print }) : null, h('i'), h('span', { text: lab || dflt || '·' }));
     MX.cells[k] = el; return el; };
   const cells = [], ROW = ['de cima', 'do meio', 'de baixo'];
@@ -3094,69 +3093,86 @@ function mixHit(key){
   const el = MXD && MXD.el.isConnected && MXD.cells[key]; if (!el) return;
   el.classList.add('hit'); clearTimeout(el._hitT); el._hitT = setTimeout(() => el.classList.remove('hit'), 160);
 }
+// O CONTROLE ESCOLHIDO NO DESENHO (2026-12-17, desenho do Equipamento): clicar numa peca diz o que ela faz e da' pra trocar ou tirar ali. "Escolher
+// o alvo" = o learn ao contrario (pickFor): a gaveta fecha, o proximo controle clicado na tela vira o alvo, e a pagina volta
+let mxEsc = '';
+function mxEscolhe(k){ mxEsc = k; if (MXD) for (const c in MXD.cells) MXD.cells[c].classList.toggle('esc', c === k); const a = $('#mx-alvo'); if (a) mxAlvo(a); }
+const mxDaCamada = (k, id) => ['scene', 'global'].some(l => asIds(midiLayerMap(l)[k]).includes(id));   // ligado pela pessoa (da' pra tirar) x fixo/automatico
+function mxPega(k, troca){
+  midiInit(); setLearn(true); MIDI.pickFor = k; MIDI.volta = true; MIDI.troca = !!troca; midiBar(); }
+function mxAlvo(el){
+  const k = mxEsc, ids = midiMapAll()[k] || [], meus = ids.filter(id => mxDaCamada(k, id)), fixo = ids.length && !meus.length;
+  el.replaceChildren(h('b', { text: hwName(k) }));
+  if (!ids.length) el.append(h('span', { class: 'hint', text: 'não faz nada ainda' }));
+  for (const id of ids) el.append(h('span', { class: 'mx-al' }, '→ ' + mixShort(id) + (fixo ? (k in mixFixos() ? ' (fixo)' : ' (automático)') : ''), fixo ? null : h('button', { class: 'ib del', title: 'tirar', 'aria-label': 'tirar ' + midiLabel(id), onclick: () => mxTira(k, id) }, icon('x', 'sm'))));
+  if (fixo) return;
+  el.append(h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: ids.length ? 'trocar' : 'escolher o alvo', onclick: () => mxPega(k, true) }), ids.length ? h('button', { class: 'btn sm', text: '+ outro', title: 'o mesmo controle manda em mais um', onclick: () => mxPega(k, false) }) : null);
+}
+function mxTira(k, id){ for (const l of ['scene', 'global']) midiDel(midiLayerMap(l), k, id); saveMidi(); }
+const MX_DOB = {};   // as linhas que dobram desta pagina, que se refaz a cada mapa: quais estao abertas
+const mxDobra = (d, t, res, ...corpo) => { const e = h('details', { class: 'eq-dob' + (d === 'leds' ? ' led-cfg' : ''), 'data-d': d }, h('summary', {}, h('b', { text: t }), h('span', { text: res })), h('div', {}, corpo)); e.open = !!MX_DOB[d]; e.ontoggle = () => { MX_DOB[d] = e.open; }; return e; };
 function renderMidi(){
   const p = $('#midi-box'); if (!p) return;
-  p.innerHTML = '';
-  const devs = MIDI.access ? [...MIDI.access.inputs.values()].map(i => i.name) : [];
-  p.append(h('div', { class: 'bh' }, h('b', { text: 'Controlador MIDI' }),
-    h('span', { class: 'hint', text: MIDI.err || (devs.length ? 'conectado: ' + devs.join(', ') : MIDI.access ? 'nenhum controlador conectado' : 'MIDI ainda não ligado') })));
-  p.append(h('div', { class: 'krow' },
-    h('button', { class: 'btn' + (MIDI.learn ? ' on' : ''), text: MIDI.learn ? 'aprendendo… (Esc sai)' : 'aprender (MIDI learn)', onclick: () => { midiInit(); setLearn(!MIDI.learn); } }),
-    h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(MIDI.takeover ? { checked: true } : {}),
-      onchange: e => { MIDI.takeover = e.target.checked; LS.set('v2midiTake', MIDI.takeover); } }), 'soft takeover (o knob físico só pega ao passar pelo valor)')));
-  p.append(h('div', { class: 'hint', text: 'Knob/fader → CC. Botões (cena, GO, liga/desliga, blackout) → nota ou CC. dev:1…8 = os knobs do átomo escolhido (seguem a seleção).' }));
-  if (isMix()) p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'O seu MIDI Mix agora' }),
-    h('span', { class: 'hint', text: 'o que cada controle faz nesta cena · os LEDs acendem igual ao aparelho · o controle que você mexe pisca aqui' })), mixDraw(),
-    h('div', { class: 'krow' }, h('label', { class: 'chk', title: 'ligado: REC ARM n = a n-ésima cena da lista (aperte = PRÓXIMA, GO leva; ‹ › na lista = página). Desligado: os 8 REC ARM ficam LIVRES pro MIDI learn (ex.: um pad da MÃO = um pulso)' },
-      h('input', { type: 'checkbox', ...(recOn() ? { checked: true } : {}), onchange: e => { LS.set('v6recCenas', e.target.checked); if (e.target.checked) recMigrate(); else saveMidi(); sceneSig = ''; renderScenes(); renderMidi(); } }),
-      'REC ARM 1–8 = as cenas 1–8 da lista (automático)'), h('span', { class: 'hint', text: recOn() ? '' : 'desligado: os REC ARM estão livres — clique num alvo e aperte um deles' })));
-  // LEDs (todo controlador com LED): o que cada estado faz + as velocidades
-  { const det = h('details', { class: 'led-cfg' }, h('summary', {}, h('b', { text: 'LEDs do controlador' }),
-      h('span', { class: 'hint', text: ` · lento ${LEDCFG.lento} ms · rápido ${LEDCFG.rapido} ms` })));
-    if (renderMidi._ledOpen) det.open = true; det.ontoggle = () => { renderMidi._ledOpen = det.open; };
-    det.append(h('div', { class: 'hint', text: 'como o LED de um botão MAPEADO mostra cada estado (o controlador só acende quando o PRISMA manda)' }),
-      ...LED_ESTADOS.map(([k, t, d]) => { const sel = h('select', { class: 'inp sm' });
-        for (const [v, l] of LED_MODOS) sel.append(h('option', { value: v, text: l, ...(LEDCFG[k] === v ? { selected: true } : {}) }));
-        sel.onchange = () => ledSet(k, sel.value);
-        return h('div', { class: 'krow', title: d }, h('span', { class: 'lt', text: t }), sel, h('span', { class: 'hint', text: d })); }),
-      ...[['lento', 'pisca lento', 300, 3000], ['rapido', 'pisca rápido', 80, 1000]].map(([k, t, a, b]) => {
-        const inp = h('input', { type: 'range', min: a, max: b, step: 10, value: LEDCFG[k] }), out = h('span', { class: 'hint num', text: LEDCFG[k] + ' ms' });
-        inp.oninput = () => { out.textContent = inp.value + ' ms'; LEDCFG[k] = +inp.value; ledCss(); };   // ao vivo (os LEDs ja' piscam no novo passo)
-        inp.onchange = () => ledSet(k, +inp.value);
-        return h('div', { class: 'krow', title: 'um ciclo inteiro (aceso + apagado), em milissegundos' }, h('span', { class: 'lt', text: t }), inp, out); }),
-      h('div', { class: 'krow', title: 'se o SEND ALL (ou outro botão sem nota própria) tiver luz: a nota que acende ele no "testar luzes"' },
-        h('span', { class: 'lt', text: 'luz do GO: nota' }),
-        (inp => { inp.onchange = () => ledSet('goNota', inp.value === '' ? '' : Math.max(0, Math.min(127, Math.round(+inp.value)))); return inp; })(h('input', { type: 'number', class: 'inp sm', min: 0, max: 127, placeholder: '—', value: LEDCFG.goNota ?? '' })),
-        h('button', { class: 'btn sm', text: LED.test ? 'parar o teste' : 'testar luzes', onclick: ledTest }), h('span', { class: 'hint', text: 'acende as notas 0–47 uma por vez e diz qual' })),
-      h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar (o LED inverte um instante a cada toque)'),
-        h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 0); } })),
-      h('div', { class: 'krow', title: 'MIDI Mix: ao conectar, MUTE e REC ARM tocam uma de 8 animações (~5,6 s): acendem todas, piscam 2 vezes e na 3ª mostram o PRISMA (mexer no controlador interrompe); ao fechar (Esc segurado) a mesma de trás pra frente e apaga' },
-        h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.intro ? { checked: true } : {}), onchange: e => ledSet('intro', e.target.checked ? 1 : 0) }), 'animação das luzes ao ligar e ao fechar'),
-        h('button', { class: 'btn sm', text: 'ver', title: 'toca uma animação sorteada agora', onclick: () => { if (!LEDCFG.intro) return toast('ligue a “animação das luzes ao ligar”', 'midi');
-          if (!isMix()) return toast('a animação é do MIDI Mix (16 LEDs) — conecte um', 'midi'); ledIntro(); } })));
-    p.append(det); }
-  // CENAS NO MIDI (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
-  const keyOf = midiKeyOf;
+  const devs = MIDI.access ? [...MIDI.access.inputs.values()].map(i => i.name).filter(n => !/Midi Through/i.test(n)) : [], mixOn = isMix();
+  const L = [];
+  // o controlador: aprender + o desenho + o escolhido
+  const cx = h('div', { class: 'box' }, h('div', { class: 'irow', style: 'margin-top:0' }, h('button', { class: 'btn' + (MIDI.learn ? ' on' : ''), text: MIDI.learn ? 'aprendendo… (Esc sai)' : 'aprender', title: 'MIDI learn: clique num controle da tela e mexa no controlador', onclick: () => { midiInit(); setLearn(!MIDI.learn); } }),
+    h('span', { class: 'hint', text: MIDI.err || (!devs.length ? (MIDI.access ? 'nenhum controlador ligado: ponha no USB, ele entra sozinho' : 'o MIDI ainda não foi ligado: aperte “aprender”') : mixOn ? 'clique num controle do desenho pra ver ou trocar o que ele faz' : devs.join(', ')), style: 'flex:1;min-width:0' })));
+  if (mixOn){ const dz = mixDraw(); if (!MXD.cells[mxEsc]) mxEsc = `cc/1/${MIX_CC(0)}`;
+    for (const k in MXD.cells){ const c = MXD.cells[k]; c.classList.toggle('esc', k === mxEsc); c.onclick = () => mxEscolhe(k); }
+    const al = h('div', { class: 'mx-alvo', id: 'mx-alvo' }); cx.append(dz, al); mxAlvo(al); }
+  else MXD = null;
+  cx.append(h('label', { class: 'chk', style: 'margin-top:10px', title: 'soft takeover: depois de trocar de cena o knob físico está num lugar e o da tela em outro; assim ele não dá um pulo' },
+    h('input', { type: 'checkbox', ...(MIDI.takeover ? { checked: true } : {}), onchange: e => { MIDI.takeover = e.target.checked; LS.set('v2midiTake', MIDI.takeover); } }), 'o knob só pega quando passa pelo valor da tela'));
+  L.push(cx);
+  // CENAS NOS BOTOES (REPAGINADA 2026-11-27, pedido: "atribuir cenas pro MIDI"): um botão por alvo — clique e aperte o pad/tecla do controlador
   const scIds = [['cue:prev', '◀ próxima'], ['cue:next', 'próxima ▶'], ['page:prev', '‹ página'], ['page:next', 'página ›'], ['scene:prev', '◀ volta'], ['scene:next', '▶ vai'], ['cue:go', 'GO'], ...lastScenes.map(x => ['scene:' + x.name, x.name])];
-  const mix = recOn(), rp = recPage();
-  p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Cenas no MIDI' }),
-    h('span', { class: 'hint', text: (mix ? 'MIDI Mix: REC ARM 1–8 = as cenas 1–8 da lista, pela ORDEM (automático; aperte = PRÓXIMA, GO leva; ‹ › na lista = página) · ' + ledTxt() + ' · ' : (isMix() ? 'MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA · SEND ALL = leva pro ar · ' : ''))
-      + 'botão EXTRA pra uma cena: clique nela e aperte o botão' })));
-  p.append(h('div', { class: 'mscenes' }, ...scIds.map(([id, t]) => { const k = keyOf(id), armed = MIDI.learn && MIDI.armed === id;
-    const ix = id.startsWith('scene:') ? lastScenes.findIndex(x => 'scene:' + x.name === id) : -1, ra = mix && ix >= 0 && Math.floor(ix / 8) === rp ? ix % 8 + 1 : 0;
-    return h('button', { class: 'btn sm' + (armed ? ' on' : k || ra ? ' mapped' : ''), title: (k ? `${t}: ${hwName(k)} · clique pra trocar` : `${t}: sem botão extra · clique pra aprender`) + (ra ? ` · REC ARM ${ra} (automático)` : ''),
-      onclick: () => midiArm(id) }, t, k ? h('small', { text: ' · ' + hwName(k) }) : null, ra ? h('small', { text: ' · REC ARM ' + ra }) : null); })));
-  let any = false;
+  const mix = recOn(), rp = recPage(), nsc = lastScenes.filter(x => midiKeyOf('scene:' + x.name)).length;
+  L.push(mxDobra('cenas', 'Cenas nos botões', mix ? 'REC ARM = as cenas' : nsc ? nsc + (nsc > 1 ? ' cenas com botão' : ' cena com botão') : mixOn ? 'REC ARM livre' : 'nenhuma',
+    mixOn ? h('label', { class: 'chk', title: 'ligado: REC ARM n = a n-ésima cena da lista (aperte = PRÓXIMA, GO leva; ‹ › na lista = página). Desligado: os REC ARM dizem quem manda no fader da coluna' },
+      h('input', { type: 'checkbox', ...(mix ? { checked: true } : {}), onchange: e => { LS.set('v6recCenas', e.target.checked); if (e.target.checked) recMigrate(); else saveMidi(); sceneSig = ''; renderScenes(); renderMidi(); } }),
+      'REC ARM 1 a 8 = as cenas 1 a 8 da lista') : null,
+    h('div', { class: 'hint', style: 'margin-top:6px', text: 'Botão só pra uma cena: clique nela e aperte o botão.' }),
+    h('div', { class: 'mscenes' }, ...scIds.map(([id, t]) => { const k = midiKeyOf(id), armed = MIDI.learn && MIDI.armed === id;
+      const ix = id.startsWith('scene:') ? lastScenes.findIndex(x => 'scene:' + x.name === id) : -1, ra = mix && ix >= 0 && Math.floor(ix / 8) === rp ? ix % 8 + 1 : 0;
+      return h('button', { class: 'btn sm' + (armed ? ' on' : k || ra ? ' mapped' : ''), title: (k ? `${t}: ${hwName(k)} · clique pra trocar` : `${t}: sem botão extra · clique pra aprender`) + (ra ? ` · REC ARM ${ra} (automático)` : ''),
+        onclick: () => midiArm(id) }, t, k ? h('small', { text: ' · ' + hwName(k) }) : null, ra ? h('small', { text: ' · REC ARM ' + ra }) : null); }))));
+  // LUZES DOS BOTOES (todo controlador com LED): o que cada estado faz + as velocidades
+  const mud = Object.keys(LED_PADRAO).some(k => LEDCFG[k] !== LED_PADRAO[k]);
+  L.push(mxDobra('leds', 'Luzes dos botões', mud ? 'do seu jeito' : 'no padrão',
+    ...LED_ESTADOS.map(([k, t, d]) => { const sel = h('select', { class: 'inp sm' });
+      for (const [v, l] of LED_MODOS) sel.append(h('option', { value: v, text: l, ...(LEDCFG[k] === v ? { selected: true } : {}) }));
+      sel.onchange = () => ledSet(k, sel.value);
+      return h('div', { class: 'krow', title: d }, h('span', { class: 'lt', text: t }), sel); }),
+    ...[['lento', 'pisca lento', 300, 3000], ['rapido', 'pisca rápido', 80, 1000]].map(([k, t, a, b]) => {
+      const inp = h('input', { type: 'range', min: a, max: b, step: 10, value: LEDCFG[k] }), out = h('span', { class: 'hint num', text: LEDCFG[k] + ' ms' });
+      inp.oninput = () => { out.textContent = inp.value + ' ms'; LEDCFG[k] = +inp.value; ledCss(); };   // ao vivo (os LEDs ja' piscam no novo passo)
+      inp.onchange = () => ledSet(k, +inp.value);
+      return h('div', { class: 'krow', title: 'um ciclo inteiro (aceso + apagado), em milissegundos' }, h('span', { class: 'lt', text: t }), inp, out); }),
+    h('div', { class: 'krow', title: 'se o SEND ALL (ou outro botão sem nota própria) tiver luz: a nota que acende ele no "testar luzes"' },
+      h('span', { class: 'lt', text: 'luz do GO: nota' }),
+      (inp => { inp.onchange = () => ledSet('goNota', inp.value === '' ? '' : Math.max(0, Math.min(127, Math.round(+inp.value)))); return inp; })(h('input', { type: 'number', class: 'inp sm', min: 0, max: 127, placeholder: '—', value: LEDCFG.goNota ?? '' })),
+      h('button', { class: 'btn sm', text: LED.test ? 'parar o teste' : 'testar luzes', title: 'acende as notas 0–47 uma por vez e diz qual', onclick: ledTest })),
+    h('div', { class: 'krow' }, h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.toque ? { checked: true } : {}), onchange: e => ledSet('toque', e.target.checked ? 1 : 0) }), 'piscar ao apertar')),
+    h('div', { class: 'krow', title: 'MIDI Mix: ao conectar, MUTE e REC ARM tocam uma de 8 animações (~5,6 s): acendem todas, piscam 2 vezes e na 3ª mostram o PRISMA (mexer no controlador interrompe); ao fechar (Esc segurado) a mesma de trás pra frente e apaga' },
+      h('label', { class: 'chk' }, h('input', { type: 'checkbox', ...(LEDCFG.intro ? { checked: true } : {}), onchange: e => ledSet('intro', e.target.checked ? 1 : 0) }), 'animação ao ligar e ao fechar'),
+      h('button', { class: 'btn sm', text: 'ver', title: 'toca uma animação sorteada agora', onclick: () => { if (!LEDCFG.intro) return toast('ligue a “animação ao ligar”', 'midi');
+        if (!isMix()) return toast('a animação é do MIDI Mix (16 LEDs) — conecte um', 'midi'); ledIntro(); } }), h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: 'voltar ao padrão', onclick: () => { Object.assign(LEDCFG, LED_PADRAO); ledSet('toque', 0); } }))));
+  // TODOS OS MAPAS: a lista que sobra pra outro controlador, e o lugar de apagar tudo
+  const rows = []; let n = 0;
   for (const [lay, tit] of [['global', 'em todas as cenas'], ['scene', `nesta cena · ${activeScene || '—'}`]]){
-    const L = midiLayerMap(lay), ents = Object.entries(L).sort().flatMap(([k, v]) => asIds(v).map(id => [k, id])); if (!ents.length) continue; any = true;
-    p.append(h('div', { class: 'bh', style: 'margin-top:10px' }, h('b', { text: 'Mapas ' + tit })));
+    const M = midiLayerMap(lay), ents = Object.entries(M).sort().flatMap(([k, v]) => asIds(v).map(id => [k, id])); if (!ents.length) continue; n += ents.length;
+    rows.push(h('div', { class: 'arq-gt', text: tit }));
     for (const [k, id] of ents)
-      p.append(h('div', { class: 'mrow' }, hwTag(k), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
+      rows.push(h('div', { class: 'mrow' }, hwTag(k), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
         (k in mixFixos()) ? h('span', { class: 'hint', text: 'fixo', title: 'BANK ◀ ▶ e SEND ALL do MIDI Mix são fixos (escolher a PRÓXIMA e levar pro ar)' })
-          : h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { midiDel(L, k, id); saveMidi(); } }, icon('x', 'sm'))));
+          : h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { midiDel(M, k, id); saveMidi(); } }, icon('x', 'sm'))));
   }
-  if (any || Object.keys(MIDI.scenes).length) p.append(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos os mapas (de todas as cenas)',
+  if (n || Object.keys(MIDI.scenes).length) rows.push(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos, de todas as cenas',
     onclick: () => askConfirm('Apagar todos os mapas MIDI deste navegador (de todas as cenas)?', () => { MIDI.map = {}; MIDI.scenes = {}; saveMidi(); }, 'apagar') })));
+  L.push(mxDobra('mapas', 'Todos os mapas', n === 1 ? '1 ligado' : n ? n + ' ligados' : 'nenhum', ...(rows.length ? rows : [h('div', { class: 'hint', text: 'aperte “aprender”, clique num controle da tela e mexa no controlador' })])));
+  p.replaceChildren(...L);
+  if (MXD) for (const k in MXD.cells) if (k.startsWith('cc/')) mixPhys(k);   // (so' mede com o desenho na pagina)
 }
 if (Object.keys(MIDI.map).length || Object.keys(MIDI.scenes).length) midiInit();
 
@@ -7678,8 +7694,8 @@ function lzCams(){
   for (const k of ks) sel.append(h('option', { value: k, text: srcInfo(k).name }));
   if (ks.includes(cur)) sel.value = cur;
 }
-$('#lz-find').onclick = () => {
-  const box = $('#lz-net'); box.innerHTML = ''; box.append(h('div', { class: 'empty', text: 'procurando na rede… (~3 s)' }));
+const lzFind = () => {
+  $('#lz-net-cx').hidden = false; const box = $('#lz-net'); box.innerHTML = ''; box.append(h('div', { class: 'empty', text: 'procurando na rede… (~3 s)' }));
   post('/lights/discover').then(d => {
     box.innerHTML = '';
     if (!d.artnet.length && !d.wled.length) box.append(h('div', { class: 'empty', text: `nada respondeu na rede ${d.ip.replace(/\.\d+$/, '.x')} — confira cabo/wi-fi e se o aparelho está em Art-Net` }));
@@ -7705,12 +7721,16 @@ $('#lz-use').onclick = () => {
 };
 $('#lz-on').onchange = () => { lzCfg.on = $('#lz-on').checked ? 1 : 0; lzSend(); };
 $('#lz-host').onchange = () => { lzCfg.host = $('#lz-host').value.trim() || '255.255.255.255'; lzSend(); };
-$('#lz-add').onclick = () => { lzCfg.fixtures.push({ name: 'luz ' + (lzCfg.fixtures.length + 1), ch: 'rgb', uni: 0, addr: 1, zone: [0.4, 0.4, 0.2, 0.2], pos: [0.5, 0.5] }); lzSel = lzCfg.fixtures.length - 1; lzSend(); renderLz(); };
+$$('.lz-find').forEach(b => b.onclick = lzFind);
+$$('.lz-cam').forEach(b => b.onclick = () => abreDobra('luzes', 'lzcam'));
+const lzAdd = () => { lzCfg.fixtures.push({ name: 'luz ' + (lzCfg.fixtures.length + 1), ch: 'rgb', uni: 0, addr: 1, zone: [0.4, 0.4, 0.2, 0.2], pos: [0.5, 0.5] }); lzSel = lzCfg.fixtures.length - 1; lzSend(); renderLz(); };
+$$('.lz-add').forEach(b => b.onclick = lzAdd);
 addPreview($('#lz-photo'), '/frame?which=lightmap', 1, () => {
   const c = $('#lz-photo'); $('#lz-wait').hidden = true; $('#lz-map').style.aspectRatio = c.width + ' / ' + c.height; c.classList.add('ok');
 });
 const lzPos = f => f.pos || (f.zone ? [f.zone[0] + f.zone[2] / 2, f.zone[1] + f.zone[3] / 2] : [0.5, 0.5]);
 function renderLz(){
+  $('#eq-luzes').classList.toggle('vazio', !lzCfg.fixtures.length);   // sem luz: tres caminhos e mais nada (eram 4 caixas vazias)
   $('#lz-on').checked = !!lzCfg.on;
   if (document.activeElement !== $('#lz-host')) $('#lz-host').value = lzCfg.host || '';
   $('#lz-count').textContent = lzCfg.fixtures.length ? lzCfg.fixtures.length + ' · ' + lzCfg.fps + ' Hz' : '';
@@ -8173,16 +8193,14 @@ function canvasFind(){
   setTimeout(() => window.addEventListener('pointerdown', away, true), 0);
   run(); q.focus(); q.select();
 }
+const TECLAS = [['no show', [['Espaço', 'GO: a próxima cena vai pro ar'], ['.', 'blackout'], ['a–z segurado', 'põe no ar a cena dessa letra'], ['Shift', 'com a grade ligada: na hora'], ['Esc segurado 2 s', 'fecha o PRISMA']]],
+  ['no canvas', [['2 cliques, Enter', 'módulo novo'], ['H', 'caber tudo; de novo = volta'], ['G', 'enquadra o escolhido; de novo = volta'], ['+  −', 'zoom'], ['Ctrl+F', 'ir até um módulo'], ['#num', 'escolhe o módulo do número; segurar = liga e desliga'], ['← → ↑ ↓', 'anda entre módulos'], ['Delete', 'tira o escolhido (com o mouse num fio: só o fio)'], ['Esc', 'fecha, cancela']]],
+  ['copiar e voltar', [['Ctrl+Z', 'desfazer (cada cena guarda o seu)'], ['Ctrl+Shift+Z', 'refazer'], ['Ctrl+X C V', 'recortar, copiar, colar'], ['Ctrl+arrastar', 'cópia solta'], ['Ctrl+Shift+arrastar', 'espelho']]]];   // os gestos de mouse estao na wiki
 function renderKeys(){
   const fam = MIX_FAMILIES[mixKeys.family];
-  const rows = [[fam, 'escolhe o nó N (segurar = liga/desliga nas SAÍDAS)'], ['← →', 'átomo anterior / próximo na caixa'], ['↑ ↓', 'caixa da frente / de trás'],
-    ['Enter', 'a lista de módulos onde está o mouse (digite pra procurar)'], ['Espaço', 'GO (a próxima cena vai pro ar)'], ['Delete', 'tira o átomo/nó/fio escolhido'], ['clique na bolinha', 'o fio gruda no cursor: clique numa entrada liga, no vazio abre o menu (Esc cancela)'], ['Ctrl+arrastar', 'CÓPIA SOLTA do nó (sem fios; solte num fio pra ligar no meio) — Alt também, se o sistema deixar'], ['Ctrl+Shift+arrastar', 'ESPELHO do átomo onde soltar'], ['mouse num fio + Delete', 'tira só aquela ligação'],
-    ['.', 'BLACKOUT'], ['+ / −', 'zoom do canvas (longe = estrutura, perto = movimentos) · funciona arrastando'], ['H', 'CABER TUDO: o patch inteiro na vista · de novo = volta'], ['G', 'enquadra o ESCOLHIDO · de novo = volta'], ['Ctrl+F', 'IR ATÉ um módulo pelo nome (Enter voa até ele)'], ['Shift', 'com grade: liga/desliga NA HORA'], ['Ctrl+Z', 'desfazer (cada cena guarda o seu)'], ['Ctrl+Shift+Z / Ctrl+Y', 'refazer'], ['Ctrl+X / C / V', 'recortar / copiar / colar o átomo (cola depois do escolhido)'], ['Shift+arrastar', 'arrasta uma CÓPIA do átomo/máscara'], ['a–z segurado', 'põe no ar a cena dessa tecla (só tocar avisa)'], ['Esc', 'fecha a gaveta · sai do MIDI learn'], ['Esc segurado 2 s', 'fecha o PRISMA']];
-  const kh = $('#keyhelp'); kh.innerHTML = '';
-  for (const [k, t] of rows) kh.append(h('div', {}, h('b', { text: k }), t));
-  const box = $('#keys-cfg'); box.innerHTML = '';
-  box.append(h('div', { class: 'krow' }, h('span', { class: 'hint', text: 'números das caixas:' }),
-    Object.entries(MIX_FAMILIES).map(([f, l]) => chip(l, mixKeys.family === f, '', () => { mixKeys.family = f; LS.set('mixKeys', Object.assign(LS.get('mixKeys', {}), { family: f })); renderKeys(); }))));
+  $('#keyhelp').replaceChildren(...TECLAS.map(([g, l]) => h('div', { class: 'box' }, h('div', { class: 'bh' }, h('b', { text: g })), h('div', { class: 'keyhelp' }, l.flatMap(([k, t]) => [h('b', { text: k === '#num' ? fam : k }), h('span', { text: t })])))));
+  $('#num-res').textContent = fam;
+  $('#keys-cfg').replaceChildren(...Object.entries(MIX_FAMILIES).map(([f, l]) => h('button', { class: mixKeys.family === f ? 'on' : '', text: l, onclick: () => { mixKeys.family = f; LS.set('mixKeys', Object.assign(LS.get('mixKeys', {}), { family: f })); renderKeys(); } })));
 }
 
 // =====================================================================================
