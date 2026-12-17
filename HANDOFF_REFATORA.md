@@ -1,16 +1,15 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: etapa 7 (transições) FEITA em 17/12 · PRÓXIMO PASSO: pôr o SVG no app instalado (AGORA), depois a etapa 8
+FASE ATUAL: etapa 7 FEITA e tudo ENTREGUE NO APP em 17/12, 19h30 · PRÓXIMO PASSO: etapa 8
 
-## 1º, AGORA: SVG no app instalado (o usuário mandou em 17/12: não esperar o dia 19)
-Vale SÓ para o SVG; o resto da entrega continua para depois de 19/12. O remendo está pronto e testado numa cópia do `59c6e87` (a versão do app). Mexe só no
-`dash5.html` do app (`dist/prisma/` e `~/.local/share/prisma/`): não toca no motor, nas cenas nem no `tuning.py`, e não precisa fechar o PRISMA.
-1. `.venv/bin/python design/refatora/svg_no_app.py` (só confere; tem que dizer "o remendo encaixa")
-2. `.venv/bin/python design/refatora/svg_no_app.py --aplica` (guarda o de agora em `~/prisma-backup/svg-<data>/` e grava)
-3. Pedir pra ele recarregar o painel (F5) e enviar um SVG em Equipamento › Mídia. Conferir a transparência e a proporção NO APP, com o arquivo dele.
-Deu errado: `svg_no_app.py --desfaz ~/prisma-backup/svg-<data>` e F5. SVG animado fica parado. Se o show já começou, não aplicar.
+## 1. SVG no app: JÁ ESTÁ LÁ (foi junto com a entrega completa; `svg_no_app.py` agora só responde "já está remendado")
+O chat do SVG só confere: fechar e abrir o PRISMA, enviar um SVG dele em Equipamento › Arquivos › Mídia e olhar a transparência e a proporção.
 
-## 2º: etapa 8 do `PROMPT_CONTINUA_REFATORA.md` (pesquisa de síntese visual = fase 0, e fechamento = fase 6: wiki, docs, revisão de uso)
-No dia 18/12 nada pesado neste PC (é o show).
+## 2. Etapa 8 do `PROMPT_CONTINUA_REFATORA.md` (pesquisa de síntese visual = fase 0, e fechamento = fase 6: wiki, docs, revisão de uso)
+
+## A ENTREGA (a regra "nada antes de 19/12" caiu: ele, em 17/12, "é pra fazer tudo agora"; push, release e merge seguem sendo dele)
+- O app (`dist/prisma` e `~/.local/share/prisma`) = este branch. Ensaio antes, com o executável e as 5 cenas dele em cópia: mesma imagem, 0 diferença
+  nas cenas, 60 fps, log limpo. Não ensaiado: câmera, telão e MIDI de verdade
+- Backup inteiro em `~/prisma-backup/2026-12-17-antes-da-entrega/`. **Voltar: fechar o PRISMA e rodar o `VOLTAR.sh` de lá** (as cenas de agora ficam)
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -23,7 +22,7 @@ FEITO:
 - 17/12, etapa 3, 1ª metade: o "1", dobro/metade e contratempo (`Tempo.MOLDE`, `tests/tempo_banco/`)
 - 17/12, etapa 3, 2ª metade: sem tempo firme a grade vai no bumbo `8509dd7`; o visor apaga `294b2ad`; o TAP saiu da barra `7d58355`
 - 17/12, etapa 4: o medidor ganhou o caminho `ataque` (`b9b48ae`); caixa, chimbal e golpe espiados entre os blocos (o commit seguinte)
-- `59c6e87` (QUADRO TARDE) está no app instalado; o `roda-painel` não tem
+- `59c6e87` (QUADRO TARDE): o `roda-painel` não tem
 - 17/12, etapa 5: o Equipamento inteiro, commits "equipamento 1/7" a "7/7" (lista com luzes, Arquivos, Som, Telão, MIDI/Teclas/Luzes, Lugar, Câmera) +
   documentação + conserto da prévia velha (abaixo). Escolhas no `DECISOES.md` (última entrada de 12-17)
 - 17/12, fim do multisource: `f852c88` (mais fontes = um mixer; cabo puxado de entrada vazia e solto no vazio abre a lista)
@@ -38,12 +37,12 @@ NÃO FEITO: fase 0 (pesquisa), fase 6 (fechamento); pedidos de 17/12 no `BACKLOG
 
 ESPERA O USUÁRIO: o arquivo de cenas é cópia (padrão) ou o documento do show?
 
-SHOW (18/12, NESTE PC, com o app instalado = `59c6e87`; não haverá notebook; ele ainda não conseguiu ligar no telão):
+SHOW (18/12, NESTE PC, com o app instalado = este branch desde 17/12, 19h30; não haverá notebook; ele ainda não conseguiu ligar no telão):
 - Processadora: Grecko, "LED video processor" de 1U (foto de 17/12). Entradas DVI, HDMI1 (a acesa), HDMI2, VGA, USB, SDI. Os números da telinha não dão
   pra ler. No rack há uma caixa com antenas, pelo texto um extensor HDMI sem fio
 - A placa tem 1 HDMI (ocupada pelo monitor) e 3 DisplayPort livres: telão + monitor pede adaptador DP → HDMI. A saída nova deve aparecer como `DP-n`
 - Abrir com `./show.sh --app --monitor <saída>` ou pelo ícone. **Sem `--app` o `show.sh` abre este branch, com as cenas do repo**
-- (O app do show tem o Equipamento ANTIGO, de 6 abas.) O app não tem telas em Equipamento › Telão (`SCREENS` vazio): a saída ocupa o quadro inteiro e a processadora é que encaixa no LED
+- O app não tem telas em Equipamento › Telão (`SCREENS` vazio): a saída ocupa o quadro inteiro e a processadora é que encaixa no LED
 - Protetor, bloqueio e apagar a tela estão ligados no Cinnamon (15 e 30 min); o código do app não os desliga
 - Cenas do app: ele as esvaziou de propósito em 17/12. Cópia das cheias em `~/prisma-backup/2026-12-17/`, se um dia quiser
 
@@ -59,20 +58,16 @@ sozinho. O `tudo.sh` engolia falha de gesto: consertado. O remendo do SVG passou
 NÃO testado: telão, MIDI Mix e câmera de verdade; arquivo de cenas grande (1 GB); Windows (CI); `--stress`. As fotos e os testes usam monitores e
 controlador de mentira
 
-NA ENTREGA (depois de 19/12): ele está montando cenas no app instalado. Antes de trocar o código: copiar `~/.local/share/prisma/src/tuning.py` e a mídia
-pra `~/prisma-backup/<data>/`, abrir as cenas DELE na versão nova numa cópia (nunca testado com elas) e conferir quais tinham bandeja: fica só o vídeo
-que tocava, então dizer a ele quais são antes. Vão juntos TODOS os `src/*.py` (o `arquivo_cenas.py` é novo), `dash5.html`, `shaders/` e `transitions/`.
-
 ARMADILHAS:
 - Prévia da saída: o motor só lê a tela enquanto alguém pede. O 1º `/frame?which=out` depois de uma pausa vem vazio (204) e o de verdade chega em ~0,15 s;
   antes vinham 2 quadros velhos (o `escurece_motor.py` acusou como anti-estrobo quebrado; o filtro estava certo)
 - Duas suítes ao mesmo tempo: portas 8799/9333 são fixas no `dash_gestos.py`; numa `git worktree` trocar as duas e copiar a `media/` (fora do git)
-- Nada vai pro app, pro `roda-painel` nem pro remoto antes de 19/12. Branch `refatora-atraso`, sem push
+- Branch `refatora-atraso`, sem push
 - `medir_atraso.py` copia `src/` a cada rodada: não editar durante a medida. Pra editar enquanto mede, rodar numa `git worktree`
 - Nada mais rodando durante a medida: um teste em paralelo somou 3 ms no kick. `MEDIR_VISIVEL=1` abre uma janela na tela
 - `ritmo.py` e `native_synth.py` só valem reabrindo o app (na entrega: os dois + `dash_server.py` juntos)
 - Espiada dos ataques: mexeu na margem (`ritmo.ESPIA_ATAQUE`) = conferir as repetições com os bateristas do banco, não só o atraso (`MEDIDAS.md`)
-- Avisar na entrega: o Equipamento mudou inteiro (`dash5.html`, `dash_server.py`, `native_synth.py` e `plat.py` juntos, reabrindo o app); um bumbo conta 1 batida (cena que anda por kick fica 2 a 4 vezes mais lenta) e o BPM vai mudar (antes errava na maioria:
+- Mudou pra ele com a entrega: o Equipamento mudou inteiro (`dash5.html`, `dash_server.py`, `native_synth.py` e `plat.py` juntos, reabrindo o app); um bumbo conta 1 batida (cena que anda por kick fica 2 a 4 vezes mais lenta) e o BPM vai mudar (antes errava na maioria:
   LFO e envelope ajustados de ouvido com o BPM errado andam noutra velocidade). E mais duas: o TAP mudou de lugar (clique no visor), e com a grade
   ligada e nenhum som a troca leva 1 s (era na hora)
 - `Tempo.tem` = "dá pra confiar no relógio"; `conf` sozinha engana no silêncio digital (1 bumbo dava 1,0). Quem decidir algo pela batida usa `tem`

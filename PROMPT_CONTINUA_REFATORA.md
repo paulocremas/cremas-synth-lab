@@ -7,9 +7,8 @@ conflito com este arquivo, ele manda), "Pedidos de 2026-12-17" no `BACKLOG.md`, 
 original e o detalhe das fases 4 a 6 estão em `PROMPT_REFATORA_ATRASO_EQUIPAMENTO.md`: abra só a fase que for fazer.
 
 ## Limites
-- **Show em 18/12/2026. Antes de 19/12 (confira `date`)**: nada de push, release, merge no `roda-painel` ou entrega no app (`dist/prisma`,
-  `~/.local/share/prisma`). Vale mais que a memória "sempre atualizar o binário". Depois de 19/12, entregar no app só com tudo verde.
-  Push, release e merge são sempre do usuário.
+- Push, release e merge são sempre do usuário. A entrega no app está liberada desde 17/12 ("é pra fazer tudo agora"): com backup, ensaio das cenas dele
+  em cópia e o app fechado.
 - **O show é NESTE PC, com o app instalado** (17/12; não haverá notebook). No dia 18 não rodar nada pesado aqui; o `~/.local/share/prisma` é o show.
 - O PRISMA dele pode estar aberto (porta 8765): não mexer, não matar, não trocar a cena. O motor só roda em cópia (modelo:
   `tests/escurece_motor.py`), nunca com `/dev/video0`.
@@ -22,9 +21,9 @@ original e o detalhe das fases 4 a 6 estão em `PROMPT_REFATORA_ATRASO_EQUIPAMEN
 3. ~~O "1" do compasso, o dobro/metade, a grade sem tempo firme e o TAP fora da barra~~ (17/12).
 4. ~~Espiada de caixa, chimbal e golpe~~ (17/12; o medidor tem o caminho `ataque`).
 5. ~~Equipamento~~ (17/12, 7 commits; `design/refatora/EQUIPAMENTO.md`).
-6. **Arquivo com todas as cenas** (`.prisma`, proposta no `BACKLOG.md`). Falta ele dizer se é cópia ou o documento do show; sem resposta, fazer
+6. ~~Feito em 17/12.~~ **Arquivo com todas as cenas** (`.prisma`, proposta no `BACKLOG.md`). Falta ele dizer se é cópia ou o documento do show; sem resposta, fazer
    a cópia (salvar / abrir somando ou substituindo, com backup antes).
-7. **Mais transições de cena** (`transitions/*.glsl`, hoje 3), com uma escolha que não vire outra lista enorme.
+7. ~~Feito em 17/12 (13).~~ **Mais transições de cena** (`transitions/*.glsl`, hoje 3), com uma escolha que não vire outra lista enorme.
 8. **Pesquisa de síntese visual** (fase 0, pulada) e **fechamento** (fase 6: wiki, docs, revisão de uso).
 
 ## Fim de cada sessão

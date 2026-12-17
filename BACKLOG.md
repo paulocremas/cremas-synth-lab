@@ -19,8 +19,8 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 4. Stress `escala` "fps arrastando um módulo, o pior segundo" ≥ 30 oscila 17–32 (no `23d237e` também) — investigar, sem afrouxar.
 
 ## Pedidos de 2026-12-17 (ainda não feitos)
-- FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). Falta entregar no app, depois de 19/12.
-- FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. Falta entregar no app, depois de 19/12.
+- FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). No app desde 17/12.
+- FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. No app desde 17/12.
 
 - **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
   1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
