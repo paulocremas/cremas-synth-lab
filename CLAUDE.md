@@ -103,6 +103,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:
   `/tela`, `/camera`); abrir já desdobrado = `abreDobra(parte, linha)`. Linha que dobra = `.eq-dob`, conferido = `.eq-ck`. LUGAR = `/lugar` (`tuning.LUGARES`; lê `CASAS`
   e `AUDIO_PERFIS` antigos). Chave que saiu da tela segue LIDA (inventário: `design/refatora/EQUIPAMENTO.md`).
+- **Transições** (`transitions/*.glsl`: `// ms:`, `// cat:`, `// nome:`, frase): começo = a cena que sai, fim = a que entra, sem piscar (passam DEPOIS do
+  anti-estrobo): `tests/transicoes.py` (placa) e `transicoes_motor.py`. Família nova = `TRANS_FAMS` no dash + `FAMS` no teste.
 - **Arquivo de cenas** (`.prisma` = zip; `src/arquivo_cenas.py` + rotas `/cenas-*`): é CÓPIA; abrir faz backup em `cenas/copias/` e nunca sobrescreve
   mídia/efeito. Teste no motor: `tests/cenas_motor.py`. SVG = `svgPng` no dash vira PNG ao enviar (`/media-add?fit=fit`).
 - SSE manda overlays/bindings/pool/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.

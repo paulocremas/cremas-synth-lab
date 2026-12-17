@@ -1118,6 +1118,15 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Nada é sobrescrito**: mesmo nome e outro conteúdo = entra com número no nome e a cena aponta pra ele. Efeito que veio com o app e mudou de versão =
   fica o daqui; efeito editado pela pessoa = entra com outro nome (`.entregue.json` diz qual é qual; rodando do repositório não dá pra saber).
 
+### 2026-12-17 — 13 transições de cena, em 4 famílias (etapa 7; decidido pelo padrão, reverter se pedido)
+- Novas: luz (Simples); íris, persiana, relógio (Cortina); empurrar, mergulho, redemoinho (Movimento); blocos, tinta, falha (Desmanchar).
+- **A escolha não é uma lista**: no menu da cena aparecem as 4 famílias (com os nomes embaixo) e cada uma abre as dela; em Arquivos › Transições, peças
+  animadas por família. Cada `.glsl` diz a família e a frase dele (`// cat:`, 1ª linha de comentário, `// nome:` com acento). Sem `cat` = "Outras".
+- **Regra de toda transição** (`tests/transicoes.py`): no começo é exatamente a cena que sai, no fim exatamente a que entra, e não pisca (ela passa DEPOIS
+  do anti-estrobo: ninguém a filtra). A `wipe` antiga dava um pulo de 6% da tela nas duas pontas: consertada.
+- Todas são compiladas na abertura do app: compilar leva 4 a 40 ms, e na hora da troca isso era quadro perdido.
+- Defeito achado no caminho: o botão "arquivo" da lista de cenas deixava a lista aberta por cima da página, e o clique no nome escolhia uma cena.
+
 ### 2026-12-17 — SVG, Multiplicar e Espelho duplo (pedidos; detalhes decididos pelo padrão, reverter se pedido)
 - **SVG** vira PNG no próprio painel, ao enviar (2560 px no lado maior, transparente): o navegador já sabe desenhar SVG, igual no Linux e no Windows, e o
   motor não ganha dependência. Entra ENCAIXADO (`fit=fit`), porque logo esticado é defeito. SVG animado fica parado.

@@ -832,7 +832,7 @@
   #eq .arq-fams button:hover { background: var(--keyb-h); } #eq .arq-fams button.on { border-color: var(--sel); color: var(--tx); } #eq .arq-fams button:first-child { padding-left: 9px; }
   #eq .arq-fams i { width: 15px; height: 15px; border-radius: 4px; background-size: 300%; background-position: center; box-shadow: inset 0 0 0 1px #0009; } #eq .arq-fams small { color: var(--tx3); }
   #eq .arq-gt { margin: 12px 2px 6px; font: 700 11.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .09em; text-transform: uppercase; color: var(--tx2); } #eq .arq-gt:first-child { margin-top: 0; }
-  #eq .arq-gr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } #eq .arq-gr.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #eq .arq-gr { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; } #eq .arq-gr.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } #eq .arq-gr.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #eq .arq-pc { display: block; min-width: 0; padding: 0 2px 6px; overflow: hidden; border: 1px solid #0b0c0e; border-radius: 9px; background: #171a1f; box-shadow: inset 0 1px 0 #ffffff0a; color: var(--tx2); font-size: 12px; text-align: center; cursor: pointer; }
   #eq .arq-pc:hover { color: var(--tx); } #eq .arq-pc.on { box-shadow: 0 0 0 2px var(--sel); color: var(--tx); } #eq .arq-pc.ruim { border-color: var(--bad); }
   #eq .arq-pc > span { display: block; padding: 0 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3973,22 +3973,26 @@ function renderScenes(){
   const cur = lastScenes.find(x => x.name === activeScene);
   if (cur){
     const tsel = h('select', { class: 'inp sm', title: 'transição de ENTRADA da cena no ar (cada cena tem a sua: direito numa cena muda a dela)' });
-    for (const [v, l] of transOpts()) tsel.append(h('option', { value: v, text: l, ...(v === (cur.transition || '') ? { selected: true } : {}) }));
+    const op = v => h('option', { value: v, text: transDe(v), ...(v === (cur.transition || '') ? { selected: true } : {}) });
+    tsel.append(op(''), ...transFams().map(([n, l]) => h('optgroup', { label: n }, l.map(op))));
     tsel.onchange = () => scenePost('/scene-transition', { name: cur.name, transition: tsel.value }).catch(e => toast('transição: ' + e, 'err'));
     tr.append(h('label', {}, 'entra com', tsel));
   }
   trSummary();
 }
-const transOpts = () => [['', `padrão (${lastTransDefault === 'none' ? 'corte seco' : lastTransDefault.replace(/\.glsl$/, '')})`], ['none', 'corte seco'], ...lastTrans.map(f => [f, f.replace(/\.glsl$/, '')])];
+const transDe = v => v ? transNome(v) : `padrão (${transNome(lastTransDefault)})`;   // o nome da escolha de uma cena ('' = a de sempre)
+function transMenu(sc){   // a transicao no MENU DA CENA: a de sempre e as familias, cada uma abre as dela
+  const v0 = sc.transition || '', it = (v, d) => [transDe(v), d, () => scenePost('/scene-transition', { name: sc.name, transition: v }).catch(e => toast('transição: ' + e, 'err')), { on: v === v0 }];
+  return [it('', 'a que vale pra toda cena sem uma própria'), '-', ...transFams().map(([n, l]) => [n, l.includes(v0) ? transNome(v0) : l.map(transNome).join(', '), null, { sub: () => l.map(f => it(f, transFrase(f))) }])];
+}
 function trSummary(){   // a linha da TRANSICAO recolhida: o que vale agora, sem abrir
   const q = { '': 'na hora', beat: 'na batida', bar: 'no compasso', phrase: 'na frase' }[tpCfg.quant || ''] || tpCfg.quant;
   const b = +(tpCfg.beats || 0), d = !b ? 'tempo do arquivo' : b === 1 ? '1 batida' : b < 4 ? b + ' batidas' : (b / 4) + (b === 4 ? ' compasso' : ' compassos');
-  const cur = lastScenes.find(x => x.name === activeScene), t = cur && cur.transition ? (cur.transition === 'none' ? 'corte seco' : cur.transition.replace(/\.glsl$/, '')) : 'padrão';
+  const cur = lastScenes.find(x => x.name === activeScene), t = cur && cur.transition ? transNome(cur.transition) : 'padrão';
   const el = $('#tr-sum'); if (el) el.textContent = `${q} · ${d} · ${t}`;
 }
 function sceneMenuItems(sc){   // o MENU DA CENA (direito): o que era a engrenagem + PROXIMA/no ar + a transicao DELA
   const air = sc.name === activeScene, cue = sc.name === lastCue;
-  const tCur = (transOpts().find(([v]) => v === (sc.transition || '')) || [, 'padrão'])[1];
   return [
     air ? null : ['pôr no ar agora', 'corta pra ela já (com a transição dela)', () => goScene(sc.name)],
     air ? null : [cue ? 'desmarcar PRÓXIMA' : 'marcar como PRÓXIMA', cue ? 'o GO fica sem destino' : 'o GO (ou Espaço) leva ela pro ar', () => cueScene(cue ? '' : sc.name)],
@@ -3997,7 +4001,7 @@ function sceneMenuItems(sc){   // o MENU DA CENA (direito): o que era a engrenag
     ['tecla', sc.key ? `segure ${sc.key.toUpperCase()} = no ar · vazio tira` : 'nenhuma — uma letra que, SEGURADA, põe no ar', null, { input: { value: (sc.key || '').toUpperCase(), save: v => {
       const k = (v || '').toLowerCase(); if (k && !/^[a-z]$/.test(k)) return toast('use UMA letra (os números selecionam fileiras)', 'err');
       scenePost('/scene-key', { name: sc.name, key: k }).catch(err => toast('tecla: ' + err, 'err')); } } }],
-    ['transição de entrada', tCur, null, { sub: () => transOpts().map(([v, l]) => [l, '', () => scenePost('/scene-transition', { name: sc.name, transition: v }).catch(e => toast('transição: ' + e, 'err')), { on: v === (sc.transition || '') }]) }],
+    ['transição de entrada', transDe(sc.transition || ''), null, { sub: () => transMenu(sc) }],
     '-',
     ['apagar cena', 'pede confirmação', () => askConfirm(`Apagar a cena “${sc.name}”? (os arquivos da biblioteca ficam)`,
       () => scenePost('/scene-del', { name: sc.name }).catch(e => toast('não apagou: ' + e, 'err')), 'apagar'), { danger: 1 }],
@@ -7720,13 +7724,18 @@ function cenCopias(cs){
   const d = h('details', { class: 'eq-dob cen-arq', style: 'margin-top:14px', 'data-d': 'copias' }, h('summary', {}, h('b', { text: 'Cópias automáticas' }), h('span', { text: 'de antes de cada abertura' })), h('div', {}, ...cs.map(a => cenLinha(a, true))));
   d.open = cenAbre.has('*'); d.addEventListener('toggle', e => { if (e.target === d) d.open ? cenAbre.add('*') : cenAbre.delete('*'); }); return d;
 }
-$('#sc-arq').onclick = () => { arqTab = 'cenas'; LS.set('v6arq', 'cenas'); arqEd = false; openDrawer('eq', 'arquivos'); };
+$('#sc-arq').onclick = () => { document.body.classList.remove('cn-open'); arqTab = 'cenas'; LS.set('v6arq', 'cenas'); arqEd = false; openDrawer('eq', 'arquivos'); };
 function shaderPost(url, body){ return post(url, body).then(r => { loadShaders(); loadMedia(); loadScenes(); loadUso(); return r; }); }
 function gotTransitions(d){ lastTrans = d.list || []; lastTransDefault = d.default || 'none'; lastTransSrc = d.src || {}; renderArq(); sceneSig = ''; renderScenes(); }
 let lastTransSrc = {};   // {x.glsl: o codigo}: a peca RODA a transicao de verdade (um servidor velho nao manda: fica o retrato parado)
 function loadTransitions(){ fetch('/transitions').then(r => r.json()).then(gotTransitions).catch(() => {}); }
 const transPost = (url, body) => post(url, body).then(d => { gotTransitions(d); loadScenes(); loadUso(); });
-const transNome = f => f === 'none' ? 'corte seco' : f.replace(/\.glsl$/, '');
+const transCab = (f, tag) => ((new RegExp('^//\\s*' + tag + ':\\s*(.+?)\\s*$', 'm').exec(lastTransSrc[f] || '') || [])[1] || '');
+const transNome = f => { if (f === 'none') return 'corte seco'; const b = f.replace(/\.glsl$/, ''), n = transCab(f, 'nome'); return n && fold(n).replace(/\s+/g, '_') === fold(b) ? n : b; };   // // nome: = o mesmo do arquivo, com acento (renomeou o arquivo = vale o arquivo)
+const transFrase = f => f === 'none' ? 'Troca na hora, sem passagem.' : ((lastTransSrc[f] || '').split('\n').find(l => /^\/\//.test(l) && !/^\/\/\s*(ms|cat|nome):/.test(l)) || '').replace(/^\/\/\s*/, '');
+// as transicoes em FAMILIAS (2026-12-17: de 3 pra 13; a escolha nao pode virar outra lista enorme): o // cat: de cada .glsl
+const TRANS_FAMS = [['misturar', 'Simples'], ['cortina', 'Cortina'], ['mover', 'Movimento'], ['desmanchar', 'Desmanchar'], ['', 'Outras']];
+const transFams = () => TRANS_FAMS.map(([k, n]) => [n, [...(k === 'misturar' ? ['none'] : []), ...lastTrans.filter(f => { const c = transCab(f, 'cat'); return k ? c === k : !TRANS_FAMS.some(([x]) => x && x === c); })]]).filter(([, l]) => l.length);
 function arqPeca(id, nome, dica, q, cls){
   const b = h('button', { class: 'arq-pc' + (cls ? ' ' + cls : '') + (arqSel === id ? ' on' : ''), 'data-s': id, title: dica || nome }, q, h('span', { text: nome }));
   b.onclick = () => { arqEd = false; if (arqTab === 'trans') return transEscolhe(id); arqSel = arqSel === id ? '' : id; arqPinta(); };
@@ -7746,11 +7755,11 @@ function renderArq(force){
   const n = { midia: lastMedia.length, efeitos: efe.length, trans: lastTrans.length, cenas: lastScenes.length };
   $('#arq-seg').replaceChildren(...ARQ_TABS.map(([k, t]) => h('button', { class: k === arqTab ? 'on' : '', 'data-a': k, onclick: () => { arqTab = k; LS.set('v6arq', k); if (k === 'cenas') cenLe(); arqSel = ''; arqEd = false; $('#eq .db').scrollTop = 0; renderArq(true); } }, `${t} ${n[k]}`)));
   $('#arq-q').hidden = $('#arq-fams').hidden = arqTab !== 'efeitos';
-  const box = $('#arq-list'), L = [], gr = (els, g3) => h('div', { class: 'arq-gr' + (g3 ? ' g3' : '') }, els);
+  const box = $('#arq-list'), L = [], gr = (els, g3) => h('div', { class: 'arq-gr' + (g3 ? ' g' + g3 : '') }, els);
   if (arqTab === 'midia'){
     L.push(gr([...lastMedia.map(m => { const img = h('img', { alt: '', loading: 'lazy', src: thumbSrc(m.file) }); img.onerror = () => img.remove();
       return arqPeca(m.file, m.name, m.name, h('div', { class: 'arq-q' }, img, icon(m.kind === 'video' ? 'video' : 'imagem'))); }),
-      h('button', { class: 'arq-pc arq-novo envia', title: 'enviar imagem ou vídeo', onclick: () => { const i = $('#media-file'); i.value = ''; i.onchange = () => uploadFiles(i.files); i.click(); } }, h('span', {}, arqMsg || '+ enviar', h('br'), h('small', { class: 'hint', text: 'ou solte aqui' })))], true));
+      h('button', { class: 'arq-pc arq-novo envia', title: 'enviar imagem ou vídeo', onclick: () => { const i = $('#media-file'); i.value = ''; i.onchange = () => uploadFiles(i.files); i.click(); } }, h('span', {}, arqMsg || '+ enviar', h('br'), h('small', { class: 'hint', text: 'ou solte aqui' })))], 3));
   } else if (arqTab === 'efeitos'){
     const acha = f => !q || fold(fxName(f) + ' ' + CAT_NAME[catOf(f)] + ' ' + (metaOf(f).desc || '')).includes(q), ruins = efe.filter(f => (metaOf(f).quebra || []).length), fams = ARQ_FAMS.filter(c => efe.some(f => catOf(f) === c));
     if (arqFam && !fams.includes(arqFam)) arqFam = '';
@@ -7768,8 +7777,8 @@ function renderArq(force){
   else {
     arqSel = lastTransDefault;   // a escolhida aqui E' a de sempre
     L.push(h('div', { class: 'hint', style: 'margin-bottom:8px', text: 'O clique escolhe a de sempre. Cada cena pode ter a sua.' }),
-      gr(['none', ...lastTrans].map(f => { const ms = +((/\/\/\s*ms:\s*(\d+)/.exec(lastTransSrc[f] || '') || [])[1] || 0);
-        return arqPeca(f, transNome(f) + (f === lastTransDefault ? ' · padrão' : ''), transNome(f) + (ms ? ` · ${ms / 1000} s` : ''), h('div', { class: 'arq-q' }, h('canvas', { width: 132, height: 74, 'data-tr': f }))); }), true),
+      ...transFams().flatMap(([n, l]) => [h('div', { class: 'arq-gt', text: n }), gr(l.map(f => { const ms = +transCab(f, 'ms') || 0;
+        return arqPeca(f, (f === lastTransDefault ? '✓ ' : '') + transNome(f), (f === lastTransDefault ? 'a de sempre · ' : '') + transNome(f) + (ms ? ` · ${ms / 1000} s` : '') + ' · ' + transFrase(f), h('div', { class: 'arq-q' }, h('canvas', { width: 132, height: 74, 'data-tr': f }))); }), 4)]),
       arqNovo('+ transição nova (arquivo .glsl)', 'nome da transição nova', v => transPost('/new-transition', { name: v }).catch(e => toast('não criou: ' + e, 'err'))));
   }
   box.replaceChildren(...L); renderTira(); transAnda(true);
@@ -7790,7 +7799,7 @@ function renderTira(){   // a peca escolhida: nome, uso, renomear, apagar, e o q
     h('button', { class: 'btn sm danger', text: 'apagar', onclick: () => askConfirm(`Apagar “${nome}”?${md ? ' O arquivo é apagado.' : ''}` + (tr ? ' Cena que a usa volta pra de sempre.' : usoAviso(f, 'Nenhuma')), () => { arqSel = ''; apaga(); }, 'apagar') })];
   p.append(h('div', { class: 'irow' }, nm, h('span', { class: 'hint', title: usoDe(f).join(', '), text: [ef ? (isAtomFile(f) ? CAT_NAME[catOf(f)] : 'clássico') : '', usoTxt(f)].filter(Boolean).join(' · ') }), h('span', { class: 'grow' }), bts));
   if ((m.quebra || []).length) p.append(h('span', { class: 'hint ruim', text: 'não roda, e por isso não aparece na roda:\n· ' + m.quebra.join('\n· ') }));
-  else { const d = ef ? firstSentence(m.desc) : ''; if (d) p.append(h('span', { class: 'hint', text: d })); if ((m.avisos || []).length) p.append(h('span', { class: 'hint', text: '⚠ ' + m.avisos.join(' · ') })); }
+  else { const d = ef ? firstSentence(m.desc) : tr ? transFrase(f) : ''; if (d) p.append(h('span', { class: 'hint', text: d })); if ((m.avisos || []).length) p.append(h('span', { class: 'hint', text: '⚠ ' + m.avisos.join(' · ') })); }
 }
 // A TRANSICAO RODANDO na peca: o .glsl de verdade (o mesmo embrulho do native) num WebGL so', de 132x74, copiado pra cada peca. So' com a pagina na
 // tela; sem WebGL, ou com erro no arquivo, fica o retrato parado (metade de cada cena). Movimento reduzido = parado no meio.

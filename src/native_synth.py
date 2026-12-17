@@ -12,6 +12,7 @@ import collections
 import colorsys
 import ctypes
 import importlib
+import glob
 import math
 import os
 import re
@@ -5043,6 +5044,12 @@ def main():
         trans_cache[tpath] = (mt, prog)
         return prog
 
+    def trans_prontas():
+        """compila todas ja' na abertura: compilar custa 4 a 40 ms, e na hora da troca isso era quadro perdido bem no comeco dela"""
+        for tp in sorted(glob.glob(os.path.join(TRANS_DIR, '*.glsl'))):
+            trans_program(tp)
+    trans_prontas()
+
     # --- passe da SILHUETA (sim de fluido, 7 programas fixos — ver build_sim_programs()/SIM_*_SRC)
     # e da FUMAÇA (procedural, 1 programa — ver build_fumaca_program()/SMOKE_SRC). Infra interna,
     # nao presets do usuario, sem hot-reload.
@@ -5241,6 +5248,7 @@ def main():
                 p_fumaca, u_fumaca = build_fumaca_program()
                 prog_cache.clear()
                 trans_cache.clear()          # contexto GL novo -> programas de transicao invalidos
+                trans_prontas()
                 layer_bad.clear()            # camadas de shader recompilam no proximo frame
                 blend_prog, blend_u = build_layer_blend_program()
                 stack_prog, stack_u = build_stack_program()

@@ -20,8 +20,7 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 
 ## Pedidos de 2026-12-17 (ainda não feitos)
 - FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). Falta entregar no app, depois de 19/12.
-- **Mais efeitos de transição de cena**: hoje são só 3 (`transitions/`: crossfade, dip_black, wipe). Um `.glsl` novo na pasta entra por
-  hot-reload; conferir também a escolha na tela com muitas (não virar outra lista enorme) e o custo no motor com as duas cenas vivas.
+- FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. Falta entregar no app, depois de 19/12.
 
 - **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
   1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.

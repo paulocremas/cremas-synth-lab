@@ -802,7 +802,16 @@
   gesto de propósito (como no QLab e no Ableton). Dois GO em menos de meio segundo contam como um.</p></div>
   <h2>Transição viva</h2>
   <p>Na troca, <b>as duas cenas continuam rodando</b> com a música enquanto uma dá lugar à outra. A troca pode esperar a
-  <a href="#grade">grade</a> e durar um número de batidas. Tipos: crossfade, dip_black, wipe.</p>
+  <a href="#grade">grade</a> e durar um número de batidas.</p>
+  <div class="tw"><table>
+    <tr><th>família</th><th>transições</th></tr>
+    <tr><td><b>Simples</b></td><td>corte seco, crossfade, dip_black (pelo preto), luz (as partes claras entram antes)</td></tr>
+    <tr><td><b>Cortina</b></td><td>wipe (da esquerda), íris (um círculo abre), persiana, relógio</td></tr>
+    <tr><td><b>Movimento</b></td><td>empurrar, mergulho, redemoinho</td></tr>
+    <tr><td><b>Desmanchar</b></td><td>blocos, tinta, falha</td></tr>
+  </table></div>
+  <p>Para ver cada uma passando: <b>Equipamento › Arquivos › Transições</b>. O clique ali escolhe a de sempre; para uma cena só, clique direito nela ›
+  transição de entrada.</p>
   <h2>Na lista de cenas</h2>
   <ul>
     <li>O <b>número</b> da cena = a posição na lista (com a opção "REC ARM = cenas", o REC ARM dela, de 8 em 8). LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
@@ -840,7 +849,8 @@
       <code>salva_cenas</code>/<code>abre_cenas</code>. Os arquivos ficam em <code>cenas/</code> na pasta de dados; as cópias, em
       <code>cenas/copias/</code> (as 20 últimas, cada uma com o <code>tuning.py</code> inteiro ao lado).</li>
     <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Vídeos prontos antes do GO: <code>_cena_chegando</code> e
-      <code>_sync_overlays</code> no native (<code>PROX_S</code>, <code>SOLTA_S</code>). Transições: <code>transitions/*.glsl</code>.</li>
+      <code>_sync_overlays</code> no native (<code>PROX_S</code>, <code>SOLTA_S</code>). Transições: <code>transitions/*.glsl</code>
+      (cabeçalho <code>// ms:</code>, <code>// cat:</code>, <code>// nome:</code> e uma frase), compiladas na abertura (<code>trans_prontas</code>).</li>
   </ul></details>
   <div class="ver">Ver também: <a href="#grade">Grade</a><a href="#mao">MIDI</a><a href="#salvar">Onde fica salvo</a></div>
 </article>

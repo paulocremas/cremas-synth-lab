@@ -2653,6 +2653,8 @@ def bind_media_key(name, key, tuning_path=None, media_dir=None):
 # harness com getFromColor/getToColor/progress e roda num passe FBO na troca de midia. ----
 _NEW_TRANS = """\
 // ms: 400
+// cat: misturar
+// Uma frase do que ela faz (aparece no painel). cat = misturar | cortina | mover | desmanchar
 // A = imagem que sai (getFromColor), B = a que entra (getToColor), progress 0..1.
 vec4 transition(vec2 uv) {
     return mix(getFromColor(uv), getToColor(uv), progress);

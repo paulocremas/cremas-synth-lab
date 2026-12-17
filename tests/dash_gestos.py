@@ -151,7 +151,8 @@ def boot():
     if not exe:
         sys.exit('sem Chromium/Brave/Chrome no PATH')
     br = subprocess.Popen([exe, '--headless=new', f'--remote-debugging-port={CDP_PORT}', f'--user-data-dir={tmp}/perfil',
-                           '--window-size=1366,768', '--no-first-run', '--no-default-browser-check', '--disable-gpu', 'about:blank'],
+                           '--window-size=1366,768', '--no-first-run', '--no-default-browser-check', 'about:blank',
+                           *(['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] if os.environ.get('GESTOS_WEBGL') else ['--disable-gpu'])],   # WebGL por software: so' pras pecas das transicoes
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)   # grupo proprio: sair mata TODOS os processos dele
     for _ in range(100):
         try:
@@ -2296,6 +2297,8 @@ def t6_arquivos_pecas(c):
     # transicoes: a peca RODA (a figura muda) e o clique escolhe a de sempre
     c.click(*center(c, '#arq-seg button[data-a="trans"]'))
     time.sleep(0.5)
+    r = c.js("return [[...document.querySelectorAll('#arq-list .arq-gt')].map(e => e.textContent), lastTrans.filter(f => !trpGl() || !trpProg(f)), lastTrans.filter(f => !transFrase(f))]")
+    assert r[0][:4] == ['Simples', 'Cortina', 'Movimento', 'Desmanchar'] and (r[1] == [] or not c.js("return TRP.gl ? 1 : 0")) and r[2] == [], f'as pecas em familias, todas rodam no painel e dizem o que fazem: {r}'
     muda = c.js("""const c = document.querySelector('#arq-list canvas[data-tr="wipe.glsl"]'), v = new Set();
       for (let i = 0; i < 28; i++){ v.add(c.getContext('2d').getImageData(66, 37, 1, 1).data.join()); await new Promise(r => setTimeout(r, 100)); } return [v.size, TRP.gl ? 1 : 0]""")
     assert muda[0] > 1 or not muda[1], f'a peca da cortina devia passar de uma cor pra outra: {muda}'
@@ -2320,6 +2323,14 @@ def t6_arquivo_de_cenas(c):
     nomes = lambda: c.js("return lastScenes.map(s => s.name)")
     bt = lambda txt: c.js(f"const b = [...document.querySelectorAll('#arq-list [data-cen=\"show.prisma\"] button')].findIndex(b => b.textContent.includes({json.dumps(txt)})); return b")
     clica = lambda txt: c.click(*center(c, '#arq-list [data-cen="show.prisma"] button', bt(txt)))
+    def recado(que, quanto=12.0):   # o recado da pagina; salvar e abrir levam o tempo do que ha' dentro (e na suite a maquina esta' cheia)
+        t0 = time.time()
+        while time.time() - t0 < quanto:
+            t = c.js("const e = document.querySelector('#arq-list .cen-msg'); return e && e.innerText")
+            if t and que in t:
+                return t
+            time.sleep(0.1)
+        raise AssertionError(f'sem o recado "{que}": ' + str(c.js("return [cenMsg, cenArq, arqTab, drawer, document.getElementById('toast').textContent]")))
     midi0 = c.js("return [MIDI.map, MIDI.scenes]")
     try:
         antes = nomes()
@@ -2330,17 +2341,20 @@ def t6_arquivo_de_cenas(c):
         c.click(*center(c, '#sc-arq'))
         time.sleep(0.8)
         r = c.js("return [drawer, eqTab, arqTab, document.getElementById('cen-salvar').textContent, document.querySelectorAll('#arq-list [data-cen]').length]")
+        assert not c.js("return document.body.classList.contains('cn-open')"), 'a lista de cenas ficou por cima da pagina (o clique no nome do arquivo escolhia uma cena)'
         assert r[:3] == ['eq', 'arquivos', 'cenas'] and r[3].startswith('salvar a') and r[4] == 0, f'a pagina Cenas: {r}'
         c.click(*center(c, '#cen-nome'))
         c.send('Input.insertText', text='show')
         c.click(*center(c, '#cen-salvar'))
-        time.sleep(1.0)
+        recado('Salvo')
+        time.sleep(0.3)
         r = c.js("return [document.querySelector('#arq-list .cen-msg').innerText, [...document.querySelectorAll('#arq-list [data-cen] summary b')].map(b => b.textContent), document.getElementById('cen-nome').value]")
         assert r[0].startswith('Salvo: “show”') and r[1:] == [['show'], ''], f'salvar: {r}'
         c.click(*center(c, '#arq-list [data-cen="show.prisma"] summary'))
         time.sleep(0.3)
         clica('somar')
-        time.sleep(1.0)
+        recado('Entr')
+        time.sleep(0.4)
         dois = nomes()
         assert dois[:len(antes)] == antes and len(dois) == 2 * len(antes) and c.js("return activeScene") == ativa, f'somar poe no fim e o ar fica: {dois}'
         assert c.js(f"return MIDI.scenes[{json.dumps(ativa + ' 2')}]") == {'cc/1/77': 'bar:@x:y:z'}, 'o MIDI da cena veio com o nome novo'
@@ -2357,7 +2371,8 @@ def t6_arquivo_de_cenas(c):
         assert nomes() == antes and c.js("return activeScene") == ativa, f'trocar deixa so\' as do arquivo: {nomes()}'
         assert [x['name'] for x in dash_server._tuning.SCENES] == antes
         c.js("arqTab = 'cenas'; openDrawer('eq', 'arquivos'); return 1")
-        time.sleep(0.8)
+        recado('Agora valem')
+        time.sleep(0.3)
         r = c.js("return [document.querySelector('#arq-list .cen-msg').innerText, cenArq.copias.map(x => x.cenas.length), undoStack.length]")
         assert 'Agora valem as cenas de “show”' in r[0] and r[1] == [len(dois), len(antes)], f'o recado e as copias: {r}'
         c.js("cenEnvia(new File(['nada'], 'lixo.prisma')); return 1")
@@ -4194,6 +4209,17 @@ def t6_cenas_lista(c):
         c.js(f"[...document.querySelectorAll('.ctxm .nm-it')][{names.index('tecla')}].click(); return 1"); time.sleep(0.2)
         c.send('Input.insertText', text='k'); c.key('Enter'); time.sleep(0.7)
         assert c.js("return (lastScenes.find(s => s.name === 'cb-a') || {}).key") == 'k', 'tecla pelo menu da cena nao gravou'
+        # TRANSICAO (etapa 7): a de sempre + as FAMILIAS; cada familia abre so' as dela, e escolher grava na cena
+        c.js("const sc = lastScenes.find(s => s.name === 'cb-a'); ctxMenu({ clientX: 300, clientY: 200 }, sceneMenuItems(sc), { t: 'cb-a' }); return 1")
+        item = lambda t: c.js(f"const b = [...document.querySelectorAll('.ctxm .nm-it')].find(b => b.querySelector('b').textContent.startsWith({json.dumps(t)})); if (!b) return 0; b.click(); return 1")
+        lista = lambda: c.js("return [...document.querySelectorAll('.ctxm .nm-it:not(.ctx-back) b')].map(b => b.textContent)")
+        assert item('transição de entrada'), 'sem o item da transicao'
+        fam = lista()
+        assert fam[0].startswith('padrão (') and [x.split('  ')[0] for x in fam[1:5]] == ['Simples', 'Cortina', 'Movimento', 'Desmanchar'] and len(fam) <= 6, f'as familias, nao a lista inteira: {fam}'
+        assert item('Cortina'), 'a familia abre'
+        assert lista() == ['íris', 'persiana', 'relógio', 'wipe'], f'so\' as da familia, com acento: {lista()}'
+        assert item('relógio'); time.sleep(0.7)
+        assert c.js("return (lastScenes.find(s => s.name === 'cb-a') || {}).transition") == 'relogio.glsl', 'a transicao escolhida no menu nao gravou'
         # TRANSICAO recolhida com o resumo
         assert ' · ' in c.js("return document.getElementById('tr-sum').textContent"), 'a transicao recolhida devia resumir grade · dura · entra com'
     finally:

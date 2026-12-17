@@ -1,8 +1,16 @@
 ESTADO: EM ANDAMENTO
-FASE ATUAL: etapa 6 (arquivo com todas as cenas) FEITA em 17/12, junto com o fim do multisource e três pedidos novos · PRÓXIMO PASSO: etapa 7
+FASE ATUAL: etapa 7 (transições) FEITA em 17/12 · PRÓXIMO PASSO: pôr o SVG no app instalado (AGORA), depois a etapa 8
 
-## PRÓXIMO PASSO: etapa 7 do `PROMPT_CONTINUA_REFATORA.md` (mais transições), depois a 8 (pesquisa e fechamento)
-As peças do painel já rodam qualquer `.glsl` de `transitions/`: transição nova é só o arquivo. No dia 18/12 nada pesado neste PC (é o show).
+## 1º, AGORA: SVG no app instalado (o usuário mandou em 17/12: não esperar o dia 19)
+Vale SÓ para o SVG; o resto da entrega continua para depois de 19/12. O remendo está pronto e testado numa cópia do `59c6e87` (a versão do app). Mexe só no
+`dash5.html` do app (`dist/prisma/` e `~/.local/share/prisma/`): não toca no motor, nas cenas nem no `tuning.py`, e não precisa fechar o PRISMA.
+1. `.venv/bin/python design/refatora/svg_no_app.py` (só confere; tem que dizer "o remendo encaixa")
+2. `.venv/bin/python design/refatora/svg_no_app.py --aplica` (guarda o de agora em `~/prisma-backup/svg-<data>/` e grava)
+3. Pedir pra ele recarregar o painel (F5) e enviar um SVG em Equipamento › Mídia. Conferir a transparência e a proporção NO APP, com o arquivo dele.
+Deu errado: `svg_no_app.py --desfaz ~/prisma-backup/svg-<data>` e F5. SVG animado fica parado. Se o show já começou, não aplicar.
+
+## 2º: etapa 8 do `PROMPT_CONTINUA_REFATORA.md` (pesquisa de síntese visual = fase 0, e fechamento = fase 6: wiki, docs, revisão de uso)
+No dia 18/12 nada pesado neste PC (é o show).
 
 FEITO:
 - Fase 1 (medidor + linha de base): `33f01c8`; números em `design/refatora/MEDIDAS.md`
@@ -22,6 +30,9 @@ FEITO:
 - 17/12, etapa 6: `bf72f91` (`src/arquivo_cenas.py`, rotas `/cenas-*`, ficha "Cenas" em Equipamento › Arquivos, `tests/cenas_motor.py`)
 - 17/12, pedidos: SVG como fonte (`svgPng` no `dash5.html`), átomos Multiplicar e Espelho duplo (`Duplo.frag`), `// anda:` no motor
   (`dash_data.anda_passo`, `tests/anda_motor.py`)
+  Commit `daff1cf`
+- 17/12, etapa 7: 13 transições em 4 famílias, compiladas na abertura; `tests/transicoes.py` e `transicoes_motor.py`; a lista de cenas fecha quando o
+  botão "arquivo" abre a página
 
 NÃO FEITO: fase 0 (pesquisa), fase 6 (fechamento); pedidos de 17/12 no `BACKLOG.md`
 
@@ -43,15 +54,14 @@ câmera sem ganho (varia de 7 a 19 entre sessões) · trocar de vídeo na cena 1
 
 DECISÕES PELO PADRÃO: `DECISOES.md`, as entradas de 2026-12-16 e 12-17
 
-TESTES: em 17/12, com SVG, Multiplicar e Espelho duplo: `tudo.sh --lento` com self-checks, `leitor`, `quadros`, `escurece`, `fechar`, `video`, `cenas_motor`,
-`anda_motor` e stress rápido verdes; gestos 119 de 120 (`arquivo_de_cenas` falhou na suíte e passou 3 de 3 sozinho). O `tudo.sh` engolia falha de
-gesto ("tudo ok" com falha acima): consertado
+TESTES: 17/12, com as transições: `tudo.sh --lento` verde em tudo menos 1 gesto de 120 (`menus_sem_corte`: frase comprida no menu), corrigido e verde
+sozinho. O `tudo.sh` engolia falha de gesto: consertado. O remendo do SVG passou numa cópia do `59c6e87`, nunca no app dele
 NÃO testado: telão, MIDI Mix e câmera de verdade; arquivo de cenas grande (1 GB); Windows (CI); `--stress`. As fotos e os testes usam monitores e
 controlador de mentira
 
 NA ENTREGA (depois de 19/12): ele está montando cenas no app instalado. Antes de trocar o código: copiar `~/.local/share/prisma/src/tuning.py` e a mídia
 pra `~/prisma-backup/<data>/`, abrir as cenas DELE na versão nova numa cópia (nunca testado com elas) e conferir quais tinham bandeja: fica só o vídeo
-que tocava, então dizer a ele quais são antes. Vão juntos TODOS os `src/*.py` (o `arquivo_cenas.py` é novo), `dash5.html` e `shaders/`.
+que tocava, então dizer a ele quais são antes. Vão juntos TODOS os `src/*.py` (o `arquivo_cenas.py` é novo), `dash5.html`, `shaders/` e `transitions/`.
 
 ARMADILHAS:
 - Prévia da saída: o motor só lê a tela enquanto alguém pede. O 1º `/frame?which=out` depois de uma pausa vem vazio (204) e o de verdade chega em ~0,15 s;
