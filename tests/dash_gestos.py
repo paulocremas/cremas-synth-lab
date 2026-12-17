@@ -766,6 +766,47 @@ def t6_uma_fonte_um_arquivo(c):
 
 
 @v6
+def t6_mais_fontes_no_mixer(c):
+    """/v6 (12-17, pedido: "uma fonte e' um arquivo so'; se eu quiser mais fontes, ligo uma por uma num mixer"): cabo puxado de um jack VAZIO do
+    mixer e solto no vazio = a lista ja' nas FONTES, e a escolhida entra naquele jack (1 Ctrl+Z desfaz tudo); fonte da roda solta EM CIMA do
+    mixer entra no 1o jack livre; mixer cheio nao recebe; a SAIDA segue com UMA entrada"""
+    mid = c.js("const yb = Math.max(...G6.scene.nodes.map(n => n.y + n.h)); const m = newMix('mix', null, [900, yb + 260], 2); G6.frameBox(300, yb + 160, 1400, yb + 800); return m.id")
+    time.sleep(1.0)
+    M = f"G6.scene.nodes.find(n => rowOf(n.key) && rowOf(n.key).id === {json.dumps(mid)})"
+    nl = lambda: c.js(f"return (rowById({json.dumps(mid)}).layers || []).map(L => [L.slot, (rowOf(nodeKeyOfRef(L.from)) || {{}}).kind || (isTapKey((rowOf(nodeKeyOfRef(L.from)) || {{}}).file) ? 'no' : 'fonte')])")
+    a = c.js(f"""const n = {M}; for (let y = n.y; y < n.y + n.h; y += 4) for (let x = n.x - 12; x < n.x + 60; x += 4){{ const s = G6.scr(x, y), k = G6.pick({{ clientX: s[0], clientY: s[1] }});
+      if (k && k.kind === 'in' && k.port === 'L' && k.idx === 901) return s; }} return null""")
+    assert a, 'nao achei o 2o jack do mixer'
+    e = [a[0] - 190, a[1] + 60]
+    n0 = c.js("return lastOverlays.length")
+    c.drag([a, [(a[0] + e[0]) / 2, a[1] + 50], e])
+    time.sleep(0.5)
+    r = c.js("const w = document.querySelector('.wheel'); return w ? [w.querySelector('.wh-mid').textContent, w.querySelector('.wh-s.on span').textContent, [...w.querySelectorAll('.wh-s span')].map(x => x.textContent)] : null")
+    assert r and r[0].startswith('entra em') and r[1] == 'Fontes' and 'saída' not in r[2], f'a lista devia abrir nas Fontes: {r}'
+    press_item(c)
+    time.sleep(0.7)
+    assert nl() == [[1, 'fonte']] and c.js("return lastOverlays.length") == n0 + 1, f'a fonte nao entrou no jack de onde o cabo saiu: {nl()}'
+    c.key('z', 2)
+    time.sleep(0.6)
+    assert nl() == [] and c.js("return lastOverlays.length") == n0, 'um Ctrl+Z devia desfazer a fonte E o cabo'
+    # da roda, solta EM CIMA do mixer (a zona vem do jogo; o arrasto e' o mesmo startDrag da biblioteca)
+    for k in (1, 2):
+        c.js("window.SF = srcItems()[0][0]; openWheel({ clientX: innerWidth / 2, clientY: 120 }); [...document.querySelectorAll('.wheel .wh-s')][0].click(); return 1")
+        time.sleep(0.3)
+        x, y = c.js("const r = document.querySelector('.wh-list .nm-it').getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
+        to = c.js(f"const n = {M}; return G6.scr(n.x + n.w / 2, n.y + n.h / 2)")
+        c.drag([[x, y], to])
+        time.sleep(0.7)
+        assert len(nl()) == k and all(q[1] == 'fonte' for q in nl()), f'fonte solta no mixer nao entrou no jack livre: {nl()}'
+    assert c.js(f"return G6.zones({{ kind: 'src' }}).filter(z => z.type === 'mixin' && rowOf(z.key).id === {json.dumps(mid)}).length") == 0, 'mixer cheio ainda chama fonte'
+    ov = c.js(f"const R = lastOverlays.filter(o => o.xy && (o.id === {json.dumps(mid)} || rowById({json.dumps(mid)}).layers.some(L => L.from === '@' + o.id))).map(rectOfNode); let k = 0; "
+              "for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++){ const a = R[i], b = R[j]; if (a[0] < b[0] + b[2] && a[0] + a[2] > b[0] && a[1] < b[1] + b[3] && a[1] + a[3] > b[1]) k++; } return k")
+    assert ov == 0, 'as fontes novas nasceram umas em cima das outras'
+    c.js(f"const o = outRows()[0]; plug('@{mid}', {{ key: chKey(o), port: 'L', idx: 0 }}); return 1")
+    assert c.js("return Math.max(...outRows().map(o => (o.layers || []).length))") == 1, 'a saida devia seguir com UMA entrada'
+
+
+@v6
 def t6_ao_vivo_na_borda(c):
     """/v6 (2026-12-16, pedido: "diminua o delay"): mexer num knob manda o 1o valor NA HORA (antes esperava 40 ms), depois no maximo um pedido a
     cada ~25 ms, e o ULTIMO valor sempre chega"""

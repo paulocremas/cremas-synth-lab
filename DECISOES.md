@@ -1107,6 +1107,12 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Saem da tela** (a chave gravada segue valendo): análise de imagem, canais por instrumento, tempo e tom repetidos, ajustes gerais de
   grave/médio/agudo, "proteção ligada", calibração repetida por tela, gráfico de fps e tabela técnica, "recarregar".
 
+### 2026-12-17 — mais fontes = um mixer antes dos efeitos (pedido: "uma fonte é um arquivo só; se eu quiser mais fontes, ligo uma por uma num mixer")
+- Saiu o resto morto da bandeja no `dash5.html`. Conferido: a SAÍDA já aceita UMA entrada (cabo novo troca) e cena antiga com várias vira mixer sozinha
+  (`outOneInput`); não há outra porta que junte fontes sem mixer. O átomo com entrada B continua (é efeito que lê duas imagens).
+- **Caminho curto** (decidido pelo padrão, reverter se pedido): cabo puxado de uma ENTRADA vazia e solto no vazio abre a lista, e o que nascer já entra
+  nela (antes não fazia nada); num mixer, a lista abre nas Fontes. Fonte da lista solta em cima de um mixer entra no 1º jack livre. Um Ctrl+Z desfaz os dois.
+
 ### 2026-12-17 — Equipamento novo: escolhas do código (decididas pelo padrão, reverter se pedido); commits "equipamento 1/7" a "7/7"
 - **Vermelho só pro que não funciona**: telão escolhido que sumiu, som que parou, câmera escolhida ausente. "Medir silêncio", "telão novo" e "a tela vai
   apagar" são amarelos. O que não se usa (sem luzes, sem controlador) fica apagado.
