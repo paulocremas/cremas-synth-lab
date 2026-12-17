@@ -19,11 +19,7 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 4. Stress `escala` "fps arrastando um módulo, o pior segundo" ≥ 30 oscila 17–32 (no `23d237e` também) — investigar, sem afrouxar.
 
 ## Pedidos de 2026-12-17 (ainda não feitos)
-- **Equipamento › Arquivos: o design está ruim, os efeitos viram uma lista enorme** (88 `.frag` hoje: 49 átomos, 16 default, 23 sortidos).
-  A definir com foto antes de mexer: agrupar por família, busca, miniatura/pictograma (`atomIcon`) no lugar da linha de texto. Entra junto da
-  fase 4 (Equipamento) do refactor do atraso.
-  DESENHADO em 17/12, junto do Equipamento inteiro (`design/refatora/equipamento/index.html`): APROVADO em 17/12, falta o código; a ordem do código está no fim de
-  `design/refatora/EQUIPAMENTO.md`.
+- FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). Falta entregar no app, depois de 19/12.
 - **Mais efeitos de transição de cena**: hoje são só 3 (`transitions/`: crossfade, dip_black, wipe). Um `.glsl` novo na pasta entra por
   hot-reload; conferir também a escolha na tela com muitas (não virar outra lista enorme) e o custo no motor com as duas cenas vivas.
 
@@ -32,7 +28,7 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
   2. FEITO em 17/12: o "1", a metade/dobro e o contratempo pelo `Tempo.MOLDE`. Ficou: só com bateria o "1" acerta 45%; a seção (drop, pausa) ainda
      não usa a confiança do "1"; falta medir com gravação anotada de verdade.
   3. FEITO em 17/12: sem tempo firme (`Tempo.tem`) a grade e a troca de cena vão no bumbo, ou em 1 s; o visor apaga o BPM.
-  4. FEITO em 17/12: o TAP saiu da barra (painel do visor, Equipamento › Entrada e MIDI).
+  4. FEITO em 17/12: o TAP saiu da barra (painel do visor e MIDI).
   5. Se 1–3 não bastarem em rock ao vivo e rap: rede neural causal (BeatNet, beat_this), em ONNX pra não exigir torch.
 - **Um arquivo com todas as cenas** (hoje não há exportar/importar; as cenas moram no `tuning.py`). Proposta: um `.prisma` (zip) com as cenas, a
   ordem/sets, os mapas MIDI (hoje só no navegador do painel), os shaders e transições editados e, opcional, as mídias (1,1 GB hoje; sem elas, a
@@ -242,7 +238,7 @@ Nada daqui entra na `dashboard-channels-output` antes do show. Cada item = uma m
     canvas), e o ffmpeg novo nasce antes de o leitor velho terminar o `_kill` (v4l2 é exclusivo: pode nascer com "busy").
     Correção: reabrir só se a fonte é `fit`, e `join` no leitor velho antes de abrir.
   - A saída não lembra o monitor (`out_cfg` só vem da linha de comando): reabrindo o app, o monitor é escolhido de novo à mão.
-  - HDMI que cai e volta: hoje é o botão "↻ reabrir" (Equipamento › Saída). Falta recolocar a janela SOZINHA — vigiar o
+  - HDMI que cai e volta: hoje é o botão "↻ reabrir" (Equipamento › Telão). Falta recolocar a janela SOZINHA — vigiar o
     `xrandr` (via `plat`, fora do laço GL) e reabrir quando o monitor pedido reaparece.
   - `subject_thread` sem `try` por volta: uma exceção mata a thread e o Assunto fica parado até reabrir (mesma rede do `video_thread`).
   - `READER_STALL_S = 8`: baixar só cronometrando com a C922 de verdade (quanto ela demora pra entregar o 1º frame depois de

@@ -101,7 +101,7 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   LED (uma cor): apagado = vazio · aceso = tem cena · pisca LENTO (1 Hz) = NO AR · pisca RÁPIDO (~3 Hz) = PRÓXIMA. Mais de 8 = páginas
   de 8 que seguem a cena no ar; o ‹ › na faixa da página troca a página. Na lista, o NÚMERO azul = o REC ARM da cena (fase 2).
   **GO NÃO AVANÇA mais (2026-12-06, pedido: "que não tenha próxima cena até usar o bank"): depois do GO fica SEM PRÓXIMA (`take_cue`).** GO DUPLO: 2 GO em < 0,5 s (`GO_GUARD_S`) = o 2º não conta (como no QLab).
-  DESENHO DO MIDI MIX (Equipamento › Controle, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
+  DESENHO DO MIDI MIX (Equipamento › MIDI, clicável, só com o MIDI Mix ligado): o aparelho com o alvo de cada controle no mapa de agora
   (REC ARM = o nome da cena), os LEDs iguais aos do aparelho e o controle mexido piscando. CCs = o padrão de fábrica.
   Fiel ao aparelho (2026-12-03, foto): 9 colunas — knobs ×3 com SEND ALL / BANK LEFT / BANK RIGHT à direita, MUTE + SOLO, REC ARM,
   1–8 + MASTER, faders; rótulos impressos; cores da mesa (MUTE laranja, REC ARM vermelho, BANK laranja, SEND ALL/SOLO brancos).
@@ -123,10 +123,10 @@ BOTÃO (2026-12-05): alterador da família Mão com botão grande + tecla SEGURA
 sozinho) + knobs quanto / sobe / cai (10 ms–4 s); aperto direto pelo `/btn` (sem grade), MIDI solta na nota off; sem gatilho de evento.
 Eventos (relógio e som, `~ev`) viram cabo verde até um LIGA, seletor, ▶▶ de fonte, alterador ou knob. MÃO (`~mao`) = M1–M4 + pads.
 
-**Equipamento** (gaveta ≤ 640 px, o canvas fica à vista): Entrada (SIMPLES: volume, kick, grave, médio, agudo com o medidor do que
-entra e do que o alterador recebe, auto-ganho, perfis; AVANÇADO: as 8 faixas em português) · Saída · TELÃO (1 palco, 2 raster,
-3 saídas no palco; teste por bloco na saída real, identificar, exportar PNG, casa de show, setas de 1 px) · Luzes · Arquivos (gestão:
-enviar, renomear, apagar; o que não roda aparece com o motivo) · Controle (MIDI, teclas).
+**Equipamento** (2026-12-17; gaveta ≤ 640 px, o canvas fica à vista): LISTA à esquerda, cada parte do lugar com uma luz e uma frase (`EQ_LUZ`):
+Telão (Saída + Telão: cartões de monitor, conferido, cor, um padrão de teste; painéis, proteção, fps e webcam virtual dobrados) · Som (5 colunas;
+as 8 faixas uma por vez e o kick dobrados) · Câmera (pelo nome) · MIDI (desenho clicável) · Luzes; e o resto: Arquivos (peças por família) · Teclas.
+No pé, o LUGAR. Linha dobrada diz o valor de agora. Detalhe e reverter: a entrada de 12-17 do histórico.
 
 **Estado atômico** (revisão de design, fase 3, 2026-12-05; **decidido pelo padrão — reverter se pedido**; mapa em
 `design/revisao-design/ARQUITETURA.md`): o `tuning.py` só é gravado pelo `_tx` (troca só o valor, confere antes, recusa o que não
@@ -143,7 +143,7 @@ nem o histórico da mescla; mexer num controle pelo MIDI, roda ou teclado conta 
 laço do dash agenda o próximo quadro antes de tudo (um erro num quadro não congela mais o painel).
 
 **Proteção da saída e "a tela escurece"** (fase 0B, 2026-12-04; **decidido pelo padrão — reverter se pedido**): o ANTI-ESTROBO
-SUAVIZA o que pisca (filtro no tempo; o brilho médio fica; força e "a partir de N flashes/s" na Proteção) em vez de baixar o MASTER
+SUAVIZA o que pisca (filtro no tempo; o brilho médio fica; força na Proteção) em vez de baixar o MASTER
 pra 35% — era isso o "escurece do nada". Flash = luminância LINEAR (a do WCAG), lado escuro < 0,80. Só o TETO DE BRILHO ainda baixa
 o master. CAIXA-PRETA (`src/caixa_preta.py`): a saída caiu à metade em 1,5 s e FICOU escura 2 s → a boia acende "a saída escureceu
 por: …" com os culpados em ordem; pulso do próprio show (kick, estrobo, dip_black normal) não conta.
@@ -153,13 +153,13 @@ aceso mostra o sinal andando; nada que encha a tela é pintado a cada quadro (me
 
 **Cores:** imagem azul, sinal âmbar, evento verde; no ar verde, escolhido laranja, perigo vermelho.
 
-**Câmera pelo nome (2026-12-15, fora do painel: `tuning.py`):** `CAM_NAME = {'/dev/video0': 'C922'}` = a fonte que a cena chama de
+**Câmera pelo nome (2026-12-15; no painel desde 12-17, Equipamento › Câmera):** `CAM_NAME = {'/dev/video0': 'C922'}` = a fonte que a cena chama de
 `webcam:/dev/video0` abre a câmera cujo nome contém "C922", no `/dev/videoN` em que ela estiver, a cada abertura (depois de uma queda
 do USB ela volta com outro número e é reencontrada). A identidade da fonte NÃO muda (cena, pilha, `SOURCE_FIT` seguem com
 `webcam:/dev/video0`). Só a fonte listada é redirecionada: uma 2ª câmera na mesma cena segue pelo caminho dela. Câmera com nome e
 AUSENTE = não abre outra no lugar (fica parada na saúde e tenta de novo com backoff). `CAM_NAME = 'C922'` = atalho pra fonte padrão.
 
-**↻ reabrir (2026-12-15, Equipamento › Saída, ao lado do monitor):** reabre a janela de saída no monitor escolhido mesmo com o
+**↻ reabrir (2026-12-15, Equipamento › Telão, embaixo dos monitores):** reabre a janela de saída no monitor escolhido mesmo com o
 pedido IGUAL ao de antes — o HDMI caiu e voltou e a imagem não está lá. Motivo do controle: o native só reabria quando o pedido
 MUDAVA, e depois da queda o pedido é o mesmo (antes o jeito era trocar de monitor e voltar). Mexer em monitor/tamanho/tela cheia segue
 sem reabrir à toa.
@@ -1096,7 +1096,7 @@ remover o botão de velocidade do vídeo".
 - **Efeito colateral aceito**: cerca de 1% de pancadas fracas que o bloco perdia agora contam.
 - Vídeo com 🔊 segue só nos blocos, como o kick.
 
-### 2026-12-17 — Equipamento novo: desenho APROVADO pelo usuário em 17/12, com as respostas padrão (código ainda não feito); inventário em `design/refatora/EQUIPAMENTO.md`
+### 2026-12-17 — Equipamento novo: desenho APROVADO pelo usuário em 17/12, com as respostas padrão (código feito no mesmo dia, 7 commits); inventário em `design/refatora/EQUIPAMENTO.md`
 Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`. Escolhas feitas pelo padrão:
 - **Lista à esquerda no lugar das 6 abas**, cada linha com uma luz e uma frase (pronto, falta algo, não funciona, não usa). Saída e Telão viram uma
   página só; Controle se divide em MIDI e Teclas; Câmera é página nova.
@@ -1105,3 +1105,18 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Lugar** junta casa e perfil de som. `CASAS` e `AUDIO_PERFIS` antigos continuam lidos.
 - **Saem da tela** (a chave gravada segue valendo): análise de imagem, canais por instrumento, tempo e tom repetidos, ajustes gerais de
   grave/médio/agudo, "proteção ligada", calibração repetida por tela, gráfico de fps e tabela técnica, "recarregar".
+
+### 2026-12-17 — Equipamento novo: escolhas do código (decididas pelo padrão, reverter se pedido); commits "equipamento 1/7" a "7/7"
+- **Vermelho só pro que não funciona**: telão escolhido que sumiu, som que parou, câmera escolhida ausente. "Medir silêncio", "telão novo" e "a tela vai
+  apagar" são amarelos. O que não se usa (sem luzes, sem controlador) fica apagado.
+- **"A tela vai apagar?" é medido** (`plat.tela_apaga`: tempos da sessão, do X e se alguém está inibindo). "Segurar acesa" (`plat.segura_acesa`) vale
+  enquanto o PRISMA está aberto e não muda a configuração do sistema. Fora do Linux com Cinnamon/GNOME a linha não aparece.
+- **Escolher um monitor = tela cheia nele.** Com painéis no sinal, o sinal passa a ter o tamanho dele. O botão "pixel map" saiu: pôr ou tirar um painel
+  do sinal liga e desliga; um mapa gravado desligado fica desligado, com aviso e botão.
+- **"Proteção ligada" gravada em 0** abre com anti-estrobo e teto desligados; ligar um não traz o outro.
+- **Transição**: o clique escolhe a padrão; apagar a padrão devolve a de antes. A peça roda o `.glsl` de verdade (WebGL).
+- **Lugar não guarda master, efeitos nem teste**: abrir um lugar não apaga nem acende a tela. Se o monitor ou a entrada de som dele não estão
+  ligados, o resto abre e um aviso diz o que faltou.
+- **MIDI**: "trocar" tira o alvo antigo; "+ outro" soma (a regra de 12-08). Fixos e automáticos não oferecem nada.
+- **A análise da imagem que sai foi removida do motor** (`OUT_ANALYSIS_ENABLED` é ignorado): nada usava, e rodava com o painel aberto.
+- **Defeitos velhos consertados**: os 5 medidores do Som nunca apareciam (barra sem altura); a lista de mapas MIDI herdava o tracejado da máscara.

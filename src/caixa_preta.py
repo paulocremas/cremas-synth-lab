@@ -40,8 +40,8 @@ MAX_RETRATOS = 12
 
 # id (ou prefixo 'x:') -> (texto curto, o que fazer)
 TEXTO = {
-    'protecao': ('a PROTEÇÃO da saída', 'Equipamento › Saída › Proteção'),
-    'antiestrobo': ('o anti-estrobo da PROTEÇÃO segurou o flash', 'Equipamento › Saída › Proteção (força / a partir de)'),
+    'protecao': ('a PROTEÇÃO da saída', 'Equipamento › Telão › Proteção'),
+    'antiestrobo': ('o anti-estrobo da PROTEÇÃO segurou o flash', 'Equipamento › Telão › Proteção (força)'),
     'master': ('o fader MASTER', 'duplo clique no MASTER = 100%'),
     'blackout': ('o BLACKOUT', 'aperte . ou BLACKOUT de novo'),
     'efeitos': ('o fader EFEITOS (intensidade dos módulos)', 'suba o EFEITOS'),

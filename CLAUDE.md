@@ -69,17 +69,17 @@ Cada ferramenta isolada, depois comparar, só então compor.
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
   `tests/escurece_motor.py`, `fechar_motor.py`, `video_motor.py` (leitor de vídeo sem GL: `medir_video.py`); editar o `tuning.py` pelo AST.
 - **Câmera do palco** (12/2026): MJPEG 720p60 (`plat.cam_input_args` ← `cam_modes`); textura de TODA fonte = `CONTENT_RES` (1280×720,
-  só reabrindo); `CAM_PRESET` = controles v4l2 por nome. **Câmera PELO NOME**: `tuning.CAM_NAME = {'/dev/video0': 'C922'}` → `_cam_device`
+  só reabrindo); `CAM_PRESET` = controles v4l2 por nome. **Câmera PELO NOME** (Equipamento › Câmera): `tuning.CAM_NAME = {'/dev/video0': 'C922'}` → `_cam_device`
   (`plat.find_cam`) a CADA abertura; ausente NÃO abre outra (backoff). Atraso câmera→saída: `PRISMA_LAT=N` (`lat_thread`); TODO caminho: `tests/medir_atraso.py [--contra <commit>]`
   (números em `design/refatora/MEDIDAS.md`; mexeu no laço/leitor/som = medir antes e depois).
   Show: `./show.sh --app --monitor <saída>` (o APP; sem `--app` = o código do repo, no branch em que estiver) reabre o native se cair (log `~/prisma-show.log`); exceção num quadro GL é largada (rede no laço,
-  `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Saída › "↻ reabrir" = `/output` com `again`.
+  `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Telão › "↻ reabrir" = `/output` com `again`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). UMA FONTE = UM ARQUIVO (sem bandeja nem pool; trocar = `_ponte_frame` segura o último quadro). Canal `file#N` = mesma fonte 2×; pilha por
   canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = QUADRO TARDE (vsync + `glFinish`; começa p90 do trabalho
   + folga antes do vblank: `late_start`/`late_margin`; sem vsync = prazo absoluto `pace_t`; `QUADRO_TARDE = 0` desliga; `__GL_YIELD=USLEEP` no topo do native: sem ele o `glFinish` gira em falso, +60% de CPU); nada de análise no loop
-  GL (`out_analysis_thread`, `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
+  GL (prévias só enquanto pedidas: `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
   é do `_pool_reader` (sem `-re`; conta os quadros → `vpos`; marca/▶/⏸/inverter = `OVERLAYS[].ini`/`.pausa`/`.rev` + `/vid` (evento: `acao.tocar`), `_apply_play`), só o vídeo com 🔊 usa `-re` (a pausa dele mata o ffmpeg). GIF animado = vídeo (`_gif_animado`).
 - Grafo (`render_mix`, nós/camadas: ver `migrate_graph`): CORRENTE = UM SOBRE O OUTRO (decisão do usuário: átomo lendo outro age só na
   MARCA dele, `mark_tex`); laço = quadro anterior. Passes: mistura → `SCENE_GRADE` → transição → `OUTPUT_GRADE` →
@@ -99,6 +99,9 @@ Cada ferramenta isolada, depois comparar, só então compor.
   (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Rolar a vista NÃO refaz fios; escolher nó/fio
   não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização
   que o `G6.stats.ms` não vê) — medir o fps, não só o ms.
+- **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:
+  `/tela`, `/camera`); abrir já desdobrado = `abreDobra(parte, linha)`. Linha que dobra = `.eq-dob`, conferido = `.eq-ck`. LUGAR = `/lugar` (`tuning.LUGARES`; lê `CASAS`
+  e `AUDIO_PERFIS` antigos). Chave que saiu da tela segue LIDA (inventário: `design/refatora/EQUIPAMENTO.md`).
 - SSE manda overlays/bindings/pool/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.
 
 ## Testes

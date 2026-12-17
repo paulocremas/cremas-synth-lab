@@ -1,7 +1,7 @@
 # Equipamento: inventário e disposição nova (fase 4, 17/12/2026)
 
-Só desenho: nenhum código do app mudou. Para ver: abrir `design/refatora/equipamento/index.html` no navegador (antes × depois, com um protótipo que
-clica). Aprovado pelo usuário em 17/12, com as respostas padrão; falta o código.
+FEITO em 17/12 (7 commits, "equipamento 1/7" a "7/7"); as escolhas do código estão no `DECISOES.md`. Abaixo, o desenho como foi aprovado. Para ver: abrir `design/refatora/equipamento/index.html` no navegador (antes × depois, com um protótipo que
+clica). Aprovado pelo usuário em 17/12, com as respostas padrão.
 
 **Como foi levantado.** Leitura do `dash5.html` (`#eq`), das rotas do `dash_server.py` e de quem lê cada chave no motor. "Uso" = o que está gravado em
 13 cópias do `tuning.py` desta máquina (10 na pasta do app, entre a atual e as antigas, 2 no backup de 17/12 e a do repo). Isso prova o que foi

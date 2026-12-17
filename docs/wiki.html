@@ -224,7 +224,9 @@
   <ul>
     <li><b>Visor da música</b> — BPM, batida, seção, tom; clique = acertar o tempo. → <a href="#tempo">Andamento</a></li>
     <li><b>◀ cena ▶ · PRÓXIMA · GO</b> — que cena está no ar e qual vem. → <a href="#cenas">Cenas</a></li>
-    <li><b>EQUIPAMENTO</b> — uma gaveta: Entrada, Saída, Telão, Luzes, Arquivos, Controle (MIDI, teclas).</li>
+    <li><b>EQUIPAMENTO</b> — uma gaveta com a lista do lugar à esquerda: Telão, Som, Câmera, MIDI e Luzes, cada um com uma <b>luz</b> e uma
+      frase (verde = pronto, amarela = falta você fazer algo, vermelha = não funciona, apagada = não usa). Embaixo, Arquivos e Teclas. No pé,
+      <b>guardar lugar</b>: um nome guarda telão, som, câmera e luzes.</li>
     <li><b>EFEITOS</b> e <b>MASTER</b> — quanto dos módulos aparece; o brilho final. → <a href="#saida">Saída</a></li>
     <li><b>Boia do SOCORRO</b> e <b>BLACKOUT</b>. → <a href="#seguranca">Segurança</a></li>
   </ul>
@@ -284,7 +286,8 @@
       tudo isso: o som pula pra marca, pausa e inverte junto. Só o com "rebater" não tem.</li>
     <li>Um <a href="#eventos">evento</a> ligado no <b>▶</b> recomeça o vídeo na marca a cada evento ("a cada kick, do refrão"). Pausado,
       ele só leva pra marca e mostra aquele quadro: a pausa que você pôs manda.</li>
-    <li>Arquivos novos: <b>Equipamento › Arquivos</b> (enviar, renomear, apagar; o que não roda aparece com o motivo).</li>
+    <li>Arquivos novos: <b>Equipamento › Arquivos</b>: mídia, efeitos (por família, com busca) e transições (cada peça mostra a passagem). Clique numa
+      peça para renomear, apagar e ver em quais cenas ela está; o que não roda vem primeiro, com o motivo.</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>A câmera diz que está ocupada.</summary><p>Câmera no Linux é exclusiva: só um programa por vez. O PRISMA mata os
@@ -448,8 +451,8 @@
   <h2>Dúvidas</h2>
   <details><summary>Mexi no MASTER e ele foi suave/seco?</summary><p>Seco, de propósito: MASTER e BLACKOUT obedecem na hora. Knobs,
   opacidades e EFEITOS deslizam até o valor novo em 80 ms, para não dar degrau.</p></details>
-  <details><summary>Onde escolho monitor, tela cheia e fps?</summary><p><b>Equipamento › Saída</b>. Mudar o lugar da janela não
-  reabre a imagem.</p></details>
+  <details><summary>Onde escolho monitor, tela cheia e fps?</summary><p><b>Equipamento › Telão</b>: clique no cartão do monitor e a imagem
+  ocupa ele em tela cheia. O fps está em “Quadros por segundo”, na mesma página.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>Passes no <code>render_mix</code>: mistura → <code>SCENE_GRADE</code> →
   transição → <code>OUTPUT_GRADE</code> (o EFEITOS é <code>OUTPUT_GRADE.fxamt</code>) → com telão, <code>OUTPUT_MAP_SRC</code>. As grades usam
   <code>shaders/calibrar.frag</code>. Suavização: <code>_smooth</code> com <code>PARAM_SMOOTH_MS</code> (o tempo até chegar = 3 constantes; até 12/2026 era a constante, e levava 3×). Proteção: <code>Limiter</code>.</p></details>
@@ -604,7 +607,7 @@
   <details><summary>Dá para disparar só às vezes?</summary><p>Sim: <b>condições</b> no evento, como "só no 1º bumbo de cada 4" ou "50% das
   vezes". Quebra a repetição sem perder o ritmo.</p></details>
   <details><summary>A caixa dispara quando toca o chimbal.</summary><p>Cada ataque é medido na sua faixa (caixa no médio, chimbal no agudo).
-  Se a entrada tem chiado, faça <a href="#ouvir">calibrar silêncio</a>.</p></details>
+  Se a entrada tem chiado, faça <a href="#ouvir">medir silêncio</a>.</p></details>
   <details><summary>E o "drop"?</summary><p>Seções (intro, sobe, drop, pausa) também são eventos; o nome aparece no próprio gatilho do envelope.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>Eventos são <b>contadores</b> que sobem: <code>_music_events</code> → <code>state['ev']</code>; o movimento dispara quando o seu contador muda.</li>
@@ -646,7 +649,8 @@
     <li>Crie a MÃO pela roda (grupo "sinal", família Mão). Uma por cena.</li>
     <li>Ligue o jack <span class="t sig">âmbar</span> de um fader em vários knobs; cada ligação tem a sua faixa.</li>
     <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou no ▶ de um vídeo.</li>
-    <li>Em <b>Equipamento › Controle</b>, faça o "learn": clique no alvo e mexa no controle físico.</li>
+    <li>Em <b>Equipamento › MIDI</b>, aperte “aprender”: clique no alvo e mexa no controle físico. Com o MIDI Mix, clique na peça do desenho:
+      ele diz o que ela faz e deixa trocar, somar ou tirar.</li>
   </ol>
   <div class="pq"><p>A macro é o gesto do VJ: uma mão, vários parâmetros, cada um na medida certa.</p></div>
   <h2>MIDI: o que é bom saber</h2>
@@ -670,8 +674,8 @@
     <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
       PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
       PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). O <b>SOLO</b> fica <b>livre</b> pro learn (ex.: um pad da MÃO = um pulso).
-      Opcional (Equipamento › Controle): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
-    <li><b>LEDs do controlador</b> (Equipamento › Controle): botão <b>mapeado = aceso</b>, sem nada = apagado. Cada estado escolhe o
+      Opcional (Equipamento › MIDI › Cenas nos botões): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
+    <li><b>Luzes dos botões</b> (Equipamento › MIDI): botão <b>mapeado = aceso</b>, sem nada = apagado. Cada estado escolhe o
       jeito do LED — cena no ar, PRÓXIMA, na lista, chave ligada, desligada, botão de ação, <b>mapeando</b>, <b>GO com PRÓXIMA</b> — entre
       aceso, apagado, pisca lento, pisca rápido, pisca suave e pisca duplo; as velocidades em ms; piscar ao apertar. Botão de cena = aceso.
       <b>Animação ao ligar e ao fechar</b> (MIDI Mix): ao conectar, MUTE e REC ARM fazem uma de 8 animações espelhadas (um par varre do
@@ -710,8 +714,8 @@
   <p>Com a música <b>parada</b>, o botão mede o chiado da sua entrada por alguns segundos. Depois disso o chiado não acende nada
   (kick, ataques e faixas descontam ele).</p>
   <h2>Dúvidas</h2>
-  <details><summary>Nada reage ao som.</summary><p>Confira em <b>Equipamento › Entrada</b> qual entrada está escolhida e se os
-  medidores mexem. O modo SIMPLES mostra volume, kick, grave, médio e agudo — o que entra e o que o alterador recebe.</p></details>
+  <details><summary>Nada reage ao som.</summary><p>Confira em <b>Equipamento › Som</b> qual entrada está escolhida e se os
+  medidores mexem: volume, kick, grave, médio e agudo (claro = o que entra, cheio = o que o efeito recebe). As 8 faixas ficam dobradas embaixo.</p></details>
   <details><summary>Calibrei e parou de funcionar quando troquei de entrada.</summary><p>A calibragem vale só para a entrada medida.
   Calibre de novo na nova.</p></details>
   <details><summary>Por que o grave tem uma FFT própria?</summary><p>Com a FFT curta, o Sub-bass era quase uma fatia só e o baixo vazava
@@ -747,7 +751,7 @@
   para quando a banda faz uma pausa.</p></div>
   <p>Onde ele ainda erra: às vezes acha o <b>dobro ou a metade</b>; num trecho só de bateria erra o "1" mais da metade das vezes; e em rock
   ao vivo e rap muitas vezes não acha a batida (a confiança fica baixa).</p>
-  <h2>Corrigir na mão (clique no visor da música, ou Equipamento › Entrada)</h2>
+  <h2>Corrigir na mão (clique no visor da música)</h2>
   <ul>
     <li><b>TAP</b>: bata no ritmo para ensinar o andamento. Dá para pôr numa tecla do <a href="#mao">MIDI</a>.</li>
     <li><b>Dobrar / dividir</b>: quando ele achou o dobro ou a metade.</li>
@@ -825,11 +829,11 @@
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>Apareceu "PROTEÇÃO" na barra.</summary><p>A proteção está agindo: anti-estrobo (a imagem piscou demais e virou um
-  pulso lento) ou teto (brilho alto, master baixou). Ajustes em <b>Equipamento › Saída › Proteção</b>.</p></details>
+  pulso lento) ou teto (brilho alto, master baixou). Ajustes em <b>Equipamento › Telão › Proteção</b>.</p></details>
   <details><summary>A imagem ficou lenta, com rastro ou embaçada, sem nada na cena.</summary><p>Quase sempre é o <b>anti-estrobo</b>:
   com mais de 3 piscadas por segundo (luz de palco no vídeo, "pulsa" forte no kick) ele mistura cada quadro com os anteriores — tudo que
   se mexe deixa rastro — e segura 1 s depois que as piscadas param. A barra mostra "ANTI-ESTROBO suavizando". Em
-  <b>Equipamento › Saída › Proteção</b>: menos <b>força</b> = menos rastro; "a partir de" mais flashes/s = age menos; desmarcar = desliga
+  <b>Equipamento › Telão › Proteção</b>: menos <b>força</b> = menos rastro; desmarcar = desliga
   (cuidado: ele existe por causa de quem tem epilepsia fotossensível).</p></details>
   <details><summary>A tela escureceu "do nada".</summary><p>Veja a boia: a caixa-preta lista o motivo. Depois veja <a href="#problemas">Deu problema</a>.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>Proteção: <code>Limiter</code> (<code>LIMITS</code>; flash medido em luminância
@@ -851,16 +855,17 @@
     <li>O PRISMA copia cada pedaço do palco para o bloco dele no sinal. Mudou o palco? O sinal se ajusta.</li>
   </ol>
   <h2>Na tela</h2>
-  <p><b>Equipamento › Telão</b>, em 3 passos: 1 palco · 2 raster · 3 saídas no palco. Tem teste por bloco na saída real, identificar,
-  exportar PNG, setas de 1 px e <b>⚡ detectar telão</b> (relê os monitores). Em "3 · saídas no palco", <b>⧉</b> copia uma saída: outra
+  <p><b>Equipamento › Telão</b>: um cartão por monitor (o telão recém-ligado diz “novo: usar”), o que foi <b>conferido</b> (tela cheia,
+  fps, se a tela vai apagar sozinha, com “segurar acesa”), a cor do telão e o <b>padrão de teste</b>. Mais de um painel: abra <b>Vários
+  painéis</b>, em 3 passos: 1 palco · 2 no sinal · 3 saídas; tem identificar, exportar mapa e setas de 1 px. Em "3 · saídas", <b>⧉</b> copia uma saída: outra
   com a mesma imagem, numa tela livre (também no clique direito da saída › copiar saída).</p>
   <details><summary>Como testo sem telão de verdade?</summary><p><code>src/telao_sim.py</code> é uma processadora de mentira (Linux): monta
   um telão, anuncia uma saída <code>SIM-1</code> e mostra se o mapa do PRISMA bate com o dela. Com o módulo de teste, uma linha com degrau =
   mapeamento errado.</p>
   <p>Roteiro do teste: (1) <code>.venv/bin/python src/telao_sim.py --prisma</code> e monte nele o telão igual ao de verdade (formato,
-  blocos); (2) no PRISMA, <b>⚡ mapear agora</b> e copie o mapa (Tab no simulador = raster com x, y e tamanho de cada bloco); (3) ligue
-  <b>teste por bloco</b>: cada bloco com borda de 1 px, número e uma diagonal andando — borda cortada, número no bloco errado ou degrau na
-  diagonal = mapa errado. No dia, o mesmo <b>teste por bloco</b> na processadora de verdade, antes do público, e <b>identificar</b> pra achar cada tela.</p></details>
+  blocos); (2) no PRISMA, clique no cartão do <code>SIM-1</code> e copie o mapa (Tab no simulador = raster com x, y e tamanho de cada bloco); (3) ligue
+  o <b>padrão de teste</b>: cada painel com borda de 1 px, número e uma diagonal andando — borda cortada, número no bloco errado ou degrau na
+  diagonal = mapa errado. No dia, o mesmo <b>padrão de teste</b> na processadora de verdade, antes do público, e <b>identificar</b> pra achar cada tela.</p></details>
   <details><summary>Redimensionei a tela no palco e o bloco não mudou.</summary><p>De propósito: o tamanho no palco e o tamanho no sinal são
   coisas diferentes (um telão pode ser esticado no palco sem mudar os pixels dele).</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>PIXEL_MAP</code> e <code>SCREENS</code> no <code>tuning.py</code>; mistura no
@@ -1137,11 +1142,11 @@ void main() {
   <details><summary>Ficou lento / engasgando.</summary><ol>
     <li>EFEITOS a 0: se melhorou, o peso é dos módulos.</li>
     <li>Máscaras de rosto/corpo/assunto pesam; tire as que não precisa.</li>
-    <li>Veja o fps em Equipamento › Saída; telão muito grande também pesa.</li>
+    <li>Veja o fps em Equipamento › Telão; telão muito grande também pesa.</li>
   </ol></details>
-  <details><summary>Câmera ocupada / sem imagem.</summary><p>Feche OBS/Zoom/navegador que possa estar com ela. Reabrir o PRISMA mata os ffmpeg
-  órfãos. → <a href="#fontes">Fontes</a></p></details>
-  <details><summary>Nada reage à música.</summary><p>Equipamento › Entrada: a entrada certa? Medidores andam? Calibrou o silêncio em outra entrada?
+  <details><summary>Câmera ocupada / sem imagem.</summary><p>Feche OBS/Zoom/navegador que possa estar com ela. Equipamento › Câmera diz se ela sumiu e troca
+  a câmera pelo nome. Reabrir o PRISMA mata os ffmpeg órfãos. → <a href="#fontes">Fontes</a></p></details>
+  <details><summary>Nada reage à música.</summary><p>Equipamento › Som: a entrada certa? Medidores andam? Mediu o silêncio em outra entrada?
   → <a href="#ouvir">Como ouve</a></p></details>
   <details><summary>O BPM está errado.</summary><p>TAP, dobrar/dividir, marcar o "1" no visor da música. → <a href="#tempo">Andamento</a></p></details>
   <details><summary>Os movimentos estão malucos.</summary><p>SOCORRO › CONGELAR MOVIMENTOS. Depois ache o alterador culpado com calma.</p></details>
@@ -1180,7 +1185,7 @@ void main() {
     <dt>feedback</dt><dd>a imagem que volta para a entrada: rastros, espirais.</dd>
     <dt>receita</dt><dd>corrente pronta de módulos com movimento (<code>shaders/receitas/</code>).</dd>
     <dt>palco</dt><dd>o desenho de todas as telas na posição real (<code>SCREENS</code>).</dd>
-    <dt>raster / pixel map</dt><dd>onde cada bloco do telão está no cabo de vídeo (<code>PIXEL_MAP</code>).</dd>
+    <dt>raster / pixel map</dt><dd>“no sinal”: onde cada painel do telão está no cabo de vídeo (<code>PIXEL_MAP</code>).</dd>
     <dt>BPM</dt><dd>batidas por minuto.</dd>
     <dt>FFT</dt><dd>a conta que separa o som em frequências.</dd>
     <dt>SSE</dt><dd>o fluxo contínuo que o servidor manda ao painel.</dd>

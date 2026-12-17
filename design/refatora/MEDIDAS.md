@@ -185,3 +185,13 @@ a mais a espiada exige) foi escolhida em 4 bateristas; a tabela é a conferênci
 - Em 2 min de 4 músicas dele a contagem subiu de 0 a 3,6%. O maior é a caixa da thaifighter: 112 → 116.
 - As repetidas que já existiam são a cauda do som passando do refratário; a espiada não as criou nem as tira.
 - Tentado e largado: espiar só longe da última batida (150 a 250 ms) cortava o adianto pela metade; exigir mais só perto dela não ganhou da margem única.
+
+## 17/12: o motor sem a análise da imagem que sai (Equipamento, passo 3)
+Contra o commit anterior, 3 rodadas alternadas, só a câmera no ar, com a análise ligada no `tuning.py` (o caso dele).
+
+| | Antes | Depois |
+|---|---|---|
+| CPU do motor, painel aberto (prévia do PROGRAMA) | 34,9% | **31,6%** |
+| CPU do motor, painel fechado | 32,2% | **30,4%** |
+
+`tests/quadros.py --contra`: diferença de 0 em todas as cenas.
