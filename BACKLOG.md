@@ -18,6 +18,13 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
    arrasto (`-noaccurate_seek`) e a exata ao soltar.
 4. Stress `escala` "fps arrastando um módulo, o pior segundo" ≥ 30 oscila 17–32 (no `23d237e` também) — investigar, sem afrouxar.
 
+## Pedidos de 2026-12-17 (ainda não feitos)
+- **Equipamento › Arquivos: o design está ruim, os efeitos viram uma lista enorme** (88 `.frag` hoje: 49 átomos, 16 default, 23 sortidos).
+  A definir com foto antes de mexer: agrupar por família, busca, miniatura/pictograma (`atomIcon`) no lugar da linha de texto. Entra junto da
+  fase 4 (Equipamento) do refactor do atraso.
+- **Mais efeitos de transição de cena**: hoje são só 3 (`transitions/`: crossfade, dip_black, wipe). Um `.glsl` novo na pasta entra por
+  hot-reload; conferir também a escolha na tela com muitas (não virar outra lista enorme) e o custo no motor com as duas cenas vivas.
+
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.
 - Calibrar a SEÇÃO com 2–3 faixas reais (heurística: falha sem bumbo e em drop sem pausa); teclas/pads pra forçar seção.
