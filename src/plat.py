@@ -1020,6 +1020,18 @@ def kill_by_arg(arg):
     return n
 
 
+def abre_pasta(p):
+    """Abre a pasta no gerenciador de arquivos do sistema. False = nao deu."""
+    try:
+        if IS_WIN:
+            os.startfile(p)
+        else:
+            subprocess.Popen(['xdg-open', p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    except (OSError, AttributeError):
+        return False
+
+
 def pid_vivo(pid):
     """o processo `pid` existe? (fase 5: o temporario do tuning.py de um processo MORTO pode ser apagado) True/False; None = nao sei
     dizer (Windows: quem chama decide pela idade do arquivo)"""

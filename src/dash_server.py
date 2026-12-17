@@ -20,6 +20,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -29,6 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import dash_data  # parse_fx_manifest (mesma pasta src/)
 import plat       # Linux x Windows (saidas, navegador, sair)
 import luzes      # luzes: procurar na rede (Art-Net/WLED)
+import arquivo_cenas   # o arquivo .prisma (todas as cenas)
 
 _HERE = os.path.dirname(os.path.abspath(__file__))          # src/
 _ROOT = os.path.dirname(_HERE)                              # raiz do repo
@@ -2324,6 +2326,236 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
         _write_scenes(scenes, tuning_path=tuning_path)
 
 
+# ---------------- ARQUIVO DE CENAS (2026-12-17): todas as cenas num .prisma (arquivo_cenas.py = o zip; aqui = as cenas de verdade) ----------------
+# E' COPIA: o show vivo segue no tuning.py. Os arquivos moram em <raiz>/cenas/; antes de abrir um, a pasta cenas/copias/ ganha as cenas de agora
+# (um .prisma sem midia + o tuning.py inteiro). O que e' da MAQUINA (camera, telao, silencio, lugares) nunca vai.
+_CENAS = os.path.join(_ROOT, 'cenas')
+_COPIAS_N = 20   # quantas copias automaticas ficam
+_arq_job = _fica('_arq_job', {'lock': threading.Lock(), 'que': '', 'feito': 0, 'total': 0})
+_arq_cache = {}
+
+
+def _pastas():
+    return {'media': _MEDIA, 'shaders': _SHADERS, 'transitions': _TRANS}
+
+
+def _versao():
+    """A versao do app empacotado (o arquivo VERSION ao lado do binario); rodando do repositorio = ''."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.realpath(sys.executable)), 'VERSION'), encoding='utf-8') as f:
+            return f.read(60).strip() if getattr(sys, 'frozen', False) else ''
+    except OSError:
+        return ''
+
+
+def _entregues():
+    """{'shaders/x.frag': sha1} do que o app entregou (updater.sync_data) | None (repositorio: nao da' pra saber o que e' do usuario)."""
+    try:
+        with open(os.path.join(_ROOT, '.entregue.json'), encoding='utf-8') as f:
+            return {k.replace('\\', '/'): v for k, v in json.load(f).items()}
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _arq_path(arq):
+    """'show.prisma' | 'copias/x.prisma' -> o caminho; so' dentro de cenas/."""
+    arq = str(arq or '')
+    pasta, _, nome = arq.rpartition('/')
+    if pasta not in ('', 'copias') or not nome.endswith(arquivo_cenas.EXT) or nome.startswith('.') or re.search(r'[\\:\x00]', nome):
+        raise ValueError(f'arquivo de cenas desconhecido: {arq!r}')
+    p = os.path.join(_CENAS, pasta, nome)
+    if not os.path.isfile(p):
+        raise ValueError(f'não achei {nome!r} na pasta das cenas')
+    return p
+
+
+class _Arq:
+    """Um trabalho de arquivo por vez (salvar, abrir, enviar), com o andamento pro painel."""
+    def __init__(self, que):
+        self.que = que
+
+    def __enter__(self):
+        if not _arq_job['lock'].acquire(blocking=False):
+            raise ValueError(f"espere: {_arq_job['que'] or 'outro arquivo'}")
+        _arq_job.update(que=self.que, feito=0, total=0)
+        return lambda a, b: _arq_job.update(feito=a, total=b)
+
+    def __exit__(self, *_):
+        _arq_job.update(que='', feito=0, total=0)
+        _arq_job['lock'].release()
+
+
+def _arq_resumo(p, arq):
+    st = os.stat(p)
+    k = (st.st_mtime_ns, st.st_size)
+    if _arq_cache.get(p, (None,))[0] != k:
+        try:
+            i = arquivo_cenas.ler(p)
+            d = {'cenas': [sc['name'] for sc in i['cenas']], 'midias': len(i['midia']), 'dentro': sum(m['dentro'] for m in i['midia']),
+                 'midi': len(i['midi']['map']) + sum(len(m) for m in i['midi']['scenes'].values() if isinstance(m, dict))}
+        except (ValueError, OSError) as e:
+            d = {'ruim': str(e)}
+        _arq_cache[p] = (k, d)
+    return dict(_arq_cache[p][1], arq=arq, nome=os.path.basename(p)[:-len(arquivo_cenas.EXT)], tam=st.st_size, t=st.st_mtime)
+
+
+def arquivos_de_cenas():
+    """GET /cenas-arq: os .prisma guardados, as copias automaticas e quanto pesa a midia das cenas de agora."""
+    def lista(sub):
+        ps = glob.glob(os.path.join(glob.escape(os.path.join(_CENAS, sub)), '*' + arquivo_cenas.EXT))
+        return sorted((_arq_resumo(p, (sub + '/' if sub else '') + os.path.basename(p)) for p in ps), key=lambda d: -d['t'])
+    cenas = _read_scenes()
+    md = [os.path.join(_MEDIA, f) for f in arquivo_cenas.usados(cenas)[0]]
+    tem = [p for p in md if os.path.isfile(p)]
+    return {'lista': lista(''), 'copias': lista('copias'), 'cenas': len(cenas), 'midias': len(tem), 'faltam': len(md) - len(tem),
+            'peso': sum(os.path.getsize(p) for p in tem), 'que': _arq_job['que'], 'feito': _arq_job['feito'], 'total': _arq_job['total']}
+
+
+def _cenas_agora():
+    """(cenas, ativa) com a mesa viva ja' dentro da cena no ar. Com a trava do show."""
+    grid_flush()
+    save_active_scene()
+    return _read_scenes(), _active_scene_name()
+
+
+def salva_cenas(nome, com_midia=True, midi=None, sobre=False):
+    """/cenas-salvar: todas as cenas num arquivo de cenas/. `sobre` = pode trocar um com o mesmo nome."""
+    nome = arquivo_cenas.nome_de_arquivo(nome)
+    if not nome:
+        raise ValueError('dê um nome ao arquivo')
+    dst = os.path.join(_CENAS, nome + arquivo_cenas.EXT)
+    if os.path.exists(dst) and not sobre:
+        raise ValueError(f'já existe um arquivo com o nome “{nome}”')
+    with _Arq('salvando') as conta:
+        with _trava_show():
+            cenas, ativa = _cenas_agora()
+        out = arquivo_cenas.salvar(dst, cenas, _pastas(), ativa, _read_media(), com_midia, midi, str(getattr(_tuning, 'TRANSITION_DEFAULT', '') or ''),
+                                   _versao(), _entregues(), conta)
+    return dict(out, arq=os.path.basename(dst), nome=nome)
+
+
+def _copia_antes(midi, tuning_path=None):
+    """As cenas de agora em cenas/copias/ (um .prisma sem midia: nada e' apagado da midia) + o tuning.py como esta'. -> 'copias/<nome>.prisma'"""
+    d = os.path.join(_CENAS, 'copias')
+    os.makedirs(d, exist_ok=True)
+    base = time.strftime('%Y-%m-%d %Hh%Mm%S')
+    n, nome = 2, base
+    while os.path.exists(os.path.join(d, nome + arquivo_cenas.EXT)):
+        n, nome = n + 1, f'{base} {n}'
+    cenas, ativa = _cenas_agora()
+    arquivo_cenas.salvar(os.path.join(d, nome + arquivo_cenas.EXT), cenas, _pastas(), ativa, _read_media(), False, midi,
+                         str(getattr(_tuning, 'TRANSITION_DEFAULT', '') or ''), _versao(), _entregues())
+    shutil.copyfile(tuning_path or _cfg['tuning_path'], os.path.join(d, nome + '.tuning.py'))
+    for velho in sorted(glob.glob(os.path.join(glob.escape(d), '*' + arquivo_cenas.EXT)), key=os.path.getmtime)[:-_COPIAS_N]:
+        for p in (velho, velho[:-len(arquivo_cenas.EXT)] + '.tuning.py'):
+            if os.path.exists(p):
+                os.remove(p)
+    return f'copias/{nome}{arquivo_cenas.EXT}'
+
+
+def _cena_de_fora(sc):
+    """Uma cena que veio de um arquivo, pela mesma peneira das nossas (camadas, pilhas, tecla, transicao que existe)."""
+    sc = _upgrade_scene(dict(sc))
+    tn = str(sc.get('transition') or '')
+    key = str(sc.get('key') or '').lower()
+    out = dict(sc, sources=_norm_overlays(sc.get('sources') or []), bindings=_norm_bindings(sc.get('bindings') or {}),
+               key=key if re.fullmatch(r'[a-z0-9]', key) else '', transition=tn if tn == 'none' or tn in _list_transitions() else '',
+               selected=str(sc.get('selected') or ''))
+    return arquivo_cenas.limpa({k: v for k, v in out.items() if not (k in ('pool', 'grade') and not isinstance(v, dict))})
+
+
+def abre_cenas(arq, modo='somar', midi=None, tuning_path=None):
+    """/cenas-abrir: 'somar' = as cenas do arquivo depois das de agora (nada do que esta' no ar muda) | 'trocar' = so' as do arquivo, e a que
+    estava no ar nele entra. Antes: a copia. Falhou = as cenas de agora ficam como estavam."""
+    if modo not in ('somar', 'trocar'):
+        raise ValueError(f'modo desconhecido: {modo!r}')
+    path, pastas = _arq_path(arq), _pastas()
+    with _Arq('abrindo') as conta:
+        ind, troca, criados, faltam = arquivo_cenas.instalar(path, pastas, conta)   # (demora: fora da trava)
+        try:
+            novas = [_cena_de_fora(sc) for sc in arquivo_cenas.remapeia(ind['cenas'], troca)]
+            with _trava_show():
+                copia = _copia_antes(midi, tuning_path)
+                _poe_midia(ind['midia'], troca['midia'], criados, tuning_path)
+                if modo == 'somar':
+                    lista, vira = arquivo_cenas.soma(_read_scenes(), novas)
+                    _write_show(lista, None, tuning_path=tuning_path)
+                else:
+                    lista, vira = novas, {}
+                    if _state is not None:
+                        set_cue('')
+                        _state.pop('scene_pending', None)
+                    # SCENE '' ate' a nova entrar: com uma cena de MESMO nome nas duas listas, o auto-save gravaria a mesa velha dentro da nova
+                    _write_show(lista, '', tuning_path=tuning_path)
+        except BaseException:
+            arquivo_cenas.desfaz(criados, pastas)
+            raise
+        ativa = ''
+        if modo == 'trocar':
+            td = troca['transicoes'].get(ind['transicao'], ind['transicao'])
+            if td == 'none' or td in _list_transitions():
+                set_transition_default(td, tuning_path)
+            ativa = ind['ativa'] if any(sc['name'] == ind['ativa'] for sc in lista) else lista[0]['name']
+            if tuning_path:
+                apply_scene(ativa, tuning_path)
+            else:
+                request_scene(ativa)
+    return {'modo': modo, 'cenas': [vira.get(sc['name'], sc['name']) for sc in novas], 'vira': {a: b for a, b in vira.items() if a != b}, 'ativa': ativa,
+            'midi': arquivo_cenas.remapeia_midi(ind['midi'], vira), 'faltam': faltam, 'novos': len(criados),
+            'renomeados': {a: b for t in troca.values() for a, b in t.items()}, 'copia': copia}
+
+
+def _poe_midia(itens, troca, criados, tuning_path=None):
+    """As midias que chegaram entram na biblioteca com o jeito delas (preencher, rebater); as que ja' eram daqui ficam como estao."""
+    chegou = {rel for pasta, rel in criados if pasta == 'media'}
+    atuais = [m for m in _read_media() if m['file'] not in chegou]
+    nomes = {(_media_set_of(m['file']), m['name']) for m in atuais}
+    for m in itens:
+        f = troca.get(m['file'], m['file'])
+        if f not in chegou:
+            continue
+        stem = os.path.splitext(os.path.basename(f))[0]
+        nome = str(m.get('name') or stem) if f == m['file'] else stem
+        nome, n, base = nome, 2, nome
+        while (_media_set_of(f), nome) in nomes:
+            nome, n = f'{base}-{n}', n + 1
+        nomes.add((_media_set_of(f), nome))
+        atuais.append({'name': nome, 'file': f, 'kind': _media_kind_for(os.path.splitext(f)[1].lower()) if m.get('kind') not in ('image', 'video') else m['kind'],
+                       'fit': m.get('fit'), 'transition': m.get('transition'), 'bounce': m.get('bounce')})
+    if chegou:
+        _write_media(atuais, tuning_path)
+
+
+def recebe_cenas(nome, stream, length):
+    """/cenas-enviar: um .prisma de fora (pendrive, outro PC) -> cenas/. So' fica se for mesmo um arquivo de cenas."""
+    nome = arquivo_cenas.nome_de_arquivo(os.path.basename(str(nome).replace('\\', '/')))
+    if not nome:
+        raise ValueError('arquivo sem nome')
+    os.makedirs(_CENAS, exist_ok=True)
+    if shutil.disk_usage(_CENAS).free < length + _MEDIA_FREE_MIN:
+        raise ValueError(f'sem espaço em disco pra {length // 1000000} MB')
+    with _Arq('recebendo') as conta:
+        part, left = os.path.join(_CENAS, '.chegando.part'), length
+        try:
+            with open(part, 'wb') as f:
+                while left > 0:
+                    b = stream.read(min(_MEDIA_CHUNK, left))
+                    if not b:
+                        raise ValueError('o envio parou no meio')
+                    f.write(b)
+                    left -= len(b)
+                    conta(length - left, length)
+            arquivo_cenas.ler(part)
+            n, livre = 2, nome
+            while os.path.exists(os.path.join(_CENAS, livre + arquivo_cenas.EXT)):
+                n, livre = n + 1, f'{nome} {n}'
+            os.replace(part, os.path.join(_CENAS, livre + arquivo_cenas.EXT))
+        finally:
+            if os.path.exists(part):
+                os.remove(part)
+    return {'arq': livre + arquivo_cenas.EXT, 'nome': livre}
+
+
 def uso_dos_arquivos():
     """GET /uso: {arquivo: [nomes das cenas que usam]} — midia (file), efeito (caminho do .frag, em qualquer profundidade: pilha, mascara,
     paralelo) e transicao. E' o "em 2 cenas" da peca em Equipamento > Arquivos, pra apagar sabendo o que cai."""
@@ -3528,6 +3760,25 @@ def _r_select(raw, path, base):
     return {'selected': out}
 
 
+@rota('/cenas-salvar', '/cenas-abrir', '/cenas-apagar', '/cenas-pasta')   # o arquivo .prisma (todas as cenas)
+def _r_cenas(raw, path, base):
+    b = _j(raw)
+    if path == '/cenas-salvar':   # {nome, midia: 0|1, sobre: 0|1, midi: {map, scenes}}
+        return salva_cenas(b.get('nome'), bool(b.get('midia', 1)), b.get('midi') or {}, bool(b.get('sobre')))
+    if path == '/cenas-abrir':    # {arq, modo: somar|trocar, midi}
+        return abre_cenas(b.get('arq'), b.get('modo') or 'somar', b.get('midi') or {})
+    if path == '/cenas-apagar':
+        p = _arq_path(b.get('arq'))
+        os.remove(p)
+        if os.path.exists(p[:-len(arquivo_cenas.EXT)] + '.tuning.py'):
+            os.remove(p[:-len(arquivo_cenas.EXT)] + '.tuning.py')
+        return _OK
+    os.makedirs(_CENAS, exist_ok=True)
+    if not hasattr(plat, 'abre_pasta') or not plat.abre_pasta(_CENAS):
+        raise ValueError('não consegui abrir a pasta: ' + _CENAS)
+    return _OK
+
+
 @rota('/scene-grade')   # {grade: {on, fx: {knob: 0..1}}, save}
 def _r_scene_grade(raw, path, base):
     b = _j(raw)
@@ -3724,6 +3975,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(200, 'application/json', json.dumps(tela()).encode())
         elif path == '/uso':
             self._send(200, 'application/json', json.dumps(uso_dos_arquivos()).encode())
+        elif path == '/cenas-arq':
+            self._send(200, 'application/json', json.dumps(arquivos_de_cenas()).encode())
         elif path == '/transitions':
             self._send(200, 'application/json', json.dumps(_transitions_payload()).encode())
         elif path == '/scenes':
@@ -3767,6 +4020,15 @@ class _Handler(BaseHTTPRequestHandler):
         _req.client = str(self.headers.get('X-Prisma-Client') or '')[:40]   # (fase 3) a aba que pediu (a mesa lembra quem mexeu)
         bs = str(self.headers.get('X-Prisma-Base') or '')
         base = int(bs) if bs.isdigit() else None
+        if path == '/cenas-enviar':   # body = um .prisma; ?name=<orig>
+            body = _Body(self.rfile, length)
+            try:
+                out = recebe_cenas(urllib.parse.parse_qs(self.path.partition('?')[2]).get('name', [''])[0], body, length)
+                self._send(200, 'application/json', json.dumps(out).encode())
+            except _ERRO_PEDIDO as e:
+                body.drain()
+                self._send(400, 'text/plain', str(e).encode())
+            return
         if path == '/media-add':  # body = bytes do arquivo; ?name=<orig> — vai direto pro disco
             body = _Body(self.rfile, length)
             try:
@@ -4840,6 +5102,46 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
     assert ns['SHOW_SETS'] == [] and [sc['name'] for sc in ns['SCENES']] == ['default', 'Show 1', 'B'], ns.get('SHOW_SETS')
     globals()['_state'] = st_s
+    # ARQUIVO DE CENAS: salvar -> mexer -> abrir somando / trocando, com a copia antes e nada sobrescrito
+    _g = globals(); _c0, _g['_CENAS'] = _CENAS, tempfile.mkdtemp()
+    _tp_, _cfg['tuning_path'] = _cfg['tuning_path'], p2
+    _s1 = salva_cenas('Meu show: 1', True, {'map': {'note/1/4': 'scene:B'}, 'scenes': {'B': {'cc/1/2': 'bar:x:y'}}})
+    assert _s1['arq'] == 'Meu show 1.prisma' and _s1['cenas'] == 3, _s1
+    _antes = json.dumps(_read_scenes(), sort_keys=True)   # (salvar poe a mesa viva na cena no ar antes)
+    try:
+        salva_cenas('Meu show 1'); assert False, 'salvou por cima sem perguntar'
+    except ValueError as e:
+        assert 'já existe' in str(e)
+    _a1 = abre_cenas(_s1['arq'], 'somar', {}, p2)
+    assert _scene_order() == ['default', 'Show 1', 'B', 'default 2', 'Show 1 2', 'B 2'] and _a1['vira']['B'] == 'B 2', (_scene_order(), _a1)
+    assert _find_scene('Show 1 2')['bindings'] == _find_scene('Show 1')['bindings'] and _find_scene('Show 1 2')['key'] == '' != _find_scene('Show 1')['key']
+    assert _a1['midi'] == {'map': {'note/1/4': 'scene:B 2'}, 'scenes': {'B 2': {'cc/1/2': 'bar:x:y'}}} and _a1['novos'] == 0, _a1
+    assert _active_scene_name() == 'default', 'somar nao mexe no que esta no ar'
+    _a2 = abre_cenas(_s1['arq'], 'trocar', {}, p2)
+    assert _scene_order() == ['default', 'Show 1', 'B'] and _active_scene_name() == _a2['ativa'] == 'default', (_scene_order(), _a2)
+    _dep = _read_scenes()
+    assert [(x['name'], x['bindings'], [o.get('file') or o.get('id') for o in x['sources']]) for x in _dep] == \
+        [(x['name'], x['bindings'], [o.get('file') or o.get('id') for o in x['sources']]) for x in json.loads(_antes)], 'trocar pelo arquivo = as cenas como foram salvas'
+    _l = arquivos_de_cenas()
+    assert len(_l['copias']) == 2 and len(_l['copias'][0]['cenas']) == 6 and _l['lista'][0]['cenas'] == ['default', 'Show 1', 'B'], _l
+    assert len([f for f in os.listdir(os.path.join(_CENAS, 'copias')) if f.endswith('.tuning.py')]) == 2, 'a copia leva o tuning.py tambem'
+    abre_cenas(_l['copias'][0]['arq'], 'trocar', {}, p2)   # a copia automatica abre como qualquer arquivo
+    assert len(_scene_order()) == 6
+    for x in ('default 2', 'Show 1 2', 'B 2'):
+        delete_scene(x, p2)
+    for _r in ('../tuning.prisma', '/etc/passwd', 'copias/../../x.prisma', 'nao tem.prisma', 'x.py'):
+        try:
+            abre_cenas(_r, 'trocar', {}, p2); assert False, 'abriu ' + _r
+        except ValueError:
+            pass
+    _b = open(os.path.join(_CENAS, _s1['arq']), 'rb').read()
+    assert recebe_cenas('C:\\\\x\\\\Meu show 1.prisma', __import__('io').BytesIO(_b), len(_b))['nome'] == 'Meu show 1 2', 'receber com nome repetido'
+    try:
+        recebe_cenas('foto.prisma', __import__('io').BytesIO(b'nada'), 4); assert False, 'recebeu o que nao e arquivo de cenas'
+    except ValueError:
+        pass
+    assert not [f for f in os.listdir(_CENAS) if f.endswith('.part')] and not _arq_job['lock'].locked()
+    shutil.rmtree(_CENAS); _cfg['tuning_path'] = _tp_; _g['_CENAS'] = _c0
     delete_scene('B', p2); delete_scene('Show 1', p2)
     assert _scene_order() == ['default']
     try:
@@ -4982,7 +5284,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     # fora dela so' o upload de midia (o corpo e' o arquivo) e o /quit (o app esta' fechando)
     for i, ln in enumerate(open(_HTML5, encoding='utf-8').read().split('\n'), 1):
         if "method: 'POST'" in ln and not re.match(r'\s*(const post = |const postForm = |return fetch\(url, \{ method)', ln) \
-                and '/media-add' not in ln and "'/quit'" not in ln:
+                and '/media-add' not in ln and '/cenas-enviar' not in ln and "'/quit'" not in ln:
             raise AssertionError(f'ARQUITETURA: POST fora da camada de comandos no dash5.html, linha {i}: {ln.strip()[:120]}')
     # CSS do dash5 (fase 6): um corte que leva so' a 1a linha de uma regra deixa a 2a solta ('...; }' no nivel de cima) e o navegador
     # ENGOLE a regra seguinte inteira, calado (a 4a tirou assim o estilo dos titulos da lista da roda, '.pgt')

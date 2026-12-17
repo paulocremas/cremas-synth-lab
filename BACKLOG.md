@@ -30,10 +30,8 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
   3. FEITO em 17/12: sem tempo firme (`Tempo.tem`) a grade e a troca de cena vão no bumbo, ou em 1 s; o visor apaga o BPM.
   4. FEITO em 17/12: o TAP saiu da barra (painel do visor e MIDI).
   5. Se 1–3 não bastarem em rock ao vivo e rap: rede neural causal (BeatNet, beat_this), em ONNX pra não exigir torch.
-- **Um arquivo com todas as cenas** (hoje não há exportar/importar; as cenas moram no `tuning.py`). Proposta: um `.prisma` (zip) com as cenas, a
-  ordem/sets, os mapas MIDI (hoje só no navegador do painel), os shaders e transições editados e, opcional, as mídias (1,1 GB hoje; sem elas, a
-  lista do que falta). Salvar = um botão; abrir = substituir ou SOMAR às cenas de agora, com cópia de segurança antes. Nunca levar o que é da
-  máquina (câmera, telão, calibragem do silêncio). A definir: o arquivo é cópia pra levar/guardar ou o documento vivo (abrir/salvar show)?
+- FEITO em 17/12: um arquivo com todas as cenas (`src/arquivo_cenas.py`). Ficou: ele dizer se quer o arquivo como o documento vivo do show; a fonte de câmera
+  vai pelo endereço (`/dev/video0`), não pelo nome.
 
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.

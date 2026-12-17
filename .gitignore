@@ -3,6 +3,7 @@ __pycache__/
 .claude/
 synth.log
 media/
+cenas/
 build/
 dist/
 tests/.quadros/

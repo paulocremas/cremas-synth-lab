@@ -286,12 +286,14 @@
       tudo isso: o som pula pra marca, pausa e inverte junto. Só o com "rebater" não tem.</li>
     <li>Um <a href="#eventos">evento</a> ligado no <b>▶</b> recomeça o vídeo na marca a cada evento ("a cada kick, do refrão"). Pausado,
       ele só leva pra marca e mostra aquele quadro: a pausa que você pôs manda.</li>
-    <li>Arquivos novos: <b>Equipamento › Arquivos</b>: mídia, efeitos (por família, com busca) e transições (cada peça mostra a passagem). Clique numa
+    <li>Arquivos novos: <b>Equipamento › Arquivos</b>: mídia, efeitos (por família, com busca), transições (cada peça mostra a passagem) e <a href="#cenas">cenas</a>. Clique numa
       peça para renomear, apagar e ver em quais cenas ela está; o que não roda vem primeiro, com o motivo.</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>A câmera diz que está ocupada.</summary><p>Câmera no Linux é exclusiva: só um programa por vez. O PRISMA mata os
   ffmpeg que ficaram órfãos ao abrir, e reabre um leitor travado sozinho. Se continuar, outro programa (OBS, Zoom, navegador) está com ela.</p></details>
+  <details><summary>Quero mais de um vídeo ao mesmo tempo. Onde escolho?</summary><p>Uma fonte é sempre um arquivo só. Ponha uma fonte para cada
+  vídeo e junte todas num <a href="#mixer">mixer</a>, antes dos efeitos.</p></details>
   <details><summary>Dá para usar a mesma fonte duas vezes?</summary><p>Sim: a segunda aparece como uma cópia (<code>file#2</code>) com
   efeitos próprios, mas lendo a mesma fonte. A <b>marca</b> e o <b>inverter</b> são do arquivo: as duas seguem a primeira.</p></details>
   <details><summary>O GIF não mexia.</summary><p>Até 12/2026 o GIF entrava como foto (só o 1º quadro). Agora o GIF <b>animado</b> entra como
@@ -777,7 +779,7 @@
 </article>
 
 <!-- ===================================================== SHOW -->
-<article id="cenas" data-g="Show" data-t="Cenas" data-k="cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist">
+<article id="cenas" data-g="Show" data-t="Cenas" data-k="cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist arquivo prisma exportar importar cópia backup pendrive outro computador">
   <div class="crumb">Show</div>
   <h1>Cenas</h1>
   <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). As cenas ficam numa <b>lista só</b>, na ordem da noite.
@@ -800,7 +802,21 @@
     <li><b>Clique direito</b> numa cena: no ar agora, renomear, tecla, transição dela, apagar.</li>
     <li><b>Arrastar</b> = mudar a ordem.</li>
   </ul>
+  <h2>Todas as cenas num arquivo</h2>
+  <p>Em <b>Equipamento › Arquivos › Cenas</b> (ou no botão <b>arquivo</b>, embaixo da lista de cenas) você salva todas as cenas num arquivo
+  <code>.prisma</code>, para guardar ou levar a outro computador. Vão as cenas na ordem, os efeitos e transições que elas usam, os mapas
+  <a href="#mao">MIDI</a> e, se você quiser, os vídeos e imagens. O que é deste lugar não vai: a câmera, o telão, a medida do silêncio.</p>
+  <ul>
+    <li><b>Somar às de agora</b>: as cenas entram no fim da lista. A imagem no ar não muda. Nome repetido ganha número.</li>
+    <li><b>Trocar as de agora</b>: ficam só as do arquivo, e a imagem no ar muda. Pede confirmação.</li>
+    <li>Antes de abrir, o PRISMA guarda sozinho as cenas de agora em <b>Cópias automáticas</b>, que abrem do mesmo jeito.</li>
+    <li>Nenhum arquivo seu é sobrescrito: se já existe outro vídeo com o mesmo nome, o que chega entra com um número no nome.</li>
+  </ul>
   <h2>Dúvidas</h2>
+  <details><summary>O arquivo acompanha o que eu mudo depois?</summary><p>Não, ele é uma cópia do momento em que você salvou. Para atualizar, salve de
+  novo com o mesmo nome.</p></details>
+  <details><summary>Abri as cenas e falta um vídeo.</summary><p>O arquivo foi salvo sem os vídeos. Envie o vídeo em <b>Equipamento › Arquivos › Mídia</b>,
+  com o mesmo nome: a cena volta a mostrá-lo.</p></details>
   <details><summary>Preciso salvar?</summary><p>Não. A cena no ar <b>é</b> o estado vivo e se grava sozinha (em segundo plano, para não
   perder quadro).</p></details>
   <details><summary>Desfazer volta o quê?</summary><p>O canvas <b>desta cena</b>: o desfazer é guardado por cena. <kbd>Ctrl+Z</kbd>;
@@ -813,6 +829,9 @@
     <li>Cenas = <code>SCENES</code> no <code>tuning.py</code>, na ordem; arrastar = <code>/scene-move</code>.</li>
     <li>Auto-save: <code>save_active_scene</code>. Troca: <code>request_scene</code> → <code>apply_scene(defer=True)</code> no fim do quadro GL;
       disco numa thread (<code>_persist_scene</code>); transição viva em <code>render_mix</code> (<code>lt['old']</code>).</li>
+    <li>Arquivo de cenas: <code>src/arquivo_cenas.py</code> (o zip: <code>salvar</code>, <code>ler</code>, <code>instalar</code>) e, no servidor,
+      <code>salva_cenas</code>/<code>abre_cenas</code>. Os arquivos ficam em <code>cenas/</code> na pasta de dados; as cópias, em
+      <code>cenas/copias/</code> (as 20 últimas, cada uma com o <code>tuning.py</code> inteiro ao lado).</li>
     <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Vídeos prontos antes do GO: <code>_cena_chegando</code> e
       <code>_sync_overlays</code> no native (<code>PROX_S</code>, <code>SOLTA_S</code>). Transições: <code>transitions/*.glsl</code>.</li>
   </ul></details>
@@ -1024,6 +1043,7 @@
     <tr><td>zoom, pele, mapa MIDI, favoritos, LEDs</td><td><code>localStorage</code> do perfil do painel</td></tr>
     <tr><td>vídeos e fotos</td><td><code>media/</code></td></tr>
     <tr><td>módulos e transições</td><td><code>shaders/</code>, <code>transitions/</code></td></tr>
+    <tr><td>arquivos com todas as cenas (<code>.prisma</code>) e as cópias automáticas</td><td><code>cenas/</code></td></tr>
     <tr><td>o telão de mentira</td><td><code>~/.config/prisma/telao_sim.json</code></td></tr>
   </table></div>
   <p>No <b>app instalado</b>, tudo isso fica na pasta de dados: <code>~/.local/share/prisma/</code> (Linux),

@@ -2311,6 +2311,67 @@ def t6_arquivos_pecas(c):
 
 
 @v6
+def t6_arquivo_de_cenas(c):
+    """(2026-12-17, pedido: "um arquivo com todas as cenas") Arquivos › Cenas: o botao da lista de cenas leva la'; salvar guarda um arquivo; somar poe
+    as cenas no fim sem mexer no ar (o MIDI da cena vem junto, com o nome novo); trocar pede confirmacao, deixa so' as do arquivo, guarda as de
+    antes nas copias automaticas e o recado sobrevive ao recarregar; arquivo que nao e' de cenas e' recusado"""
+    import dash_server
+    pasta0, dash_server._CENAS = dash_server._CENAS, tempfile.mkdtemp(prefix='prisma-cenas-')
+    nomes = lambda: c.js("return lastScenes.map(s => s.name)")
+    bt = lambda txt: c.js(f"const b = [...document.querySelectorAll('#arq-list [data-cen=\"show.prisma\"] button')].findIndex(b => b.textContent.includes({json.dumps(txt)})); return b")
+    clica = lambda txt: c.click(*center(c, '#arq-list [data-cen="show.prisma"] button', bt(txt)))
+    midi0 = c.js("return [MIDI.map, MIDI.scenes]")
+    try:
+        antes = nomes()
+        ativa = c.js("return activeScene")
+        c.js(f"MIDI.scenes[{json.dumps(ativa)}] = {{ 'cc/1/77': 'bar:@x:y:z' }}; saveMidi(); return 1")
+        c.click(*center(c, '#cn-btn'))
+        time.sleep(0.4)
+        c.click(*center(c, '#sc-arq'))
+        time.sleep(0.8)
+        r = c.js("return [drawer, eqTab, arqTab, document.getElementById('cen-salvar').textContent, document.querySelectorAll('#arq-list [data-cen]').length]")
+        assert r[:3] == ['eq', 'arquivos', 'cenas'] and r[3].startswith('salvar a') and r[4] == 0, f'a pagina Cenas: {r}'
+        c.click(*center(c, '#cen-nome'))
+        c.send('Input.insertText', text='show')
+        c.click(*center(c, '#cen-salvar'))
+        time.sleep(1.0)
+        r = c.js("return [document.querySelector('#arq-list .cen-msg').innerText, [...document.querySelectorAll('#arq-list [data-cen] summary b')].map(b => b.textContent), document.getElementById('cen-nome').value]")
+        assert r[0].startswith('Salvo: “show”') and r[1:] == [['show'], ''], f'salvar: {r}'
+        c.click(*center(c, '#arq-list [data-cen="show.prisma"] summary'))
+        time.sleep(0.3)
+        clica('somar')
+        time.sleep(1.0)
+        dois = nomes()
+        assert dois[:len(antes)] == antes and len(dois) == 2 * len(antes) and c.js("return activeScene") == ativa, f'somar poe no fim e o ar fica: {dois}'
+        assert c.js(f"return MIDI.scenes[{json.dumps(ativa + ' 2')}]") == {'cc/1/77': 'bar:@x:y:z'}, 'o MIDI da cena veio com o nome novo'
+        # trocar: cancelar nao faz nada; confirmar troca
+        clica('trocar')
+        time.sleep(0.3)
+        assert c.js("return document.getElementById('confirm').open") and nomes() == dois, 'trocar devia perguntar'
+        c.click(*center(c, '#confirm-yes'))
+        time.sleep(2.5)
+        for _ in range(40):
+            if c.js("return typeof G6 !== 'undefined' && !!G6 && !!G6.scene && typeof lastScenes !== 'undefined' && lastScenes.length > 0"):
+                break
+            time.sleep(0.25)
+        assert nomes() == antes and c.js("return activeScene") == ativa, f'trocar deixa so\' as do arquivo: {nomes()}'
+        assert [x['name'] for x in dash_server._tuning.SCENES] == antes
+        c.js("arqTab = 'cenas'; openDrawer('eq', 'arquivos'); return 1")
+        time.sleep(0.8)
+        r = c.js("return [document.querySelector('#arq-list .cen-msg').innerText, cenArq.copias.map(x => x.cenas.length), undoStack.length]")
+        assert 'Agora valem as cenas de “show”' in r[0] and r[1] == [len(dois), len(antes)], f'o recado e as copias: {r}'
+        c.js("cenEnvia(new File(['nada'], 'lixo.prisma')); return 1")
+        time.sleep(0.8)
+        r = c.js("return [document.getElementById('toast').textContent, cenArq.lista.length]")
+        assert 'não recebeu' in r[0] and r[1] == 1, f'arquivo que nao e de cenas: {r}'
+        assert c.js("return [...document.querySelectorAll('#eq .db *')].filter(e => e.offsetParent && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflowX === 'visible' && e.clientWidth).map(e => e.className).slice(0, 3)") == [], 'algo vaza da gaveta'
+    finally:
+        shutil.rmtree(dash_server._CENAS, ignore_errors=True)
+        dash_server._CENAS = pasta0
+        c.js(f"const [m, s] = {json.dumps(midi0)}; MIDI.map = m; MIDI.scenes = s; saveMidi(); cenMsg = null; cenArq = null; cenAbre.clear(); arqTab = 'efeitos'; LS.set('v6arq', 'efeitos'); openDrawer(''); return 1")
+
+
+@v6
 def t6_midi_desenho_clica(c):
     """(2026-12-17, desenho do Equipamento) o DESENHO do MIDI Mix e' clicavel: diz o que a peca faz, tira, e "escolher o alvo" fecha a gaveta, o
     proximo controle clicado na tela vira o alvo (so' do tipo certo) e a pagina volta; "trocar" substitui, "+ outro" soma; o que e' fixo nao

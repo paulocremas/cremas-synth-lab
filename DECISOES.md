@@ -1107,6 +1107,17 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Saem da tela** (a chave gravada segue valendo): análise de imagem, canais por instrumento, tempo e tom repetidos, ajustes gerais de
   grave/médio/agudo, "proteção ligada", calibração repetida por tela, gráfico de fps e tabela técnica, "recarregar".
 
+### 2026-12-17 — um arquivo com todas as cenas (pedido; o que ficou em aberto foi decidido pelo padrão, reverter se pedido)
+- **É CÓPIA**, não o documento do show: as cenas vivas seguem no `tuning.py`. Sem resposta à pergunta do `BACKLOG.md`, vale o que não arrisca nada.
+- **Lugar na tela**: 4ª ficha de Equipamento › Arquivos ("Cenas"), e o botão "arquivo" embaixo da lista de cenas leva até lá.
+- **`.prisma` = zip**: cenas na ordem, efeitos e transições usados, itens da mídia, mapas MIDI (moram no navegador: vão e voltam no pedido) e, marcado por
+  padrão, os vídeos e imagens. Nunca: `CAM_NAME`, `SCREENS`, `PIXEL_MAP`, `SILENCIO`, `LUGARES`, master. A cena que usa câmera guarda o endereço dela.
+- **Somar** = no fim da lista, o ar não muda; o mapa MIDI geral daqui fica, o de cada cena vem junto. **Trocar** = só as do arquivo, com confirmação; o
+  mapa MIDI geral do arquivo entra se ele tiver um; o painel recarrega (o desfazer de cada cena recomeça).
+- **Antes de abrir**, cópia automática em `cenas/copias/` (as 20 últimas): um `.prisma` sem vídeos + o `tuning.py` inteiro.
+- **Nada é sobrescrito**: mesmo nome e outro conteúdo = entra com número no nome e a cena aponta pra ele. Efeito que veio com o app e mudou de versão =
+  fica o daqui; efeito editado pela pessoa = entra com outro nome (`.entregue.json` diz qual é qual; rodando do repositório não dá pra saber).
+
 ### 2026-12-17 — mais fontes = um mixer antes dos efeitos (pedido: "uma fonte é um arquivo só; se eu quiser mais fontes, ligo uma por uma num mixer")
 - Saiu o resto morto da bandeja no `dash5.html`. Conferido: a SAÍDA já aceita UMA entrada (cabo novo troca) e cena antiga com várias vira mixer sozinha
   (`outOneInput`); não há outra porta que junte fontes sem mixer. O átomo com entrada B continua (é efeito que lê duas imagens).

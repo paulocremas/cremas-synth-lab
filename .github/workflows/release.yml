@@ -31,6 +31,7 @@ jobs:
           python src/dash_server.py
           python src/luzes.py
           python src/ritmo.py
+          python src/arquivo_cenas.py
           python src/telao_sim.py --selfcheck
           python src/native_synth.py --selfcheck
           python packaging/updater.py
@@ -67,6 +68,7 @@ jobs:
           python src/dash_server.py
           python src/luzes.py
           python src/ritmo.py
+          python src/arquivo_cenas.py
           python src/native_synth.py --selfcheck
           python packaging/updater.py
           python packaging/check_imports.py

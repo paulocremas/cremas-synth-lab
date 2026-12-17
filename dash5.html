@@ -839,6 +839,9 @@
   #eq .arq-q { position: relative; display: grid; place-items: center; height: 44px; margin: 0 -2px 5px; overflow: hidden; background: #07080a center / cover; }
   #eq .arq-q > .ico { width: 34px; height: 32px; padding: 6px; border-radius: 7px; background: #101216e6; color: #f2f4f6; }
   #eq .g3 .arq-q { height: 74px; } #eq .arq-q img, #eq .arq-q canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } #eq .g3 .arq-q > .ico { position: absolute; left: 5px; top: 5px; width: 22px; height: 22px; padding: 3px; }
+  #eq .cen-salva { display: grid; gap: 8px; padding: 12px; margin-bottom: 14px; border-radius: 10px; background: linear-gradient(180deg, #1c1f23, #191b1f); border: 1px solid #0e1013; box-shadow: inset 0 1px 0 #ffffff08; }
+  #eq .cen-salva .irow, #eq .cen-arq .irow { margin: 0; flex-wrap: wrap; } #eq .cen-arq .eq-dob > div { display: grid; gap: 8px; }
+  #eq .cen-msg { white-space: pre-line; padding: 10px 12px; margin-bottom: 12px; border-radius: 10px; background: #1c2025; border-left: 3px solid var(--live); font-size: 13px; } #eq .cen-msg.falta { border-color: var(--warn); }
   #eq .arq-novo { display: grid; place-items: center; min-height: 72px; border: 1px dashed #4b535e; background: none; box-shadow: none; } #eq .arq-novo.over { border-color: var(--live); color: var(--tx); background: var(--live-d); }
   #eq #arq-tira { position: sticky; bottom: -14px; z-index: 3; margin: 12px -14px -14px; padding: 10px 14px; background: #1c2025; border-top: 1px solid #3a414b; display: grid; gap: 6px; }
   #eq #arq-tira .irow { margin: 0; } #eq #arq-tira b { font-size: 14px; } #eq #arq-tira .ruim { color: #ffb1b4; white-space: pre-line; }
@@ -1441,6 +1444,7 @@
     <div class="panel" id="scenes-p">
       <div id="scenes"></div>
       <div class="sc-foot"><span id="sc-add-row"></span><span class="grow"></span>
+        <button class="btn sm ed" id="sc-arq" title="salvar todas as cenas num arquivo, ou abrir um">arquivo</button>
         <button class="btn sm ed" id="sg-btn" title="imagem da cena: temperatura, luz e cor da cena inteira (fica guardada em cada cena)"><svg class="ico sm"><use href="#i-luz"/></svg> cor da cena</button></div>
       <details id="sc-tr" class="sc-fold ed"><summary><span class="lbl">Transição</span><span class="hint" id="tr-sum"></span></summary>
       <div id="sc-opts">
@@ -1633,6 +1637,7 @@
       <div class="arq-fams" id="arq-fams"></div>
       <div id="arq-list"></div>
       <div id="arq-tira" hidden></div>
+      <input type="file" id="cenas-file" hidden accept=".prisma">
       <input type="file" id="media-file" hidden multiple accept="image/*,video/*,.png,.jpg,.jpeg,.gif,.webp,.bmp,.mp4,.mov,.mkv,.webm,.avi,.m4v">
     </section>
 
@@ -7594,7 +7599,7 @@ function syncKnobs(knobs){
 // clicar escolhe, e so' a peca escolhida ganha nome, uso nas cenas, renomear e apagar (a TIRA embaixo). Os efeitos vem por FAMILIA, com o material
 // e o pictograma da roda; quem nao roda vem primeiro; os classicos (so' cena antiga) ficam dobrados; os internos nem aparecem (nao se apagam).
 let arqSig = '', arqTab = LS.get('v6arq', 'efeitos'), arqFam = '', arqSel = '', arqEd = false, arqUso = null, arqMsg = '', arqClas = false, arqTransAntes = '';
-const ARQ_FAMS = [...WHEEL_FAMS, 'mascara', 'mistura', ''], ARQ_TABS = [['midia', 'Mídia'], ['efeitos', 'Efeitos'], ['trans', 'Transições']];
+const ARQ_FAMS = [...WHEEL_FAMS, 'mascara', 'mistura', ''], ARQ_TABS = [['midia', 'Mídia'], ['efeitos', 'Efeitos'], ['trans', 'Transições'], ['cenas', 'Cenas']];
 const arqInterno = f => f === 'image.frag' || f === LUMA || !!metaOf(f).oculto;
 const arqAtomos = () => lastShaderList.filter(f => isAtomFile(f) && !arqInterno(f)), arqClassicos = () => lastShaderList.filter(f => !isAtomFile(f) && !arqInterno(f));
 function loadUso(){ fetch('/uso').then(r => r.ok ? r.json() : null).then(d => { arqUso = d; renderArq(); }).catch(() => {}); }   // em quais cenas cada arquivo esta'
@@ -7623,7 +7628,77 @@ function uploadFiles(files){
 { const dz = $('#eq-lib'), ov = on => { const e = $('#arq-list .arq-novo.envia'); if (e) e.classList.toggle('over', on); };   // soltar em QUALQUER lugar da pagina da midia
   dz.addEventListener('dragover', e => { if (arqTab === 'midia' && e.dataTransfer.types.includes('Files')){ e.preventDefault(); ov(true); } });
   dz.addEventListener('dragleave', () => ov(false));
-  dz.addEventListener('drop', e => { if (arqTab !== 'midia') return; e.preventDefault(); ov(false); uploadFiles(e.dataTransfer.files); }); }
+  dz.addEventListener('drop', e => { if (arqTab !== 'midia') return; e.preventDefault(); ov(false); uploadFiles(e.dataTransfer.files); });
+  dz.addEventListener('dragover', e => { if (arqTab === 'cenas' && e.dataTransfer.types.includes('Files')) e.preventDefault(); });
+  dz.addEventListener('drop', e => { if (arqTab === 'cenas'){ e.preventDefault(); cenEnvia(e.dataTransfer.files[0]); } }); }
+// ARQUIVO DE CENAS (2026-12-17, pedido: "um arquivo com todas as cenas"): Arquivos › Cenas. Um .prisma = todas as cenas, na ordem, com os efeitos e
+// transicoes que elas usam, os mapas MIDI (que moram AQUI, no navegador: vao e voltam no pedido) e, se quiser, os videos. E' COPIA: o show vivo
+// segue onde sempre esteve. Abrir = somar (nada muda no ar) ou trocar; antes, as de agora vao sozinhas pras "copias automaticas".
+let cenArq = null, cenMsg = LS.get('v6cenMsg', null), cenNome = '', cenMidia = true, cenT = 0; const cenAbre = new Set();
+if (cenMsg) LS.set('v6cenMsg', null);   // (trocar recarrega o painel: o recado atravessa)
+const cenTam = b => b >= 1e9 ? (b / 1e9).toFixed(1).replace('.', ',') + ' GB' : b >= 1e6 ? Math.round(b / 1e6) + ' MB' : Math.max(1, Math.round(b / 1e3)) + ' kB';
+const cenQtd = n => n === 1 ? '1 cena' : n + ' cenas';
+const cenQuando = t => new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+function cenLe(){ return fetch('/cenas-arq').then(r => r.ok ? r.json() : { velho: 1 }).then(d => { cenArq = d; clearTimeout(cenT); if (d.que) cenT = setTimeout(cenLe, 400); renderArq(); return d; }).catch(() => {}); }   // trabalhando = acompanha
+const cenMidi = () => ({ map: MIDI.map, scenes: Object.fromEntries(Object.entries(MIDI.scenes).filter(([n]) => lastScenes.some(s => s.name === n))) });
+function cenPost(url, body){ setTimeout(cenLe, 150); return post(url, body).finally(cenLe); }
+function cenSalva(sobre){
+  const nome = cenNome.trim() || 'cenas ' + new Date().toLocaleDateString('pt-BR').replaceAll('/', '-');
+  cenPost('/cenas-salvar', { nome, midia: cenMidia ? 1 : 0, sobre: sobre ? 1 : 0, midi: cenMidi() }).then(r => { cenNome = ''; arqEd = false;
+    cenMsg = { t: `Salvo: “${r.nome}”, ${cenQtd(r.cenas)}, ${cenTam(r.bytes)}.` + (r.faltam.length ? `\nJá faltavam aqui: ${r.faltam.map(f => f.split('/').pop()).join(', ')}.` : ''), falta: r.faltam.length ? 1 : 0 }; renderArq(true); })
+    .catch(e => /já existe/.test(e) ? askConfirm(`Já existe “${nome}”. Salvar por cima?`, () => cenSalva(true), 'salvar por cima') : toast('não salvou: ' + e, 'err'));
+}
+function cenAbrir(a, modo){
+  const vai = () => cenPost('/cenas-abrir', { arq: a.arq, modo, midi: cenMidi() }).then(r => {
+    const ren = Object.entries(r.renomeados), vira = Object.entries(r.vira);
+    const msg = { falta: r.faltam.length ? 1 : 0, t: [modo === 'trocar' ? `Agora valem as cenas de “${a.nome}”: ${r.cenas.length}. As de antes estão nas cópias automáticas.` : `${r.cenas.length === 1 ? 'Entrou 1 cena' : `Entraram ${r.cenas.length} cenas`} de “${a.nome}”, no fim da lista.`,
+      vira.length ? 'Nome repetido ganhou número: ' + vira.map(([x, y]) => `“${x}” → “${y}”`).join(', ') + '.' : '', ren.length ? 'Já havia outro arquivo com o mesmo nome, e o que chegou virou: ' + ren.map(([, y]) => y.split('/').pop()).join(', ') + '.' : '',
+      r.faltam.length ? 'Faltam aqui: ' + r.faltam.map(f => f.split('/').pop()).join(', ') + '. Envie em Mídia com o mesmo nome que a cena volta a mostrar.' : ''].filter(Boolean).join('\n') };
+    if (modo === 'trocar'){ if (Object.keys(r.midi.map).length) MIDI.map = r.midi.map; MIDI.scenes = r.midi.scenes; LS.set('v2midiMap', MIDI.map); LS.set('v6midiScene', MIDI.scenes);
+      LS.set('v6cenMsg', msg); return location.reload(); }   // tudo muda de uma vez (cenas, MIDI, o desfazer de cada cena): o painel recomeca
+    Object.assign(MIDI.scenes, r.midi.scenes); saveMidi(); cenMsg = msg; loadScenes(); loadMedia(); loadShaders(); loadTransitions(); loadUso(); renderArq(true);
+  }).catch(e => toast('não abriu: ' + e, 'err'));
+  if (modo === 'somar') return vai();
+  askConfirm(`Trocar ${lastScenes.length === 1 ? 'a cena de agora' : `as ${lastScenes.length} cenas de agora`} por “${a.nome}” (${cenQtd(a.cenas.length)})? A imagem no ar muda. As de agora ficam guardadas nas cópias automáticas.`, vai, 'trocar');
+}
+function cenEnvia(f){
+  if (!f) return; setTimeout(cenLe, 150);
+  fetch('/cenas-enviar?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(r => r.ok ? r.json() : r.text().then(t => Promise.reject(t)))
+    .then(r => { cenAbre.add(r.arq); cenMsg = { t: `“${r.nome}” chegou. Escolha somar ou trocar.` }; }).catch(e => toast('não recebeu: ' + e, 'err')).finally(() => cenLe().then(() => renderArq(true)));
+}
+function cenLinha(a, copia){
+  const d = h('details', { class: 'eq-dob', 'data-cen': a.arq }, h('summary', {}, h('b', { text: copia ? 'antes de abrir' : a.nome }), h('span', { text: a.ruim ? 'não abre' : [cenQtd(a.cenas.length), copia ? '' : cenTam(a.tam), cenQuando(a.t)].filter(Boolean).join(' · ') })));
+  d.open = cenAbre.has(a.arq); d.ontoggle = () => { d.open ? cenAbre.add(a.arq) : cenAbre.delete(a.arq); };
+  const ocup = !!(cenArq && cenArq.que), bt = (t, go, c, tip) => h('button', { class: 'btn sm' + (c || ''), text: t, title: tip || '', ...(ocup ? { disabled: true } : {}), onclick: go });
+  const apaga = bt('apagar', () => askConfirm(`Apagar o arquivo “${a.nome}”? As cenas de agora não mudam.`, () => cenPost('/cenas-apagar', { arq: a.arq }).catch(e => toast('não apagou: ' + e, 'err')), 'apagar'), ' danger');
+  d.append(h('div', {}, a.ruim ? h('span', { class: 'hint', text: a.ruim }) : h('span', { class: 'hint', text: a.cenas.join(' · ') }),
+    a.ruim || copia ? null : h('span', { class: 'hint', text: !a.midias ? 'nenhuma cena usa vídeo ou imagem' : a.dentro === a.midias ? `${a.midias === 1 ? 'o vídeo ou imagem vai' : `os ${a.midias} vídeos e imagens vão`} dentro` : a.dentro ? `${a.dentro} de ${a.midias} vídeos e imagens dentro` : 'sem os vídeos e imagens dentro' }),
+    h('div', { class: 'irow' }, a.ruim ? null : bt('somar às de agora', () => cenAbrir(a, 'somar'), '', 'entram no fim da lista; a imagem no ar não muda'), a.ruim ? null : bt('trocar as de agora', () => cenAbrir(a, 'trocar'), '', 'fica só o que está neste arquivo; pede confirmação'), h('span', { class: 'grow' }), apaga)));
+  return d;
+}
+function cenPagina(){
+  const D = cenArq; if (!D) return [h('div', { class: 'empty', text: 'lendo…' })];
+  if (D.velho) return [h('div', { class: 'empty', text: 'Feche e abra o PRISMA para usar esta parte.' })];
+  const nome = h('input', { class: 'inp sm', id: 'cen-nome', value: cenNome, placeholder: 'nome do arquivo', 'aria-label': 'nome do arquivo', autocomplete: 'off', style: 'flex:1;min-width:140px' });
+  nome.oninput = () => { cenNome = nome.value; }; nome.onfocus = () => { arqEd = true; }; nome.onblur = () => { arqEd = false; };
+  nome.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter'){ arqEd = false; cenSalva(); } };
+  const cx = h('input', { type: 'checkbox', id: 'cen-midia', ...(cenMidia ? { checked: true } : {}), onchange: e => { cenMidia = e.target.checked; } });
+  const pct = D.que ? D.que + (D.total ? ` ${Math.round(100 * D.feito / D.total)}%` : '…') : '';
+  return [
+    cenMsg ? h('div', { class: 'cen-msg' + (cenMsg.falta ? ' falta' : ''), text: cenMsg.t }) : null,
+    h('div', { class: 'cen-salva' }, h('div', { class: 'irow' }, nome, h('button', { class: 'btn sm on', id: 'cen-salvar', text: pct || (D.cenas === 1 ? 'salvar a cena' : `salvar as ${D.cenas} cenas`), ...(D.que ? { disabled: true } : {}), onclick: () => cenSalva() })),
+      D.midias ? h('label', { class: 'chk' }, cx, ` levar os vídeos e imagens (${cenTam(D.peso)})`) : null,
+      h('span', { class: 'hint', text: 'É uma cópia, para guardar ou levar a outro computador. Vão as cenas, os efeitos e o MIDI. A câmera, o telão e o som deste lugar não vão.' })),
+    h('div', { class: 'cen-arq' }, D.lista.length ? h('div', { class: 'arq-gt', text: 'guardados' }) : null, ...D.lista.map(a => cenLinha(a)),
+      h('div', { class: 'irow' }, h('button', { class: 'btn sm', id: 'cen-traz', text: '+ trazer um arquivo', title: 'um .prisma do pendrive ou de outro computador (ou solte aqui)', ...(D.que ? { disabled: true } : {}), onclick: () => { const i = $('#cenas-file'); i.value = ''; i.onchange = () => cenEnvia(i.files[0]); i.click(); } }),
+        h('button', { class: 'btn sm', text: 'abrir a pasta', onclick: () => post('/cenas-pasta', {}).catch(e => toast(String(e), 'err')) }))),
+    D.copias.length ? cenCopias(D.copias) : null].filter(Boolean);
+}
+function cenCopias(cs){
+  const d = h('details', { class: 'eq-dob cen-arq', style: 'margin-top:14px', 'data-d': 'copias' }, h('summary', {}, h('b', { text: 'Cópias automáticas' }), h('span', { text: 'de antes de cada abertura' })), h('div', {}, ...cs.map(a => cenLinha(a, true))));
+  d.open = cenAbre.has('*'); d.addEventListener('toggle', e => { if (e.target === d) d.open ? cenAbre.add('*') : cenAbre.delete('*'); }); return d;
+}
+$('#sc-arq').onclick = () => { arqTab = 'cenas'; LS.set('v6arq', 'cenas'); arqEd = false; openDrawer('eq', 'arquivos'); };
 function shaderPost(url, body){ return post(url, body).then(r => { loadShaders(); loadMedia(); loadScenes(); loadUso(); return r; }); }
 function gotTransitions(d){ lastTrans = d.list || []; lastTransDefault = d.default || 'none'; lastTransSrc = d.src || {}; renderArq(); sceneSig = ''; renderScenes(); }
 let lastTransSrc = {};   // {x.glsl: o codigo}: a peca RODA a transicao de verdade (um servidor velho nao manda: fica o retrato parado)
@@ -7644,10 +7719,10 @@ function arqNovo(txt, dica, go){   // "+ efeito novo": o botao vira o campo do n
 function renderArq(force){
   if (!eqOn('arquivos') || (arqEd && !force)) return;   // digitando um nome: o stream nao mexe na pagina
   const q = fold($('#arq-q').value.trim()), efe = arqAtomos(), cla = arqClassicos();
-  const sig = JSON.stringify([arqTab, arqFam, q, arqTab === 'efeitos' ? [lastShaderList, Object.keys(lastMeta).length] : arqTab === 'midia' ? lastMedia : [lastTrans, lastTransDefault, lastTransSrc], lastMedia.length, efe.length, lastTrans.length, arqUso, arqMsg]);
+  const sig = JSON.stringify([arqTab, arqFam, q, arqTab === 'cenas' ? [cenArq, cenMsg] : arqTab === 'efeitos' ? [lastShaderList, Object.keys(lastMeta).length] : arqTab === 'midia' ? lastMedia : [lastTrans, lastTransDefault, lastTransSrc], lastMedia.length, efe.length, lastTrans.length, arqUso, arqMsg, lastScenes.length]);
   if (!force && sig === arqSig) return; arqSig = sig;
-  const n = { midia: lastMedia.length, efeitos: efe.length, trans: lastTrans.length };
-  $('#arq-seg').replaceChildren(...ARQ_TABS.map(([k, t]) => h('button', { class: k === arqTab ? 'on' : '', 'data-a': k, onclick: () => { arqTab = k; LS.set('v6arq', k); arqSel = ''; arqEd = false; $('#eq .db').scrollTop = 0; renderArq(true); } }, `${t} ${n[k]}`)));
+  const n = { midia: lastMedia.length, efeitos: efe.length, trans: lastTrans.length, cenas: lastScenes.length };
+  $('#arq-seg').replaceChildren(...ARQ_TABS.map(([k, t]) => h('button', { class: k === arqTab ? 'on' : '', 'data-a': k, onclick: () => { arqTab = k; LS.set('v6arq', k); if (k === 'cenas') cenLe(); arqSel = ''; arqEd = false; $('#eq .db').scrollTop = 0; renderArq(true); } }, `${t} ${n[k]}`)));
   $('#arq-q').hidden = $('#arq-fams').hidden = arqTab !== 'efeitos';
   const box = $('#arq-list'), L = [], gr = (els, g3) => h('div', { class: 'arq-gr' + (g3 ? ' g3' : '') }, els);
   if (arqTab === 'midia'){
@@ -7667,7 +7742,8 @@ function renderArq(force){
       d.open = arqClas || !!q; d.ontoggle = () => { if (!q) arqClas = d.open; }; L.push(d); }
     if (!L.length) L.push(h('div', { class: 'empty', text: 'nada com esse nome' }));
     if (!q) L.push(arqNovo('+ efeito novo (arquivo .frag)', 'nome do efeito novo', v => shaderPost('/new-shader', { name: v }).then(() => toast('criado: ' + v + '.frag')).catch(e => toast('não criou: ' + e, 'err'))));
-  } else {
+  } else if (arqTab === 'cenas') L.push(...cenPagina());
+  else {
     arqSel = lastTransDefault;   // a escolhida aqui E' a de sempre
     L.push(h('div', { class: 'hint', style: 'margin-bottom:8px', text: 'O clique escolhe a de sempre. Cada cena pode ter a sua.' }),
       gr(['none', ...lastTrans].map(f => { const ms = +((/\/\/\s*ms:\s*(\d+)/.exec(lastTransSrc[f] || '') || [])[1] || 0);
@@ -7978,7 +8054,7 @@ function onEqShow(){
   telaPoll();
   if (eqTab === 'telao'){ outSig = renderOutput._sig = ''; if (lastScreens.length && !onEqShow.telas){ onEqShow.telas = 1; $('#telas-dob').open = true; }   // ha' painel: a linha ja' abre (1a vez)
     stgView = null; renderStage(true); renderStageList(); renderPmap(); renderCanvas(); }
-  if (eqTab === 'arquivos'){ renderArq(true); loadUso(); loadShaders(); loadTransitions(); fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || lastMedia; renderArq(); }).catch(() => {}); }   // rele ao abrir (os 3 "recarregar" sairam); so' a LISTA da midia: a mesa quem manda e' o stream
+  if (eqTab === 'arquivos'){ renderArq(true); if (arqTab === 'cenas') cenLe(); loadUso(); loadShaders(); loadTransitions(); fetch('/media').then(r => r.json()).then(d => { lastMedia = d.list || lastMedia; renderArq(); }).catch(() => {}); }   // rele ao abrir (os 3 "recarregar" sairam); so' a LISTA da midia: a mesa quem manda e' o stream
   if (eqTab === 'midi'){ midiInit(); renderMidi(); }
   if (eqTab === 'teclas') renderKeys();
   if (eqTab === 'luzes') lzCams();
