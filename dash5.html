@@ -2647,6 +2647,31 @@ function midiAlvoExiste(id){
   if (/^(btn|bk|frq|hold)$/.test(p[0])) return ctlStore().some(c => c.id === p[1]);
   if (/^v(ini|pos|go|rev|pau)$/.test(p[0])){ const oid = p.slice(1).join(':'); return lastOverlays.some(o => (o.id || chKey(o)) === oid); }
   return true; }
+// O ATALHO SEGUE O MODULO (2026-12-18, bug: "ao conectar um novo modulo os knobs do midi desconectaram"): o alvo leva a CHAVE do modulo, que e' o
+// que ele LE: um modulo novo no meio do fio (ou trocar a entrada) muda a chave de quem esta' depois, e a poda tomava por apagado. Antes de podar,
+// cada alvo e' procurado de novo: knob = a peca (id do atomo) onde ela estiver agora; fader da mistura = o mesmo jack/lugar da mistura de antes
+// (antes = a mesa do ultimo passo, undoBase: vale pro Ctrl+Z tambem); a saida = a entrada dela.
+function midiOnde(id, antes){   // -> o id de agora (o mesmo, se nao mudou ou se o modulo sumiu de verdade)
+  const p = String(id).split(':');
+  if (p[0] === 'bar' || p[0] === 'k'){
+    const n = p.pop(), sid = p.pop(), key = p.slice(1).join(':'), tem = k => stackOf(k).some(s => s.id === sid);
+    if (!sid || sid === '0' || (rowOf(mkBase(key)) && tem(key))) return id;
+    for (const o of lastOverlays) for (const k of [chKey(o), chKey(o) + MK]) if (tem(k)) return `${p[0]}:${k}:${sid}:${n}`;
+    return id; }
+  if (midiAlvoExiste(id)) return id;
+  if (p[0] === 'row'){ const o = lastOverlays.find(x => x.id === 'o1' && x.kind), L = (o && o.layers) || [], src = L.length === 1 && nodeKeyOfRef(L[0].from); return src ? 'row:' + src : id; }
+  if (p[0] === 'lay' && antes){
+    const eu = x => x.kind && chKey(x) === p[1], A = ((antes.o || []).find(eu) || {}).layers || [], B = (lastOverlays.find(eu) || {}).layers || [];
+    const i = A.findIndex(L => L.from === p.slice(2).join(':')); if (i < 0) return id;
+    const L = A[i].slot != null ? B.find(x => x.slot === A[i].slot) : B.length >= A.length ? B[i] : null;
+    return L && !A.some(x => x.from === L.from) ? `lay:${p[1]}:${L.from}` : id; }
+  return id; }
+function midiSegue(antes){
+  const L = MIDI.scenes[activeScene]; if (!MIDI.pronto || !L || !Object.keys(L).length) return;
+  const base = antes ? JSON.parse(antes) : null; let mud = false;
+  for (const k of Object.keys(L)){ const a = asIds(L[k]), b = [...new Set(a.map(id => midiOnde(id, base)))];
+    if (b.some((x, i) => x !== a[i])){ L[k] = b.length > 1 ? b : b[0]; mud = true; } }
+  if (mud) saveMidi(); }
 function midiPoda(){
   if (!MIDI.pronto) return;   // (na abertura "nao existe" = "ainda nao chegou": nunca podar por isso)
   const L = MIDI.scenes[activeScene] || {}; let mud = false;
@@ -3817,7 +3842,7 @@ const snapMesa = () => JSON.stringify({ b: lastBindings, o: lastOverlays });
 function pushUndo(){
   const s = snapMesa();
   if (!undoing && undoBase !== null && undoBase !== s){ undoStack.push(undoBase); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; }
-  undoBase = s; renderUndo(); midiPoda();
+  const antes = undoBase; undoBase = s; renderUndo(); if (antes !== s) midiSegue(antes); midiPoda();   // (seguir ANTES de podar)
 }
 function undo(){
   if (!undoStack.length) return toast('nada pra desfazer');
@@ -9328,15 +9353,15 @@ G6 = (() => {
   const midiForma = (q, f, k = 1, dx = 0, dy = 0) => { g.beginPath();   // o contorno (f = a folga), no mundo ou (k, dx, dy) na tela
     const X = (q.x0 - dx) * k - f, Y = (q.y0 - dy) * k - f, w = (q.x1 - q.x0) * k + 2 * f, hh = (q.y1 - q.y0) * k + 2 * f;
     if (q.red) g.arc(X + w / 2, Y + hh / 2, w / 2, 0, 7); else g.roundRect(X, Y, w, hh, Math.min(hh / 2, 7)); };
-  function learnMarks(){   // com o learn aberto: o armado pulsa + diz o que fazer; sob o mouse = branco; o mapeado = contorno + o selo da peca
+  function learnMarks(){   // o mapeado = contorno + o selo da peca (fora do learn: contorno fino, rente); com o learn aberto: o armado pulsa + diz o que fazer; sob o mouse = branco
     const A = midiAlvos(), M = midiMapAll(), rev = {}; for (const k in M) for (const id of M[k]) if (!(id in rev)) rev[id] = k;
     for (const id of new Set([...Object.keys(rev), learnHov, MIDI.armed])){ const q = A[id]; if (!q) continue;
       const armed = MIDI.armed === id, mk = rev[id], pu = armed ? 0.5 + 0.5 * Math.sin(performance.now() / 160) : 0;
-      midiForma(q, 5);
-      if (!armed && learnHov === id){ g.fillStyle = '#5eb0ff33'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; } else { g.strokeStyle = '#5eb0ff'; g.lineWidth = 2 + 2 * pu; }
+      midiForma(q, MIDI.learn ? 5 : 3);
+      if (!armed && learnHov === id){ g.fillStyle = '#5eb0ff33'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 3; } else { g.strokeStyle = '#5eb0ff'; g.lineWidth = MIDI.learn ? 2 + 2 * pu : 1.5; }
       g.globalAlpha = armed ? 0.6 + 0.4 * pu : 1; g.stroke(); g.globalAlpha = 1;
-      const cx = (q.x0 + q.x1) / 2, ty = q.y0 - 12, im = !armed && mk ? hwImg(mk) : null, tag = armed ? 'mexa o controle físico…' : mk && !im ? hwName(mk) : '';
-      if (im) g.drawImage(im, cx - im.width / 4, ty - 9, im.width / 2, 18);
+      const cx = (q.x0 + q.x1) / 2, ty = MIDI.learn ? q.y0 - 12 : q.y1 + 3, e = MIDI.learn ? 1 : 0.8, im = !armed && mk ? hwImg(mk) : null, tag = armed ? 'mexa o controle físico…' : mk && !im ? hwName(mk) : '';
+      if (im) g.drawImage(im, cx - im.width / 4 * e, ty - 9 * e, im.width / 2 * e, 18 * e);   // (fora do learn: menor e na borda de BAIXO, pra nao tampar o nome)
       else if (tag){ g.font = '700 11px system-ui'; const tw = g.measureText(tag).width + 12; g.fillStyle = armed ? '#5eb0ff' : '#12263aee'; rr(g, cx - tw / 2, ty - 9, tw, 18, 5); g.fill();
         g.fillStyle = armed ? '#06121f' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, cx, ty); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; } }
   }
@@ -9440,7 +9465,7 @@ G6 = (() => {
       if (c.L.ek) drawEk(c, z);
       if (sel.key === CTL_KEY && (ctlStore()[sel.j] || {}).id === c.id) selRing(c.x - 4, c.y - 4, c.w + 8, c.h + 8, 16, z);
     }
-    if (MIDI.learn) learnMarks();
+    if (MIDI.learn || z >= 0.42) learnMarks();   // (2026-12-18, pedido: "uma forma de identificar quais os elementos estao linkados no midi") sempre, nao so' no learn; mais longe que isso = farMidi
     function drawEk(c, z){   // os knobs do ENVELOPE: FREQUENCIA (paradas = divisoes do compasso) e SEGURA; nome e valor embaixo
       const m = (c.c.mod || {}).sinal || {};
       for (const e of c.L.ek){ const E = EK[e.t], EL = ekL(e.t, m), v = E.get(m), k = stopK(EL, v), [kx, ky] = e.k, KX = c.x + kx, KY = c.y + ky, R = 13;

@@ -4119,6 +4119,71 @@ def t6_midi_some_com_o_modulo(c):
 
 
 @v6
+def t6_midi_segue_o_modulo(c):
+    """/v6 (2026-12-18, bug: "ao conectar um novo modulo os knobs do midi desconectaram"): o atalho guarda a chave do modulo (= o que ele LE);
+    um modulo novo no meio do fio muda essa chave e a poda tomava por apagado. O atalho segue o modulo: no meio do fio, trocando a entrada,
+    no fader da mistura, e no Ctrl+Z/refazer"""
+    at = "lastShaderList.find(f => /atomos/.test(f) && fxName(f) === 'Matiz')"
+    mapa = lambda: c.js("return MIDI.scenes[activeScene] || {}")
+    c.js(f"""const f = {at}, fonte = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), ev = {{ clientX: 500, clientY: 400 }};
+      const a = looseNode([900, 900], prepItems([{{ file: f }}]), '@' + ensureRowId(fonte)), sid = stackOf(chKey(a))[0].id;
+      const m = {{ kind: 'mix', id: 'mteste', n: nextNo(), xy: [1500, 900], layers: [{{ from: '@' + fonte.id, opacity: 1 }}, {{ from: '@' + a.id, opacity: 0.5 }}] }};
+      lastOverlays.push(m); mesa('ob');
+      window._t = {{ a: a.id, sid, f, ev }};
+      MIDI.map = {{}}; MIDI.gone = []; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': `bar:${{chKey(a)}}:${{sid}}:giro`, 'cc/1/19': `lay:+mteste:@${{a.id}}` }} }}; saveMidi(); return 1""")
+    time.sleep(0.6)
+    try:
+        m0 = mapa()
+        certo = lambda: c.js("""const a = lastOverlays.find(o => o.id === window._t.a), m = lastOverlays.find(o => o.id === 'mteste');
+          return { 'cc/1/16': `bar:${chKey(a)}:${window._t.sid}:giro`, 'cc/1/19': `lay:+mteste:${m.layers[1].from}` }""")
+        assert m0 == certo(), f'preparo: {m0}'
+        c.js("""const a = lastOverlays.find(o => o.id === window._t.a);
+          insertOnWire({ key: chKey(a), port: 'a', ref: a.file }, prepItems([{ file: window._t.f }]), window._t.ev); return 1"""); time.sleep(0.6)
+        m1 = mapa()
+        assert m1 == certo() and m1['cc/1/16'] != m0['cc/1/16'], f'modulo novo ANTES dele: o knob tinha que seguir: {m0} -> {m1}'
+        c.js("""const m = lastOverlays.find(o => o.id === 'mteste');
+          insertOnWire({ key: '+mteste', port: 'L', idx: 1, ref: m.layers[1].from }, prepItems([{ file: window._t.f }]), window._t.ev); return 1"""); time.sleep(0.6)
+        m2 = mapa()
+        assert m2 == certo() and m2['cc/1/19'] != m1['cc/1/19'], f'modulo novo antes da MISTURA: o fader tinha que seguir: {m1} -> {m2}'
+        assert c.js("return Object.values(MIDI.scenes[activeScene]).every(id => !!CTRL[id])"), 'o controle do atalho tem que estar vivo na tela'
+        for passo, quer in (('undo', m1), ('undo', m0), ('redo', m1), ('redo', m2)):
+            c.js(f"{passo}(); return 1"); time.sleep(0.6)
+            assert mapa() == quer == certo(), f'{passo}: {mapa()} (era {quer})'
+        c.js("const a = lastOverlays.find(o => o.id === window._t.a); unplug({ key: chKey(a), port: 'a' }, true); mesa('ob'); return 1"); time.sleep(0.6)
+        assert mapa() == certo(), f'tirar o cabo de entrada: {mapa()}'
+        assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    finally:
+        c.js("MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; saveMidi(); return 1")
+
+
+@v6
+def t6_midi_marca_sempre(c):
+    """/v6 (2026-12-18, pedido: "queria uma forma de identificar quais os elementos estao linkados no midi"): de perto e SEM o learn, o
+    controle ligado tem o contorno e o selo da peca (antes so' no learn ou de longe); sem mapa, nada"""
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    K = json.dumps(kid)
+    azul = f"""const q = G6.midiAlvos()[{K}], cv = document.getElementById('gcv'), d = cv.width / cv.getBoundingClientRect().width, z = G6.cam.z;
+      const X = Math.round((q.x0 - 10 - G6.cam.x) * z * d), Y = Math.round((q.y0 - 24 - G6.cam.y) * z * d), w = Math.round((q.x1 - q.x0 + 20) * z * d), h = Math.round((q.y1 - q.y0 + 40) * z * d);
+      const p = cv.getContext('2d').getImageData(X, Y, w, h).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - 94) < 14 && Math.abs(p[i + 1] - 176) < 14 && p[i + 2] > 235) n++; return n"""
+    c.js(f"""MIDI.err = ''; MIDI.access = {{ inputs: new Map([['i', {{ name: 'MIDI Mix MIDI 1' }}]]), outputs: new Map(), onstatechange: null }}; LEDCFG.intro = 0;
+      MIDI.map = {{}}; MIDI.scenes = {{}}; MIDI.gone = []; saveMidi(); setLearn(false);
+      const n = {NK('Matiz')}, r = document.getElementById('gcv').getBoundingClientRect(); G6.zoom(1); G6.cam.x = n.x + n.w / 2 - r.width / 2; G6.cam.y = n.y + n.h / 2 - r.height / 2; G6.dirty(); return 1""")
+    time.sleep(0.8)
+    try:
+        a = c.js(azul)
+        c.js(f"MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': {K} }} }}; saveMidi(); return 1"); time.sleep(0.5)
+        b = c.js(azul)
+        foto = os.environ.get('MIDI_FOTO')
+        if foto:
+            c.js("const ids = Object.keys(G6.midiAlvos()), k = ids.filter(i => /^(bar|lay|row):/.test(i)); MIDI.scenes[activeScene] = Object.fromEntries(k.slice(0, 12).map((id, i) => ['cc/1/' + (16 + i), id])); saveMidi(); return 1")
+            time.sleep(0.5)
+            open(foto, 'wb').write(__import__('base64').b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+        assert c.js("return MIDI.learn") is False and b > a + 60, f'a marca no knob ligado, sem learn: {a} -> {b} pontos azuis'
+    finally:
+        c.js("MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 1; saveMidi(); return 1")
+
+
+@v6
 def t6_midi_botao_da_cena(c):
     """/v6 (2026-12-17, pedido: "limpei uma cena e removi uma conexao de um botao midi mas seguiu aceso"): o modulo BOTAO no MIDI e' DA CENA
     (ia pro global): apagar o modulo apaga a luz, Ctrl+Z volta; um mapa global velho de modulo que nao esta' nesta cena nao acende nem

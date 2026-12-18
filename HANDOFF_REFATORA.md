@@ -24,6 +24,11 @@ FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PR
 - Entregue às 22h31 no `dist/prisma/` e na pasta de dados (o painel aberto recarregou sozinho). Antes: `~/prisma-backup/2026-12-17-2231-antes-modulo-unico/`
 - Suíte de gestos: 123 ok, 1 falha que JÁ existia no commit `8def2e7` (`t6_cena_segurar`: tocar a letra de uma cena não mostra o aviso "segure Q"). Nada commitado
 
+## 18/12: "ao conectar um novo módulo os knobs do MIDI desconectaram" (CONSERTADO, só no `dash5.html`)
+- O alvo do MIDI leva a chave do módulo (= o que ele lê): um módulo novo no meio do fio mudava a chave e a `midiPoda` tomava por apagado. Agora
+  `midiSegue`/`midiOnde` procuram o alvo antes de podar (knob = id do átomo; fader da mistura = o mesmo jack). Teste: `t6_midi_segue_o_modulo`
+- Entregue no `dist/prisma/` e na pasta de dados. Antes: `/home/karma/prisma-backup/2026-12-18-0023-antes-midi-segue/`
+
 ## PRÓXIMO PASSO: entregar o software FUNCIONANDO (ele fechou o PRISMA em 17/12 à noite e pediu isto; o show é 18/12, neste PC)
 Não há código novo a escrever: é conferir, com ele na frente da tela, e consertar o que aparecer.
 1. **Antes de ele abrir** (FEITO em 17/12 às 21h: app igual ao repo, suíte lenta rodada, ver TESTES) (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo

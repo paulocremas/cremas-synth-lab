@@ -1191,3 +1191,7 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **MIDI**: "trocar" tira o alvo antigo; "+ outro" soma (a regra de 12-08). Fixos e automáticos não oferecem nada.
 - **A análise da imagem que sai foi removida do motor** (`OUT_ANALYSIS_ENABLED` é ignorado): nada usava, e rodava com o painel aberto.
 - **Defeitos velhos consertados**: os 5 medidores do Som nunca apareciam (barra sem altura); a lista de mapas MIDI herdava o tracejado da máscara.
+
+### 2026-12-18 — MIDI: a marca de quem está ligado aparece SEMPRE (pedido: "queria uma forma de identificar quais os elementos estão linkados no midi")
+- Antes: só com o learn aberto ou de longe (zoom < 42%). Agora, também de perto: contorno azul fino no controle + o selo da peça (coluna e
+  knob/fader/botão), menor e na borda de BAIXO, porque em cima tampava o nome do knob. No learn segue como era. Teste `t6_midi_marca_sempre`.
