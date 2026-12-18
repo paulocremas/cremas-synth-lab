@@ -1,9 +1,19 @@
-ESTADO: EM ANDAMENTO (código pronto e entregue; falta conferir o app com ele, no equipamento de verdade)
-FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PRÓXIMO PASSO: conferir o app funcionando, com ele
+ESTADO: EM ANDAMENTO (código pronto e entregue; o painel que não respondia foi consertado e entregue em 17/12 às 21h09; falta conferir o app com ele, item por item)
+FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PRÓXIMO PASSO: o passo 2 abaixo, com ele (nenhum item foi confirmado por ele ainda)
+
+## 17/12, 21h: "os botões não funcionam" (ACHADO E CONSERTADO)
+- Causa: o mapa MIDI GLOBAL dele (`localStorage` `v2midiMap`, no perfil `~/.config/prisma/dash-browser`) tem `note/1/1 → btn:<id>`. Na abertura, o fader
+  de Efeitos se desenha (`fader` → `reg` → `paintMidiMark` → `midiKeyOf` → `midiMapAll` → `midiAlvoExiste`, novo de 17/12) e lia `ctlStore`, declarado
+  mais abaixo no script: ReferenceError no topo = o script do `dash5.html` morria na linha 3202 (sem cenas, sem mesa, sem clique)
+- Os gestos não pegaram porque abrem com `localStorage` VAZIO. Teste novo: `t6_midi_mapa_de_modulo_abre` (falha no painel de `03e2c1f`, passa no de agora)
+- Conserto: `midiAlvoExiste` responde "não" pra alvo de módulo até `MIDI.pronto` (última linha do script); `midiPoda` não poda antes disso
+- Conferido com CÓPIA do perfil dele (pasta `Local Storage` + servidor numa cópia do app na porta 8765, PRISMA fechado): antes quebrava, agora abre com
+  as 5 cenas, sem erro, e o mapa dele intacto. Entregue com ele fechado; `tuning.py` e painel antigos em `~/prisma-backup/2026-12-17-2109-antes-do-conserto-midi/`
+- Às 21h16, já com o painel novo, saiu da Idle o alterador "respira" `vd1fy7w` (ligado no ângulo do Separar). Não se sabe se foi ele; está no backup acima
 
 ## PRÓXIMO PASSO: entregar o software FUNCIONANDO (ele fechou o PRISMA em 17/12 à noite e pediu isto; o show é 18/12, neste PC)
 Não há código novo a escrever: é conferir, com ele na frente da tela, e consertar o que aparecer.
-1. **Antes de ele abrir** (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo
+1. **Antes de ele abrir** (FEITO em 17/12 às 21h: app igual ao repo, suíte lenta rodada, ver TESTES) (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo
    (`for f in src/*.py dash5.html; do [ $f = src/tuning.py ] || cmp $f dist/prisma/$f; done`, e `diff -rq shaders dist/prisma/shaders`, idem `transitions`);
    `tests/tudo.sh` (1 min). Se a última linha de `/tmp/claude-1000/s/124040188298/scratchpad/lento3.log` não for "tudo ok" (ou o arquivo sumiu), rodar
    `tests/tudo.sh --lento` (15 min) e resolver o que falhar antes de seguir.
@@ -73,11 +83,15 @@ câmera sem ganho (varia de 7 a 19 entre sessões) · trocar de vídeo na cena 1
 
 DECISÕES PELO PADRÃO: `DECISOES.md`, as entradas de 2026-12-16 e 12-17
 
-TESTES: 17/12 à noite, `tudo.sh --lento` no código entregue: ainda rodando quando isto foi escrito (self-checks e todos os testes de motor já tinham passado; faltavam os gestos): ver o passo 1. Antes, no `ad2945a`: tudo verde menos 1 gesto de 120, corrigido
+TESTES: 17/12, 21h, `tudo.sh --lento`: self-checks e todos os testes de motor verdes; gestos 118 de 120. Dos 2, `cabo_clique_clique` passa sozinho; `t6_telao`
+("um padrão de teste") falha sozinho, IGUAL com o painel de `03e2c1f`: a máquina estava com carga 19 (o PRISMA dele aberto + um render de vídeo de outra
+conversa); o teste põe `lastPM` sem enviar e o SSE o desfaz depois de `TOUCH_MS`. REPETIR com a máquina livre: `tests/dash_gestos.py t6_telao`.
+Os 8 gestos de MIDI passam, com o novo. Antes, no `ad2945a`: tudo verde menos 1 gesto de 120, corrigido
 NÃO testado: telão, MIDI Mix e câmera de verdade; arquivo de cenas grande (1 GB); Windows (CI); `--stress`. As fotos e os testes usam monitores e
 controlador de mentira
 
 ARMADILHAS:
+- Os gestos abrem com perfil de navegador NOVO; o dele guarda mapa MIDI, pele e ajustes. Defeito que "só acontece com ele" = repetir com cópia do perfil
 - Prévia da saída: o motor só lê a tela enquanto alguém pede. O 1º `/frame?which=out` depois de uma pausa vem vazio (204) e o de verdade chega em ~0,15 s;
   antes vinham 2 quadros velhos (o `escurece_motor.py` acusou como anti-estrobo quebrado; o filtro estava certo)
 - Duas suítes ao mesmo tempo: portas 8799/9333 são fixas no `dash_gestos.py`; numa `git worktree` trocar as duas e copiar a `media/` (fora do git)

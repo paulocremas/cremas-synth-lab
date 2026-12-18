@@ -2635,6 +2635,11 @@ MIDI.gone = [];
 function midiAlvoExiste(id){
   const p = String(id).split(':');
   if (p[0] === 'src') return false;   // (2026-12-16) a tecla ▶▶ da bandeja, que saiu
+  if (!/^(bar|lay|row|btn|bk|frq|hold|vini|vpos|vgo|vrev|vpau)$/.test(p[0])) return true;   // alvo que NAO mora num modulo (master, GO, cena…): sempre existe
+  // (2026-12-17, bug: "os botoes nao funcionam") alvo de MODULO perguntado NA ABERTURA (o fader do master se desenha e confere o mapa global): a mesa
+  // (lastOverlays, ctlStore, rowOf…) so' e' declarada mais abaixo no script: ler antes = ReferenceError no topo = o painel INTEIRO morria ali, pra
+  // quem tinha no mapa global um atalho de botao/camada/video. Ate' o script acabar (MIDI.pronto, ultima linha) nenhum modulo existe ainda.
+  if (!MIDI.pronto) return false;
   if (p[0] === 'bar'){ p.pop(); const sid = p.pop(), key = p.slice(1).join(':'); return !!rowOf(mkBase(key)) && stackOf(key).some(s => String(s.id || 0) === sid); }   // (a pilha fica nos bindings ate' o gc: vale a fileira)
   if (p[0] === 'lay' || p[0] === 'row'){ for (const o of lastOverlays) if (o.kind) for (const L of o.layers || []){ const src = nodeKeyOfRef(L.from);
     if ((o.id === 'o1' && src ? 'row:' + src : `lay:${chKey(o)}:${L.from}`) === id) return true; } return false; }
@@ -2642,6 +2647,7 @@ function midiAlvoExiste(id){
   if (/^v(ini|pos|go|rev|pau)$/.test(p[0])){ const oid = p.slice(1).join(':'); return lastOverlays.some(o => (o.id || chKey(o)) === oid); }
   return true; }
 function midiPoda(){
+  if (!MIDI.pronto) return;   // (na abertura "nao existe" = "ainda nao chegou": nunca podar por isso)
   const L = MIDI.scenes[activeScene] || {}; let mud = false;
   for (const [k, v] of Object.entries(L)) for (const id of asIds(v)) if (!midiAlvoExiste(id)){ MIDI.gone.push({ sc: activeScene, k, id }); midiDel(L, k, id); mud = true; }
   MIDI.gone = MIDI.gone.filter(g => { if (g.sc !== activeScene || !midiAlvoExiste(g.id)) return true;
@@ -10294,5 +10300,6 @@ for (const id of ['blk']){ const b = document.getElementById(id); if (!b) contin
   b.addEventListener('click', e => { if (b.dataset.open || b.classList.contains('on') || b.classList.contains('open')) return; e.stopImmediatePropagation(); e.preventDefault();
     b.dataset.open = '1'; clearTimeout(b._gt); b._gt = setTimeout(() => { delete b.dataset.open; }, 2500); }, true);
   b.addEventListener('click', () => { clearTimeout(b._gt); setTimeout(() => { delete b.dataset.open; }, 0); }); }
+MIDI.pronto = true;   // SEMPRE a ultima linha: o script inteiro ja' declarou a mesa (ver midiAlvoExiste)
 </script>
 </html>

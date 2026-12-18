@@ -2597,6 +2597,39 @@ def t6_mascara_vira_no(c):
 
 
 @v6
+def t6_midi_mapa_de_modulo_abre(c):
+    """/v6: abrir com atalhos MIDI de MODULO (botao, camada, video, knob) no mapa global nao derruba o painel (17/12: "os botoes nao funcionam")"""
+    mapa = {'cc/1/62': 'master', 'cc/1/19': 'btn:zz1', 'cc/1/23': 'frq:zz1', 'note/1/1': 'hold:zz1', 'note/1/4': 'bk:zz1',
+            'cc/1/27': 'lay:+o1:@zz2', 'cc/1/31': 'row:webcam:/dev/video0', 'note/1/7': 'vgo:zz3', 'note/1/10': 'vpau:zz3',
+            'cc/1/49': 'bar:webcam:/dev/video0:zz4:forca', 'note/1/13': ['btn:zz1', 'vrev:zz3']}
+    antes = c.js("return localStorage.getItem('v2midiMap')")
+    c.js(f"localStorage.setItem('v2midiMap', {json.dumps(json.dumps(mapa))}); return 1")
+    try:
+        c.events.clear()
+        c.send('Page.reload')
+        vivo = False
+        for _ in range(60):
+            time.sleep(0.15)
+            try:
+                if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length)"):
+                    vivo = True
+                    break
+            except RuntimeError:
+                pass
+        err = errors(c)
+        assert not err, 'erro de JS ao abrir: ' + err[0]
+        assert vivo, 'o painel nao desenhou a mesa (o script morreu na abertura?)'
+        assert c.js("return MIDI.pronto === true && typeof ctlStore === 'function' && Array.isArray(lastOverlays)"), 'o script nao chegou ao fim'
+        time.sleep(0.5)
+        assert c.js("return midiKeyOf('master')") == 'cc/1/62', 'o atalho global que existe (master) sumiu'
+        assert c.js("return midiKeyOf('btn:zz1') === undefined"), 'atalho de botao que nao existe nesta cena ficou valendo'
+        assert c.js("return JSON.parse(localStorage.getItem('v2midiMap'))['cc/1/19']") == 'btn:zz1', 'abrir APAGOU o atalho guardado'
+        assert c.js("const b = document.getElementById('blk'); return !!b && typeof escRing === 'function'"), 'o fim do script nao rodou'
+    finally:
+        c.js(f"const a = {json.dumps(antes)}; if (a == null) localStorage.removeItem('v2midiMap'); else localStorage.setItem('v2midiMap', a); return 1")
+
+
+@v6
 def t6_abre_sem_painel(c):
     """/v6: abrir o app = painel FECHADO, mesmo com um no' escolhido da ultima vez (a escolha volta)"""
     k = c.js(f"return {NK('Matiz')}.key")

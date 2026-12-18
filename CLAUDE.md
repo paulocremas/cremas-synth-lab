@@ -42,6 +42,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   tudo. Elemento recriado a cada SSE perde clique/pointer capture — atualizar no lugar. Classe CSS / `const` global nova = `grep` antes (colide:
   `body.blackout`, `.sw`; `const` repetida derruba o script inteiro). Cortar código = conferir o bloco INTEIRO (só a 1ª linha de uma regra CSS/função saindo engole a seguinte; o
   self-check confere as chaves do CSS); trocar "de A até B" = listar antes o que há entre A e B (já sumiram 8 testes assim).
+  O que roda na ABERTURA do script (`fader`/`reg` → `paintMidiMark` → `midiAlvoExiste`) não lê `let`/`const` declarado abaixo: espera `MIDI.pronto`
+  (última linha). Os gestos abrem com `localStorage` vazio; o perfil dele (`~/.config/prisma/dash-browser`) não.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
   A cena que vai entrar (`_cena_chegando`: PRÓXIMA há `PROX_S`, ou a troca esperando a batida) já abre os VÍDEOS, parados no 1º quadro (`e['espera']`,
