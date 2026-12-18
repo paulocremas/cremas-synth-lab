@@ -111,6 +111,36 @@ def _write_atomic(path, text):
             pass
 
 
+# O QUE ESTE APP GRAVOU (2026-12-18, "uma cena gravada com a mesa de outra"): o motor relia o tuning.py (importlib.reload) a cada gravacao,
+# inclusive as NOSSAS, que o _tx ja' pos no modulo. Relendo no meio de uma troca de cena, o nome da cena no ar voltava ao anterior com a mesa
+# nova ja' posta, e o auto-save gravava a mesa nova dentro da cena velha. Agora so' relê quem veio DE FORA (editado a mao, backup de volta).
+_meu = _fica('_meu', {'disco': None, 'indo': None})   # o texto NOSSO que esta' no disco, e o que o _tx esta' acabando de por la'
+# O QUE SO' ESTA' AO VIVO (save=False: arrasto, fader do MIDI ainda sem o "soltou"): nomes do tuning.py a gravar ao fechar (grava_ao_fechar)
+_vivo = _fica('_vivo', set())
+
+
+def tuning_e_meu(path):
+    """o motor, ao abrir: o modulo tuning E' este arquivo"""
+    with open(path, encoding='utf-8') as f:
+        _meu['disco'] = f.read()
+
+
+def le_tuning(path, reler):
+    """o tuning.py mudou no disco: chama `reler()` so' se a mudanca veio de FORA deste app. -> releu?"""
+    s = None
+    for _ in range(5):
+        with open(path, encoding='utf-8') as f:
+            novo = f.read()
+        if novo in (_meu['disco'], _meu['indo']):
+            return False
+        if novo == s:
+            break   # (2 leituras iguais e nao e' nosso: nao era uma gravacao nossa passando no meio da conta)
+        s = novo
+    reler()
+    _meu['disco'] = s   # (se o reler falhou, nao chega aqui: o arquivo continua "de fora")
+    return True
+
+
 def _limpa_tmp(path, idade=60):
     """(fase 5, stress: kill -9 no meio da gravacao) o temporario do _write_atomic ({path}.{pid}.{thread}.tmp) de um processo que
     MORREU ficava na pasta pra sempre: ao abrir, apaga os de processo morto (Windows, onde nao da' pra saber: os com mais de `idade` s —
@@ -366,7 +396,15 @@ def _tx(path, vals, add=None):
             nsp[name] = [(len(nb) + len(head), len(nb) + len(head) + len(text.encode('utf-8')))]
             nb += head + text.encode('utf-8') + b'\n'
         new = nb.decode('utf-8')
-        _write_atomic(path, new)
+        meu = src == _meu['disco']   # (por cima de uma edicao de fora que o motor ainda nao leu: ele tem que reler)
+        if meu:
+            _meu['indo'] = new
+        try:
+            _write_atomic(path, new)
+            if meu:
+                _meu['disco'] = new
+        finally:
+            _meu['indo'] = None
         _spans_cache.update(text=new, spans=nsp)
         if _tuning is not None:
             for name, (_t, v) in vals.items():
@@ -681,9 +719,12 @@ def set_macros(v, save=False, tuning_path=None):
         for i, x in enumerate(vals):
             _state[f'm{i + 1}'] = x
     if save:
-        _write_var('MACROS', vals, 'MACROS m1..m4 (faders no Palco; fonte do ♪ nos knobs/luzes)', tuning_path)
+        _vivo.discard('MACROS')
+        with _se_falhar('MACROS'):
+            _write_var('MACROS', vals, 'MACROS m1..m4 (faders no Palco; fonte do ♪ nos knobs/luzes)', tuning_path)
     elif _tuning is not None:
         _tuning.MACROS = vals
+        _vivo.add('MACROS')
     return vals
 
 
@@ -1677,6 +1718,8 @@ def _set_layers(key, var, items, save, tuning_path, comment, live=True):
     clean = _norm_overlays(items)
     if _state is not None and live:
         _state[key] = clean
+        if key == 'overlays':
+            _vivo.add('OVERLAYS')
         n_ = rev_bump(key)   # (fase 3) mudanca VIVA da mesa = revisao nova (mesmo sem gravar)
         if key == 'overlays':
             _mesa_log('overlays', n_, clean)
@@ -1699,8 +1742,23 @@ def _grava_mesa(tuning_path=None):
     with _trava_show():
         with _GRID_LOCK:
             ov, bd = _norm_overlays(_current_layers('overlays', 'OVERLAYS')), _norm_bindings(_current_bindings())
-        _tx(tuning_path, {'OVERLAYS': (_linhas(ov), [dict(o) for o in ov]), 'BINDINGS': (_linhas_dict(bd), json.loads(json.dumps(bd)))},
-            add=_ADD_MESA)
+            _vivo.difference_update(('OVERLAYS', 'BINDINGS'))   # (na foto: o que mexerem depois dela volta a marcar)
+        with _se_falhar('OVERLAYS', 'BINDINGS'):
+            _tx(tuning_path, {'OVERLAYS': (_linhas(ov), [dict(o) for o in ov]), 'BINDINGS': (_linhas_dict(bd), json.loads(json.dumps(bd)))},
+                add=_ADD_MESA)
+
+
+class _se_falhar:
+    """gravou = nada; deu erro = os nomes continuam "so' ao vivo" (o fechar tenta de novo)"""
+    def __init__(self, *nomes):
+        self.nomes = nomes
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, tipo, *_):
+        if tipo is not None:
+            _vivo.update(self.nomes)
 
 
 def _current_layers(key, var):
@@ -1788,6 +1846,7 @@ def set_bindings(b, save=False, tuning_path=None, live=True):
     clean = _norm_bindings(b)
     if _state is not None and live:
         _state['bindings'] = clean
+        _vivo.add('BINDINGS')
         _mesa_log('bindings', rev_bump('bindings'), clean)
     if save:
         if _state is not None and live:
@@ -2122,7 +2181,10 @@ def _persist_scene(name, sc, path, gen):
         try:
             _grava_troca(name, sc, path)
         except (OSError, KeyError) as e:
-            print('cena: troca nao gravou no tuning.py ->', e)
+            print('cena: troca nao gravou no tuning.py, tento de novo ->', e, flush=True)
+            t = threading.Timer(3, _persist_scene, (name, sc, path, gen))   # (disco cheio/sem permissao; trocou de cena no meio = a mais nova grava)
+            t.daemon = True
+            t.start()
 
 
 def _cena_fora_do_ar(name):
@@ -2822,9 +2884,12 @@ def set_screens(items, save=True, tuning_path=None):
     clean = _norm_screens(items)
     if _tuning is not None:
         _tuning.SCREENS = clean
+        _vivo.add('SCREENS')
     if save:
-        _tx(tuning_path, {'SCREENS': (_linhas(clean, ascii=False), [dict(t) for t in clean])},
-            add={'SCREENS': "telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima a esquerda) + pixels (pw, ph)."
+        _vivo.discard('SCREENS')
+        with _se_falhar('SCREENS'):
+            _tx(tuning_path, {'SCREENS': (_linhas(clean, ascii=False), [dict(t) for t in clean])},
+                add={'SCREENS': "telas do palco fisico (dash v2 > Saida): metros (x, y, w, h; origem em cima a esquerda) + pixels (pw, ph)."
                             " O canvas e' o contorno delas"})
     return clean
 
@@ -2996,9 +3061,12 @@ def set_scene_grade(grade, save=True, tuning_path=None, autosave=True):
     out = {'on': int(bool((grade or {}).get('on', 1))), 'fx': _grade_fx(grade)}
     if _tuning is not None:
         _tuning.SCENE_GRADE = out
+        _vivo.add('SCENE_GRADE')
     if save:
-        _tx(tuning_path, {'SCENE_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
-            add={'SCENE_GRADE': 'imagem da CENA ativa (calibrar.frag na mistura, antes da transicao); copia do campo "grade" do set ativo'})
+        _vivo.discard('SCENE_GRADE')
+        with _se_falhar('SCENE_GRADE'):
+            _tx(tuning_path, {'SCENE_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
+                add={'SCENE_GRADE': 'imagem da CENA ativa (calibrar.frag na mistura, antes da transicao); copia do campo "grade" do set ativo'})
         if autosave:   # troca de cena em segundo plano: so' grava o bloco (o set ja' tem essa grade)
             save_active_scene(tuning_path)
     return out
@@ -3019,9 +3087,12 @@ def set_output_grade(grade, save=True, tuning_path=None):
         out['fxamt'] = fxamt
     if _tuning is not None:
         _tuning.OUTPUT_GRADE = out
+        _vivo.add('OUTPUT_GRADE')
     if save:
-        _tx(tuning_path, {'OUTPUT_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
-            add={'OUTPUT_GRADE': 'calibracao da saida (telao): shaders/calibrar.frag, knobs na aba Output Image. fx ausente = padrao do .frag'})
+        _vivo.discard('OUTPUT_GRADE')
+        with _se_falhar('OUTPUT_GRADE'):
+            _tx(tuning_path, {'OUTPUT_GRADE': (json.dumps(out, indent=4, sort_keys=True), out)},
+                add={'OUTPUT_GRADE': 'calibracao da saida (telao): shaders/calibrar.frag, knobs na aba Output Image. fx ausente = padrao do .frag'})
     return out
 
 
@@ -3109,9 +3180,17 @@ def _grid_persist_later():
     with _GRID_LOCK:
         if _grid_save_t is not None:
             _grid_save_t.cancel()
-        _grid_save_t = threading.Timer(GRID_SAVE_S, grid_flush)
+        _grid_save_t = threading.Timer(GRID_SAVE_S, _grid_timer)
         _grid_save_t.daemon = True
         _grid_save_t.start()
+
+
+def _grid_timer():
+    try:
+        grid_flush()
+    except OSError as e:   # (disco cheio) o timer morria calado e a mudanca so' ficava na memoria
+        print('mesa: nao gravou, tento de novo ->', e, flush=True)
+        _grid_persist_later()
 
 
 def grid_flush():
@@ -3130,6 +3209,34 @@ def grid_flush():
 
 
 atexit.register(grid_flush)
+
+
+def grava_ao_fechar():
+    """TODO jeito de fechar passa aqui (finally do native): grava o que estava SO' ao vivo (_vivo: fechar no meio de um arrasto, o fader do
+    MIDI que grava 0,3 s depois de parar, a troca de cena ainda indo pro disco). So' o app que tem o painel (srv): um 2o aberto por engano
+    nao passa a mesa dele por cima. Nada pendente = nao toca no arquivo."""
+    if _cfg.get('srv') is None or _state is None or _tuning is None:
+        return grid_flush()
+    thr = _persist.get('thr')
+    if thr is not None:
+        thr.join(3)
+    grid_flush()
+    falta = set(_vivo)
+    if _persist['sai'] or falta & {'OVERLAYS', 'BINDINGS'}:
+        with _trava_show():
+            _write_show(_read_scenes(), _active_scene_name())
+            _persist['sai'].clear()
+            _grava_mesa()
+            save_active_scene()
+    if 'SCENE_GRADE' in falta:
+        set_scene_grade(_tuning.SCENE_GRADE)
+    if 'OUTPUT_GRADE' in falta:
+        set_output_grade(_tuning.OUTPUT_GRADE)
+    if 'MACROS' in falta:
+        set_macros(_tuning.MACROS, save=True)
+    if 'SCREENS' in falta:
+        set_screens(_tuning.SCREENS)
+    return bool(falta)
 
 
 def grid_apply(g):
@@ -4978,6 +5085,51 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
     assert not _persist['sai'] and all(o['opacity'] == 0.37 for sc in ns['SCENES'] if sc['name'] == act for o in sc['sources']), 'a mexida nao foi pro disco'
     assert json.dumps(_find_scene(other), sort_keys=True) == outra_, 'a outra cena mudou sem ninguem mexer nela'
+    set_overlays(ov0_, save=True, tuning_path=p2); save_active_scene(p2)
+    # UMA CENA GRAVADA COM A MESA DE OUTRA (2026-12-18): o motor via uma gravacao NOSSA, relia o arquivo no meio da troca e a cena no ar
+    # voltava ao nome velho com a mesa nova. Nosso = nao rele; de fora (a mao), mesmo com uma gravacao nossa por cima = rele
+    tuning_e_meu(p2)
+    def _rele():   # (o importlib.reload do motor)
+        ns_ = {}; exec(open(p2, encoding='utf-8').read(), ns_)
+        for k_ in ('SCENE', 'SCENES'):
+            setattr(_tuning, k_, ns_[k_])
+    antes_, ant_set = {n_: json.dumps(_find_scene(n_)['sources'], sort_keys=True) for n_ in (act, other)}, globals()['_grava_troca']
+    set_overlays([dict(o, opacity=0.41) for o in ov0_], save=True, tuning_path=p2); save_active_scene(p2)
+    antes_[act] = json.dumps(_find_scene(act)['sources'], sort_keys=True)
+    portao_ = threading.Event()
+    globals()['_grava_troca'] = lambda *a: (portao_.wait(5), ant_set(*a))
+    apply_scene(other, tuning_path=p2, defer=True)
+    assert not le_tuning(p2, _rele) and _active_scene_name() == other, 'releu a propria gravacao no meio da troca'
+    portao_.set(); _persist['thr'].join(5); globals()['_grava_troca'] = ant_set
+    save_active_scene(p2)
+    assert {n_: json.dumps(_find_scene(n_)['sources'], sort_keys=True) for n_ in (act, other)} == antes_, 'uma cena ficou com a mesa da outra'
+    open(p2, 'a', encoding='utf-8').write('DE_FORA = 1\n')
+    _tx(p2, {'DE_FORA': ('2', 2)})
+    assert le_tuning(p2, _rele) and not le_tuning(p2, _rele), 'edicao de fora tem que ser relida (uma vez)'
+    velho_ = open(p2, encoding='utf-8').read(); _tx(p2, {'DE_FORA': ('3', 3)}); open(p2, 'w', encoding='utf-8').write(velho_)
+    assert le_tuning(p2, _rele), 'voltar o arquivo pro texto de uma gravacao nossa anterior (backup) tambem e\' de fora'
+    apply_scene(act, tuning_path=p2)
+    # FECHAR NO MEIO DO GESTO (2026-12-18): o que so' estava ao vivo vai pro disco; sem nada pendente nao grava. Disco recusando = continua pendente
+    _tp1, _cfg['tuning_path'], _srv1, _cfg['srv'] = _cfg['tuning_path'], p2, _cfg.get('srv'), 1
+    grava_ao_fechar(); m_ = os.stat(p2).st_mtime_ns
+    assert not _vivo and not grava_ao_fechar() and os.stat(p2).st_mtime_ns == m_, f'sem nada pendente gravou: {_vivo}'
+    set_overlays([dict(o, opacity=0.29) for o in ov0_]); set_output_grade({'on': 1, 'master': 0.6}, save=False); set_macros([0, .3, 0, 0])
+    w_ = globals()['_write_atomic']
+    def _cheio(*a): raise OSError(28, 'disco cheio')
+    globals()['_write_atomic'] = _cheio
+    try:
+        _grava_mesa(); assert False, 'o disco cheio tinha que aparecer'
+    except OSError:
+        pass
+    globals()['_write_atomic'] = w_
+    assert {'OVERLAYS', 'BINDINGS', 'OUTPUT_GRADE', 'MACROS'} <= _vivo, _vivo
+    assert grava_ao_fechar() and not _vivo
+    ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
+    assert all(o['opacity'] == 0.29 for o in ns['OVERLAYS']) and ns['OUTPUT_GRADE']['master'] == 0.6 and ns['MACROS'][1] == 0.3
+    assert all(o['opacity'] == 0.29 for sc in ns['SCENES'] if sc['name'] == act for o in sc['sources']), 'fechou e a cena ficou com o valor velho'
+    _cfg['srv'] = None; set_overlays([dict(o, opacity=0.5) for o in ov0_]); grava_ao_fechar()
+    assert all(o['opacity'] == 0.29 for o in _tuning.OVERLAYS), 'um 2o app sem painel passou a mesa dele por cima'
+    _cfg.update(tuning_path=_tp1, srv=_srv1); set_macros([0, 0, 0, 0], save=True, tuning_path=p2)
     set_overlays(ov0_, save=True, tuning_path=p2); save_active_scene(p2)
     g2 = set_output_grade({'on': 1, 'fxamt': 0.4, 'fx': {}}, tuning_path=p2)
     assert g2['fxamt'] == 0.4 and 'fxamt' not in set_output_grade({'on': 1, 'fxamt': 1, 'fx': {}}, tuning_path=p2)

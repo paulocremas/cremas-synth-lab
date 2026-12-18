@@ -92,6 +92,18 @@ def main():
         check((o['monitor'], bool(o['fullscreen']), o['window_w'], o['window_h']) == ('', False, 800, 450), 'numa janela: volta no tamanho de antes')
         fecha(p)
 
+        # FECHAR NO MEIO DO GESTO: so' ao vivo (save: False = arrasto / fader do MIDI antes do "soltou") e fecha logo em seguida
+        p, d = abre(tmp)
+        ov = d['overlays']
+        i = next(k for k, x in enumerate(ov) if not x.get('kind'))
+        ov[i]['opacity'] = 0.37
+        M.post('/mesa', {'overlays': ov, 'save': False})
+        M.post('/output-grade', {'grade': {'on': 1, 'fx': {}, 'master': 0.7}, 'save': False})
+        fecha(p)
+        cena = next(x for x in val(tmp, 'SCENES') if x['name'] == val(tmp, 'SCENE'))
+        check(val(tmp, 'OVERLAYS')[i]['opacity'] == 0.37 and cena['sources'][i]['opacity'] == 0.37 and val(tmp, 'OUTPUT_GRADE').get('master') == 0.7,
+              'fechar no meio do gesto: o valor da tela foi pro disco, na mesa e na cena')
+
         f = os.path.join(tmp, 'src', 'tuning.py')
         s = open(f, encoding='utf-8').read()
         for k, v in (('SAIDA', {'monitor': 'SUMIU-9', 'fullscreen': 1, 'w': 640, 'h': 360}), ('SOM_ENTRADA', 'sumiu.monitor')):

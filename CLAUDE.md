@@ -21,7 +21,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   com a última Release. Publicado: `v0.1.0-beta.18`.
 - Dash = Chromium `--app` próprio (`_open_dash_window`; Edge no Windows; `PRISMA_NO_BROWSER=1` nos testes). SEGURAR Esc 2 s fecha
   TUDO (dash `POST /quit`; na saída o native conta, `output.esc`); Esc TOCADO sai da tela cheia ao SOLTAR.
-  Todo fim passa pelo `finally` (`grid_flush`); o atexit mata o perfil do dash (`plat.kill_by_arg`).
+  Todo fim passa pelo `finally` (`grava_ao_fechar`: o que está só ao vivo, `_vivo`, vai pro disco); o atexit mata o perfil do dash (`plat.kill_by_arg`).
+- `tuning.py` só é RELIDO quando mudou DE FORA (`le_tuning`/`_meu`): reler a própria gravação no meio de uma troca gravava uma cena na outra.
 - Hot-reload por mtime: `.frag`, `transitions/*.glsl`, `tuning.py`, `dash_server.py`, `dash_data.py`, `dash*.html`.
   **`native_synth.py`, `ritmo.py` e `telao_sim.py` só reabrindo** (dash novo + native velho não combinam).
 

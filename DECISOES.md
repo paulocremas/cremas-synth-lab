@@ -1273,3 +1273,9 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - O dash gravou a lista de outra cena na The Bombers. Bandeira, Brilhar e Linhas pararam ali.
 - **O que está na mesa funciona**: a lista saiu do motor, do servidor e do dash. Cena antiga que ainda a traz: ninguém lê, e ela some ao gravar.
 - A cor da cena (`SCENE_GRADE`) podia vazar igual, mexida menos de 0,6 s depois da troca: a aba agora adota a da cena nova na hora.
+  - 2026-12-18 — AS GRAVAÇÕES NÃO SE PERDEM (revisão pedida: "se as coisas feitas ficam realmente salvas"). 1) O motor relia o `tuning.py`
+    a cada gravação, inclusive as do próprio app; no meio de uma troca de cena o nome da cena no ar voltava ao anterior com a mesa nova já
+    posta e o auto-save gravava uma cena dentro da outra (provado: 8 em 300 com tudo colado; depois, 0). Agora só relê o que veio de fora
+    (`le_tuning`). 2) Disco recusando = o painel avisa e tenta a cada 3 s com o valor de agora (`REENVIA`). 3) Fechar no meio do gesto
+    grava o que estava só ao vivo (`_vivo` → `grava_ao_fechar`); um 2º app sem painel não grava por cima. Testes: self-check do
+    `dash_server`, `tests/reabrir_motor.py`, gesto `t6_nao_salvou_avisa`.

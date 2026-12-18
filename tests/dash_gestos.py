@@ -291,6 +291,10 @@ def v6_open(c):
     time.sleep(0.4)
     c.js("G6.fit(true); return 1")
     time.sleep(0.4)
+    for _ in range(40):   # (maquina carregada / WebGL em software: o canvas leva ~1 s a mais pra refazer a cena)
+        if c.js("return G6.scene.nodes.length === rowsVisible().filter(o => o.xy).length"):
+            break
+        time.sleep(0.15)
     assert c.js("return G6.scene.nodes.length === rowsVisible().filter(o => o.xy).length"), 'cena do jogo nao bateu com a fixa'
 
 
@@ -1450,6 +1454,23 @@ def t6_troca_de_cena_nao_vaza(c):
     assert js == py, f'a aba nao adotou a cena nova:\n aba {js}\n servidor {py}'
     DS.apply_scene(cur)
     time.sleep(1.2)
+
+
+@v6
+def t6_nao_salvou_avisa(c):
+    """(2026-12-18) o disco recusou a gravacao: o painel AVISA e tenta de novo com o valor de agora, ate' gravar (antes: calado)"""
+    r = c.js("""const of = window.fetch, vs = []; let ruim = 1; const ot = toast, av = []; toast = (m, k) => { av.push(m); ot(m, k); };
+      window.fetch = (u, o) => { if (u !== '/mesa') return of(u, o); vs.push(JSON.parse(o.body));
+        return ruim ? Promise.resolve(new Response('disco cheio', { status: 400 })) : of(u, o); };
+      const o = lastOverlays.find(o => !o.kind), v0 = o.opacity;
+      try { o.opacity = 0.44; sendOverlays(true); await new Promise(r => setTimeout(r, 250)); const t1 = av.join(' | ');
+        o.opacity = 0.46; mediaTouched = now() + 5000; ruim = 0; await new Promise(r => setTimeout(r, 3300)); const t2 = av.slice(-3).join(' | ');
+        const n = vs.length; await new Promise(r => setTimeout(r, 3300));
+        return { t1, t2, n, depois: vs.length, ult: (vs[n - 1].overlays || []).find(o => !o.kind).opacity, save: vs[n - 1].save };
+      } finally { window.fetch = of; toast = ot; o.opacity = v0; mediaTouched = now(); sendOverlays(true); }""")
+    assert 'NÃO SALVOU' in r['t1'] and 'disco cheio' in r['t1'], f'nao avisou: {r}'
+    assert r['ult'] == 0.46 and r['save'] and 'agora salvou' in r['t2'], f'nao tentou de novo com o valor de agora: {r}'
+    assert r['depois'] == r['n'], f'continuou mandando depois de gravar: {r}'
 
 
 @v6
@@ -3461,18 +3482,19 @@ def t6_desfazer_por_cena(c):
 @v6
 def t6_cena_segurar(c):
     """/v6 (revisao geral C5): a LETRA de uma cena so' poe no ar SEGURADA (como 1-9); tocada sem querer so' avisa"""
-    c.js("window._went = []; window._goScene0 = goScene; goScene = n => _went.push(n); lastScenes.push({name: 'teste q', key: 'q'}); return 1")
+    c.js("window._went = []; window._goScene0 = goScene; goScene = n => _went.push(n); lastScenes.push({name: 'teste q', key: 'q'}); "
+         "window._av = []; window._toast0 = toast; toast = (m, k) => { _av.push(m); _toast0(m, k); }; return 1")   # (todos os avisos: o 'telão novo' cobria este)
     try:
         c.key('q')   # toque rapido
         time.sleep(0.7)
         assert c.js("return _went.length") == 0, 'uma letra TOCADA pos a cena no ar'
-        assert 'segure Q' in c.js("return document.getElementById('toast').textContent"), 'o toque nao avisou que e pra segurar'
+        assert 'segure Q' in c.js("return _av.join(' | ')"), 'o toque nao avisou que e pra segurar'
         c.send('Input.dispatchKeyEvent', type='keyDown', key='q', code='KeyQ', windowsVirtualKeyCode=81)
         time.sleep(0.7)
         c.send('Input.dispatchKeyEvent', type='keyUp', key='q', code='KeyQ', windowsVirtualKeyCode=81)
         assert c.js("return _went") == ['teste q'], 'segurar a letra nao pos a cena no ar'
     finally:
-        c.js("goScene = _goScene0; lastScenes = lastScenes.filter(s => s.name !== 'teste q'); return 1")
+        c.js("goScene = _goScene0; toast = _toast0; lastScenes = lastScenes.filter(s => s.name !== 'teste q'); return 1")
 
 
 @v6

@@ -3674,6 +3674,7 @@ def audio_thread(device):
     (bass_bins, mid_bins, treble_bins), fine_bands = recompute_bins()
     band_release, band_attack, band_peakdecay = band_tweak_maps()  # dinamica por faixa (BAND_*)
     tuning_mtime = os.path.getmtime(TUNING_PATH)
+    dash_server.tuning_e_meu(TUNING_PATH)
     dash_server_mtime = os.path.getmtime(DASH_SERVER_PATH)
     dash_data_mtime = os.path.getmtime(DASH_DATA_PATH)
     smooth = {'amp': 0.0, 'bass': 0.0, 'mid': 0.0, 'treble': 0.0, **{k: 0.0 for k in FREQ_BAND_UNIFORM.values()}}
@@ -3780,14 +3781,15 @@ def audio_thread(device):
                 if m != tuning_mtime:
                     tuning_mtime = m
                     try:   # tuning.py que nao executa (edicao a mao errada) matava esta thread: som, tempo e hot-reload ate' fechar
-                        importlib.reload(tuning)
+                        releu = dash_server.le_tuning(TUNING_PATH, lambda: importlib.reload(tuning))   # (o que o proprio app gravou ja' esta' no modulo)
                         (bass_bins, mid_bins, treble_bins), fine_bands = recompute_bins()
                         for n_, a_ in ataques.items():
                             a_.faixa(*ataque_hz(n_))
                             a_.piso = getattr(tuning, 'ATAQUE_FLOOR', ATAQUE_FLOOR)
                         band_release, band_attack, band_peakdecay = band_tweak_maps()
                         threading.Thread(target=lambda: [_cam_preset(d) for d in plat.list_cams()], daemon=True).start()
-                        print('tuning.py recarregado')
+                        if releu:
+                            print('tuning.py recarregado')
                     except Exception as e:
                         print(f'tuning.py com erro, mantendo o anterior:\n{e}')
                 m = os.path.getmtime(DASH_SERVER_PATH)
@@ -7545,9 +7547,9 @@ if __name__ == '__main__':
         pass
     finally:
         try:   # (2026-12-05) TODO jeito de fechar (Esc na saida, /quit, SIGTERM) grava o que a grade mudou (antes so' o /quit gravava)
-            dash_server.grid_flush()
+            dash_server.grava_ao_fechar()
         except Exception as e:  # noqa: BLE001 — fechar nunca trava por isso
-            print('grade -> nao gravou ao fechar:', e)
+            print('nao gravou ao fechar:', e)
         try:   # (12-06) as luzes do MIDI se despedem num processo solto (espera o navegador do dash soltar a porta)
             dash_server.luzes_fim()
         except Exception as e:  # noqa: BLE001
