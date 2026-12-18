@@ -3330,6 +3330,11 @@ const chKey = o => o.kind ? '+' + o.id : o.dup ? `${o.file}#${o.dup}` : o.file; 
 const baseKey = k => { const m = /^(.*)#(\d+)$/.exec(k || ''); return m ? m[1] : (k || ''); };
 const isTapKey = k => String(k || '').startsWith('@');
 function binding(key, create){ if (!key) return null; if (!lastBindings[key] && create) lastBindings[key] = { shaders: [], fx: {} }; return lastBindings[key] || null; }
+// (2026-12-17, bug: "ao adicionar um modulo ele adiciona mais de um") a pilha mora na chave do que o modulo LE ('@-', '@<id>#2'): a de um modulo
+// APAGADO ficava la', e o proximo que caia na mesma chave nascia com os efeitos dele (normalizeNodes abre um modulo por efeito). Todo modulo novo
+// entra por aqui; apagar (healRemove) e religar (renameRowKey) tambem limpam. Fonte (arquivo): a pilha segue lembrada, de proposito.
+function semDono(key){ if (isTapKey(key)) delete lastBindings[key]; }
+function entraNo(ov){ semDono(chKey(ov)); lastOverlays.push(ov); }
 const stackOf = key => isMk(key) ? ((matteOf(mkBase(key)) || {}).items || []) : (binding(key) || {}).shaders || [];
 function inPool(kind, key){ if (kind === 'sources' && isTapKey(key)) return true; const l = (lastPool || {})[kind]; return !l || l.includes(key); }
 const rowsVisible = () => lastOverlays.filter(o => o.kind || inPool('sources', o.file));   // ordem do OVERLAYS: 1a = fundo
@@ -3758,6 +3763,7 @@ function promoteMirrors(ids){   // o ORIGINAL sumiu: o 1o espelho vira o origina
 function healRemove(o){   // tira o no' e FECHA a corrente: quem lia ele le o que ELE lia (staging: a 1a camada); camada sem isso sai
   promoteMirrors(stackOf(chKey(o)).map(s => s.id).filter(Boolean));
   spliceOut(o, true);
+  semDono(chKey(o));   // a pilha dele vai junto (o Ctrl+Z volta a mesa inteira)
   lastOverlays = lastOverlays.filter(x => x !== o);
   if (o.kind === 'out' && !outRows().length) for (const x of lastOverlays) if (!x.kind) x.semsaida = 1;   // apagou a ULTIMA saida: a cena nao "migra" (semSaida)
 }
@@ -4620,7 +4626,7 @@ function nodeAfterQ(key, items){   // = nodeAfter sem gravar (o flattenPosts enc
   const ref = '@' + o.id, same = lastOverlays.filter(x => x.file === ref);
   const ov = { file: ref, opacity: 1, id: 'c' + rid(), xy: snapXY([(o.xy || [0, 0])[0] + BOX_W + 60, (o.xy || [0, 0])[1]]), n: nextNo() };
   if (same.length) ov.dup = Math.max(...same.map(x => x.dup || 1)) + 1;
-  lastOverlays.push(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
+  entraNo(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
   for (const r of readers) renameRowKey(r, '@' + ov.id);
   for (const L of lays) L.from = '@' + ov.id;
   return ov;
@@ -4636,7 +4642,7 @@ function nodeParallel(key, items){   // RAMO PARALELO ("cru"): le a MESMA entrad
   const same = lastOverlays.filter(x => x.file === o.file);
   const ov = { file: o.file, opacity: 1, id: 'c' + rid(), xy: snapXY([(o.xy || [0, 0])[0], (o.xy || [0, 0])[1] + boxH(key) + 40]), n: nextNo() };
   if (same.length) ov.dup = Math.max(...same.map(x => x.dup || 1)) + 1;
-  lastOverlays.push(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
+  entraNo(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
   for (const m of mixes) (m.layers = m.layers || []).push({ from: '@' + ov.id });
   declutter([ov]); sendOverlays(true); sendBindings(true); setSel(chKey(ov), 0, true);
   toast(`${fxName(items[0].file)} em PARALELO a ${nodeTitle(key) || ''}` + (mixes.size ? ` → ${[...mixes].map(mixName).join(', ')}` : ' (ligue a saída dele numa mistura/saída)'));
@@ -4823,7 +4829,7 @@ function dupNode(k){   // COPIA SEM FIOS de um no' (ou 'ctl:<id>'): mesmo lugar,
     if (same.length) c.dup = Math.max(...same.map(x => x.dup || 1)) + 1;
     if (!isTapKey(k)) ensurePool('sources', file);
   }
-  lastOverlays.push(c);
+  entraNo(c);
   const st = stackOf(k); if (st.length) binding(chKey(c), true).shaders.push(...freshCopy(st));
   return chKey(c);
 }
@@ -4947,7 +4953,7 @@ function looseNode(xy, items, ref){   // no' SEM ENTRADA no ponto (atomo ou rece
   const same = lastOverlays.filter(o => o.file === ref);
   const ov = { file: ref, opacity: 1, id: 'c' + rid(), xy: snapXY(xy), n: nextNo() };
   if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1;
-  lastOverlays.push(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
+  entraNo(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
   declutter([ov]); sendOverlays(true); sendBindings(true); setSel(chKey(ov), 0, true);
   toast(ref !== NO_IN ? `${items.length > 1 ? items.length + ' átomos' : fxName(items[0].file)} lendo ${nodeTitle(nodeKeyOfRef(ref)) || ''}` : `${items.length > 1 ? items.length + ' átomos' : fxName(items[0].file)} — puxe um fio até a entrada`);
   return ov;
@@ -5116,7 +5122,7 @@ function newNode(ref, xy, item){   // no' novo lendo ref (com 1 atomo, ou vazio)
   const same = lastOverlays.filter(o => o.file === ref);
   const ov = { file: ref, opacity: 1, id: 'c' + rid(), xy: snapXY(xy), n: nextNo() };
   if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1;
-  lastOverlays.push(ov);
+  entraNo(ov);
   if (item){ binding(chKey(ov), true).shaders.push(item); ensurePool('shaders', item.file); }
   declutter([ov]);
   sendOverlays(true); sendBindings(true); setSel(chKey(ov), item ? 0 : -1, true);
@@ -5128,7 +5134,7 @@ function insertOnWire(z, items, ev){   // ATOMO SOLTO NO FIO: no' novo lendo o q
   const p = canvasPt(ev), same = lastOverlays.filter(o => o.file === z.ref);
   const ov = { file: z.ref, opacity: 1, id: 'c' + rid(), xy: snapXY([p[0] - BOX_W / 2, p[1] - 18]), n: nextNo() };
   if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1;
-  lastOverlays.push(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
+  entraNo(ov); binding(chKey(ov), true).shaders.push(...items); items.forEach(m => ensurePool('shaders', m.file));
   plugWire(z, t, '@' + ov.id);
   declutter([ov]);
   sendOverlays(true); sendBindings(true); selWire = null; setSel(chKey(ov), 0, true);
@@ -5750,6 +5756,7 @@ function renameRowKey(o, newFile){   // a caixa passa a ler outra coisa (a pilha
   const oldKey = chKey(o), same = lastOverlays.filter(x => x !== o && x.file === newFile);
   o.file = newFile; if (same.length) o.dup = Math.max(...same.map(x => x.dup || 1)) + 1; else delete o.dup;
   const nk = chKey(o);
+  if (nk !== oldKey) semDono(nk);   // (a sobra de um modulo apagado nao entra neste)
   if (nk !== oldKey && lastBindings[oldKey]){ lastBindings[nk] = lastBindings[oldKey]; delete lastBindings[oldKey]; }
   if (nk !== oldKey) for (const b of Object.values(lastBindings)) for (const x of b.shaders || []) if ((x.ins || [])[0] === oldKey) x.ins = [nk];
   return nk;
@@ -9675,7 +9682,7 @@ G6 = (() => {
           if (c.kind === 'fader' && c.vert ? inRect(wx, wy, cx - 11, n.y + c.y0 - 9, 22, c.y1 - c.y0 + 18) : c.kind === 'fader' ? inRect(wx, wy, n.x + c.x0 - 9, n.y + c.y - 11, c.x1 - c.x0 + 18, 22) : (c.kind === 'btn' || c.kind === 'addc' || c.kind === 'fundo' || c.kind === 'vbar' || c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') ? inRect(wx, wy, cx - Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)) / 2, cy - Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z)) / 2, Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)), Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z))) : c.kind === 'notch' ? inRect(wx, wy, n.x + c.x0 - 12, cy - 12, c.x1 - c.x0 + 24, 24) : near(wx, wy, cx, cy, Math.max(c.r, Math.min(c.r + 6, 12 / cam.z))))
             return { kind: 'ctrl', n, c, kn: c.kn, at: [c.kind === 'fader' ? wx : cx, cy], zone: (c.kind === 'knob' && KSTYLE === 'A' || c.kind === 'rot') && near(wx, wy, cx, cy, Math.min(HZ.KR - 6, Math.max(HZ.KJ, 12 / cam.z))) ? 'jack' : null }; }
       }
-      if (inRect(wx, wy, n.x, n.y, n.w, n.h)) return { kind: 'node', n };
+      if (inRect(wx, wy, n.x, n.y, n.w, n.h)) return { kind: 'node', n, w: [wx, wy] };
     }
     const th = Math.max(6, 7 / cam.z); let best = null, bd = th;
     for (const w of scene.wires){ const [x0, y0] = at2(w.a, w.ap), [x1, y1] = at2(w.b, w.bp, w.par), d = curveDist(x0, y0, x1, y1, wx, wy); if (d < bd){ bd = d; best = w; } }
@@ -9795,6 +9802,11 @@ G6 = (() => {
     if (p.kind === 'ctrl' && p.c.kn && ['rot', 'notch', 'cvj', 'btn'].includes(p.c.kind) && p.c.kn.n !== 'opacity') return { key: n.key, j: 0, n: p.c.kn.n, at: [n.x + p.c.kn.x, n.y + p.c.kn.y] };   // uma ESCOLHA (rotativo, fader de entalhes, o jack dela)
     if (p.kind === 'ctrl' && (p.c.kind === 'fader' || p.c.kind === 'cvj') && n.an){ const j = cjOf(p.c); return j ? { key: n.key, j: 0, n: 'opacity', at: [n.x + j.x, n.y + j.y] } : null; }   // OPACIDADE do atomo (o jack embaixo do fader)
     if (p.kind === 'knob' || (p.kind === 'ctrl' && p.c.kind === 'knob')) return { key: n.key, j: 0, n: p.kn.n, at: [n.x + p.kn.x, n.y + p.kn.y] };
+    // (2026-12-17, bug: "fui ligar um pulsar em um knob e ligou em dois") errar o knob por pouco ligava no PRINCIPAL do modulo, calado, e a 2a
+    // tentativa somava outro: perto de um knob (a celula dele) = ELE; o principal so' longe de todos (a tela, a borda)
+    if (p.kind === 'node' && p.w){ let best = null, bd = HZ.KW * 0.75;
+      for (const k of n.knobs){ const d = Math.hypot(n.x + k.x - p.w[0], n.y + k.y - p.w[1]); if (d < bd){ bd = d; best = k; } }
+      if (best) return { key: n.key, j: 0, n: best.n, at: [n.x + best.x, n.y + best.y] }; }
     if (p.kind === 'node'){ const s = n.an, main = mainKnob(s) === 'opacity' && knobsOf(s.file)[0] ? knobsOf(s.file)[0] : mainKnob(s), kn = n.knobs.find(k => k.n === main) || n.knobs[0];
       return kn ? { key: n.key, j: 0, n: kn.n, at: [n.x + kn.x, n.y + kn.y] } : null; }
     return null;
@@ -10188,7 +10200,7 @@ G6 = (() => {
       Z.push({ type: 'mask', key: n.key, x: b.cx, y: b.cy, w: b.w, h: b.h, label: 'só onde a máscara acha', big: true }); } return Z; }
     if (spec.kind === 'ctl'){ for (const n of scene.nodes){ if (!n.an || n.an.espelho) continue; const s0 = n.an, main = mainKnob(s0) === 'opacity' ? knobsOf(s0.file)[0] : mainKnob(s0), b = box(n);
         if (main) Z.push({ type: 'knob', key: n.key, j: 0, n: main, x: b.cx, y: b.cy, w: b.w, h: b.h, label: main });
-        for (const c of n.ctrls) if (c.kind === 'knob'){ const [kx, ky] = S(n.x + c.x, n.y + c.y); Z.push({ type: 'knob', key: n.key, j: 0, n: c.kn.n, x: kx, y: ky, w: 44 * z, h: 44 * z, box: false, knob: true }); } }
+        for (const c of n.ctrls) if (c.kind === 'knob'){ const [kx, ky] = S(n.x + c.x, n.y + c.y); Z.push({ type: 'knob', key: n.key, j: 0, n: c.kn.n, x: kx, y: ky, w: (HZ.KW - 4) * z, h: (HZ.KW - 4) * z, box: false, knob: true }); } }   // (12-17) a CELULA do knob: errar por pouco nao cai no principal
       return Z; }
     if (spec.kind === 'mod' || spec.kind === 'recipe' || spec.kind === 'move'){   // EM CIMA DO FIO: o meio de cada cabo = um no' novo ali
       const mine = spec.kind === 'move' && !spec.copy ? mineOf(spec.key) : new Set();

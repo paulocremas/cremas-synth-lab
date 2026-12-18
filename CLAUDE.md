@@ -99,7 +99,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou`; módulo
   apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`); a marca no canvas = `midiAlvos`. Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast` (rótulo = `labelInk`). Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
-  (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Rolar a vista NÃO refaz fios; escolher nó/fio
+  (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Módulo novo entra por `entraNo` (nunca `lastOverlays.push` + `binding`: a chave pode ter a pilha de um apagado). Rolar a vista NÃO refaz fios; escolher nó/fio
   não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização
   que o `G6.stats.ms` não vê) — medir o fps, não só o ms.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:

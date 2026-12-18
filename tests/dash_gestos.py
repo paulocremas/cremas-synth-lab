@@ -3344,6 +3344,97 @@ def t6_fundo_da_imagem(c):
 
 
 @v6
+def t6_um_modulo_por_vez(c):
+    """/v6 (2026-12-17, bug: "ao adicionar um modulo ele adiciona mais de um"): a pilha mora na chave do que o modulo LE (@-, @fonte#2): a do
+    modulo APAGADO ficava la', e o proximo que caia na mesma chave nascia com os efeitos dele (cada um virava um modulo). Agora apagar leva a
+    pilha, e quem nasce numa chave com sobra (cenas gravadas antes) nasce limpo"""
+    at = lambda nome: f"lastShaderList.find(f => /atomos/.test(f) && fxName(f) === '{nome}')"
+    est = lambda: c.js("return [lastOverlays.length, Object.keys(lastBindings).filter(k => isTapKey(k) && !rowOf(k))]")
+    def roda(nome):   # 2 cliques no vazio + digitar + Enter, sem nada escolhido
+        c.js("sel = { key: '', j: -1 }; selGone = null; msel.clear(); const r = document.getElementById('gcv').getBoundingClientRect(); "
+             "const [x, y] = " + FREE + "; openWheel({ clientX: x, clientY: y }); "
+             f"const q = document.querySelector('.wh-list input'); q.value = '{nome}'; q.oninput(); return 1")
+        time.sleep(0.2)
+        c.key('Enter')
+        time.sleep(0.7)
+    # 1) apagar e por outro no lugar, nos 3 jeitos de apagar
+    n0 = est()[0]
+    ultimos = lambda: c.js(f"return lastOverlays.slice({n0}).map(o => stackOf(chKey(o)).map(s => fxName(s.file)).join('+') || o.file)")
+    def apaga_menu():
+        c.js("delModule({ key: chKey(lastOverlays.at(-1)), j: 0 }); return 1")   # = botao direito > apagar
+    def apaga_varios():
+        roda('Ruído')
+        c.js(f"msel = new Set(lastOverlays.slice({n0}).map(chKey)); paintMsel(); return 1")
+        c.key('Delete')
+    for como, apaga in (('a tecla Delete', lambda: c.key('Delete')), ('o menu', apaga_menu), ('Delete com varios', apaga_varios)):
+        roda('Espelhar')
+        assert ultimos() == ['Espelhar'], f'{como}: o primeiro modulo: {ultimos()}'
+        apaga()
+        time.sleep(0.6)
+        assert est()[0] == n0, f'{como} nao apagou'
+        sobra = est()[1]
+        roda('Matiz')
+        assert ultimos() == ['Matiz'], f'apagado com {como}: adicionar UM modulo pos {ultimos()} (pilhas sem dono antes: {sobra})'
+        apaga_menu()
+        time.sleep(0.5)
+    roda('Matiz')
+    # 2) desfazer o apagar traz o efeito de volta
+    c.key('Delete')
+    time.sleep(0.5)
+    c.key('z', 2)
+    time.sleep(0.6)
+    assert c.js(f"return lastOverlays.slice({n0}).map(o => stackOf(chKey(o)).map(s => fxName(s.file)).join('+'))") == ['Matiz'], 'Ctrl+Z nao trouxe o efeito'
+    # 3) cena gravada ANTES do conserto: a sobra ja' esta' la'; cada jeito de nascer poe UM modulo, so' com o que se pediu
+    for faz in ("looseNode([900, 900], prepItems([{ file: F }]), ref)", "newNode(ref, [900, 900], prepItems([{ file: F }])[0])",
+                "nodeAfterQ(chKey(S), prepItems([{ file: F }]))", "newNode(ref, [900, 900], null)"):
+        r = c.js(f"""const F = {at('Matiz')}, G = {at('Espelhar')}, S = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), ref = '@' + ensureRowId(S);
+          const same = lastOverlays.filter(o => o.file === ref), d = same.length ? Math.max(...same.map(o => o.dup || 1)) + 1 : 0, k = ref + (d ? '#' + d : '');
+          lastBindings[k] = {{ shaders: prepItems([{{ file: G }}]), fx: {{}}, matte: {{ items: [] }} }};
+          const n = lastOverlays.length, ov = {faz}; graphFix(); return [lastOverlays.length - n, stackOf(chKey(ov)).map(s => fxName(s.file))]""")
+        assert r == [1, [] if 'null' in faz else ['Matiz']], f'{faz}: nasceu {r}'
+    # 4) religar um no' VAZIO numa chave com sobra tambem nao herda
+    r = c.js(f"""const G = {at('Espelhar')}, o = newNode('@-', [900, 1200], null), S = lastOverlays.find(x => !x.kind && !isTapKey(x.file)), ref = '@' + ensureRowId(S);
+      delete lastBindings[chKey(o)];
+      const same = lastOverlays.filter(x => x.file === ref), d = same.length ? Math.max(...same.map(x => x.dup || 1)) + 1 : 0;
+      lastBindings[ref + (d ? '#' + d : '')] = {{ shaders: prepItems([{{ file: G }}]), fx: {{}} }}; renameRowKey(o, ref); return stackOf(chKey(o)).length""")
+    assert r == 0, 'o no vazio religado herdou o efeito apagado'
+    c.js("sendOverlays(true); sendBindings(true); return 1")
+    time.sleep(0.5)
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+
+
+@v6
+def t6_cabo_no_knob_mais_perto(c):
+    """/v6 (2026-12-17, bug: "fui ligar um pulsar em um knob e ligou em dois"): soltar o cabo do alterador PERTO de um knob liga NELE (antes: no
+    knob principal do modulo, calado, e a 2a tentativa somava outro); na tela do modulo, longe de todos = o principal"""
+    L = "G6.scene.nodes.find(n => n.an && /Lente/.test(n.an.file))"
+    c.js("const S = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), ov = looseNode([S.xy[0], S.xy[1] + 900], prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }]), "
+         "'@' + ensureRowId(S)); window.CP = [ov.xy[0] + 80, ov.xy[1] + 330]; return 1")
+    time.sleep(0.8)
+    c.js(f"const n = {L}; G6.frameBox(n.x - 60, n.y - 60, n.x + n.w + 60, n.y + n.h + 320); return 1")
+    time.sleep(1.0)
+    def liga(alvo, dx, dy, clique):
+        c.js("ctlStore().length = 0; for (const b of Object.values(lastBindings)) for (const s of b.shaders || []) delete s.mod; newCtl(ctlItems()[0].spec, window.CP); G6.dirty(); return 1")
+        time.sleep(0.6)
+        a = scr(c, "(q => [q.x + q.out[0], q.y + q.out[1]])(G6.scene.ctls[0])")
+        b = scr(c, f"(n => (k => [n.x + k.x + {dx}, n.y + k.y + {dy}])(n.knobs.find(k => k.n === '{alvo}')))({L})") if alvo else scr(c, f"(n => [n.x + n.L.scr.x + 30, n.y + n.L.scr.y + 30])({L})")
+        if clique:
+            c.click(*a)
+            time.sleep(0.2)
+            c.click(*b)
+        else:
+            c.drag([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), b])
+        time.sleep(0.5)
+        return c.js(f"return Object.keys(stackOf({L}.key)[0].mod || {{}})")
+    for alvo in ('olho', 'distancia', 'onde'):
+        for dx, dy in ((0, 0), (30, 0), (-32, 0), (0, 32), (0, -30)):
+            for clique in (False, True):
+                r = liga(alvo, dx, dy, clique)
+                assert r == [alvo], f'cabo solto a ({dx},{dy}) do {alvo} ({"cliques" if clique else "arrasto"}) ligou em {r}'
+    assert liga(None, 0, 0, False) == [c.js(f"return mainKnob({L}.an)")], 'na tela do modulo = o principal'
+
+
+@v6
 def t6_video_marca_inverter(c):
     """/v6 (2026-12-08, pedido: "o botao da play no video em uma parte da duracao escolhida — algo pra arrastar e escolher a parte, como a
     barra de progresso de um player; o botao reinicia a partir do momento que foi setado · ao lado um botao de inverter o sentido, toggle ·

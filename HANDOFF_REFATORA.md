@@ -15,6 +15,15 @@ FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PR
 - Sem fundo → claro → escuro, ao lado do "trocar" no módulo (`OVERLAYS[].fundo`, `native._still_fundo`). Testes: `t6_fundo_da_imagem`, prova `fundo` do `quadros.py`
 - Entregue SÓ em `dist/prisma/` (o PRISMA estava aberto): vale quando ele fechar e abrir. Os arquivos de antes: `~/prisma-backup/2026-12-17-2200-antes-do-fundo/`
 
+## 17/12, 22h15: "adiciono um módulo e vem mais de um" e "liguei num knob e ligou em dois" (CONSERTADOS, só no `dash5.html`)
+- Módulo a mais: a pilha mora na chave do que o módulo lê (`@-`, `@<id>#2`). Apagar pelo botão direito, ou vários com Delete, deixava a pilha
+  cheia lá, e o próximo módulo que caía na chave nascia com os efeitos velhos. As cenas dele Zander e Seaport têm sobras assim gravadas: não
+  precisa limpar, quem nasce em cima delas nasce limpo (`entraNo`, `semDono`). Teste: `t6_um_modulo_por_vez`
+- Knob errado: soltar o cabo do alterador a poucos px de um knob ligava no PRINCIPAL do módulo, calado; a 2ª tentativa somava outro. Agora liga
+  no mais perto (`knobTarget`, `zones`). Teste: `t6_cabo_no_knob_mais_perto`. O par dele (olho + distancia da Lente) não foi reproduzido num gesto só
+- Entregue às 22h31 no `dist/prisma/` e na pasta de dados (o painel aberto recarregou sozinho). Antes: `~/prisma-backup/2026-12-17-2231-antes-modulo-unico/`
+- Suíte de gestos: 123 ok, 1 falha que JÁ existia no commit `8def2e7` (`t6_cena_segurar`: tocar a letra de uma cena não mostra o aviso "segure Q"). Nada commitado
+
 ## PRÓXIMO PASSO: entregar o software FUNCIONANDO (ele fechou o PRISMA em 17/12 à noite e pediu isto; o show é 18/12, neste PC)
 Não há código novo a escrever: é conferir, com ele na frente da tela, e consertar o que aparecer.
 1. **Antes de ele abrir** (FEITO em 17/12 às 21h: app igual ao repo, suíte lenta rodada, ver TESTES) (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo
