@@ -57,6 +57,8 @@ mostrar a escolha. Vetor no fio = RG centrado em 0.5 em 8 bits (o Hydra usa RG s
 **Átomo que anda** (`// anda: rapidez, ângulo`): `u_anda` = vec2, o lugar somado em fração da tela (0..1, dá a volta; y pra baixo), no mesmo
 relógio dos movimentos (`dash_data.anda_passo`). Usar `uv() - u_anda`. Nunca `u_time * velocidade`: depois de alguns minutos, um nada no knob joga a
 imagem longe. O passo é um só por nó; fora do ar, recomeça do zero. O `Multiplicar` é o modelo.
+O rumo pode ser uma ESCOLHA: cada opção cai num ângulo fixo (2 opções = 0.25 e 0.75 = `u_anda.y` sobe ou desce: `Irradiar`; 4 = as diagonais, e cada
+uma lê um eixo só: `Varredura`). `u_anda` só entra multiplicado por inteiro; num ruído, o ruído fecha no mesmo período (`Fogo`).
 
 O nome depois de `ATOMOS ·` é o que o dash mostra (o arquivo não tem acento: `Reacao.frag` → "Reação").
 Do ISF (VDMX) copiamos o buffer persistente declarado e o "um arquivo, vários passes" (`PASSINDEX` = `u_fase`); não
@@ -168,7 +170,7 @@ movimentos) e saíram da biblioteca; as cenas antigas continuam rodando o `.frag
 - **Em cima**: todo par X ↑ Y: sem NaN, cor/luz em cima não toca o fundo, Y no neutro = X sozinho, memória em cima roda.
 - `atom_problems`: cabeçalho, ≤ 3 knobs, nada do prelúdio redeclarado, só imagem + relógio, `// bipolar:`/`// ritmo:`
   em knob que existe, `// estado:` com `u_vista` e sem `u_time`, `E()`/`u_state` só com estado.
-- **Matriz de emergência** (offscreen 64×36, ~2 s): cada átomo sozinho (sem NaN, sem tela chapada, mesma forma em 2
+- **Matriz de emergência** (offscreen 64×36, ~40 s): knob `// volta:` igual em 0 e em 1, cada átomo sozinho (sem NaN, sem tela chapada, mesma forma em 2
   tamanhos), neutro = identidade, **transparência** (filtro não fura a corrente opaca; entrada com vazio → sem NaN, cor
   não mexe na cobertura), **todo par A → B**, todo átomo como B de todo leitor de B, estado 300 passos com a
   entrada andando (não satura nem morre; `limpar` zera) e todo filtro no loop retorno de todo átomo com estado.
@@ -177,7 +179,7 @@ movimentos) e saíram da biblioteca; as cenas antigas continuam rodando o `.frag
 ## Os átomos
 Filtros: Afiar, Bandeira, Blocos, Brilhar, Desfocar, Deslocar, Dobrar, Espelhar, Espelho duplo (`Duplo.frag`), Esticar, Fatias, Gota, Grão, Inverter, Limiar,
 Luz, Matiz, Misturar, Máscara, Mover, Multiplicar, Níveis, Onda, Paleta, Polar, Rodar, Saturar, Separar, Tingir, Vinheta,
-Bolha, Escorrer, Espelho quebrado (`Quebrado.frag`), Falha, Fractal, Infinito, Letras, Meio-tom (`Meiotom.frag`), Pintura, Raios, Torcer, TV de tubo (`Tubo.frag`),
-Vidro canelado (`Canelado.frag`), Virar, Vitral. Traço/gerador: Contornar, Linhas (Rutt/Etra), Listras, Pontos.
-Matéria: Ruído, Rampa, Células. Com estado: Feedback, Reação (Gray-Scott), Fluido (Stable Fluids), Movimento (fluxo
+Amassar, Bolha, Bordado, Cromar, Escorrer, Espelho quebrado (`Quebrado.frag`), Falha, Fractal, Globo, Gravura, Infinito, Letras, Meio-tom (`Meiotom.frag`), Pintura, Placas, Poeira, Raios, Torcer, Tremer, Túnel (`Tunel.frag`), TV de tubo (`Tubo.frag`),
+Vidro canelado (`Canelado.frag`), Virar, Vitral, Volume, Vulto, Xerox. Traço/gerador: Choque, Contornar, Fogo, Irradiar, Neon, Linhas (Rutt/Etra), Listras, Pontos.
+Matéria: Ruído, Rampa, Células. Com estado: Feedback, Choque, Cromar, Fogo, Irradiar, Neon, Varredura, Vulto, Reação (Gray-Scott), Fluido (Stable Fluids), Movimento (fluxo
 óptico). Máscaras: §9.

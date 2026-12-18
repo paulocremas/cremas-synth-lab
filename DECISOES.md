@@ -1279,3 +1279,23 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
     (`le_tuning`). 2) Disco recusando = o painel avisa e tenta a cada 3 s com o valor de agora (`REENVIA`). 3) Fechar no meio do gesto
     grava o que estava só ao vivo (`_vivo` → `grava_ao_fechar`); um 2º app sem painel não grava por cima. Testes: self-check do
     `dash_server`, `tests/reabrir_motor.py`, gesto `t6_nao_salvou_avisa`.
+
+### 2026-12-18 — mais 8 efeitos, tirados do que as cenas usam (pedido: "olhe as coisas que já construí até agora para entender o que tem funcionado")
+- **O que as 8 cenas mostram**: logo ou desenho recortado, chapado e grande, sobre preto; repetido (Multiplicar, Espelho duplo), contornado (Contornar é
+  um dos mais usados) e em poucas cores (Paleta, Matiz); os alteradores quase sempre em força, ângulo e espessura. Câmera e vídeo entram crus ou quase.
+- **Pra logo e recorte**: Volume (o bloco do letreiro), Irradiar (o contorno em ondas), Fogo, Globo (bola ou anel), Poeira, Gravura, Amassar. Todos leem a
+  transparência do PNG. **Pra câmera e vídeo**: Varredura (o slit-scan da pesquisa, sem memória nova no motor).
+- Onde o "desenho" é o claro da imagem (Volume, Irradiar, Fogo), vídeo todo claro quase não mostra o efeito: recortar antes (máscara Assunto).
+- **Com a tecla ∞**: giro do Globo e da Gravura, ângulo do Volume e da Poeira. A matriz agora confere que todo knob desses dá a mesma imagem em 0 e 1.
+- Nenhum passa de 0,4 ms por quadro nesta placa (RTX 3060, 1280×720).
+
+### 2026-12-18 — mais 9 efeitos (pedido: "faça mais efeitos")
+- **Pra logo e recorte**: Neon, Choque, Cromar, Bordado, Xerox. **Pra qualquer imagem**: Túnel, Placas, Tremer. **Pra câmera e vídeo**: Vulto.
+  Folha com as mídias das cenas: `design/efeitos/2026-12-18-serie-4.jpg`.
+- Caleidoscópio ficou de fora: o Fatias já é um.
+- **Neon e Choque trazem cor própria** (rosa e azul, azul de faísca), com a opção "da imagem": os logos das cenas são quase todos brancos, e na cor
+  deles os dois sairiam brancos. Exceção à regra "cor é de átomo de cor", como no Fogo.
+- **Neon com a imagem toda clara** = uma moldura de neon na beirada da tela, não uma tela preta.
+- **Placas usa a entrada B como verso**: serve de passagem de uma imagem pra outra, tocada na mão ou na batida.
+- O Vulto desconta a luz em volta, pra refletor que pisca não contar como gente andando.
+- O mais caro é o Túnel, 0,44 ms por quadro (RTX 3060, 1280×720); os outros, até 0,30.

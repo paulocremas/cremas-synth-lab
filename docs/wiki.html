@@ -348,12 +348,12 @@
     <tr><th>família</th><th>o que faz</th><th>exemplos</th></tr>
     <tr><td><b>cor</b></td><td>muda as cores</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
     <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Raios, Vinheta</td></tr>
-    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Infinito, Fractal, Vitral, Espelho quebrado, Lente</td></tr>
-    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Escorrer, Falha, Separar</td></tr>
-    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Letras, Pintura, TV de tubo</td></tr>
-    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas</td></tr>
+    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Globo, Volume, Poeira, Túnel, Placas, Infinito, Fractal, Vitral, Espelho quebrado, Lente</td></tr>
+    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Amassar, Tremer, Escorrer, Falha, Separar</td></tr>
+    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Gravura, Letras, Pintura, Bordado, Xerox, Cromar, TV de tubo</td></tr>
+    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas, Irradiar, Fogo, Neon, Choque</td></tr>
     <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
-    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback</td></tr>
+    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback, Varredura, Vulto</td></tr>
     <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
     <tr><td><b>máscara</b></td><td>decide onde o efeito vale</td><td>Assunto, Fundo, Rosto, Mãos, Brilho, Cor</td></tr>
   </table></div>
@@ -366,6 +366,40 @@
   contrário); <b>angulo</b> é pra onde; <b>fundo</b> é preto ou transparente. Com um alterador no <b>giro</b> e a tecla <b>∞</b> acesa, não para.</p></details>
   <details><summary>Fractal</summary><p>Dobra a imagem, gira e dobra de novo. <b>quantos</b> vai de nenhuma a cinco dobras; <b>giro</b> muda o desenho
   inteiro, e com a tecla <b>∞</b> ele se transforma sem parar.</p></details>
+  <details><summary>Volume</summary><p>O desenho ganha corpo, como letreiro de cartaz. <b>forca</b> é o comprimento do bloco; <b>angulo</b>, pra onde ele vai
+  (com a tecla <b>∞</b>, o bloco roda em volta); <b>limiar</b>, a partir de que brilho é desenho. Feito pra logo e recorte: num vídeo todo claro não sobra
+  fundo onde o bloco aparecer.</p></details>
+  <details><summary>Irradiar</summary><p>O contorno do desenho se repete em volta dele, como onda na água, na cor da beirada mais perto. <b>tamanho</b> é até onde
+  vai; <b>quantos</b>, o número de linhas; <b>velocidade</b> e <b>sentido</b>, o passo e o lado. O desenho é a parte clara: com câmera ou vídeo, recorte antes
+  (máscara Assunto).</p></details>
+  <details><summary>Fogo</summary><p>O claro da imagem pega fogo. <b>forca</b> é a altura das chamas; <b>velocidade</b>, o quanto tremem; <b>angulo</b>, pra onde vão;
+  <b>cor</b>, de fogo ou da própria imagem. Na frente do desenho a chama é fraca, e ele continua legível.</p></details>
+  <details><summary>Globo</summary><p>A imagem embrulha uma <b>bola</b> ou um <b>anel</b> de três cópias. Onde ela é transparente, se vê o lado de trás. <b>forca</b> vai da
+  imagem plana à embrulhada; <b>giro</b> com a tecla <b>∞</b> não para; <b>angulo</b> inclina.</p></details>
+  <details><summary>Poeira</summary><p>A imagem se desfaz em grãos que o vento leva, e se refaz quando a <b>forca</b> volta a zero. Com um ADSR ou um botão na força, o
+  logo entra e sai em pó.</p></details>
+  <details><summary>Gravura</summary><p>A imagem feita de um risco que engorda no claro e some no escuro, como retrato de dinheiro. <b>forma</b> = retas, anéis ou uma
+  espiral só; <b>giro</b> com a tecla <b>∞</b> faz a espiral caminhar sem fim.</p></details>
+  <details><summary>Varredura</summary><p>Uma linha atravessa a tela e congela a imagem por onde passa: quem se mexe sai torto ou repetido. É pra câmera e vídeo; numa
+  imagem parada nada muda.</p></details>
+  <details><summary>Neon</summary><p>O contorno do desenho vira tubo de luz, com clarão em volta. <b>forca</b> é quanto está aceso (no zero fica só o vidro
+  apagado: ligue o bumbo ou um botão nela); <b>espessura</b>, a do tubo; <b>limiar</b>, a partir de que brilho é desenho; <b>cor</b>, rosa virando azul ou a da
+  imagem; <b>fundo</b>, preto ou a própria imagem.</p></details>
+  <details><summary>Choque</summary><p>Raios elétricos correm em volta do desenho. <b>forca</b> é até onde saltam; <b>quantos</b>, de um fio a uma tempestade;
+  <b>cor</b>, azul de faísca ou a da imagem. Por cima do desenho eles são fracos, e ele continua legível.</p></details>
+  <details><summary>Cromar</summary><p>O desenho vira metal polido em relevo. <b>tamanho</b> vai da quina fina à letra toda chanfrada; <b>giro</b> é de onde vem a luz (com
+  a tecla <b>∞</b> o brilho não para de correr); <b>cor</b> é prata, ouro ou a da imagem. Feito pra logo: em câmera e vídeo, recorte antes (máscara Assunto).</p></details>
+  <details><summary>Bordado</summary><p>A imagem costurada em linha, como remendo de jaqueta. <b>tamanho</b> vai de ponto miúdo a lã grossa.</p></details>
+  <details><summary>Xerox</summary><p>Cartaz de show tirado em máquina ruim: só tinta e papel. <b>sujeira</b> vai da cópia limpa à cópia da cópia; <b>papel</b> é branco,
+  amarelo, rosa ou verde.</p></details>
+  <details><summary>Túnel</summary><p>A imagem forra as paredes e a câmera voa por dentro. <b>forca</b> afasta o fundo (no zero ele enche a tela, e é a imagem de antes);
+  <b>velocidade</b> e <b>sentido</b>, o voo; <b>forma</b> é corredor, tubo, ou só chão e teto.</p></details>
+  <details><summary>Placas</summary><p>Um painel de placas que giram em onda e mostram o verso, como placar de aeroporto. <b>forca</b> é quanto já viraram; <b>angulo</b>, de
+  que lado a onda vem. O verso é a entrada <b>B</b>: ligue outra imagem nela, e a força leva de uma pra outra.</p></details>
+  <details><summary>Tremer</summary><p>O desenho treme como animação feita à mão. <b>tamanho</b> vai do traço tremido à tela toda sacudindo; <b>velocidade</b>, de 4 a 24 desenhos por
+  segundo.</p></details>
+  <details><summary>Vulto</summary><p>Quem se mexe deixa um rastro que muda de cor até sumir. É pra câmera e vídeo; o que está parado não muda. <b>rastro</b> é quanto dura; suba o
+  <b>limiar</b> se a imagem chia; <b>cor</b> é arco-íris, fogo ou gelo.</p></details>
   <details><summary>Falha</summary><p>Sinal com defeito. <b>forca</b> é quantas faixas falham e quão longe pulam; <b>tamanho</b> vai de faixas finas a
   blocos grandes. Os defeitos são sorteados 10 vezes por segundo: pra falhar só na batida, ligue o bumbo na <b>forca</b>.</p></details>
   <details><summary>Letras</summary><p>A imagem escrita em letrinhas. Em <b>sinais</b>, o claro vira @ e #, e o escuro, ponto; em <b>letras</b>, são
@@ -566,7 +600,7 @@
       Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶ de um vídeo. Ex.: o "pulsa" no kick, com o ½ no
       ▶ de um vídeo = o vídeo volta pra marca junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
-    <li><b>∞ sem fim</b> (a teclinha ao lado da ↗/↘, só em knob que fecha a volta: o <b>giro</b> do Polar, do Virar e do Fractal). Apagada, o knob vai e volta dentro da
+    <li><b>∞ sem fim</b> (a teclinha ao lado da ↗/↘, só em knob que fecha a volta: o <b>giro</b> do Polar, do Virar, do Fractal, do Globo, da Gravura e do Cromar; o <b>angulo</b> do Volume, da Poeira e das Placas). Apagada, o knob vai e volta dentro da
       faixa. Acesa, o <span class="t sig">sinal</span> vira <b>velocidade</b> e o giro não para no fim: segue dando voltas. A largura da faixa é a
       velocidade (a faixa inteira = 1 volta por segundo) e a ↗/↘ escolhe o lado. Com um som, gira enquanto ele toca e para onde estiver.</li>
     <li><b>Frequência</b> (o knob embaixo da tela, nos alteradores de <b>relógio</b>: envelope de batida/compasso e os LFOs — respira,
