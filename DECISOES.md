@@ -1146,6 +1146,8 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
   motor não ganha dependência. Entra ENCAIXADO (`fit=fit`), porque logo esticado é defeito. SVG animado fica parado.
 - **Multiplicar**: `quantos` 1 a 12 por lado, sempre a imagem inteira em cada casa; nasce parado (`velocidade` 0); no máximo, 1 altura de tela por segundo.
   O caminho é somado pelo motor (`// anda:`): mudar ângulo ou velocidade não dá salto.
+  `distancia` (pedido): 0 = coladas; abrindo, cada cópia ENCOLHE na casa dela (a grade não muda de número nem emenda errado andando), vão transparente.
+  Com ele são 4 knobs: o par do `anda` passou a contar como um no limite de 3.
 - **Espelho duplo** é um átomo novo: o `Espelhar` (cada lado com metade da imagem) ficou como era, pra não mudar cena antiga. Padrão = proporção certa,
   cortando as laterais; `inteira` aperta a imagem toda em cada lado.
 

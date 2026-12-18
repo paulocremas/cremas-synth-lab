@@ -123,6 +123,18 @@ def main():
         g = quadro()
         n = cv2.connectedComponents((g > 100).astype(np.uint8))[0] - 1
         check(9 <= n <= 15, f'quantos 0.2 = 3 x 3 copias: {n} quadrados (os da borda contam dobrado)')
+        mesa(quantos=0.2, distancia=0.5, angulo=0.0, velocidade=0.0)
+        mede(0.6)
+        mede(0.3)
+        n2 = cv2.connectedComponents((quadro() > 60).astype(np.uint8))[0] - 1
+        check(n2 == n, f'distancia 0.5 = o mesmo numero de copias: {n2} ({n})')
+        area = []
+        for d in (0.0, 0.5):   # 1 copia so' (pixels de sobra pra medir): ela ocupa 1 - 0.5 x 0.85 = 0.575 da casa
+            mesa(quantos=0.0, distancia=d, angulo=0.0, velocidade=0.0)
+            mede(0.6)
+            mede(0.3)
+            area.append(quadro().sum())
+        check(abs(area[1] / area[0] - 0.575 ** 2) < 0.06, f'distancia 0.5 encolhe a copia: area {area[1] / area[0]:.2f} (0.33)')
         bad = [ln for ln in open(os.path.join(tmp, 'native.log'), encoding='utf-8', errors='replace') if 'invariantes ->' in ln or 'Traceback' in ln or 'erro no shader' in ln]
         check(not bad, f'sem erro no log do motor: {bad[:2]}')
     finally:

@@ -37,7 +37,7 @@ mostrar a escolha. Vetor no fio = RG centrado em 0.5 em 8 bits (o Hydra usa RG s
 
 ## 2. Cabeçalho (nesta ordem; só a linha ATOMOS é obrigatória)
 ```glsl
-// fx: forca=0.3, direcao=0.375, angulo=0.25   (≤ 3 knobs 0..1; o 1º = PRINCIPAL; ESCOLHA e CHAVE não contam)
+// fx: forca=0.3, direcao=0.375, angulo=0.25   (≤ 3 knobs 0..1; o 1º = PRINCIPAL; ESCOLHA e CHAVE não contam; o par do `anda` conta como 1)
 // opcoes: direcao=fixa|relevo|redemoinho|vetor (nomes da ESCOLHA)
 // cat: distorcao                               (cor|luz|forma|geometria|distorcao|textura|tempo|mistura|gerador|mascara)
 // in: src                                      (lê a entrada B; padrão ao inserir: src | fb)

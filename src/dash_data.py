@@ -282,6 +282,7 @@ def atom_check(src):
     code = re.sub(r'//[^\n]*', '', src)
     mx = ATOM_MAX_KNOBS_MONTAGEM if meta.get('montagem') else ATOM_MAX_KNOBS
     nk = len([k for k in fx if k not in (meta.get('escolha') or {}) and k not in (meta.get('chave') or [])])   # ESCOLHA/CHAVE nao sao knob
+    nk -= len(parse_anda(src)) == 2 and all(k in fx for k in parse_anda(src))   # o par do "// anda:" (rapidez + rumo) conta como UM: e' um movimento so'
     if nk > mx:
         w.append(f'{nk} knobs: o padrao e\' ate\' {mx} (o card mostra todos; mais = mais dificil pro leigo)')
     if meta['cat'] not in ATOM_CATS:
