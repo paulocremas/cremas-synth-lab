@@ -4886,6 +4886,10 @@ function cableEnd(ev, t0){   // t0 = o alvo ja' achado (/v6: pela cena, sem DOM)
     else if (t.kind === 'empty') return openWheel(ev, { into: c.rev, who: c.who });   // (12-17) puxado de uma ENTRADA vazia: o que nascer ali ja' entra nela
     cvSig = ''; return renderBoxes();
   }
+  if (t.kind === 'src' && c.home){   // pego de um IN e solto num OUT: esse OUT entra no IN de onde o cabo saiu (no mesmo OUT = volta)
+    if (t.ref === c.ref) return cableCancel();
+    const id = t.ref.slice(1), i = lastOverlays.findIndex(o => o.id === id); cableStop(); c.restore(); if (lastOverlays[i]) lastOverlays[i].id = id;   // (o id pode ter nascido no arrasto)
+    return plug(t.ref, c.home); }
   if (t.kind === 'port'){ cableStop(); return plug(c.ref, { key: t.key, port: t.port, idx: t.idx }); }
   if (t.kind === 'empty'){
     cableStop();
@@ -9755,7 +9759,7 @@ G6 = (() => {
     const w = inputsOf(o).find(x => x.port === port && (port === 'L' ? x.i === idx : port === 'b' ? x.j === idx : true));
     if (w){ const snap = snapMesa(), sk = nodeKeyOfRef(w.ref), a = sk && scene.by[sk], col = handCol(cableColor(w.ref + '>' + wireSig({ t: w.port, key: n.key, j: w.j, i: w.i })), 'img');   // (antes de tirar)
       unplug({ key: n.key, port, idx: port === 'm' ? w.j : idx }, true);
-      return cableGo(e, { ref: w.ref, picked: true, anchorW: (a && outAt(a)) || atW, col, who: sk ? nodeTitle(sk) : '?', restore: snapRestore(snap) }); }
+      return cableGo(e, { ref: w.ref, picked: true, home: { key: n.key, port, idx }, anchorW: (a && outAt(a)) || atW, col, who: sk ? nodeTitle(sk) : '?', restore: snapRestore(snap) }); }
     cableGo(e, { rev: { key: n.key, port, idx }, anchorW: atW, col: handCol(cableColor('rev>' + JSON.stringify([n.key, port, idx])), 'img'), who: nodeTitle(n.key) });
   }
   function target(e){   // = cableTarget do dash5: {kind: port|src|empty|none|away, ...} (+ at/n pra acender o alvo)
@@ -9767,6 +9771,9 @@ G6 = (() => {
       if (bo && bo.kind !== 'out') return { kind: 'src', ref: '@' + ensureRowId(bo), n };
       return { kind: n || (p && p.kind === 'ctl') ? 'none' : 'empty' };
     }
+    // (2026-12-17, bug: "se arrasto um cabo de um IN para um OUT, além de não conectar ele desconecta o IN") em cima de um OUT caia no CORPO do
+    // modulo: o cabo ia pra ENTRADA dele. Agora, vindo de um IN, e' a saida nova desse IN; vindo de um OUT, nada muda
+    if (p && p.kind === 'out') return cable.home ? { kind: 'src', ref: '@' + ensureRowId(rowOf(p.n.key)), at: p.at } : { kind: 'none' };
     if (p && p.kind === 'in') return { kind: 'port', key: p.n.key, port: p.port, idx: p.idx, at: p.at };
     if (n){ const o = rowOf(n.key); if (!o || nodeKeyOfRef(cable.ref) === n.key) return { kind: 'none' };
       if (o.kind === 'out') return { kind: 'port', key: n.key, port: 'L', idx: 0, n };
@@ -9779,7 +9786,7 @@ G6 = (() => {
   function cableFinish(e){ dirty = true; cableEnd(e, target(e)); }
   function stick(){   // clique sem arrastar: o fio GRUDA no cursor; o proximo clique decide (Esc cancela)
     cable.sticky = true;
-    toast(cable.rev ? 'fio grudado: clique numa SAÍDA (bolinha da direita) ou no vazio pra escolher o que entra · Esc cancela' : 'fio grudado: clique numa entrada (A, B, máscara, camada) ou no vazio pro menu · Esc cancela');
+    toast(cable.rev ? 'fio grudado: clique numa SAÍDA (bolinha da direita) ou no vazio pra escolher o que entra · Esc cancela' : cable.home ? 'fio grudado: clique noutra entrada (muda o cabo) ou numa SAÍDA (troca o que entra aqui) · no vazio tira · Esc cancela' : 'fio grudado: clique numa entrada (A, B, máscara, camada) ou no vazio pro menu · Esc cancela');
   }
 
   // ---------- CABO DE CONTROLE (= cvWireStart): do jack do controlador ate' um knob; Shift = varios knobs ----------

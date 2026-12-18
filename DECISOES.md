@@ -1132,6 +1132,10 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - Todas são compiladas na abertura do app: compilar leva 4 a 40 ms, e na hora da troca isso era quadro perdido.
 - Defeito achado no caminho: o botão "arquivo" da lista de cenas deixava a lista aberta por cima da página, e o clique no nome escolhia uma cena.
 
+### 2026-12-17 — cabo do IN até um OUT (bug: "além de não conectar ele desconecta o IN")
+- A ponta pega de um IN com cabo, solta num OUT, liga esse OUT naquele IN. Antes caía no corpo do módulo e o cabo ia pra entrada dele. Soltar no corpo
+  ou noutro IN segue mudando o cabo de lugar; no vazio, tira. Cabo novo de um OUT solto noutro OUT não faz nada.
+
 ### 2026-12-17 — cabo do alterador com Shift: só o knob em que parou (bug: "às vezes ao ligar um gatilho num knob ele liga em vários")
 - Arrastar com Shift ligava todo knob no caminho, mesmo de raspão. Agora entra o knob em que o cabo fica 300 ms parado, mais o do fim. Clique a clique
   com Shift não mudou. Sem Shift, 144 ligações testadas (inclusive nas cenas gravadas) deram sempre um knob só.

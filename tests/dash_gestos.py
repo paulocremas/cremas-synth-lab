@@ -453,6 +453,51 @@ def t6_out_pega_cabo(c):
 
 
 @v6
+def t6_in_ate_o_out(c):
+    """/v6 (2026-12-17, bug: "se eu arrasto um cabo de um IN para um OUT, além de não conectar ele desconecta o IN do módulo destino"): o cabo
+    pego de um IN e solto num OUT = esse OUT entra NO IN de onde ele saiu, e o modulo do OUT nao ganha cabo; no mesmo OUT = nada muda"""
+    c.js("const S = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), r = '@' + ensureRowId(S), x = S.xy[0], y = S.xy[1] + 900, f = lastShaderList.find(f => /Lente/.test(f));"
+         "const A = looseNode([x, y], prepItems([{ file: f }]), r), B = looseNode([x + 700, y], prepItems([{ file: f }]), r), M = newMix('mix', r, [x + 1400, y]); window.IDS = [S.id, A.id, B.id]; return 1")
+    time.sleep(0.8)
+    c.js("window.ND = i => G6.scene.nodes.find(n => (rowOf(n.key) || {}).id === IDS[i]); window.MX = () => G6.scene.nodes.find(n => n.kind !== 'src' && (rowOf(n.key) || {}).kind === 'mix' && n.y >= ND(1).y - 50);"
+         "window.LIDOS = () => JSON.stringify(lastOverlays.map(o => [o.id, inputsOf(o).map(w => [w.port, w.i ?? null, w.ref])])); return 1")
+    c.js("const a = ND(1), m = MX(); G6.frameBox(a.x - 60, a.y - 60, m.x + m.w + 60, a.y + a.h + 200); return 1")
+    time.sleep(1.0)
+    le = lambda: {k: v for k, v in json.loads(c.js("return LIDOS()"))}
+    S, A, B = c.js("return IDS")
+    out = lambda i: scr(c, f"G6.outAt(ND({i}))")
+    def puxa(a, b, clique):
+        if clique:
+            c.click(*a); time.sleep(0.25); c.click(*b)
+        else:
+            c.drag([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 60), b])
+        time.sleep(0.6)
+    mid = c.js("return rowOf(MX().key).id")
+    for clique in (False, True):
+        ini = le()
+        puxa(scr(c, "G6.inAt(ND(2), 'a', 0)"), out(1), clique)   # IN do B -> OUT do A
+        r = le()
+        assert r[B] == [['a', None, '@' + A]], f'o IN devia ler o OUT onde o cabo foi solto (clique={clique}): {r[B]}'
+        assert r[A] == ini[A], f'o modulo do OUT nao podia mudar de entrada: {ini[A]} -> {r[A]}'
+        assert c.js("return stackOf(ND(2).key).length") == 1, 'o efeito do modulo sumiu na troca'
+        puxa(scr(c, "G6.inAt(ND(2), 'a', 0)"), out(1), clique)   # o MESMO OUT: nada muda
+        assert le() == r, 'solto no mesmo OUT mudou a mesa'
+        c.js("undo(); return 1"); time.sleep(0.6)
+        assert le() == ini, f'um Ctrl+Z devia voltar tudo: {ini} -> {le()}'
+        i = ini[mid][0][1]
+        puxa(scr(c, f"G6.inAt(MX(), 'L', {i})"), out(2), clique)   # jack do MIXER -> OUT do B
+        r = le()
+        assert r[mid] == [['L', i, '@' + B]] and r[B] == ini[B], f'jack do mixer: {ini[mid]} -> {r[mid]}; B: {r[B]}'
+        c.js("undo(); return 1"); time.sleep(0.6)
+        assert le() == ini, 'Ctrl+Z do mixer'
+    c.mods = 8   # cabo NOVO (Shift no OUT) solto noutro OUT: nao entra no IN daquele modulo
+    ini = le(); puxa(out(1), out(2), False); c.mods = 0
+    assert le() == ini, f'OUT -> OUT mudou a mesa: {ini} -> {le()}'
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    assert not errors(c), errors(c)
+
+
+@v6
 def t6_fio_escolhe_delete(c):
     """/v6: clique no cabo ESCOLHE ele (por cima, grosso); Delete tira so' ele; clicar no vazio solta a escolha"""
     p = wire_pt(c, "w.a.kind === 'src' && w.b.kind === 'out'")
