@@ -1422,6 +1422,8 @@ def _norm_mod1(v, extra=True):
                     'r': num(q, 'r', 1 / 16, 64.0, 4.0), 'ph': num(q, 'ph', 0.0, 1.0, 0.0)}
         st = [round(max(0.0, min(1.0, float(x))), 3) for x in q.get('st') or () if isinstance(x, (int, float))][:16] \
             if isinstance(q.get('st'), list) else []
+        if isinstance(q.get('hz'), (int, float)) and q['hz'] > 0:   # FREQUENCIA em Hz: vale no lugar do r (dash_data.periodo)
+            d['lfo']['hz'] = num(q, 'hz', dash_data.HZ_MIN, dash_data.HZ_MAX, 1.0)
         if d['lfo']['f'] == 'passos' and len(st) >= 2:
             d['lfo']['st'] = st
     if v.get('modo') in dash_data.MOV_MODES:
@@ -1447,6 +1449,8 @@ def _norm_mod1(v, extra=True):
             d['env']['h'] = num(q, 'h', 0.0, 16.0, 0.0)
         if q.get('r') is not None:   # FREQUENCIA (envelope de relogio vira LFO; dash_data.env_ciclo): batidas por ciclo
             d['env']['r'] = num(q, 'r', 1 / 16, 64.0, 1.0)
+        if isinstance(q.get('hz'), (int, float)) and q['hz'] > 0:
+            d['env']['hz'] = num(q, 'hz', dash_data.HZ_MIN, dash_data.HZ_MAX, 1.0)
     elif d.get('modo') == 'disparo':
         del d['modo']                                   # disparo sem evento valido = movimento comum
     if d.get('modo') == 'botao':   # ENVELOPE DE BOTAO (dash_data.btn_step): g = segurar(1)/disparar(0), a/r = knobs de tempo, q = quanto mexe
@@ -4398,6 +4402,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         raise AssertionError('op invalido passou')
     except ValueError:
         pass
+    assert _norm_mod1({'b': ['lfo'], 'lfo': {'f': 'sin', 'hz': 99}})['lfo']['hz'] == 15.0 and 'hz' not in _norm_mod1({'b': ['lfo'], 'lfo': {'hz': 0}})['lfo']
     assert _norm_mod1({'b': ['lfo'], 'lfo': {'f': 'passos', 'st': [1, 0, 2, 'x']}})['lfo']['st'] == [1.0, 0.0, 1.0]
     assert _norm_mod1({'b': ['mao.y', 'rosto.on'], 'q': 'energia'}) == {'b': ['mao.y', 'rosto.on'], 'q': 'energia'}
     assert _norm_mod1({'b': [], 'modo': 'disparo', 'ev': {'src': 'compasso', 'cond': {'a': 9, 'b': 4}}})['ev']['cond'] == {'a': 4, 'b': 4}

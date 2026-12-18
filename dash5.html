@@ -4329,10 +4329,16 @@ const FRQ_H = 60, FRQ = [32, 16, 8, 4, 2, 1, 0.5, 0.25, 0.125], ENV_BASE = { bat
 const SEGURA_L = [0, 0.0625, 0.125, 0.25, 0.5, 1, 2, 4];
 const frqShort = r => r >= 4 ? (r / 4) + ' comp' : ({ 2: '2 bat', 1: '1 bat', 0.5: '½ bat', 0.25: '¼ bat', 0.125: '⅛ bat' })[r] || r + ' bat';
 const holdFmt = h => !h ? 'nada' : h >= 4 ? (h / 4) + ' comp' : ({ 0.0625: '¹⁄₁₆ bat', 0.125: '⅛ bat', 0.25: '¼ bat', 0.5: '½ bat', 1: '1 bat', 2: '2 bat' })[h] || h + ' bat';
+// EM HZ (2026-12-17, pedido: "fazer as coisas baseada em frequencia mesmo"): a tecla bat|Hz ao lado do knob (lfo.hz | env.hz, = dash_data.periodo):
+// conta SEGUNDOS, o BPM nao entra. Trocar guarda a velocidade de agora; o valor exato se digita no popover do alterador.
+const HZ_L = [0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.12, 0.14, 0.16, 0.18, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2, 1.4, 1.6, 1.8, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 7, 8, 9, 10, 12, 15];
+const numBr = (v, n = 2) => String(+v.toFixed(n)).replace('.', ','), hzFmt = v => numBr(v) + ' Hz' + (v < 1 ? ' · ' + numBr(1 / v, 1) + ' s' : '');
+const ekHz = m => +((frqField(m) === 'lfo' ? m.lfo : frqField(m) === 'env' ? m.env : null) || {}).hz || 0;   // 0 = em batidas
+const ekL = (t, m) => t === 'frq' && ekHz(m) ? HZ_L : EK[t].L, ekPx = L => L === HZ_L ? 6 : 22;   // as paradas do knob e quantos px cada uma
 const stopK = (L, v) => { let bi = 0; L.forEach((x, i) => { if (Math.abs(Math.log((x + 1e-3) / (v + 1e-3))) < Math.abs(Math.log((L[bi] + 1e-3) / (v + 1e-3)))) bi = i; }); return bi / (L.length - 1); };
 const stopOf = (L, k) => L[Math.round(clamp01(k) * (L.length - 1))];
 const EK = {
-  frq: { L: FRQ, nome: 'frequência', mid: 'frq', get: m => frqR(m), fmt: (v, m) => frqField(m) === 'env' && !(m.env || {}).r ? 'no evento' : frqShort(v) + (frqHz(v) ? ' · ' + frqHz(v) : '') },
+  frq: { L: FRQ, nome: 'frequência', mid: 'frq', get: m => ekHz(m) || frqR(m), fmt: (v, m) => ekHz(m) ? hzFmt(v) : frqField(m) === 'env' && !(m.env || {}).r ? 'no evento' : frqShort(v) + (frqHz(v) ? ' · ' + frqHz(v) : '') },
   h: { L: SEGURA_L, nome: 'segura', mid: 'hold', get: m => +((m.env || {}).h || 0), fmt: v => holdFmt(v) } };
 const ekList = c => { const m = ((c || {}).mod || {}).sinal || {}, L = []; if (m.modo === 'botao' || m.modo === 'adsr') return L;
   if (frqField(m)) L.push('frq'); if (m.modo === 'disparo' && m.ev) L.push('h'); return L; };
@@ -4350,14 +4356,19 @@ const frqK = r => { let bi = 0; FRQ.forEach((v, i) => { if (Math.abs(Math.log(v 
 const frqOf = k => FRQ[Math.round(clamp01(k) * (FRQ.length - 1))];
 const frqFmt = r => r >= 4 ? (r / 4) + (r === 4 ? ' compasso' : ' compassos') : ({ 2: '2 batidas', 1: '1 batida', 0.5: '½ batida', 0.25: '¼ batida', 0.125: '⅛ batida' })[r] || r + ' bat.';
 const frqHz = r => lastBpm ? (lastBpm / 60 / r).toFixed(lastBpm / 60 / r < 1 ? 2 : 1).replace('.', ',') + ' Hz' : '';
-const envCiclo = (en, src, bp, o = 0) => { const r = +(en || {}).r, B = ENV_BASE[src]; if (!(r > 0) || !B) return null; const s = r / B;   // = dash_data.env_ciclo (o = fase_continua)
+const envCiclo = (en, src, bp, o = 0) => { const r = (en || {}).hz ? 1 / en.hz : +(en || {}).r, B = ENV_BASE[src]; if (!(r > 0) || !B) return null; const s = r / B;   // = dash_data.env_ciclo (o = fase_continua)
   return envJs((+en.a || 0) * s, (+en.d || 0.5) * s, r * (((bp / r + o) % 1) + 1) % r, (+en.h || 0) * s); };
 function frqSet(id, r, save){   // muda a frequencia do alterador e de TODA ligacao dele (mesmo id = o mesmo movimento)
   const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal, f = frqField(m); if (!f) return;
-  if (r != null){ if (f === 'lfo') m.lfo = Object.assign({}, m.lfo, { r }); else m.env = Object.assign({ a: 0, d: 0.5 }, m.env, { r }); }
+  if (r != null){ const q = ekHz(m) ? { hz: r } : { r }; if (f === 'lfo') m.lfo = Object.assign({}, m.lfo, q); else m.env = Object.assign({ a: 0, d: 0.5 }, m.env, q); }
   const rows = shareMv(m);
   if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
   if (G6) G6.dirty(); }
+function frqUnid(id, hz){   // a tecla bat|Hz: troca o relogio sem mudar a velocidade (o motor continua a onda de onde estava: fase_continua)
+  const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal, f = frqField(m); if (!f || !!ekHz(m) === !!hz) return;
+  const bps = (lastBpm || 120) / 60, q = Object.assign(f === 'env' ? { a: 0, d: 0.5 } : { f: 'sin', r: 4, ph: 0 }, m[f]);
+  if (hz) q.hz = Math.max(0.02, Math.min(15, +(bps / frqR(m)).toFixed(3))); else { q.r = FRQ[Math.round(frqK(bps / q.hz) * (FRQ.length - 1))]; delete q.hz; }
+  m[f] = q; frqSet(id, null, true); }
 function ctlLay(c){
   const I = HZ.BEV0 + HZ.PAD, n = ctlRowsOf(c.id).length, W = CTL6.W, bt = isBtnCtl(c), ad = isAdsrCtl(c), ek = ekList(c), r0 = CTL6.SCR_Y + CTL6.SCR_H + 8 + (bt ? BTN_H : 0) + (ad ? ADSR_H : 0) + (ek.length ? FRQ_H : 0);
   const H = g4u(r0 + Math.max(1, n) * CTL6.ROW + I + 4);
@@ -4369,7 +4380,7 @@ function ctlLay(c){
     rows: Array.from({ length: n }, (_, i) => ({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 88, x1: W - I - 8, lx: I + 2, ix: I + 72 })),   // ix = o INVERTER desta linha
     btn: bt ? (y0 => ({ b: [I + 2, y0, 96, 40], m: [[I + 106, y0, W - 2 * I - 108, 18], [I + 106, y0 + 22, W - 2 * I - 108, 18]],
       k: BK.map((_, i) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / BK.length, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
-    ek: ek.length ? ek.map((t, i) => ({ t, k: [I + 44 + i * 112, CTL6.SCR_Y + CTL6.SCR_H + 26] })) : null,   // os knobs do envelope (FREQUENCIA, SEGURA)
+    ek: ek.length ? ek.map((t, i) => ({ t, k: [I + 44 + i * 112, CTL6.SCR_Y + CTL6.SCR_H + 26], u: t === 'frq' ? [0, 1].map(j => [I + 72, CTL6.SCR_Y + CTL6.SCR_H + 9 + j * 17, 32, 15]) : null })) : null,   // os knobs do envelope (FREQUENCIA, SEGURA)
     adsr: ad ? { k: AK.map((_, i) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / AK.length, CTL6.SCR_Y + CTL6.SCR_H + 26]) } : null };   // ADSR: sobe · assenta · nivel · cai
 }
 // ENVELOPE DE BOTAO (2026-12-05, pedido: "quero ter o botao envelope de botao, que ativa no ratio que eu definir conforme aperto o botao";
@@ -5333,7 +5344,7 @@ function modShort(m){
   if (m.modo === 'botao'){ const b = Object.assign({}, BTN_PADRAO, m.btn); return `botão · ${b.g ? 'segurar' : 'disparar'} · ${btnFmt('q', b.q)}`; }
   if (m.modo === 'adsr') return 'ADSR · ' + (ctlRec(m.ent) ? 'de ' + ctlName(ctlRec(m.ent)) : 'sem entrada');
   if (m.modo === 'disparo' && m.ev) return 'envelope · ' + evTxt(m.ev.src) + condTxt(m.ev.cond) + (m.ev.rel ? ' · ⏱' : '');
-  return (m.b || []).map(x => x === 'lfo' ? 'LFO ' + ((LFO_SHAPES.find(s => s[0] === (m.lfo || {}).f) || ['', 'seno'])[1]) + ' · ' + rateTxt((m.lfo || {}).r || 4) : srcName(x)).join(' + ')
+  return (m.b || []).map(x => x === 'lfo' ? 'LFO ' + ((LFO_SHAPES.find(s => s[0] === (m.lfo || {}).f) || ['', 'seno'])[1]) + ' · ' + ((m.lfo || {}).hz ? hzFmt(m.lfo.hz) : rateTxt((m.lfo || {}).r || 4)) : srcName(x)).join(' + ')
     + (m.modo === 'segue' ? ' (segue)' : '') + (m.q ? ' × ' + srcName(m.q) : '');
 }
 // O SUBTITULO DO CARD (12-06, 3a: "confusas demais; as vezes e' melhor evitar a informacao do que entregar algo enigmatico"): UMA
@@ -5349,8 +5360,9 @@ let imgLv = { luz: 0, mov: 0 };
 const MOD_NAME = { subbass: 'Sub-bass', lowmid: 'Low-mid', midrange: 'Midrange', highmid: 'High-mid', presence: 'Presence', treble_hi: 'Treble', brilho: 'Brilliance', air: 'Air' };
 // LFO PURO (so' o relogio: sem disparo/botao/segue nem quantidade q) = o dash sabe a onda pela formula; lfoHz = ciclos por segundo AGORA
 const lfoPuro = m => m && !['disparo', 'botao', 'segue'].includes(m.modo) && !m.q && (m.b || []).length === 1 && m.b[0] === 'lfo' ? (m.lfo || {}) : null;
-const lfoHz = p => lastBpm ? lastBpm / 60 / Math.max(1 / 16, p.r || 4) : 0, LFO_FORMULA_HZ = 3, LFO_LED_HZ = 6;
-const lfoNow = (p, bp) => { p = p || {}; const c = bp / Math.max(1 / 16, p.r || 4) + (p.ph || 0), x = c - Math.floor(c), f = p.f || 'sin';   // = dash_data.lfo
+const lfoClk = p => p && p.hz ? performance.now() / 1000 : beatPos();   // o relogio do LFO: segundos (hz) | batidas
+const lfoHz = p => p.hz ? p.hz : lastBpm ? lastBpm / 60 / Math.max(1 / 16, p.r || 4) : 0, LFO_FORMULA_HZ = 3, LFO_LED_HZ = 6;
+const lfoNow = (p, bp) => { p = p || {}; const c = bp / Math.max(1 / 16, p.hz ? 1 / p.hz : p.r || 4) + (p.ph || 0), x = c - Math.floor(c), f = p.f || 'sin';   // = dash_data.lfo
   if (f === 'tri') return 1 - Math.abs(2 * x - 1); if (f === 'saw') return x; if (f === 'sq') return x < 0.5 ? 1 : 0;
   if (f === 'rnd' || f === 'sh' || f === 'gat'){ const hh = k => { const v = Math.sin(k * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); }, n = Math.floor(c);
     if (f === 'gat') return x < 0.5 && (hh(n) < 0.4 || [1, 2, 3].every(i => hh(n - i) >= 0.4)) ? 1 : 0;   // = dash_data.gat_bate
@@ -5362,9 +5374,9 @@ function modLevel(m, a, dp = 0){   // nivel 0..1 do sinal que move o knob AGORA:
   if (m.modo === 'botao' && m.id){ const H = btnHeld(m.id); return btnStepJs(Object.assign({}, BTN_PADRAO, m.btn), H.st, performance.now() / 1000, H.on, H.n); }
   if (m.modo === 'adsr'){ const up = ctlRec(m.ent), x = up && dp < 4 ? modLevel(up, a, dp + 1) : 0;   // (dp = fundura: corrente de ADSRs)
     return adsrStepJs(m.adsr, ADSR_ST[m.id || '?'] || (ADSR_ST[m.id || '?'] = {}), performance.now() / 1000, x); }
-  if (m.modo === 'disparo'){ const x = envCiclo(m.env, (m.ev || {}).src, beatPos()); return x == null ? 0 : x; }
+  if (m.modo === 'disparo'){ const x = envCiclo(m.env, (m.ev || {}).src, lfoClk(m.env)); return x == null ? 0 : x; }
   const lv = {}; for (const r of (a || {}).bands || []) lv[r.name] = r.final || 0;
-  return Math.min(1, Math.max(0, ...(m.b || []).map(b => b === 'lfo' ? lfoNow(m.lfo, beatPos()) : b === 'kick' ? ((a || {}).kick || {}).final || 0
+  return Math.min(1, Math.max(0, ...(m.b || []).map(b => b === 'lfo' ? lfoNow(m.lfo, lfoClk(m.lfo)) : b === 'kick' ? ((a || {}).kick || {}).final || 0
     : /^m\d$/.test(b) ? macroV[+b[1] - 1] || 0 : b in imgLv ? imgLv[b] : GRP_OF[b] ? Math.max(...GRP_OF[b].map(x => lv[MOD_NAME[x]] || 0)) : lv[MOD_NAME[b]] || 0)));
 }
 function editMod(key, j, fn){ const x = stackOf(key)[j]; if (!x) return; x.mod = Object.assign({}, x.mod || {}); fn(x.mod);
@@ -5572,7 +5584,11 @@ function modEditor(key, j, n, md, ctl){   // o MOVIMENTO do knob: presets + (abr
     const p = md.lfo || {};
     more.append(irow('forma', h('div', { class: 'seg' }, LFO_SHAPES.map(([f, t]) => h('button', { class: (p.f || 'sin') === f ? 'on' : '', title: t,
       onclick: () => set(m => { delete m.nome; m.lfo = Object.assign({ r: 4, ph: 0 }, m.lfo, { f }); if (f === 'passos' && !m.lfo.st) m.lfo.st = [1, 0, 0.5, 0, 0.75, 0, 0.25, 0]; }) }, icon(f, 'sm'))))));
-    more.append(irow('ciclo', selEl(LFO_RATES, p.r || 4, v => set(m => { m.lfo = Object.assign({ f: 'sin', ph: 0 }, m.lfo, { r: +v }); })),
+    const hzIn = p.hz ? h('input', { type: 'number', class: 'inp sm num', min: 0.02, max: 15, step: 0.01, value: p.hz, title: 'ciclos por segundo (0,02 a 15): não segue o BPM' }) : null;
+    if (hzIn) hzIn.onchange = () => { const v = +hzIn.value; if (v > 0) set(m => { m.lfo = Object.assign({}, m.lfo, { hz: Math.max(0.02, Math.min(15, v)) }); }); };
+    more.append(irow('ciclo', h('div', { class: 'seg' }, [['batidas', 0], ['Hz', 1]].map(([t, z]) => h('button', { class: !!p.hz === !!z ? 'on' : '', text: t, title: z ? 'ciclos por segundo, sem seguir o BPM' : 'no tempo da música',
+        onclick: () => { if (!!p.hz !== !!z) set(m => { const bps = (lastBpm || 120) / 60, q = Object.assign({ f: 'sin', r: 4, ph: 0 }, m.lfo); if (z) q.hz = Math.max(0.02, Math.min(15, +(bps / q.r).toFixed(3))); else { q.r = FRQ[Math.round(frqK(bps / q.hz) * (FRQ.length - 1))]; delete q.hz; } m.lfo = q; }); } }))),
+      hzIn || selEl(LFO_RATES, p.r || 4, v => set(m => { m.lfo = Object.assign({ f: 'sin', ph: 0 }, m.lfo, { r: +v }); })),
       selEl([0, 0.25, 0.5, 0.75].map(v => [v, 'fase ' + Math.round(v * 360) + '°']), p.ph || 0, v => set(m => { m.lfo = Object.assign({ f: 'sin', r: 4 }, m.lfo, { ph: +v }); }), 'onde no ciclo começa (em relação ao “1” do compasso)')));
     if (p.f === 'passos'){
       const stv = p.st || [1, 0, 0.5, 0, 0.75, 0, 0.25, 0], LV = [0, 0.25, 0.5, 0.75, 1];
@@ -8782,7 +8798,7 @@ G6 = (() => {
     const ctls = ctlStore().filter(c => !isMaoId(c.id)).map(c => { const L = ctlLay(c); return { id: c.id, c, L, x: (c.xy || [24, 24])[0], y: (c.xy || [24, 24])[1], w: L.W, h: L.H, col: nodeColor(c.id),
       name: ctlName((c.mod || {}).sinal || {}), sub: modWord((c.mod || {}).sinal || {}, ctlName((c.mod || {}).sinal || {})), out: L.out, rg: ctlRowsOf(c.id), trig: trigOf(c) }; });
     for (const c of ctls) for (const e of c.L.ek || []){ const id = c.id, E = EK[e.t], sm = () => ((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || {};   // FREQUENCIA / SEGURA no MIDI learn
-      reg(E.mid + ':' + id, { kind: 'cont', get: () => stopK(E.L, E.get(sm())), set: v => ekSet(id, e.t, stopOf(E.L, v), false), commit: () => ekSet(id, e.t, null, true), label: c.name + ' · ' + E.nome }); }
+      reg(E.mid + ':' + id, { kind: 'cont', get: () => stopK(ekL(e.t, sm()), E.get(sm())), set: v => ekSet(id, e.t, stopOf(ekL(e.t, sm()), v), false), commit: () => ekSet(id, e.t, null, true), label: c.name + ' · ' + E.nome }); }
     for (const c of ctls) if (c.L.btn){ const id = c.id, nm = c.name;   // ENVELOPE DE BOTAO: o botao (solta = nota off) e os 3 knobs no MIDI learn
       reg('btn:' + id, { kind: 'trig', fire: () => btnPress(id, true), up: () => btnPress(id, false), get: () => btnHeld(id).on, label: nm + ' · botão' });
       BK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
@@ -9403,7 +9419,7 @@ G6 = (() => {
       const inv_ = ctlInverted(c.id); drawInv(c, inv_);   // o INVERTER (o estado vem das faixas)
       const sm = (c.c.mod || {}).sinal || {}, lp = lfoPuro(sm), lhz = lp ? lfoHz(lp) : 0;
       const b = SCOPE[c.id]; if (lhz > LFO_FORMULA_HZ){   // (12-06, 3a: "LFO rapido sai serrilhado") as amostras do SSE (30 Hz) nao dao: a onda pela FORMULA, ~6 ciclos na tela
-        const W = Math.min(SCOPE_MS, 6000 / lhz) / 1000 * lastBpm / 60, bp0 = beatPos(), N = Math.min(400, Math.max(120, Math.ceil(sw0 * z))), Y = v => sy0 + sh0 - 3 - (inv_ ? 1 - v : v) * (sh0 - 6);
+        const W = Math.min(SCOPE_MS, 6000 / lhz) / 1000 * (lp.hz ? 1 : lastBpm / 60), bp0 = lfoClk(lp), N = Math.min(400, Math.max(120, Math.ceil(sw0 * z))), Y = v => sy0 + sh0 - 3 - (inv_ ? 1 - v : v) * (sh0 - 6);
         g.save(); g.beginPath(); g.rect(sx0, sy0, sw0, sh0); g.clip(); g.strokeStyle = c.col; g.lineWidth = 1.5 / z; g.beginPath();
         for (let i = 0; i <= N; i++){ const x = sx0 + sw0 * i / N, v = lfoNow(lp, bp0 - W * (1 - i / N)); i ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); }
         g.stroke(); g.restore(); if (!c.rg.length) dirty = true; }   // (ligado: o SSE mv ja' redesenha a 30 Hz)
@@ -9423,16 +9439,19 @@ G6 = (() => {
     if (MIDI.learn) learnMarks();
     function drawEk(c, z){   // os knobs do ENVELOPE: FREQUENCIA (paradas = divisoes do compasso) e SEGURA; nome e valor embaixo
       const m = (c.c.mod || {}).sinal || {};
-      for (const e of c.L.ek){ const E = EK[e.t], v = E.get(m), k = stopK(E.L, v), [kx, ky] = e.k, KX = c.x + kx, KY = c.y + ky, R = 13;
+      for (const e of c.L.ek){ const E = EK[e.t], EL = ekL(e.t, m), v = E.get(m), k = stopK(EL, v), [kx, ky] = e.k, KX = c.x + kx, KY = c.y + ky, R = 13;
         const turning = act && act.kind === 'fknob' && act.id === c.id && act.t === e.t, a0 = Math.PI * 0.75, a1 = a0 + Math.PI * 1.5 * k;
         g.lineCap = 'round'; g.strokeStyle = '#00000066'; g.lineWidth = 3.5; g.beginPath(); g.arc(KX, KY, R + 4, a0, a0 + Math.PI * 1.5); g.stroke();
         g.strokeStyle = c.col; g.beginPath(); g.arc(KX, KY, R + 4, a0, a1 + 1e-3); g.stroke(); g.lineCap = 'butt';
-        g.fillStyle = '#ffffff44'; for (let i = 0; i < E.L.length; i++){ const a = a0 + Math.PI * 1.5 * i / (E.L.length - 1); g.beginPath(); g.arc(KX + Math.cos(a) * (R + 9), KY + Math.sin(a) * (R + 9), 1.1, 0, 7); g.fill(); }   // as paradas
+        g.fillStyle = '#ffffff44'; for (let i = 0; i < EL.length; i++){ const a = a0 + Math.PI * 1.5 * i / (EL.length - 1); g.beginPath(); g.arc(KX + Math.cos(a) * (R + 9), KY + Math.sin(a) * (R + 9), 1.1, 0, 7); g.fill(); }   // as paradas
         const kg = g.createRadialGradient(KX - 4, KY - 5, 2, KX, KY, R); kg.addColorStop(0, turning ? '#ffffff' : '#eef0f2'); kg.addColorStop(1, '#7d848c');
         g.fillStyle = kg; g.beginPath(); g.arc(KX, KY, R, 0, 7); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
         g.strokeStyle = '#1b1d20'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(KX + Math.cos(a1) * 4, KY + Math.sin(a1) * 4); g.lineTo(KX + Math.cos(a1) * (R - 2), KY + Math.sin(a1) * (R - 2)); g.stroke(); g.lineCap = 'butt';
         g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = skDark('fonte') ? '#d8dce0' : '#2f3235';
-        g.font = '600 10px system-ui, sans-serif'; g.fillText(E.nome, KX, KY + R + 11); g.font = '700 10px system-ui, sans-serif'; g.fillText(E.fmt(v, m), KX, KY + R + 23); }
+        g.font = '600 10px system-ui, sans-serif'; g.fillText(E.nome, KX, KY + R + 11); g.font = '700 10px system-ui, sans-serif'; g.fillText(E.fmt(v, m), KX, KY + R + 23);
+        (e.u || []).forEach(([ux, uy, uw, uh], j) => { const on = !!ekHz(m) === !!j;   // a tecla bat|Hz
+          g.fillStyle = on ? c.col : '#24282d'; rr(g, c.x + ux, c.y + uy, uw, uh, 4); g.fill(); g.strokeStyle = '#0009'; g.lineWidth = 1; g.stroke();
+          g.fillStyle = on ? '#14161a' : '#c9ced3'; g.fillText(j ? 'Hz' : 'bat', c.x + ux + uw / 2, c.y + uy + uh / 2 + 0.5); }); }
       g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     }
     function drawBtnPanel(c, z){   // ENVELOPE DE BOTAO: o botao (afunda e acende com o sinal), as teclas segurar/disparar e os 3 knobs
@@ -9671,6 +9690,7 @@ G6 = (() => {
         if (inRect(wx, wy, c.x + B.b[0], c.y + B.b[1], B.b[2], B.b[3])) return { kind: 'bbtn', c };
         for (let k = 0; k < 2; k++){ const m_ = B.m[k]; if (inRect(wx, wy, c.x + m_[0], c.y + m_[1], m_[2], m_[3])) return { kind: 'bmode', c, g: k ? 0 : 1 }; }
         for (let k = 0; k < BK.length; k++){ const q = B.k[k]; if (near(wx, wy, c.x + q[0], c.y + q[1], Math.max(17, 12 / cam.z))) return { kind: 'bknob', c, k }; } }
+      for (const e of c.L.ek || []) for (const [j, [ux, uy, uw, uh]] of (e.u || []).entries()) if (wx >= c.x + ux && wx <= c.x + ux + uw && wy >= c.y + uy - 1 && wy <= c.y + uy + uh + 1) return { kind: 'funid', c, hz: j };   // a tecla bat|Hz
       for (const e of c.L.ek || []) if (near(wx, wy, c.x + e.k[0], c.y + e.k[1], Math.max(18, 12 / cam.z))) return { kind: 'fknob', c, t: e.t };   // FREQUENCIA / SEGURA
       if (c.L.inv && inRect(wx, wy, c.x + c.L.inv[0] - 16, c.y + c.L.inv[1] - 11, 32, 22)) return { kind: 'cinv', c };   // o INVERTER
       for (let k = 0; k < c.rg.length; k++){ const R_ = c.L.rows[k]; if (R_ && R_.ix && inRect(wx, wy, c.x + R_.ix - 11, c.y + R_.y - 9, 22, 18)) return { kind: 'rinv', c, i: k }; }   // o inverter DE UMA linha
@@ -9767,7 +9787,7 @@ G6 = (() => {
   // clique sem arrastar = o cabo fica NA MAO (sticky); o proximo clique esquerdo decide, o DIREITO ou Esc cancela, o do MEIO anda a
   // vista e a roda so' faz zoom (o cabo continua na mao). Arrastar continua valendo. CLICK_PX: no touchpad o clique anda uns px.
   let cvHand = null;
-  const CLICK_PX = 8;
+  const CLICK_PX = 8, CV_PARA = 300;   // ms parado num knob pra ele entrar no arrasto com Shift
   function cvDone(h_, t, empty){   // o cabo de controle chegou: t = o knob/fader alvo (ou null); empty = soltou no VAZIO (arrasto: qualquer lugar sem alvo)
     dirty = true;
     if (h_.unEnt){ if (t && t.adsr === h_.unEnt) return; if (!t && !empty) return;   // o cabo PEGO da entrada de um ADSR: outro alvo ou o vazio
@@ -10037,12 +10057,13 @@ G6 = (() => {
       if (p.kind === 'cout'){ cvHand = { c: p.c, a: [p.c.x + p.c.out[0], p.c.y + p.c.out[1]], ptr: world(e), picked: new Map(), hot: null, col: handCol(cableColor(JSON.stringify(['cv', 'novo', p.c.id])), 'cv') };
         wireDrag = 'cv'; act = { kind: 'cv', sx, sy, moved: false }; return; }
     }
+    if (p && p.kind === 'funid'){ frqUnid(p.c.id, p.hz); dirty = true; return void (act = { kind: 'none' }); }
     if (p && p.kind === 'fknob'){   // FREQUENCIA / SEGURA: arrastar na vertical (pra cima = mais), uma parada a cada 22 px; 2 cliques = o padrao
       const id = p.c.id, E = EK[p.t], lid = E.mid + ':' + id; if (MIDI.learn){ learnArm(lid); dirty = true; return void (act = { kind: 'none' }); }
       const t = performance.now(), m = (p.c.c.mod || {}).sinal || {}; if (lastTap.c && lastTap.c.id === lid && t - lastTap.t < 350){ lastTap = { c: null, t: 0 };
-        if (p.t === 'h') ekSet(id, 'h', 0, true); else if (frqField(m) === 'env'){ if (m.env) delete m.env.r; frqSet(id, null, true); } else frqSet(id, 4, true); return void (act = { kind: 'none' }); }
+        if (p.t === 'h') ekSet(id, 'h', 0, true); else if (frqField(m) === 'env'){ if (m.env){ delete m.env.r; delete m.env.hz; } frqSet(id, null, true); } else frqSet(id, ekHz(m) ? 1 : 4, true); return void (act = { kind: 'none' }); }
       lastTap = { c: { id: lid }, t };
-      act = { kind: 'fknob', id, t: p.t, y0: e.clientY, k0: stopK(E.L, E.get(m)), r: null }; activeDrag = lid; dirty = true; return; }
+      act = { kind: 'fknob', id, t: p.t, y0: e.clientY, L: ekL(p.t, m), k0: stopK(ekL(p.t, m), E.get(m)), r: null }; activeDrag = lid; dirty = true; return; }
     if (p && (p.kind === 'bbtn' || p.kind === 'bmode' || p.kind === 'bknob')){   // ENVELOPE DE BOTAO
       const E = envkOf(p.c), id_ = p.kind === 'bbtn' ? 'btn:' + p.c.id : p.kind === 'bknob' ? `bk:${p.c.id}:${E.K[p.k]}` : null;
       if (MIDI.learn && id_){ learnArm(id_); dirty = true; return void (act = { kind: 'none' }); }
@@ -10082,7 +10103,7 @@ G6 = (() => {
     if (act.kind === 'vbar'){ const c = act.c; vidIni(c.key, (world(e)[0] - act.n.x - c.x0) / (c.x1 - c.x0)); IO_OVL.touch(); IO_OVL.live(); return; }
     if (act.kind === 'maop' || act.kind === 'bbtn') return;
     if (act.kind === 'bknob'){ const v = r3(clamp01(act.v0 + (act.y0 - e.clientY) / 160)), E = act.E; E.set(act.id, b => { b[E.K[act.k]] = v; }, false); dirty = true; return; }   // pra cima = mais
-    if (act.kind === 'fknob'){ const L = EK[act.t].L, r = stopOf(L, act.k0 + (act.y0 - e.clientY) / (22 * (L.length - 1))); if (r !== act.r){ act.r = r; ekSet(act.id, act.t, r, false); } dirty = true; return; }
+    if (act.kind === 'fknob'){ const L = act.L, r = stopOf(L, act.k0 + (act.y0 - e.clientY) / (ekPx(L) * (L.length - 1))); if (r !== act.r){ act.r = r; ekSet(act.id, act.t, r, false); } dirty = true; return; }
     if (act.kind === 'opt'){ const a = act, c = a.c; if (Math.abs(e.clientX - a.sx) + Math.abs(e.clientY - a.sy) > 4) a.moved = true; if (!a.moved) return;   // ENTALHES: o fader pula pro mais perto; o rotativo passa um a cada 22 px
       if (c.kind === 'notch'){ const wx = world(e)[0] - a.n.x; let bi = 0, bd = 1e9; c.stops.forEach((v, i) => { const d = Math.abs(v - wx); if (d < bd){ bd = d; bi = i; } }); if (bi !== c.live()) c.pick(bi); return; }
       a.acc += a.ly - e.clientY; a.ly = e.clientY; while (Math.abs(a.acc) >= 22){ const d = Math.sign(a.acc); a.acc -= d * 22; const i = c.live() + d; if (i >= 0 && i < c.N) c.pick(i); } return; }
@@ -10090,7 +10111,10 @@ G6 = (() => {
     act.moved = true;
     if (act.kind === 'pan'){ cam.x = act.c0.x - (e.clientX - act.sx) / cam.z; cam.y = act.c0.y - (e.clientY - act.sy) / cam.z; camT = performance.now(); saveCam(); return; }
     if (act.kind === 'cv' && cvHand.rev){ cvHand.ptr = world(e); const p = pick(e); cvHand.hot = p && (p.kind === 'ctl' || p.kind === 'cout') ? { ctl: p.c, at: [p.c.x + p.c.out[0], p.c.y + p.c.out[1]] } : null; edgeOf(e); return; }
-    if (act.kind === 'cv'){ cvHand.ptr = world(e); const t = knobTarget(pick(e)); cvHand.hot = t; if (t && e.shiftKey) cvHand.picked.set(`${t.key}|${t.n}|${t.i ?? ""}`, t); edgeOf(e); return; }
+    if (act.kind === 'cv'){ cvHand.ptr = world(e); const t = knobTarget(pick(e)), h = cvHand, k = t && `${t.key}|${t.n}|${t.i ?? ""}`, now = performance.now();
+      // Shift = varios knobs, mas so' os em que o cabo PAROU (2026-12-17, bug: "ao ligar um gatilho num knob ele liga em varios"): antes, todo knob no caminho entrava
+      if (k !== h.hk){ if (h.hk && h.hsh && e.shiftKey && now - h.ht >= CV_PARA) h.picked.set(h.hk, h.hot); h.hk = k; h.ht = now; h.hsh = e.shiftKey; }
+      h.hot = t; edgeOf(e); return; }
     if (act.kind === 'band'){ const [wx, wy] = world(e), [ax, ay] = act.w0, r = act.r = [Math.min(ax, wx), Math.min(ay, wy), Math.max(ax, wx), Math.max(ay, wy)];
       const hit = (x, y, w, hh) => x < r[2] && x + w > r[0] && y < r[3] && y + hh > r[1];
       msel = new Set(act.base); for (const n of scene.nodes) if (hit(n.x, n.y, n.w, n.h)) msel.add(n.key); for (const c of scene.ctls) if (hit(c.x, c.y, c.w, c.h)) msel.add('ctl:' + c.id);

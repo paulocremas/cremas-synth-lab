@@ -1132,6 +1132,16 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - Todas são compiladas na abertura do app: compilar leva 4 a 40 ms, e na hora da troca isso era quadro perdido.
 - Defeito achado no caminho: o botão "arquivo" da lista de cenas deixava a lista aberta por cima da página, e o clique no nome escolhia uma cena.
 
+### 2026-12-17 — cabo do alterador com Shift: só o knob em que parou (bug: "às vezes ao ligar um gatilho num knob ele liga em vários")
+- Arrastar com Shift ligava todo knob no caminho, mesmo de raspão. Agora entra o knob em que o cabo fica 300 ms parado, mais o do fim. Clique a clique
+  com Shift não mudou. Sem Shift, 144 ligações testadas (inclusive nas cenas gravadas) deram sempre um knob só.
+- Ligar num ADSR segue movendo tudo o que o ADSR já move: é a entrada dele.
+
+### 2026-12-17 — frequência em Hz (pedido: "todas as frequências são baseadas em compasso; não é possível fazer baseada em frequência mesmo?")
+- Tecla **bat | Hz** ao lado do knob FREQUÊNCIA (LFOs, acaso, gatilho ao acaso, envelope de batida/compasso). Em Hz o relógio é o segundo: o BPM não entra.
+- Decidido pelo padrão (reverter se pedido): alterador novo continua nascendo em batidas; o knob anda em 40 paradas redondas de 0,05 a 15 Hz (valor exato
+  no popover, 0,02 a 15); trocar a unidade mantém a velocidade e a onda; 2 cliques em Hz = 1 Hz. O teto é 15 porque a tela tem 60 quadros por segundo.
+
 ### 2026-12-17 — gatilho ao acaso (pedido: "dispara um sinal quadrado completo toda vez aleatoriamente, não que fique variando de nível")
 - Alterador novo (forma `gat`), ao lado do `acaso`, que ficou como era: as cenas que o usam não mudam. O `acaso` sorteia um NÍVEL por ciclo, então o
   comparador (½) e o ADSR só viam disparo quando o nível cruzava a metade; o gatilho vai sempre de 0 a 1 e volta a 0 dentro do ciclo.

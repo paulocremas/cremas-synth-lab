@@ -974,12 +974,18 @@ def _bpos_ciclo(levels, r):
     return levels.get('bpos', 0.0) if float(r) <= 1 else levels.get('bpos1', levels.get('bpos', 0.0))
 
 
+def _relogio_ciclo(levels, p, padrao):
+    """(quanto dura o ciclo, a posicao do relogio dele, qual relogio) de um LFO/envelope p: com hz = segundos (now_t), livre da musica."""
+    r = float(dash_data.periodo(p, padrao) or 0)
+    return (r, levels.get('now_t', 0.0), 's') if p.get('hz') else (r, _bpos_ciclo(levels, r), 'b')
+
+
 def _src_level(b, m, levels, trk):
     """Valor 0..1 de UMA fonte: 'lfo' (forma no relogio), rastreio ('mao.y': sinal da caixa), ou o state."""
     if b == 'lfo':   # fase continua: mudar a frequencia (lfo.r) nao quebra a onda (dash_data.fase_continua)
         L = m.get('lfo') or {}
-        bp = _bpos_ciclo(levels, L.get('r') or 4)
-        return dash_data.lfo(L, bp, dash_data.fase_continua(_MV.setdefault(_mv_key(m), {}), L.get('r') or 4, bp))
+        r, bp, rel = _relogio_ciclo(levels, L, 4)
+        return dash_data.lfo(L, bp, dash_data.fase_continua(_MV.setdefault(_mv_key(m), {}), r, bp, rel))
     if '.' in b:
         return float(trk(b)) if trk else 0.0
     return float(levels.get(b, 0.0))
@@ -1050,8 +1056,8 @@ def _mod_value(v, m, levels, trk=None):
             st['c'] = c
         en = m.get('env') or {}
         try:
-            bc = _bpos_ciclo(levels, en.get('r') or 0)
-            o = dash_data.fase_continua(st, en['r'], bc) if float(en.get('r') or 0) > 0 else 0.0   # (a fase segue continua ao mudar r)
+            r, bc, rel = _relogio_ciclo(levels, en, 0)
+            o = dash_data.fase_continua(st, r, bc, rel) if r > 0 else 0.0   # (a fase segue continua ao mudar r)
         except (TypeError, ValueError):
             o, bc = 0.0, bp
         x = dash_data.env_ciclo(en, src, bc, o)           # FREQUENCIA no envelope de relogio (env.r): repete sozinho, como LFO
@@ -7059,6 +7065,10 @@ def _selfcheck():
     assert _mod_value(0, {'b': [], 'modo': 'adsr', 'ent': 'l1', 'id': 'l2', 'lo': 0, 'hi': 1}, {'bindings': lp, 'now_t': 0}) == 0, 'laco nao trava'
     tk = lambda n, as_ev=False: {'mao.y': 0.8}.get(n, 3 if as_ev else 0.0)
     assert near(_mod_value(0, {'b': ['mao.y'], 'lo': 0, 'hi': 0.5}, {}, tk), 0.4), 'rastreio = fonte (mao sobe = mais)'
+    hz_ = {'b': ['lfo'], 'modo': 'loop', 'lo': 0, 'hi': 1, 'lfo': {'f': 'saw', 'r': 4, 'hz': 0.5}, 'id': 'lfhz'}   # em HZ: segue o tempo, nao a musica
+    assert near(_mod_value(0, hz_, {'bpos': 3.0, 'now_t': 0.5}), 0.25) and near(_mod_value(0, hz_, {'bpos': 99.0, 'now_t': 1.0}), 0.5), 'lfo em Hz'
+    eh_ = {'b': [], 'modo': 'disparo', 'lo': 0, 'hi': 1, 'ev': {'src': 'batida'}, 'env': {'a': 0, 'd': 0.5, 'hz': 2}, 'id': 'evhz'}
+    assert near(_mod_value(0, eh_, {'bpos': 3.3, 'now_t': 1.0}), 1.0) and near(_mod_value(0, eh_, {'bpos': 3.3, 'now_t': 1.3}), 0.0), 'envelope em Hz'
     lf = {'b': ['lfo'], 'modo': 'loop', 'lo': 0, 'hi': 1, 'lfo': {'f': 'sin', 'r': 4}, 'id': 'lfc'}   # (12-06) a frequencia muda sem a onda pular
     y0 = _mod_value(0, lf, {'bpos': 9.0}); lf['lfo'] = {'f': 'sin', 'r': 1}
     assert near(_mod_value(0, lf, {'bpos': 9.0}), y0), 'LFO: fase continua ao mudar r'

@@ -3435,6 +3435,37 @@ def t6_cabo_no_knob_mais_perto(c):
 
 
 @v6
+def t6_shift_so_onde_parou(c):
+    """/v6 (2026-12-17, bug: "às vezes ao ligar um gatilho num knob ele liga em vários ao mesmo tempo"): arrastar o cabo com Shift ligava todo
+    knob do caminho; agora so' entra o knob em que o cabo PAROU (300 ms) e o do fim"""
+    L = "G6.scene.nodes.find(n => n.an && /Lente/.test(n.an.file))"
+    c.js("const S = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), ov = looseNode([S.xy[0], S.xy[1] + 900], prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }]), "
+         "'@' + ensureRowId(S)); newCtl({ kind: 'preset', name: 'gatilho' }, [ov.xy[0] + 80, ov.xy[1] + 330]); return 1")
+    time.sleep(0.8)
+    c.js(f"const n = {L}; G6.frameBox(n.x - 60, n.y - 60, n.x + n.w + 60, n.y + n.h + 320); return 1")
+    time.sleep(1.0)
+    ks = c.js(f"const n = {L}; return n.knobs.map(k => [k.n, ...G6.scr(n.x + k.x, n.y + k.y)])")
+    assert len(ks) >= 4, ks
+    for para, quer in ((None, {ks[-1][0]}), (1, {ks[1][0], ks[-1][0]})):
+        c.js("for (const b of Object.values(lastBindings)) for (const s of b.shaders || []) if (s.file !== 'ctl') delete s.mod; G6.dirty(); return 1")
+        time.sleep(0.4)
+        a = scr(c, "(q => [q.x + q.out[0], q.y + q.out[1]])(G6.scene.ctls[G6.scene.ctls.length - 1])")
+        c.mods = 8
+        try:
+            c.mouse('mouseMoved', *a)
+            c.mouse('mousePressed', *a, 'left', 1, 1)
+            for i, k in enumerate(ks):
+                c.mouse('mouseMoved', k[1], k[2], 'left', 0, 1)
+                time.sleep(0.45 if i == para else 0.02)
+            c.mouse('mouseReleased', *ks[-1][1:], 'left', 1, 0)
+        finally:
+            c.mods = 0
+        time.sleep(0.5)
+        r = set(c.js(f"return Object.keys(stackOf({L}.key)[0].mod || {{}})"))
+        assert r == quer, f'Shift + arrasto, parando em {para}: ligou em {r}, devia {quer}'
+
+
+@v6
 def t6_video_marca_inverter(c):
     """/v6 (2026-12-08, pedido: "o botao da play no video em uma parte da duracao escolhida — algo pra arrastar e escolher a parte, como a
     barra de progresso de um player; o botao reinicia a partir do momento que foi setado · ao lado um botao de inverter o sentido, toggle ·
@@ -3972,6 +4003,35 @@ def t6_rec_arm_learn(c):
     c.mouse('mouseMoved', *xy); time.sleep(0.3)
     assert c.js("return learnHov") == kid, 'learn: o alvo sob o mouse acende (learnHov)'
     c.js("setLearn(false); MIDI.map = {}; MIDI.scenes = {}; saveMidi(); MIDI.access = null; return 1")
+
+
+@v6
+def t6_frequencia_em_hz(c):
+    """/v6 (2026-12-17, pedido: "não é possível fazer as coisas baseada em frequência mesmo?"): a tecla bat|Hz ao lado do knob FREQUENCIA
+    troca o relogio sem mudar a velocidade; o knob passa a andar em Hz; voltar tira o hz; o servidor guarda"""
+    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
+    for spec, f in (("{kind: 'preset', name: 'gatilho'}", 'lfo'), ("{kind: 'ev', src: 'batida'}", 'env')):
+        c.js(f"newCtl({spec}, {json.dumps(xy)}); return 1"); time.sleep(0.6)
+        I = json.dumps(c.js("return ctlStore()[ctlStore().length - 1].id")); xy[0] += 320
+        S = f"ctlStore().find(x => x.id === {I}).mod.sinal.{f}"
+        CC = f"const c = G6.scene.ctls.find(c => c.id === {I}), e = c.L.ek.find(e => e.t === 'frq');"
+        c.js(CC + " G6.frameBox(c.x - 40, c.y - 40, c.x + c.w + 40, c.y + c.h + 40); return 1"); time.sleep(1.0)
+        U = lambda j: c.js(CC + f" const u = e.u[{j}]; return G6.scr(c.x + u[0] + u[2] / 2, c.y + u[1] + u[3] / 2)")
+        bps = c.js("return (lastBpm || 120) / 60")
+        c.click(*U(1)); time.sleep(0.6)
+        hz = c.js(f"return {S}.hz")
+        assert hz and abs(hz / bps - 1) < 0.1, f'{f}: em Hz devia manter a velocidade (1 ciclo por batida = {bps}): {hz}'
+        q = c.js(CC + " return G6.scr(c.x + e.k[0], c.y + e.k[1])")
+        c.drag([q, (q[0], q[1] - 30), (q[0], q[1] - 60)]); time.sleep(0.6)
+        h2 = c.js(f"return {S}.hz")
+        assert h2 > hz and h2 in c.js("return HZ_L"), f'{f}: arrastar pra cima = mais Hz, numa parada redonda: {hz} -> {h2}'
+        c.js(f"CTRL['frq:' + {I}].set(0); CTRL['frq:' + {I}].commit(); return 1"); time.sleep(0.4)
+        assert c.js(f"return {S}.hz") == 0.05, f'{f}: MIDI no minimo = 0,05 Hz'
+        c.click(*U(0)); time.sleep(0.6)
+        r = c.js(f"return [{S}.hz ?? null, {S}.r]")
+        assert r == [None, 32], f'{f}: voltar pra batidas = a parada mais perto, sem hz: {r}'
+    assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
+    assert not errors(c), errors(c)
 
 
 @v6
@@ -4525,6 +4585,8 @@ def t6_js_python_concordam(c):
     for f in D.LFO_SHAPES:
         js = c.js(f"return {json.dumps(ps)}.map(b => lfoNow({{ f: '{f}', r: 2 }}, b))")
         assert max(abs(x - D.lfo({'f': f, 'r': 2}, b)) for x, b in zip(js, ps)) < 1e-6, f'lfoNow != dash_data.lfo: {f}'
+        js = c.js(f"return {json.dumps(ps)}.map(b => lfoNow({{ f: '{f}', r: 2, hz: 0.7 }}, b))")
+        assert max(abs(x - D.lfo({'f': f, 'r': 2, 'hz': 0.7}, b)) for x, b in zip(js, ps)) < 1e-6, f'em Hz, lfoNow != dash_data.lfo: {f}'
     assert set(D.MOV_PRESETS) <= set(r[3]), f'preset sem texto no painel: {set(D.MOV_PRESETS) - set(r[3])}'
     assert r[4] == list(DS.LAYER_BLENDS), f'modos de mistura: {r[4]}'
     uni = dict(zip(D.BAND_NAMES, ('subbass', 'lowmid', 'midrange', 'highmid', 'presence', 'treble_hi', 'brilho', 'air')))

@@ -473,13 +473,25 @@ def norm_band_gate(d, names):
     return out
 
 
+HZ_MIN, HZ_MAX = 0.02, 15.0   # FREQUENCIA em Hz (lfo.hz / env.hz): de 50 s por ciclo ate' 4 quadros por ciclo (60 fps)
+
+
+def periodo(p, padrao=None):
+    """Quanto dura UM CICLO, na unidade do relogio dele: hz (2026-12-17, pedido: "fazer as coisas baseada em frequencia mesmo") = SEGUNDOS
+    (o bpos de quem chama e' o tempo, nao a musica); sem hz = r, em BATIDAS. Sem nenhum = padrao."""
+    hz = (p or {}).get('hz')
+    if isinstance(hz, (int, float)) and hz > 0:
+        return 1.0 / max(HZ_MIN, min(HZ_MAX, float(hz)))
+    return (p or {}).get('r') or padrao
+
+
 def lfo(p, bpos, o=0.0):
     """Valor 0..1 de um LFO no TEMPO da musica. p = {f: forma (LFO_SHAPES), r: batidas por ciclo, ph: fase
     0..1}; bpos = batidas desde um '1' (continuo; sem tempo detectado o native conta a 120 BPM). sin/tri
     comecam em 0 no '1'; sq = metade ligado; rnd = acaso suave (um valor novo por ciclo, deslizando do anterior).
-    o = ciclos a mais (fase_continua: a frequencia mudou sem a onda pular)."""
+    o = ciclos a mais (fase_continua: a frequencia mudou sem a onda pular). Com p.hz, bpos = SEGUNDOS (periodo)."""
     p = p or {}
-    c = bpos / max(1 / 16, float(p.get('r') or 4)) + float(p.get('ph') or 0) + o
+    c = bpos / max(1 / 16, float(periodo(p, 4))) + float(p.get('ph') or 0) + o
     x, f = c % 1.0, p.get('f', 'sin')
     if f == 'tri':
         return 1.0 - abs(2.0 * x - 1.0)
@@ -501,16 +513,20 @@ def lfo(p, bpos, o=0.0):
 ENV_BASE = {'batida': 1.0, 'compasso': 4.0}   # o periodo natural (batidas) do envelope de RELOGIO: o knob FREQUENCIA muda env.r
 
 
-def fase_continua(st, r, bpos):
+def fase_continua(st, r, bpos, rel='b'):
     """FASE CONTINUA (2026-12-06, pedido: "ao mexer na frequencia ela altera o formato da onda… quero a onda continua"): a fase de um LFO
     preso ao relogio era bpos / r — trocar r SALTAVA a fase (a onda quebrava). Como o Tempo._set_bpm reancora o t0: quando r muda, guarda em
-    st (o estado do movimento: 'fr' = o r de antes, 'fo' = ciclos a mais) o desvio que mantem a fase de agora. Devolve 'fo'."""
+    st (o estado do movimento: 'fr' = o r de antes, 'fo' = ciclos a mais) o desvio que mantem a fase de agora. Devolve 'fo'.
+    rel = o relogio de bpos: 'b' batidas | 's' segundos (hz); trocar de relogio tambem continua da fase em que estava ('fa')."""
     r = max(1 / 16, float(r))
     if 'fr' not in st:
         st['fr'], st['fo'] = r, 0.0
+    elif st.get('rl', 'b') != rel:
+        st['fr'], st['fo'] = r, (st.get('fa', 0.0) - bpos / r) % 1.0
     elif st['fr'] != r:
         st['fo'] = (bpos / st['fr'] + st['fo'] - bpos / r) % 1.0
         st['fr'] = r
+    st['rl'], st['fa'] = rel, (bpos / r + st['fo']) % 1.0
     return st['fo']
 
 
@@ -520,7 +536,7 @@ def env_ciclo(en, src, bpos, o=0.0):
     (a, d) escala junto (r / o periodo natural): mais rapido = o mesmo soco, mais curto. None = sem env.r (segue o evento).
     o = ciclos a mais (fase_continua)."""
     try:
-        r = float((en or {}).get('r'))
+        r = float(periodo(en))
     except (TypeError, ValueError):
         return None
     if r <= 0 or src not in ENV_BASE:
@@ -1484,6 +1500,13 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.0) == 1.0 and env_ciclo({'a': 0, 'd': 0.5, 'r': 0.5}, 'batida', 3.5) == 1.0, 'r=1/2: 2 socos por batida'
     st = {}; fase_continua(st, 4, 10.0); o = fase_continua(st, 2, 10.0)
     assert abs(lfo({'r': 2}, 10.0, o) - lfo({'r': 4}, 10.0)) < 1e-9 and abs(lfo({'r': 2}, 10.5, o) - lfo({'r': 4}, 10.0)) > 0.01, 'trocar r: a fase continua (e a onda segue no r novo)'
+    for f in LFO_SHAPES:   # em HZ: o relogio e' o segundo, o BPM nao entra
+        assert abs(lfo({'f': f, 'hz': 2, 'r': 4}, 3.3) - lfo({'f': f, 'r': 0.5}, 3.3)) < 1e-9, f'hz 2 = um ciclo a cada meio segundo: {f}'
+    assert env_ciclo({'a': 0, 'd': 0.5, 'hz': 2}, 'batida', 3.5) == 1.0 and env_ciclo({'a': 0, 'd': 0.5, 'hz': 2}, 'kick', 3.5) is None, 'envelope em hz'
+    st = {}; o = fase_continua(st, 4, 9.0); y0 = lfo({'f': 'saw', 'r': 4}, 9.0, o); o = fase_continua(st, 0.5, 777.7, 's')
+    assert abs(lfo({'f': 'saw', 'hz': 2}, 777.7, o) - y0) < 1e-6, 'trocar batidas -> Hz: a onda continua de onde estava'
+    y1 = lfo({'f': 'saw', 'hz': 2}, 777.8, fase_continua(st, 0.5, 777.8, 's')); o = fase_continua(st, 4, 12.5)
+    assert abs(y1 - y0 - 0.2) < 1e-6 and abs(lfo({'f': 'saw', 'r': 4}, 12.5, o) - y1) < 1e-6, 'e Hz -> batidas tambem'
     st = {}; o1 = fase_continua(st, 2, 10.3); E = {'a': 0.1, 'd': 0.5}
     y1 = env_ciclo(dict(E, r=2), 'batida', 10.3, o1); o2 = fase_continua(st, 1, 10.3)
     assert abs(env_ciclo(dict(E, r=1), 'batida', 10.3, o2) - y1) < 1e-9 and 0 < y1 < 1, 'envelope com frequencia: trocar r nao pula o envelope'
