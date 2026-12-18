@@ -23,6 +23,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   TUDO (dash `POST /quit`; na saída o native conta, `output.esc`); Esc TOCADO sai da tela cheia ao SOLTAR.
   Todo fim passa pelo `finally` (`grava_ao_fechar`: o que está só ao vivo, `_vivo`, vai pro disco); o atexit mata o perfil do dash (`plat.kill_by_arg`).
 - `tuning.py` só é RELIDO quando mudou DE FORA (`le_tuning`/`_meu`): reler a própria gravação no meio de uma troca gravava uma cena na outra.
+- O que o painel guarda (`LS`: mapa MIDI, LEDs, pele) mora TAMBÉM em `src/tuning.painel.json` (`/painel`; por chave vale a mais nova; só de vista =
+  `LS_SO_AQUI`). Cópias com data de tuning + painel em `<raiz>/copias/` a cada abertura (`src/copias.py`, antes do `import tuning`; estragado volta da cópia).
 - Hot-reload por mtime: `.frag`, `transitions/*.glsl`, `tuning.py`, `dash_server.py`, `dash_data.py`, `dash*.html`.
   **`native_synth.py`, `ritmo.py` e `telao_sim.py` só reabrindo** (dash novo + native velho não combinam).
 

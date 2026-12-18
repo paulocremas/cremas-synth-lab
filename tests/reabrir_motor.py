@@ -124,6 +124,20 @@ def main():
         p, d = abre(tmp, '--fullscreen')
         check(bool(d['output']['fullscreen']) and not d['output']['monitor'], '--fullscreen manda no guardado')
         fecha(p)
+        # COPIA DE SEGURANCA: o tuning.py vazio (o .bom do launcher tambem passaria) volta da copia, com as cenas e o arquivo do painel
+        cenas = val(tmp, 'SCENES')
+        p, d = abre(tmp)
+        M.post('/painel', {'ks': {'v2midiMap': {'v': {'cc/1/7': 'master'}, 't': 9}}, 'save': 1})
+        fecha(p)
+        p, d = abre(tmp)   # (a copia nasce ao abrir)
+        fecha(p)
+        pn = os.path.join(tmp, 'src', 'tuning.painel.json')
+        open(f, 'w').close()
+        open(pn, 'w').write('{"v2mi')
+        p, d = abre(tmp)
+        fecha(p)
+        check(val(tmp, 'SCENES') == cenas and 'cc/1/7' in open(pn, encoding='utf-8').read() and os.path.getsize(f + '.quebrado') == 0,
+              f"arquivos estragados: voltaram da copia ({len(os.listdir(os.path.join(tmp, 'copias')))} em copias/)")
         ruim = [l for l in open(os.path.join(tmp, 'native.log')).read().splitlines() if 'Traceback' in l or 'invariantes ->' in l or 'nao gravou' in l]
         check(not ruim, f'sem erro no log do motor ({ruim[:2]})')
     finally:

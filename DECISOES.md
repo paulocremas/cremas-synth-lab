@@ -1299,3 +1299,8 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Placas usa a entrada B como verso**: serve de passagem de uma imagem pra outra, tocada na mão ou na batida.
 - O Vulto desconta a luz em volta, pra refletor que pisca não contar como gente andando.
 - O mais caro é o Túnel, 0,44 ms por quadro (RTX 3060, 1280×720); os outros, até 0,30.
+  - 2026-12-18 — O MAPA MIDI NUM ARQUIVO E VÁRIAS CÓPIAS (pedido: "corrige também o mapa MIDI e a cópia de segurança"). O `localStorage` só vai pro
+    disco ~5 s depois (medido) e não tinha cópia: cada `LS.set` vai também, na hora, pro `tuning.painel.json` do lado do `tuning.py`, com a hora da
+    mudança; ao abrir vale a mais nova de cada chave (o navegador que fechou cedo, o perfil novo e o recarregar logo depois ficam certos). Só de
+    vista (câmera, seleção) fica no navegador. Cópias: `src/copias.py` e não o launcher (que é compilado: a correção exigiria refazer o binário e
+    não valeria pro `show.sh` sem `--app`); confere EXECUTANDO e exige cenas; ficam as 15 últimas + a última de cada um de 30 dias.

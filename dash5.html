@@ -1757,7 +1757,7 @@ const post = (url, body) => { const ks = mesaKs(url, body || {});
 // NAO SALVOU = AVISA E TENTA DE NOVO (2026-12-18): disco cheio / sem permissao / servidor recarregando — antes a tela mudava, o disco nao, e
 // ninguem dizia nada. Tenta a cada 3 s com o valor de AGORA (nao o do pedido que falhou) ate' gravar.
 const REENVIA = { '/mesa': () => { postOverlays(true); postBindings(true); }, '/output-grade': () => sendGrade(true), '/scene-grade': () => sendSGrade(true),
-  '/macros': () => macroSend(true), '/screens': () => post('/screens', { screens: lastScreens, save: true }).catch(() => {}) }, salvaFalta = {};
+  '/macros': () => macroSend(true), '/screens': () => post('/screens', { screens: lastScreens, save: true }).catch(() => {}), '/painel': () => LS.manda() }, salvaFalta = {};
 function naoSalvou(url, e){
   if (!REENVIA[url] || !$('#toast')) return;   // (sem #toast = pagina 'encerrado')
   clearTimeout(salvaFalta[url]); salvaFalta[url] = setTimeout(REENVIA[url], 3000);
@@ -1766,10 +1766,34 @@ function naoSalvou(url, e){
 function salvou(url){ if (!(url in salvaFalta)) return; clearTimeout(salvaFalta[url]); delete salvaFalta[url]; if (!Object.keys(salvaFalta).length) toast('agora salvou'); }
 const postForm = (url, obj) => fetch(url, { method: 'POST',
   headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Prisma-Client': TAB_ID }, body: new URLSearchParams(obj).toString() }).then(r => { revResp(r); return r; });
+// O QUE O PAINEL GUARDA (2026-12-18): o localStorage so' vai pro disco uns 5 s depois (fechar antes = o atalho MIDI sumia) e nao tinha copia.
+// Cada LS.set vai TAMBEM pro arquivo da pasta de dados (/painel), com a hora (LS.t); ao abrir, de cada chave vale a MAIS NOVA dos dois lados
+// (empate = a daqui). So' ficam aqui as de vista, que mudam o tempo todo, e o recado que atravessa o recarregar.
+const LS_SO_AQUI = new Set(['v6cam', 'v5sel', 'v5openAt', 'v6rec', 'v6cenMsg', 'painelT']);
 const LS = {
+  t: {}, fila: {}, srv: false, indo: false, ag: null,
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  poe(k, v, t){ try { localStorage.setItem(k, JSON.stringify(v)); if (t){ LS.t[k] = t; localStorage.setItem('painelT', JSON.stringify(LS.t)); } } catch {} },
+  set(k, v){
+    if (LS_SO_AQUI.has(k) || v === undefined) return LS.poe(k, v);
+    let igual = false; try { igual = k in LS.t && localStorage.getItem(k) === JSON.stringify(v); } catch {}
+    if (igual) return;
+    const t = Math.max(Date.now(), (LS.t[k] || 0) + 1); LS.poe(k, v, t); LS.t[k] = t;
+    LS.fila[k] = { v: JSON.parse(JSON.stringify(v)), t }; LS.manda(); },   // (copia: o mapa segue sendo mexido no lugar)
+  manda(){ if (!LS.srv || LS.indo || LS.ag !== null) return; LS.ag = setTimeout(LS.vai, 0); },
+  vai(){ LS.ag = null; const ks = LS.fila; if (LS.indo || !Object.keys(ks).length) return; LS.fila = {}; LS.indo = true;
+    post('/painel', { ks, save: 1 }).then(() => { LS.indo = false; LS.manda(); },
+      () => { LS.indo = false; LS.fila = Object.assign(ks, LS.fila); }); },   // (o post avisa e chama de novo em 3 s: REENVIA)
+  abre(){   // sincrono: o resto do script ja' le daqui ao carregar
+    LS.t = LS.get('painelT', {}) || {}; let arq;
+    try { const x = new XMLHttpRequest(); x.open('GET', '/painel', false); x.send(); if (x.status !== 200) return; arq = JSON.parse(x.responseText); } catch { return; }
+    LS.srv = true;
+    for (const [k, e] of Object.entries(arq)) if (!LS_SO_AQUI.has(k) && e.t > (LS.t[k] || 0)) LS.poe(k, e.v, e.t);
+    for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (LS_SO_AQUI.has(k) || !/^\w{1,40}$/.test(k)) continue;
+      const t = LS.t[k] || 1, v = LS.get(k); if (v !== undefined && !(arq[k] && arq[k].t >= t)){ LS.t[k] = t; LS.fila[k] = { v, t }; } }   // (o de antes deste arquivo existir: vai agora)
+    if (Object.keys(LS.fila).length){ try { localStorage.setItem('painelT', JSON.stringify(LS.t)); } catch {} LS.manda(); } }
 };
+LS.abre();
 // TEMA (2026-11-17): foto-real + modo LEVE (o cel shading saiu de vez na fase 4 da revisao de design). Fica no localStorage (o perfil do Chromium do app e' fixo: sobrevive a
 // reabrir), junto do zoom, dos cabos e do MIDI: e' preferencia DESTA tela, nao do show (o tuning e' o estado do show e viaja com as
 // cenas). Trocar refaz o desenho das pecas (renderBoxes do zero), nao so' o CSS.

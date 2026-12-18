@@ -1474,6 +1474,46 @@ def t6_nao_salvou_avisa(c):
 
 
 @v6
+def t6_painel_no_arquivo(c):
+    """(2026-12-18, "corrige o mapa MIDI") o mapa MIDI vai pro arquivo da pasta de dados NA HORA, e ao abrir vale o mais novo: 1) o navegador
+    fechou antes de gravar o dele (volta o do arquivo); 2) perfil novo, sem nada; 3) o arquivo ainda nao existe (o mapa de hoje vai pra ele);
+    4) recarregar logo depois de mexer, antes de o arquivo saber (vale o daqui)"""
+    import copias
+    import dash_server as DS
+    arq = copias.painel_de(DS._cfg['tuning_path'])
+    le = lambda: json.load(open(arq, encoding='utf-8')) if os.path.exists(arq) else {}
+    mapa = lambda: c.js("return MIDI.map")
+    antes = c.js("const a = [MIDI.map, MIDI.scenes]; MIDI.scenes = {}; return JSON.parse(JSON.stringify(a))")
+    try:
+        c.js("MIDI.map = { 'cc/1/7': 'master' }; saveMidi(); return 1")
+        velho = c.js("return [localStorage.getItem('v2midiMap'), localStorage.getItem('painelT')]")
+        time.sleep(0.05)
+        c.js("MIDI.map['note/1/3'] = 'cue:go'; saveMidi(); return 1")   # (mexe no MESMO objeto, como o learn)
+        novo = {'cc/1/7': 'master', 'note/1/3': 'cue:go'}
+        t0 = time.time()
+        while time.time() - t0 < 2 and le().get('v2midiMap', {}).get('v') != novo:
+            time.sleep(0.02)
+        assert le().get('v2midiMap', {}).get('v') == novo and time.time() - t0 < 1, f'o mapa nao foi pro arquivo na hora: {le().get("v2midiMap")}'
+        c.js(f"const [a, t] = {json.dumps(velho)}; localStorage.setItem('v2midiMap', a); localStorage.setItem('painelT', t); return 1")
+        v6_open(c)
+        assert mapa() == novo, f'o navegador voltou com o mapa velho: {mapa()}'
+        c.js("localStorage.clear(); return 1")
+        v6_open(c)
+        assert mapa() == novo, f'perfil novo: o mapa nao veio do arquivo: {mapa()}'
+        os.remove(arq)
+        c.js("localStorage.removeItem('painelT'); return 1")
+        v6_open(c)
+        time.sleep(0.4)
+        assert mapa() == novo and le()['v2midiMap']['v'] == novo, 'o mapa de antes deste arquivo existir nao foi pra ele'
+        c.js("LS.srv = false; MIDI.map = { 'cc/1/9': 'fxamt' }; saveMidi(); return 1")
+        v6_open(c)
+        time.sleep(0.4)
+        assert mapa() == {'cc/1/9': 'fxamt'} == le()['v2midiMap']['v'], f'recarregar perdeu a ultima mudanca: {mapa()}'
+    finally:
+        c.js(f"const [m, s] = {json.dumps(antes)}; MIDI.map = m; MIDI.scenes = s; saveMidi(); return 1")
+
+
+@v6
 def t6_cena_fica_como_deixei(c):
     """(2026-12-18, pedido: "ao mudar de cena muitas vezes as coisas não estão como eu deixei") 1) mexer e trocar ANTES de o gesto gravar
     (o fader do MIDI so' grava 0,3 s depois de parar): a cena que sai guarda a mexida; 2) a mensagem com a mesa nova se perde (a aba so' le

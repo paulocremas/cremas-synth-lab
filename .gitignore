@@ -4,6 +4,9 @@ __pycache__/
 synth.log
 media/
 cenas/
+/copias/
+*.painel.json
+*.quebrado
 build/
 dist/
 tests/.quadros/

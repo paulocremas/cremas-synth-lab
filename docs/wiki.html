@@ -768,7 +768,7 @@
   <details><summary>O navegador não vê meu controlador.</summary><p>O painel abre com a permissão de MIDI já dada. Se abriu num navegador
   comum (sem o perfil do PRISMA), ele pode recusar calado.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>MÃO = <code>MAO_KEY '~mao'</code>; faders = controladores <code>MAO_IDS</code>
-  (macros <code>m1..m4</code>); pads = eventos <code>pad:N</code>. O mapa MIDI mora no <code>localStorage</code> do dash. Encoder =
+  (macros <code>m1..m4</code>); pads = eventos <code>pad:N</code>. O mapa MIDI mora no <code>localStorage</code> do dash e no <code>tuning.painel.json</code>. Encoder =
   <code>kind: 'rel'</code>. Mexer por MIDI conta como toque (<code>io.touch</code>).</p></details>
   <div class="ver">Ver também: <a href="#alteradores">Alteradores</a><a href="#cenas">Cenas</a><a href="#teclas">Teclas</a></div>
 </article>
@@ -852,6 +852,8 @@
   <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). As cenas ficam numa <b>lista só</b>, na ordem da noite.
   A cena no ar <b>se salva sozinha</b> a cada mudança, e também ao fechar no meio de um gesto. Se o disco recusar, o painel avisa
   <b>NÃO SALVOU</b> e tenta de novo até conseguir.</p>
+  <p>A cada abertura o PRISMA guarda uma <b>cópia de segurança</b> das cenas, dos ajustes e do mapa MIDI na pasta <code>copias</code>, dentro da pasta
+  de dados. Se um arquivo se estragar, ele volta sozinho da cópia mais nova.</p>
   <h2>Escolher ≠ disparar</h2>
   <ol class="passos">
     <li><b>Clique</b> numa cena da lista = ela vira a <b>PRÓXIMA</b> (nada corta ainda).</li>
@@ -1121,7 +1123,9 @@
   <div class="tw"><table>
     <tr><th>o quê</th><th>onde</th></tr>
     <tr><td>cenas, mesa, saída, telão, proteção, luzes, calibrações</td><td><code>tuning.py</code></td></tr>
-    <tr><td>zoom, pele, mapa MIDI, favoritos, LEDs</td><td><code>localStorage</code> do perfil do painel</td></tr>
+    <tr><td>pele, mapa MIDI, favoritos, LEDs</td><td><code>src/tuning.painel.json</code> e o <code>localStorage</code> do perfil do painel (vale o mais novo)</td></tr>
+    <tr><td>zoom, módulo escolhido</td><td><code>localStorage</code> do perfil do painel</td></tr>
+    <tr><td>cópias de segurança com data</td><td><code>copias/</code> (uma a cada abertura, se algo mudou)</td></tr>
     <tr><td>vídeos e fotos</td><td><code>media/</code></td></tr>
     <tr><td>módulos e transições</td><td><code>shaders/</code>, <code>transitions/</code></td></tr>
     <tr><td>arquivos com todas as cenas (<code>.prisma</code>) e as cópias automáticas</td><td><code>cenas/</code></td></tr>

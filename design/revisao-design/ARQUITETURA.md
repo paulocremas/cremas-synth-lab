@@ -9,7 +9,8 @@ Cada regra aqui tem um teste que quebra se ela for desrespeitada (coluna "teste"
 |---|---|---|
 | O show (cenas, mesa salva, saída, proteção…) | `tuning.py` (atribuições `NOME = valor`) + o módulo `tuning` carregado | **só** `dash_server._tx` |
 | A MESA ao vivo: camadas (`overlays`) e pilhas (`bindings`) | `_state['overlays']`, `_state['bindings']` (dict compartilhado com o native) | **só** `_set_layers` / `set_bindings` (dash_server) |
-| Preferências desta tela (zoom, pele, MIDI, cabos) | `localStorage` do perfil do dash | o dash |
+| Preferências do painel (pele, MIDI, LEDs, cabos) | `src/tuning.painel.json` + `localStorage` (por chave, a mais nova) | o dash (`LS` → `/painel`) |
+| Vista (zoom, seleção) | `localStorage` do perfil do dash | o dash |
 | O que o motor mede (áudio, imagem, fps, caixa-preta) | `state[...]` do native | o native |
 
 O native **lê** a mesa; quem escreve é o servidor (pedidos do dash, a grade, a troca de cena — esta roda no laço do GL

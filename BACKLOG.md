@@ -265,8 +265,3 @@ Nada daqui entra na `dashboard-channels-output` antes do show. Cada item = uma m
     câmera de 120 fps. Medir luz a luz (`PRISMA_LAT` com a câmera vendo a saída) no telão do show.
   - Já descartado (não refazer): a análise do grafo por quadro (`_graph_wants`, `_overlay_items`, `_source_frames`, `graph_order`)
     custa 0,15 ms no total; cabeçalho de shader malformado não levanta nos parsers do `dash_data`.
-- **Gravações, o que ficou pra depois do show** (revisão de 18/12/2026):
-  - o mapa MIDI, os LEDs e a pele só existem no `localStorage` do painel: mudança nos ~5 s antes de fechar se perde (medido) e não há
-    cópia fora do `.prisma` salvo à mão → guardar também na pasta de dados;
-  - `tuning.py.bom` é uma cópia só e a checagem (`launcher._tuning_ok`) aceita arquivo vazio ou cortado e a substitui → exigir `SCENES` e
-    guardar várias.

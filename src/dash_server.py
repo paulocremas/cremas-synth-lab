@@ -31,6 +31,7 @@ import dash_data  # parse_fx_manifest (mesma pasta src/)
 import plat       # Linux x Windows (saidas, navegador, sair)
 import luzes      # luzes: procurar na rede (Art-Net/WLED)
 import arquivo_cenas   # o arquivo .prisma (todas as cenas)
+import copias     # o arquivo do painel (do lado do tuning.py) e as copias de seguranca
 
 _HERE = os.path.dirname(os.path.abspath(__file__))          # src/
 _ROOT = os.path.dirname(_HERE)                              # raiz do repo
@@ -3171,6 +3172,36 @@ def grid_request(g):
 # disparo (~4 regravacoes de 20 KB/s, threads concorrentes perdiam atualizacao). Agora a acao muda SO' o estado vivo (sob _GRID_LOCK) e o
 # disco espera GRID_SAVE_S parado (_grid_persist_later); trocar de cena / sair grava antes (grid_flush).
 _GRID_LOCK = _fica('_GRID_LOCK', threading.RLock())
+
+
+# O QUE O PAINEL GUARDA (2026-12-18, "corrige o mapa MIDI"): mapa MIDI, LEDs, pele, limites… so' moravam no localStorage do navegador do app,
+# que so' vai pro disco uns 5 s depois e nao tinha copia nenhuma. Agora moram TAMBEM aqui, do lado do tuning.py (entra nas copias.py):
+# {chave: {v: valor, t: quando mudou (ms)}}. O painel manda a chave que mudou, na hora; ao abrir vale a mais nova de cada chave.
+_painel_lock = _fica('_painel_lock', threading.Lock())
+
+
+def le_painel():
+    try:
+        with open(copias.painel_de(_cfg['tuning_path']), encoding='utf-8') as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return {k: x for k, x in d.items() if isinstance(x, dict) and 'v' in x and isinstance(x.get('t'), int)} if isinstance(d, dict) else {}
+
+
+def grava_painel(ks):
+    """junta as chaves mandadas (so' a mais nova de cada uma vale) e grava de uma vez. -> quantas entraram"""
+    if not isinstance(ks, dict) or not all(re.fullmatch(r'\w{1,40}', k) and isinstance(x, dict) and 'v' in x and type(x.get('t')) is int for k, x in ks.items()):
+        raise ValueError('painel: chaves invalidas')
+    with _painel_lock:
+        d = le_painel()
+        novas = {k: {'v': x['v'], 't': x['t']} for k, x in ks.items() if k not in d or x['t'] > d[k]['t']}
+        if novas:
+            d.update(novas)
+            _write_atomic(copias.painel_de(_cfg['tuning_path']), json.dumps(d, ensure_ascii=False, indent=1))
+    return len(novas)
+
+
 _grid_save_t = _fica('_grid_save_t', None)
 GRID_SAVE_S = 1.5
 
@@ -3922,6 +3953,11 @@ def luzes_fim():
     return bool(L) and hasattr(plat, 'midi_despedida') and plat.midi_despedida(L['nome'], L['notas'], L['quadros'])
 
 
+@rota('/painel')   # {ks: {chave: {v, t}}, save: 1}
+def _r_painel(raw, path, base):
+    return {'n': grava_painel(_j(raw)['ks'])}
+
+
 @rota('/quit')   # Esc segurado 2 s = Alt+F4 em tudo: SIGTERM no proprio processo -> o handle_sigterm do native zera running (sai pelo
 def _r_quit(raw, path, base):   # fluxo normal) e o atexit fecha o navegador do dash
     grid_flush()   # o que a grade mudou e ainda nao foi pro disco (F2)
@@ -3973,6 +4009,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(200, 'image/png', open(_FAVICON, 'rb').read())
             except FileNotFoundError:
                 self._send(404, 'text/plain', b'nope')
+        elif path == '/painel':
+            self._send(200, 'application/json', json.dumps(le_painel()).encode())
         elif path == '/knobs':
             self._send(200, 'application/json', json.dumps(KNOBS).encode())
         elif path == '/thumb':
@@ -4292,7 +4330,7 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
     _cfg.update(is_running=is_running, audio_source=audio_source, video_mode=video_mode,
                 tuning_path=tuning_path, on_inputs=on_inputs, on_set_input=on_set_input,
                 on_set_output=on_set_output, on_thumb=on_thumb, on_frame=on_frame)
-    if _limpa_tmp(tuning_path):
+    if _limpa_tmp(tuning_path) + _limpa_tmp(copias.painel_de(tuning_path)):
         print('dash: temporario(s) do tuning.py de um processo que morreu no meio da gravacao: apagado(s)')
     try:
         _migrate_default_to_folder()
@@ -5423,12 +5461,24 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert mesa_merge('overlays', [r1_], 1, 'C', cur_) == (None, False), 'sem a foto (outra aba): 409'
     _mesa['fotos'].clear()
     _mesa['overlays'].clear()
+    # O QUE O PAINEL GUARDA: vale a mais nova de cada chave; chave torta = nada gravado; arquivo estragado = vazio (o painel manda de novo)
+    _tp9, _cfg['tuning_path'] = _cfg['tuning_path'], os.path.join(tempfile.mkdtemp(), 'tuning.py')
+    assert le_painel() == {} and grava_painel({'v2midiMap': {'v': {'cc/1/7': 'master'}, 't': 5}, 'v6skin': {'v': 'ção', 't': 5}}) == 2
+    assert grava_painel({'v2midiMap': {'v': {}, 't': 4}}) == 0 and grava_painel({'v6skin': {'v': 'b', 't': 6}}) == 1
+    assert le_painel() == {'v2midiMap': {'v': {'cc/1/7': 'master'}, 't': 5}, 'v6skin': {'v': 'b', 't': 6}}, le_painel()
+    for r_ in ({'a b': {'v': 1, 't': 1}}, {'a': 1}, {'a': {'v': 1}}, {'a': {'v': 1, 't': True}}, []):
+        try:
+            grava_painel(r_); assert False, r_
+        except ValueError:
+            pass
+    open(copias.painel_de(_cfg['tuning_path']), 'w').write('{"v2'); assert le_painel() == {} and grava_painel({'a': {'v': None, 't': 1}}) == 1
+    _cfg['tuning_path'] = _tp9
     # ARQUITETURA (fase 3): o tuning.py so' e' gravado pelo _tx — _write_atomic e a trava do tuning em nenhum outro lugar
     me = open(os.path.abspath(__file__), encoding='utf-8').read()
     fns = {n.name: (n.lineno, n.end_lineno) for n in ast.parse(me).body if isinstance(n, ast.FunctionDef)}
     lines_ = me.split('\n')
     lines_ = lines_[:next(i for i, ln in enumerate(lines_) if ln.startswith("if __name__ == '__main__'"))]   # o codigo, nao este teste
-    for tok, home in (('_write_atomic(', ('_write_atomic', '_tx')), ('with _knob_lock', ('_tx',))):
+    for tok, home in (('_write_atomic(', ('_write_atomic', '_tx', 'grava_painel')), ('with _knob_lock', ('_tx',))):
         for i, ln in enumerate(lines_, 1):
             if tok in ln and not ln.lstrip().startswith('#') and not any(fns[h][0] <= i <= fns[h][1] for h in home if h in fns):
                 raise AssertionError(f'ARQUITETURA: {tok} fora do caminho unico (_tx), linha {i}: {ln.strip()}')

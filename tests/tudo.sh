@@ -17,6 +17,7 @@ roda(){ echo "== $*"; if ! "$PY" "$@" > /tmp/prisma-teste.log 2>&1; then tail -1
 roda src/dash_data.py
 roda src/ritmo.py
 roda src/arquivo_cenas.py
+roda src/copias.py
 roda src/caixa_preta.py
 roda src/plat.py
 roda src/dash_server.py

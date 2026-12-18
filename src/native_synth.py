@@ -43,6 +43,9 @@ from OpenGL.GL import *
 # TAMANHO (o cache do Python so' confere segundo inteiro + tamanho) — o dash gravava PIXEL_MAP "on": 0 -> 1 ou um knob
 # 0.501 -> 0.502 logo depois de outra gravacao e o native voltava pro valor VELHO, com o arquivo e o dash dizendo o novo.
 sys.dont_write_bytecode = True
+if __name__ == '__main__' and '--selfcheck' not in sys.argv:   # (antes do import: um tuning.py estragado volta da copia; bom = mais uma copia)
+    import copias
+    copias.ao_abrir(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tuning.py'))
 import tuning
 import dash_server
 import dash_data
