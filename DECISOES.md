@@ -1205,3 +1205,11 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **As 13 transições redesenhadas** (pedido: "muito secas"): borda larga, mistura em luz linear, começo e fim devagar, imagens que andam de leve. Os tempos
   próprios subiram (0,9 a 1,8 s); com a duração em batidas, valem as batidas.
 - `tests/transicoes_motor.py` usa cenas com módulos encadeados e duas sondas (só a que sai, só a que entra): falha no motor de antes.
+
+### 2026-12-18 — a cena volta como foi deixada (pedido: "ao mudar de cena muitas vezes as coisas não estão como eu deixei")
+- **Defeito 1**: a troca não gravava a cena que saía. Fader do MIDI, roda e teclado só gravam 0,3 s depois de parar; trocar antes disso perdia a última
+  mexida. Agora a cena que sai é fotografada no instante da troca (`_persist['sai']`) e vai pro disco junto com a troca.
+- **Defeito 2**: logo depois da troca o painel podia ficar até 1 s com os módulos da cena velha, achando que eram os da nova; mexer nesse meio gravava
+  a cena velha POR CIMA da nova. Agora ele só aceita mexer depois de receber a mesa nova (`mesaCena`), e o servidor a repete por 0,5 s.
+- **Continua igual**: o que um evento da música muda (desligar módulo, trocar fonte) fica gravado na cena, e os faders M1–M4, o master e a
+  calibração do telão são do show, não da cena. Teste `t6_cena_fica_como_deixei`.

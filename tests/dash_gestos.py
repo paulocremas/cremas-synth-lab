@@ -1436,6 +1436,42 @@ def t6_troca_de_cena_nao_vaza(c):
 
 
 @v6
+def t6_cena_fica_como_deixei(c):
+    """(2026-12-18, pedido: "ao mudar de cena muitas vezes as coisas não estão como eu deixei") 1) mexer e trocar ANTES de o gesto gravar
+    (o fader do MIDI so' grava 0,3 s depois de parar): a cena que sai guarda a mexida; 2) a mensagem com a mesa nova se perde (a aba so' le
+    a ultima por quadro): mexer logo depois da troca nao grava a cena velha por cima da nova"""
+    import dash_server as DS
+    cur = c.js("return activeScene")
+    other = next((s['name'] for s in DS._read_scenes() if s.get('name') != cur), None)
+    if not other:
+        c.js("scenePost('/scene-new', { name: 'como deixei' }); return 1")
+        time.sleep(0.8)
+        other, cur = cur, 'como deixei'
+    time.sleep(1.2)
+    op = lambda nm: next(o for o in DS._find_scene(nm)['sources'] if not o.get('kind'))['opacity']
+    c.js("lastOverlays.find(o => !o.kind).opacity = 0.37; return post('/mesa', { overlays: lastOverlays, save: false }).then(() => 1)")
+    antes = json.dumps(DS._find_scene(other), sort_keys=True)
+    DS.apply_scene(other)
+    assert op(cur) == 0.37, f'a cena que saiu perdeu a ultima mexida: {op(cur)}'
+    assert json.dumps(DS._find_scene(other), sort_keys=True) == antes, 'a cena que entrou mudou sozinha'
+    time.sleep(1.3)
+    # a mensagem com a mesa nova se perde: so' chegam as que nao trazem camadas/pilhas
+    c.js("""window.__P = process; process = function(s){ if (rawD){ const d = JSON.parse(rawD); delete d.overlays; delete d.bindings; rawD = JSON.stringify(d); } return window.__P(s); }; return 1""")
+    try:
+        antes = json.dumps(DS._find_scene(cur)['sources'], sort_keys=True)
+        DS.apply_scene(cur)
+        time.sleep(0.9)
+        r = c.js("""return post('/mesa', { overlays: lastOverlays, bindings: lastBindings, save: true }).then(() => 'aceitou', e => String(e))""")
+        assert r == 'conflito', f'a aba ainda tinha a mesa da cena velha e o servidor aceitou por cima da nova: {r}'
+        assert json.dumps(DS._find_scene(cur)['sources'], sort_keys=True) == antes, 'a cena nova foi gravada com a mesa da velha'
+    finally:
+        c.js("process = window.__P; return 1")
+    time.sleep(1.5)
+    assert c.js("return lastOverlays") == DS._current_layers('overlays', 'OVERLAYS'), 'a aba nao adotou a cena nova depois'
+    c.js("lastOverlays.find(o => !o.kind).opacity = 1; return post('/mesa', { overlays: lastOverlays, save: true }).then(() => 1)")
+
+
+@v6
 def t6_esc_na_saida_anel(c):
     """(2026-12-05, bug: "segurar Esc pra fechar na tela de saida buga o dash, nao fecha tudo junto") o Esc segurado NA JANELA DE
     SAIDA enche o MESMO anel no dash (o native manda output.esc 0..1 pelo SSE; a saida e' do publico: nada aparece la'); soltar = o
@@ -4181,6 +4217,59 @@ def t6_midi_marca_sempre(c):
         assert c.js("return MIDI.learn") is False and b > a + 60, f'a marca no knob ligado, sem learn: {a} -> {b} pontos azuis'
     finally:
         c.js("MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 1; saveMidi(); return 1")
+
+
+@v6
+def t6_midi_pega_na_troca_de_cena(c):
+    """(2026-12-18, pedido: "quando trocar de cena quero soft switch tambem para ativar o knob ou fader do midi") trocou a cena: o fader so'
+    anda quando passa pelo valor da cena nova. O caso que pulava: mexer o fader na OUTRA cena e voltar pra uma que ficou como o fader a
+    deixou; e o teto (alterador manda). Fisico ja' no valor = segue direto; sem a mesa nova = nao mexe; chave desligada = salta"""
+    import dash_server as DS
+    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    K = json.dumps(kid)
+    cur = c.js("return activeScene")
+    other = next((s['name'] for s in DS._read_scenes() if s.get('name') != cur), None)
+    if not other:
+        c.js("scenePost('/scene-new', { name: 'pega' }); return 1"); time.sleep(0.8)
+        other, cur = cur, 'pega'
+        kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id"); K = json.dumps(kid)
+    val = lambda: c.js(f"return CTRL[{K}].get()")
+    cc = lambda *v: (c.js(f"for (const v of {list(v)}) midiMsg({{ data: [0xB0, 21, v] }}); return 1"), time.sleep(0.5))
+    vai = lambda nm: (DS.apply_scene(nm), time.sleep(1.4))
+    c.js(f"""window._v = 0.5; CTRL['t:c'] = {{ kind: 'cont', get: () => window._v, set: v => {{ window._v = v; }}, label: 'teste C' }};
+      MIDI.takeover = true; MIDI.pick = {{}}; MIDI.map = {{}}; MIDI.scenes = {{ {json.dumps(cur)}: {{ 'cc/1/21': {K} }}, {json.dumps(other)}: {{ 'cc/1/21': 't:c' }} }}; saveMidi(); return 1""")
+    try:
+        a = round(val() * 127)
+        cc(a, 38); v0 = val()
+        assert abs(v0 - 38 / 127) < 0.03, f'antes da troca o fader manda: {v0}'
+        vai(other)
+        cc(50, 64, 110)
+        assert abs(c.js("return window._v") - 110 / 127) < 0.01, 'na outra cena: passou pelo valor, pegou'
+        vai(cur)
+        assert abs(val() - v0) < 0.01, f'a cena voltou como ficou: {val()} x {v0}'
+        cc(112, 100, 80)
+        assert abs(val() - v0) < 0.01, f'o fader longe NAO pode pular o valor da cena: {val()} x {v0}'
+        cc(20, 24)
+        assert abs(val() - 24 / 127) < 0.03, f'passou pelo valor: pegou e segue: {val()}'
+        # fisico ja' no valor da cena: segue direto, mesmo com um pulo rapido
+        c.js("pegaCena(); MIDI.espera = false; return 1"); cc(60)
+        assert abs(val() - 60 / 127) < 0.03, f'o fisico ja estava no valor: {val()}'
+        # a mesa da cena nova ainda nao chegou: o fader nao mexe na velha
+        c.js("pegaCena(); revHold.ov = true; return 1")
+        v1 = val(); r = c.js(f"midiMsg({{ data: [0xB0, 21, 70] }}); return CTRL[{K}].get()")
+        assert abs(r - v1) < 1e-6, f'sem a mesa nova o fader nao mexe: {r} x {v1}'
+        time.sleep(1.4)
+        assert c.js("return MIDI.espera") is False, 'a mesa chegou: o fader volta a valer'
+        # dois alvos no mesmo fader: cada um pega no SEU valor
+        r = c.js("""MIDI.vivo['cc/1/9'] = 0; pegaCena(); MIDI.espera = false;
+          return [pegouCena('cc/1/9', 'x', 0.3, 0.4, 'x'), pegouCena('cc/1/9', 'y', 0.7, 0.4, 'y'), pegouCena('cc/1/9', 'y', 0.7, 0.8, 'y')]""")
+        assert r == [True, False, True], f'cada alvo pega sozinho: {r}'
+        c.js("MIDI.vivo['cc/1/21'] = 1; pegaCena(); MIDI.espera = false; MIDI.takeover = false; return 1"); cc(120)
+        assert abs(val() - 120 / 127) < 0.03, 'chave desligada: salta, como antes'
+    finally:
+        c.js("MIDI.takeover = true; MIDI.base = null; MIDI.pick = {}; MIDI.map = {}; MIDI.scenes = {}; delete CTRL['t:c']; saveMidi(); return 1")
+        if c.js("return activeScene") != cur:
+            vai(cur)
 
 
 @v6

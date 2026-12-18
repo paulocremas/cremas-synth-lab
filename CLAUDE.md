@@ -32,7 +32,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **ESTADO**: mesa viva só por `_set_layers`/`set_bindings`; invariantes `dash_data.invariants` (= `invariants` no dash) com
   `PRISMA_CHECK=1`. Dash: TODO POST por `post`/`postForm`; a mesa de um gesto vai num pedido só (`mesaEnvia` → `/mesa` → `lote_da_mesa`).
   Duas abas = MESCLA (`merge3`, depois `chaves_unicas`/`solta_fios`/`um_movimento`); troca de cena = barreira (409); o SSE só adota a mesa sem pedido
-  próprio pendente (`inflight`, `revMine`) e fora de gesto (`TOUCH_MS`). Porta, controle ou item de menu novo entra PRIMEIRO no contrato
+  próprio pendente (`inflight`, `revMine`) e fora de gesto (`TOUCH_MS`); trocou a cena = base segura até vir a mesa NOVA (`mesaCena`, `revHold`). Porta, controle ou item de menu novo entra PRIMEIRO no contrato
   `dash_data.MODULES` (`t6_contrato_dos_modulos`).
 - TRAVAS sempre na ordem `_SHOW_LOCK` (disco de cenas/mesa: `_no_show`, `_write_show`, `_grava_mesa`) → `_GRID_LOCK` (só a mesa
   viva, SEM disco) → `_knob_lock` (dentro do `_tx`); fora de ordem = deadlock (`PRISMA_CHECK=1` acusa). Estado do `dash_server` que
@@ -45,7 +45,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   O que roda na ABERTURA do script (`fader`/`reg` → `paintMidiMark` → `midiAlvoExiste`) não lê `let`/`const` declarado abaixo: espera `MIDI.pronto`
   (última linha). Os gestos abrem com `localStorage` vazio; o perfil dele (`~/.config/prisma/dash-browser`) não.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
-  frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`):
+  frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); a que SAI é fotografada em `_persist['sai']` (gesto ainda sem gravar não se perde); transição VIVA em `render_mix` (`lt['old']`):
   cena FORA do ar = texturas em `grafo_fora` e movimentos próprios (`mix_fora`); a que entra NASCE nos valores dela (`entra`, sem deslizar).
   A cena que vai entrar (`_cena_chegando`: PRÓXIMA há `PROX_S`, ou a troca esperando a batida) já abre os VÍDEOS, parados no 1º quadro (`e['espera']`,
   ~0% de CPU); câmera e vídeo com 🔊 só no ar. Vídeo que sai fecha depois de `SOLTA_S`.

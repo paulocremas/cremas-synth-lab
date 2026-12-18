@@ -1972,6 +1972,10 @@ def _remap_pool(pool, files=None, shaders=None):
 # chama no fim de um frame, pra capturar a imagem que sai e rodar a transicao de ENTRADA do set
 # — campo 'transition': '' = TRANSITION_DEFAULT, 'none' = corte seco, '<x>.glsl').
 # Tecla (campo 'key') troca de set na janela do native_synth ou no dash.
+_persist = _fica('_persist', {'gen': 0, 'lock': threading.Lock()})   # gravacao da troca de cena em segundo plano
+# 'sai' = {cena: a mesa dela no instante em que SAIU do ar}, ate' o disco ter (_read_scenes ja' le com ela). Sem isto o gesto que ainda
+# nao tinha gravado (o fader do MIDI grava 0,3 s depois de parar) se perdia na troca: a cena voltava diferente de como foi deixada.
+_persist.setdefault('sai', {})
 _applying = _fica('_applying', [False])   # dentro do apply_scene: os setters nao auto-salvam (o set ja e' a fonte)
 
 
@@ -1994,7 +1998,9 @@ def _upgrade_scene(sc):
 
 
 def _read_scenes():
-    return [_upgrade_scene(dict(sc)) for sc in (getattr(_tuning, 'SCENES', None) or [])]
+    sai = dict(_persist['sai'])   # (lido ANTES do SCENES: quem sai daqui ja' esta' gravado la')
+    out = [_upgrade_scene(dict(sc)) for sc in (getattr(_tuning, 'SCENES', None) or [])]
+    return [_scene_with(sc, sai[sc.get('name')]) if sc.get('name') in sai else sc for sc in out]
 
 
 def _active_scene_name():
@@ -2078,6 +2084,7 @@ def save_active_scene(tuning_path=None):
         return
     with _GRID_LOCK:   # (fase 5) QUAL cena esta' no ar e a MESA dela no mesmo instante: a troca de cena no motor muda os dois sob esta
         name, cap = _active_scene_name(), scene_capture()   # trava (antes dava pra gravar a mesa da cena NOVA dentro da VELHA)
+        _persist['sai'].pop(name, None)   # (voltou pro ar antes de gravar: o vivo e' mais novo)
     scenes = _read_scenes()
     for sc in scenes:
         if sc.get('name') == name:
@@ -2096,7 +2103,6 @@ def _find_scene(name, scenes=None):
     return sc
 
 
-_persist = _fica('_persist', {'gen': 0, 'lock': threading.Lock()})   # gravacao da troca de cena em segundo plano
 
 
 def apply_scene(name, tuning_path=None, defer=False):
@@ -2116,19 +2122,20 @@ def _apply_scene(name, tuning_path, defer):
     path = tuning_path or _cfg['tuning_path']
     _applying[0] = True
     try:
-        if not defer:
-            _write_scenes(scenes, active=name, tuning_path=path)
-        with lote_da_mesa('troca de cena'):   # (fase 5) a cena nova entra INTEIRA: nome, camadas e pilhas de uma vez (o motor, o SSE e o
-            if defer and _tuning is not None:  # auto-save veem a velha ou a nova, nunca camadas novas com pilhas velhas)
+        with lote_da_mesa('troca de cena'):   # (fase 5) a cena nova entra INTEIRA: nome, camadas, pilhas e imagem de uma vez (o motor, o SSE
+            sai = _active_scene_name()        # e o auto-save veem a velha ou a nova, nunca camadas novas com pilhas velhas)
+            if _state is not None and sai and sai != name:
+                _persist['sai'][sai] = scene_capture()   # a que SAI fica como foi deixada (memoria; o disco grava junto com a troca)
+            if _tuning is not None:
                 _tuning.SCENE = name
             if _state is not None:
                 _state['pool'] = _norm_pool(sc.get('pool'))
             set_overlays(sc.get('sources') or [], tuning_path=path)
             set_bindings(sc.get('bindings') or {}, tuning_path=path)
+            set_scene_grade(sc.get('grade') or {}, save=False)   # sem campo = neutra
             _mesa['barreira'] = rev_now()   # (fase 3) um gesto calculado na cena ANTERIOR nao mescla na nova (409: a aba adota)
         if not defer:
-            _grava_mesa(path)
-        set_scene_grade(sc.get('grade') or {}, save=not defer, tuning_path=path)   # sem campo = neutra
+            _grava_troca(name, sc, path)
         if sc.get('selected'):
             try:
                 select_source(sc['selected'])
@@ -2143,15 +2150,24 @@ def _apply_scene(name, tuning_path, defer):
     return sc
 
 
+def _grava_troca(name, sc, path):
+    """O disco da troca (com a trava do show): a lista com a cena que saiu como foi deixada, a mesa VIVA e a imagem da cena."""
+    foi = dict(_persist['sai'])
+    _write_scenes(_read_scenes(), active=name, tuning_path=path)
+    for n, cap in foi.items():   # gravadas; a que saiu DE NOVO no meio (outra mesa) espera a gravacao dela
+        if _persist['sai'].get(n) is cap:
+            _persist['sai'].pop(n, None)
+    _grava_mesa(path)   # (fase 5) a mesa VIVA (se uma aba ja' mexeu depois da troca, e' a dela)
+    set_scene_grade(sc.get('grade') or {}, save=True, tuning_path=path, autosave=False)
+
+
 def _persist_scene(name, sc, path, gen):
     """So' GRAVA a troca de cena (o estado vivo ja' foi posto pelo apply_scene(defer=True))."""
     with _persist['lock'], _trava_show():
         if gen != _persist['gen']:      # trocou de novo enquanto esperava: a mais nova grava
             return
         try:
-            _write_scenes(_read_scenes(), active=name, tuning_path=path)
-            _grava_mesa(path)   # (fase 5) a mesa VIVA (se uma aba ja' mexeu depois da troca, e' a dela)
-            set_scene_grade(sc.get('grade') or {}, save=True, tuning_path=path, autosave=False)
+            _grava_troca(name, sc, path)
         except (OSError, KeyError) as e:
             print('cena: troca nao gravou no tuning.py ->', e)
 
@@ -3293,7 +3309,7 @@ def tela(segurar=None):
 
 def _payload():
     with _GRID_LOCK:   # (fase 5) camadas, pilhas e a revisao de UM momento (a /mesa troca as duas sob esta trava)
-        mesa_viva, rev = (_current_overlays(), _current_bindings()), rev_now()
+        mesa_viva, rev, cena = (_current_overlays(), _current_bindings()), rev_now(), _active_scene_name()
     return {
         'rev': rev,   # (fase 3) revisao da mesa (so' sobe): a aba descarta estado mais velho do que o que ela mesma mandou
         'audio': _state.get('audio_dash', {}),   # kick / bands / spectrum — ver dash_data.audio_dash_data
@@ -3362,7 +3378,7 @@ def _payload():
         'selected': _current_selected(),  # fonte selecionada (lista de efeitos mostra a dela)
         'source_fit': dict(getattr(_tuning, 'SOURCE_FIT', None) or {}),   # camera/tela em 'fit'
         'pool': _current_pool(),          # disponiveis no set ativo (None = tudo)
-        'scene': _active_scene_name(),   # set ativo (a lista vem de /scenes)
+        'scene': cena,   # set ativo, do MESMO momento da mesa (a lista vem de /scenes)
         'bounce_busy': [os.path.relpath(p, _media_dir()).replace(os.sep, '/')
                         for p in _state.get('bounce_busy', [])],
         'html5_mtime': os.path.getmtime(_HTML5) if os.path.exists(_HTML5) else 0,   # cliente recarrega a aba quando o dash5 muda
@@ -4006,13 +4022,15 @@ class _Handler(BaseHTTPRequestHandler):
             # -> este loop sai, o EventSource do browser cai e reconecta sozinho no novo.
             # ESTADO POR DIFERENCA (plano, fase 1, 2026-11-26): o patch (overlays/bindings/pool/fit) so' vai quando MUDA (+ 1x por
             # segundo de refresco): antes ia inteiro 30x/s e o dash trocava os objetos dos nos no meio dos gestos (boxDrag, TOUCH_MS)
-            last, tick = {}, 0
+            last, tick, cena, ate = {}, 0, None, 0
             while _cfg['is_running']() and self.server is _cfg.get('srv'):
                 p, tick = _payload(), tick + 1
+                if p['scene'] != cena:   # trocou a cena: a mesa vai em TODA mensagem por 0,5 s (a aba le so' a ultima por quadro e podia perder
+                    cena, ate = p['scene'], tick + 15   # a unica que a trazia: ficava ate' 1 s com os modulos da cena velha)
                 for k in self._SSE_DIFF:
                     if k in p:
                         sk = json.dumps(p[k], sort_keys=True)
-                        if sk == last.get(k) and tick % 30:
+                        if sk == last.get(k) and tick % 30 and tick > ate:
                             del p[k]
                         else:
                             last[k] = sk
@@ -4998,6 +5016,18 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _persist['thr'].join(5)
     ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
     assert ns['SCENE'] == act and ns['SCENE_GRADE'] == g, 'defer: a ultima troca e a que fica gravada'
+    # A CENA QUE SAI FICA COMO FOI DEIXADA (2026-12-18): mexida ao vivo, ainda sem gravar, e troca — ida e volta, e com a troca gravada
+    ov0_, outra_ = _current_overlays(), json.dumps(_find_scene(other), sort_keys=True)
+    set_overlays([dict(o, opacity=0.37) for o in ov0_])
+    apply_scene(other, tuning_path=p2, defer=True)
+    assert all(o['opacity'] == 0.37 for o in _find_scene(act)['sources']) and ov0_, 'a cena que saiu perdeu a mexida que ainda nao tinha gravado'
+    apply_scene(act, tuning_path=p2, defer=True)   # (volta antes de o disco gravar)
+    assert all(o['opacity'] == 0.37 for o in _current_overlays()), 'voltou sem a mexida'
+    _persist['thr'].join(5)
+    ns = {}; exec(open(p2, encoding='utf-8').read(), ns)
+    assert not _persist['sai'] and all(o['opacity'] == 0.37 for sc in ns['SCENES'] if sc['name'] == act for o in sc['sources']), 'a mexida nao foi pro disco'
+    assert json.dumps(_find_scene(other), sort_keys=True) == outra_, 'a outra cena mudou sem ninguem mexer nela'
+    set_overlays(ov0_, save=True, tuning_path=p2); save_active_scene(p2)
     g2 = set_output_grade({'on': 1, 'fxamt': 0.4, 'fx': {}}, tuning_path=p2)
     assert g2['fxamt'] == 0.4 and 'fxamt' not in set_output_grade({'on': 1, 'fxamt': 1, 'fx': {}}, tuning_path=p2)
     set_scene_grade({'on': 1, 'fx': {}}, tuning_path=p2)

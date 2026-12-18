@@ -2889,7 +2889,7 @@ function midiMsg(e){
   const [st, d1, d2] = e.data, type = st & 0xf0, ch = (st & 0x0f) + 1;
   if (LED.intro && LED.intro.fim === 'acende') ledIntroEnd();   // mexeu no controlador: a animacao para e as luzes mostram o estado
   let key, v = 0, on = false;
-  if (type === 0xB0) physSet(`cc/${ch}/${d1}`, d2 / 127);   // a POSICAO do knob/fader fisico (o desenho acompanha; a rajada do SEND ALL le todos)
+  if (type === 0xB0) physSet(`cc/${ch}/${d1}`, MIDI.vivo[`cc/${ch}/${d1}`] = d2 / 127);   // a POSICAO do knob/fader fisico (o desenho acompanha; a rajada do SEND ALL le todos)
   if (type === 0xB0 && midiBurst(d1)){ key = 'sendall/0/0'; on = true; clearTimeout(MIDI.pendT); }
   else if (type === 0xB0){ if (performance.now() - BURST.fired < 150) return; key = `cc/${ch}/${d1}`; v = d2 / 127; }   // o resto da rajada nao mexe em nada
   else if (type === 0x90 || type === 0x80){ key = `note/${ch}/${d1}`; on = type === 0x90 && d2 > 0; }
@@ -2935,6 +2935,16 @@ function pegou(key, cur, v, nome){
   const P = MIDI.pega[key]; if (!P || !MIDI.takeover) return true;
   if (Math.abs(v - cur) < 0.04 || (P.m != null && (P.m - cur) * (v - cur) <= 0)){ delete MIDI.pega[key]; return true; }
   P.m = v; toast(`passe por ${Math.round(cur * 100)}% pra pegar ${nome}`, 'midi'); return false; }
+// E NA TROCA DE CENA (2026-12-18, pedido: "quando trocar de cena quero soft switch tambem para ativar o knob ou fader do midi"): TODO knob/fader volta
+// solto: cada alvo so' anda quando o fisico chega perto (4%) ou cruza o valor da cena nova. `base` = onde cada um estava na troca (so' o que chegou
+// nesta sessao: o do LS pode ser velho); `livre` = os que ja' pegaram nesta cena; `espera` = a mesa nova ainda nao chegou (o valor aqui e' o da velha).
+MIDI.vivo = {}; MIDI.base = null; MIDI.livre = {}; MIDI.espera = false;
+function pegaCena(){ MIDI.pick = {}; MIDI.pega = {}; MIDI.livre = {}; MIDI.base = { ...MIDI.vivo }; MIDI.espera = true; }
+function pegouCena(key, id, cur, v, nome){
+  const e = key + '>' + id; if (!MIDI.base || !MIDI.takeover || MIDI.livre[e]) return true;
+  const L = MIDI.livre, m = MIDI.base[e] ?? MIDI.base[key];
+  if (Math.abs(v - cur) < 0.04 || (m != null && (Math.abs(m - cur) < 0.04 || (m - cur) * (v - cur) <= 0))){ L[e] = true; MIDI.pick[id] = { m: v, a: cur }; return true; }
+  MIDI.base[e] = v; toast(`passe por ${Math.round(cur * 100)}% pra pegar ${nome}`, 'midi'); return false; }
 function midiRun(key, v, on, d2){ for (const id of midiMapAll()[key] || []) midiRun1(key, id, v, on, d2); }   // (12-08) todos os alvos da tecla
 function midiRun1(key, id, v, on, d2){
   const c = CTRL[id];
@@ -2951,16 +2961,19 @@ function midiRun1(key, id, v, on, d2){
     return;
   }
   if (!key.startsWith('cc')) return;
+  if (MIDI.espera && midiLayer(id) === 'scene'){ MIDI.base[key] = v; return; }   // trocou a cena e a mesa dela nao chegou: mexer agora seria na velha
   // (12-06, pedido: "quando o fader esta' mutado quero que ele passe a controlar o limite maximo de variacao do envelope (em relacao ao
   // modulo que o fader esta' atribuido)"): o alterador manda (REC ARM piscando) = o fader nao mexe no valor, mexe no HI da LIGACAO (o teto
   // da faixa, 0..1 do proprio controle; lo fica). Ao vivo como um arrasto; grava 300 ms depois do ultimo movimento.
   if (isMix() && !recOn()){ const i = [...Array(8).keys()].find(j => key === `cc/1/${MIX_CC(j) + 3}`);
     if (i != null && midiMap()[REC_ARM[i]] === 'recmod:' + (i + 1)){ const r = modOfCtrl(id);
       if (r && !r.m.pausa){ const io = r.row ? IO_OVL : KNOB_BIND, lim = faderLim(i);   // (segurar o REC ARM troca: teto | piso)
-        if (!pegou(key, lim === 'hi' ? r.m.hi ?? 1 : r.m.lo ?? c.get(), v, lim === 'hi' ? 'o máximo' : 'o mínimo')) return;
+        const lv = lim === 'hi' ? r.m.hi ?? 1 : r.m.lo ?? c.get(), ln = lim === 'hi' ? 'o máximo' : 'o mínimo';
+        if (!pegouCena(key, id, lv, v, ln) || !pegou(key, lv, v, ln)) return;
         io.touch(); r.m[lim] = r3(v); io.live();
         clearTimeout(MIDI.commitT['hi:' + id]); MIDI.commitT['hi:' + id] = setTimeout(() => io.commit(), 300);
         if (G6) G6.dirty(); return; } } }
+  if (!pegouCena(key, id, c.get(), v, c.label)) return;
   if (!pegou(key, c.get(), v, c.label)) return;   // (a troca de quem manda armou o takeover: o "ours" abaixo nao vale)
   const cur = c.get(), p = MIDI.pick[id] || (MIDI.pick[id] = { m: null, a: null });
   const ours = p.a !== null && Math.abs(cur - p.a) < 0.002;
@@ -8445,7 +8458,7 @@ function renderKeys(){
 // =====================================================================================
 // STREAM + LOOP DE TELA (60 fps). O stream so' guarda a ultima mensagem; o loop processa (1 parse por frame).
 // =====================================================================================
-let htmlMtime = null, rawD = null, deadT = null, hiddenT = null, lastAudio = null;
+let mesaCena = null, htmlMtime = null, rawD = null, deadT = null, hiddenT = null, lastAudio = null;
 function connect(){
   const es = new EventSource('/events');
   const alive = () => { linkUp = true; clearTimeout(deadT); deadT = null; };
@@ -8468,6 +8481,9 @@ function process(stateOnly){
   if (d.evc) lastEvc = d.evc;   // contadores dos EVENTOS (o modulo relogio e som pisca)
   if (d.image) for (const g of d.image.grids || []){ const k = { BRILHO: 'luz', MOVIMENTO: 'mov' }[g.name]; if (k) imgLv[k] = imgLv[k] * 0.5 + Math.min(1, Math.max(0, g.total || 0)) * 0.5; }   // = native
   const stale = d.rev != null && d.rev < revMine;   // (fase 3) foto de ANTES da ultima mudanca DESTA aba que o servidor confirmou: mesa velha
+  // TROCOU A CENA: o que esta aba tem e' a mesa da VELHA ate' chegar uma mensagem COM a nova (a aba le so' a ultima por quadro e o servidor so' a repete
+  // a cada 1 s). Sem segurar a base, ela passava por atual e mexer nesse meio gravava a cena velha por cima da nova; e o toque de antes nao adia a adocao.
+  if (d.scene !== undefined && d.scene !== mesaCena){ if (mesaCena !== null){ revHold.ov = revHold.b = true; bindTouched = mediaTouched = 0; bindV.corta(); ovlV.corta(); pegaCena(); } mesaCena = d.scene; }
   const okB = now() - bindTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !activeDrag && !stale && !inflight.b;
   if (d.bindings && okB) lastBindings = d.bindings;   // no meio de um arrasto o stream nao troca o objeto
   if (d.rev != null && okB && (d.bindings || !revHold.b)){ revBase.b = Math.max(revBase.b || 0, d.rev); revHold.b = false; }   // a mesa desta aba = a do servidor nesta revisao
@@ -8480,6 +8496,7 @@ function process(stateOnly){
   const okOv = now() - mediaTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !stale && !inflight.ov;
   if (d.overlays && okOv) lastOverlays = d.overlays;
   if (d.rev != null && okOv && (d.overlays || !revHold.ov)){ revBase.ov = Math.max(revBase.ov || 0, d.rev); revHold.ov = false; }
+  if (MIDI.espera && !revHold.ov && !revHold.b) MIDI.espera = false;
   if (now() - Math.max(bindTouched, mediaTouched) >= TOUCH_MS && !drag && !boxDrag && !wireDrag) undoBase = snapMesa();   // no meio de um gesto (ponta de fio solta) a base fica a de antes
   if (now() - Math.max(bindTouched, mediaTouched) >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !knobHeld && (d.overlays || d.bindings) && graphFix()){
     postOverlays(true); postBindings(true); undoBase = snapMesa(); }   // cena antiga (varios atomos numa caixa) -> corrente de nos, uma vez
