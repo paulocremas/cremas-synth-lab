@@ -10,6 +10,7 @@ Uso: .venv/bin/python src/native_synth.py [--screen [--source NOME]] [--fullscre
 import argparse
 import collections
 import colorsys
+import copy
 import ctypes
 import importlib
 import glob
@@ -991,6 +992,19 @@ def _src_level(b, m, levels, trk):
     return float(levels.get(b, 0.0))
 
 
+_MV_ENTRA = [False]   # uma cena esta' ENTRANDO: ADSR visto pela 1a vez com o gate ja' aberto nasce assentado (nao refaz a subida no ar)
+
+
+def _mv_usa(mv=None):
+    """Troca o estado dos movimentos (_MV, MV_OUT) pelo par `mv`; devolve o que estava. A cena que SAI numa transicao (e a previa da
+    PROXIMA) anda com o DELA: cenas duplicadas tem os mesmos ids, e as duas mexiam no mesmo estado no mesmo quadro."""
+    global _MV, MV_OUT
+    antes = (_MV, MV_OUT)
+    if mv is not None:
+        _MV, MV_OUT = mv
+    return antes
+
+
 _CTL_IX = [None, {}]   # (a lista ~ctl vista, {id: receita}) — o indice so' refaz quando o servidor troca as bindings
 
 
@@ -1030,6 +1044,9 @@ def _mod_value(v, m, levels, trk=None):
                 st['fundo'] -= 1
         else:
             xi = 0.0
+        if _MV_ENTRA[0] and 'g' not in st:
+            for atras in (900.0, 600.0, 300.0):           # abre, sobe, assenta: tudo no passado
+                dash_data.adsr_step(m.get('adsr') or {}, st, levels.get('now_t', 0.0) - atras, xi)
         x = dash_data.adsr_step(m.get('adsr') or {}, st, levels.get('now_t', 0.0), xi)
     elif modo == 'botao':                                 # ENVELOPE DE BOTAO: o aperto vem do dash (/btn -> state['btn'], state['btn_n'])
         mid = str(m.get('id') or '')
@@ -2614,6 +2631,16 @@ def _source_frames(scene=None, alpha=None):
         for k in [k for k, p in _ponte.items() if now - p[2] > PONTE_S]:
             del _ponte[k]
     return out
+
+
+TRANS_ESPERA_S = 1.5   # no maximo isso esperando a 1a imagem das fontes da cena nova antes de a transicao comecar a andar
+
+
+def _falta_fonte(frames):
+    """alguma fonte que a cena no ar USA ainda nao tem quadro"""
+    need = _graph_wants(state.get('bindings'), state.get('overlays'))[2]
+    tem = {x[0] for x in frames}
+    return any(ck in need and ck not in tem and not (isinstance(m, str) and m.startswith('@')) for m, _, ck in _overlay_items(chans=True))
 
 
 def _preview_frame(which, key='', max_w=320):
@@ -5015,6 +5042,26 @@ def main():
     mark_ok = set()   # ids com marca VALIDA (o no' rodou como atomo neste quadro; no' que virou outra coisa sai)
     node_tex = {}   # GRAFO: textura da mistura (pair[0]) -> {id do staging/saida: [3 x RGBA pre-multiplicada, a pronta]}
     lay_tex = {}    # GRAFO: textura da mistura -> {chave da fileira: FIM dela em RGBA} (so' das que uma camada le)
+    grafo_vivo = (tap_tex, mark_tex, mark_fundo, mark_ok, lane_out)
+    grafo_fora = {}   # o mesmo, de uma cena FORA do ar: textura da mistura (lt['old'][0] = a que sai | lt['cue'][0] = a previa) -> a 5-upla.
+    # (2026-12-18: "so' fica tudo preto") so' a cena no ar guardava as saidas dos modulos; a que saia perdia a fonte de todo no' '@id'
+    mv_st = [state]   # os niveis que os MOVIMENTOS leem: o state, ou (cena fora do ar) ele com as bindings DELA (o ADSR acha o gatilho)
+
+    def grafo_solta(k):
+        G = grafo_fora.pop(k, None)
+        if G:
+            glDeleteTextures([t for d in (G[0], G[1], G[4]) for t in d.values()] or [0])
+
+    def grafo_passa(lt):
+        """A cena no ar vai SAIR numa transicao: leva as texturas dos modulos dela (lacos e marcas continuam); a nova comeca limpa."""
+        novo, velho = lt['out'][0], lt['old'][0]
+        grafo_solta(velho)
+        grafo_fora[velho] = tuple(type(d)(d) for d in grafo_vivo)
+        for d in grafo_vivo:
+            d.clear()
+        for d in (node_tex, lay_tex):
+            d[novo], d[velho] = d.get(velho, {}), d.get(novo, {})
+
     live_taps = [set()]   # taps que a cena AO VIVO pede (o resto e' apagado no fim do frame)
     own = {}        # texturas de trabalho da MASCARA DA CAIXA (dash v5): m_in = entrada, m_a/m_b = soma, m = final
     andou = {}      # ATOMO QUE ANDA (// anda:): semente do no' -> (quadro, (x, y)) = o caminho somado
@@ -5033,6 +5080,8 @@ def main():
             if tap_tex:
                 glDeleteTextures(list(tap_tex.values()))
                 tap_tex.clear()
+            for k_ in list(grafo_fora):
+                grafo_solta(k_)
             if own:
                 glDeleteTextures(list(own.values()))
                 own.clear()
@@ -5100,6 +5149,8 @@ def main():
     fumaca_idx = 0  # ping-pong: fumaca_tex[fumaca_idx] = "atual", [1-fumaca_idx] = escrita
     prev_frame_buf = [state['frame'].copy()]  # frame de 1 iteracao atras, pra detectar movimento
     tex_fresh = [False]   # `tex`/`tex_prev` tem a mistura atual (a sim parada nao as atualiza)
+    cue_mv = ({}, {})   # os movimentos da previa da PROXIMA (nao mexem nos da cena no ar)
+    sm_entra = [-1e9]   # ate' quando a cena que acabou de entrar SEM transicao nasce no lugar (ver `entra`)
     sm_store, sm_last = {}, [0.0]   # suavizacao dos parametros (_smooth): valores atuais + relogio
     ev_mem = {}                     # _music_events: silencio -> kick/golpe caem pra batida
     acao_mem = {}                   # (fileira, liga|desliga) -> contador do evento visto (acao da caixa por evento)
@@ -5303,6 +5354,7 @@ def main():
                 mark_tex.clear()             # MARCAS da corrente 'um sobre o outro' idem: com o nome velho o atomo seguinte lia a
                 mark_fundo.clear()           # textura errada (a Vinheta so' nas linhas passava a cobrir a imagem inteira)
                 mark_ok.clear()
+                grafo_fora.clear()
                 subj_tex.clear()             # mascara do ASSUNTO por fonte idem
                 st_bufs.clear()              # ESTADOS dos atomos (ATOMO v2) idem
                 no_pv.clear()
@@ -5504,13 +5556,14 @@ def main():
             # (2026-12-16) PARAM_SMOOTH_MS = o tempo ate' CHEGAR (95% = 3 constantes), como diz o tuning.py; ate' aqui era a propria
             # constante: 80 ms viravam 240 e o knob parecia de borracha (medido: 193 ms ate' 90%).
             tau = max(0.0, float(getattr(tuning, 'PARAM_SMOOTH_MS', 80) or 0)) / 3000.0
-            if scene_tr:   # MORPH: na transicao os parametros da cena nova andam do valor antigo ao novo nela toda
-                tau = max(tau, scene_tr['ms'] / 3000.0)    # (~95% do caminho no fim: 3 constantes de tempo)
+            # A CENA QUE ENTRA NASCE NO LUGAR (2026-12-18: "as coisas estao erradas e se ajeitam"): sem partir do zero nem dos valores da que
+            # sai. Antes (MORPH, 22/10) as camadas subiam de 0% e os knobs vinham da outra cena durante a transicao inteira.
+            _MV_ENTRA[0] = entra = scene_tr is not None or now_t < sm_entra[0]
             k_sm = 1.0 if tau <= 0 else 1.0 - math.exp(-max(0.0, sm_dt) / tau)
             if frame_n % 300 == 0:   # chave que sumiu (efeito tirado, cena trocada) nao fica pra sempre
                 for k_ in [k_ for k_, e_ in sm_store.items() if frame_n - e_[1] > 300]:
                     del sm_store[k_]
-            smv = lambda key, v, start=None: _smooth(sm_store, key, v, k_sm, frame_n, start)
+            smv = lambda key, v, start=None: _smooth(sm_store, key, v, k_sm, frame_n, None if entra else start)
             # INTENSIDADE DOS EFEITOS (fader EFEITOS no topo do dash = OUTPUT_GRADE.fxamt): multiplica a
             # opacidade de TODO efeito da pilha; 0 = so' as fontes cruas (a mistura/telas/calibracao seguem)
             fx_amt = min(1.0, max(0.0, float((getattr(tuning, 'OUTPUT_GRADE', None) or {}).get('fxamt', 1.0))))
@@ -5537,7 +5590,7 @@ def main():
                     vals = {}
                     for n, loc, d in uniforms['fx']:   # sk = chave da suavizacao (None = valor cru)
                         v = fx.get(n, d)
-                        vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), state, trk)
+                        vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), mv_st[0], trk)
                 for n, loc, d in uniforms['fx']:
                     glUniform1f(loc, vals.get(n, d))
                 if len(uniforms.get('anda') or ()) == 2:                  # ANDA: o caminho somado, 1x por quadro por no' (a semente = o id dele)
@@ -5560,6 +5613,11 @@ def main():
             if scene_tr and time.perf_counter() - scene_tr['t0'] >= scene_tr['ms'] / 1000.0:
                 scene_tr = None
                 state.pop('scene_from', None)               # fontes so' da cena que saiu podem fechar
+            if scene_tr and scene_tr['limite']:             # a nova ainda sem imagem (video abrindo): a velha segue no ar, inteira
+                if time.perf_counter() < scene_tr['limite'] and _falta_fonte(src_frames):
+                    scene_tr['t0'] = time.perf_counter()
+                else:
+                    scene_tr['limite'] = 0
             lt = layer_targets()
 
             def blend_into(dst, base, layer, a, mode, flip=0, mask=0, rect=FULL_UV, clip=FULL_UV, scr=(), mth=(0.0, 1.0), lv=(1.0, 0.0), dith=0, pre=0, aout=0, snap=0):
@@ -5683,6 +5741,9 @@ def main():
                 pela pilha dela, a imagem da cena e a calibracao por tela. sc = {overlays, bindings, pool,
                 grade}. live=False = a cena que SAI numa transicao: valores crus (sem suavizacao), sem previas."""
                 sv = smv if live else (lambda key, v, start=None: v)
+                tap_tex, mark_tex, mark_fundo, mark_ok, lane_out = grafo_vivo if live else \
+                    grafo_fora.setdefault(pair[0], ({}, {}, {}, set(), {}))
+                mv_st[0] = state if live else dict(state, bindings=sc.get('bindings') or {})
                 glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pair[0], 0)
                 glClear(GL_COLOR_BUFFER_BIT)
@@ -5695,7 +5756,7 @@ def main():
                 # '@id', ins '@id'): a saida deles fica em tap_tex. Lido antes de rodar (LACO, ou mais acima na mesa) / 'fb'
                 # (a propria) = a do frame anterior — o atraso de 1 frame do feedback (LocalIn/LocalOut)
                 lane_w, tap_w, need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=live)
-                lane_want, tap_want = (lane_w, tap_w) if live else (set(), set())
+                lane_want, tap_want = lane_w, tap_w
                 if live:
                     live_taps[0] = tap_want
                 sw = state.get('steps_want')            # dash v4: miniatura de cada modulo desse canal (so' enquanto pedida)
@@ -5779,7 +5840,7 @@ def main():
                     S['used'] = frame_n
                     use_program(h)
                     vals = set_uniforms(fxv, o.get('mod'), sk, trk_, seed=seed)
-                    if not live or S['f'] == frame_n:       # cena que sai / previa / 2a vez no quadro: so' mostra
+                    if (not live and pair is not lt['old']) or S['f'] == frame_n:   # previa / 2a vez no quadro: so' mostra
                         return vals, S['tex'][S['cur']]
                     S['f'] = frame_n
                     evs, man = state.get('ev') or {}, (state.get('st_cmd') or {}).get(o.get('_seed') or o.get('id')) or {}   # botao do original vale nos espelhos
@@ -5838,7 +5899,7 @@ def main():
                     """depois de cada modulo (rodou ou nao): guarda o tap (ramo) e a miniatura do passo (dash v4)."""
                     if live and o.get('id') in no_want:
                         grab_no(o['id'], tex)
-                    if live and o.get('id') in tap_want:
+                    if o.get('id') in tap_want:
                         copy_flip(tap_tex, o['id'], tex)
                     if key == step_key:
                         pw = min(STEP_PV_W, CMP_W)
@@ -5959,7 +6020,7 @@ def main():
                             a *= state['kick']
                         om = (o.get('mod') or {}).get('opacity')
                         if om and a > 0.002:                    # MOVIMENTO na opacidade do atomo (pulsa, abaixa no kick...)
-                            a = _mod_total(a / max(fx_amt, 1e-3), om, state, trk_) * fx_amt
+                            a = _mod_total(a / max(fx_amt, 1e-3), om, mv_st[0], trk_) * fx_amt
                         h = layer_program(o['file']) if a > 0.002 else None
                         if not h:                               # nao desenha: a corrente passa direto (o tap tambem)
                             after_module(key, oj, o, lt['src'][si])
@@ -5999,7 +6060,7 @@ def main():
                             pa = sv(pk and pk + ('a',), min(1.0, float(pm.get('opacity', 1.0))) * fx_amt, 0.0)
                             om = (pm.get('mod') or {}).get('opacity')
                             if om and pa > 0.002:
-                                pa = _mod_total(pa / max(fx_amt, 1e-3), om, state, trk_) * fx_amt
+                                pa = _mod_total(pa / max(fx_amt, 1e-3), om, mv_st[0], trk_) * fx_amt
                             ph = layer_program(pm['file']) if pa > 0.002 else None
                             if ph:
                                 tops.append((pj, pm, pk, pa, ph))
@@ -6096,7 +6157,7 @@ def main():
                         m_lt = own['mk_d'] if drew else lt['src'][si]
                         fundo = p_full if drew else p_fundo
                         ids_ = [i for i in (src_id.get(key), ((rb.get('shaders') or [{}])[0]).get('id')) if i]
-                        if live and any(i in tap_want for i in ids_):
+                        if any(i in tap_want for i in ids_):
                             for i in ids_:
                                 copy_flip(mark_tex, i, m_lt)
                                 mark_fundo[i] = fundo
@@ -6110,9 +6171,9 @@ def main():
                             blend_into(lt['src'][1 - si], m_lt, m_lt, 1.0, 0, aout=2)
                             si = 1 - si
                         for i in ids_[1:]:                  # quem le o ATOMO ('@id do atomo') tambem recebe a saida inteira
-                            if live and i in tap_want:
+                            if i in tap_want:
                                 copy_flip(tap_tex, i, lt['src'][si])
-                    if live and src_id.get(key) in tap_want:    # dash v5: alguem le o FIM desta caixa
+                    if src_id.get(key) in tap_want:    # dash v5: alguem le o FIM desta caixa
                         copy_flip(tap_tex, src_id[key], lt['src'][si])
                     if live and src_id.get(key) in no_want:     # o FIM da caixa como sinal (no:<id da caixa>)
                         grab_no(src_id[key], lt['src'][si])
@@ -6158,7 +6219,7 @@ def main():
                     a = sv(('lay', key, L['from']) if live else None, 0.0 if L.get('off') else min(1.0, float(L.get('opacity', 1.0))), 0.0)
                     om = (L.get('mod') or {}).get('opacity')
                     if om and a > 0.002:                    # MOVIMENTO na opacidade da camada (ducking: abaixa no kick)
-                        a = _mod_total(a, om, state, row_trk.get(k))
+                        a = _mod_total(a, om, mv_st[0], row_trk.get(k))
                     if live:                                # CAIXA-PRETA: a opacidade que valeu (o mais aberto se a fonte aparece 2x)
                         nm_ = os.path.basename(str(k))
                         bb_lay[nm_] = max(bb_lay.get(nm_, 0.0), a)
@@ -6196,7 +6257,7 @@ def main():
                     else:
                         fx_preview(key, e[cur])
                     e[3] = cur
-                    if live and o['id'] in tap_want:        # um atomo le este staging ('@<id>')
+                    if o['id'] in tap_want:        # um atomo le este staging ('@<id>')
                         copy_flip(tap_tex, o['id'], e[cur], pre=1)
                     if live and o['id'] in no_want:
                         grab_no(o['id'], e[cur])
@@ -6332,10 +6393,22 @@ def main():
             if frame_n % 120 == 0:   # ESTADO de atomo que saiu da cena (300 quadros sem uso): libera os buffers
                 for k_ in [k_ for k_, S_ in st_bufs.items() if frame_n - S_.get('used', 0) > 300]:
                     glDeleteTextures(st_bufs.pop(k_)['tex'])
-            mixed_from = render_mix(lt['old'], old, old_frames, old_alpha, False) if old else None
+            def mix_fora(qual, sc, frames, alpha, mv):
+                """uma cena FORA do ar (a que sai, a previa da PROXIMA), com os movimentos DELA"""
+                antes = _mv_usa(mv)
+                try:
+                    return render_mix(lt[qual], sc, frames, alpha, False)
+                finally:
+                    _mv_usa(antes)
+                    mv_st[0] = state
+            mixed_from = mix_fora('old', old, old_frames, old_alpha, scene_tr['mv']) if old else None
+            if not old and lt['old'][0] in grafo_fora:
+                grafo_solta(lt['old'][0])
+            if time.time() - state.get('cue_want', 0) > 3 and lt['cue'][0] in grafo_fora:
+                grafo_solta(lt['cue'][0])
             if cue:
                 try:
-                    ctex = render_mix(lt['cue'], cue, cue_frames, cue_alpha, False)
+                    ctex = mix_fora('cue', cue, cue_frames, cue_alpha, cue_mv)
                     glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
                     glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ctex, 0)
                     pw = min(FX_PV_W, CMP_W)
@@ -6702,8 +6775,13 @@ def main():
                         tms = nb * 60000.0 / state['bpm']
                     prog_t = trans_program(tpath) if tpath else None
                     scene_tr = {'prog': prog_t, 'ms': tms, 't0': time.perf_counter(), 'old': old_sc,
-                                'nome': os.path.basename(tpath)} if prog_t and old_sc else None
+                                'nome': os.path.basename(tpath), 'mv': (copy.deepcopy(_MV), dict(MV_OUT)),
+                                'limite': time.perf_counter() + TRANS_ESPERA_S} if prog_t and old_sc else None
+                    sm_store.clear()
+                    sm_entra[0] = now_t + 0.3
                     if scene_tr:
+                        grafo_passa(layer_targets())
+                        _ponte.clear()                      # (ids iguais nas duas cenas: a ponte punha o quadro da velha na nova)
                         state['scene_from'] = old_sc        # _sync_overlays mantem as fontes dela abertas
 
             lat_c = LAT['c']

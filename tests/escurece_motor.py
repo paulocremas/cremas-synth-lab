@@ -62,7 +62,8 @@ def make_copy():
     sc = [scene('estrobo', strobe=True), scene('C')]
     new = {'SCENES': sc, 'SCENE': 'estrobo', 'OVERLAYS': sc[0]['overlays'], 'BINDINGS': sc[0]['bindings'], 'MEDIA': [],
            'OUTPUT_GRADE': {'on': 1}, 'LIMITS': {'on': 1, 'flash': 1, 'forca': 0.8, 'limiar': 3, 'bright': 1.0},
-           'VCAM': None, 'SCENE_QUANT': '', 'MEDIA_SET': 'default'}
+           'VCAM': None, 'SCENE_QUANT': '', 'MEDIA_SET': 'default',
+           'SCREENS': []}   # o palco INTEIRO: com as telas do repo a imagem ocupa 44% da largura e as medias daqui caem junto
     spans = {}
     for n in ast.parse(src).body:
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and n.targets[0].id in new:

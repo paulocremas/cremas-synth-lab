@@ -27,8 +27,16 @@ IA, IB = 'default/ta.png', 'default/tb.png'
 
 def cena(name, strobe=False, off=False):
     img = IB if name == 'C' else IA
-    src = [{'kind': 'out', 'id': 'o1', 'n': 1, 'nome': 'saída 1', 'layers': [{'from': '@v1', 'opacity': 1.0}]}, {'file': img, 'opacity': 1.0, 'id': 'v1', 'n': 2}]
-    return {'name': name, 'key': '', 'transition': 'none', 'selected': img, 'sources': src, 'overlays': src, 'bindings': {img: {'shaders': [], 'fx': {}}}}
+    src = [{'kind': 'out', 'id': 'o1', 'n': 1, 'nome': 'saída 1', 'layers': [{'from': '@n2', 'opacity': 1.0}]},
+           {'file': img, 'opacity': 1.0, 'id': 'v1', 'n': 2}, {'file': '@v1', 'opacity': 1.0, 'id': 'n1', 'n': 3}, {'file': '@n1', 'opacity': 1.0, 'id': 'n2', 'n': 4}]
+    return {'name': name, 'key': '', 'transition': 'none', 'selected': img, 'sources': src, 'overlays': src, 'bindings': {img: {'shaders': [], 'fx': {}},
+                '@v1': {'shaders': [{'file': 'presets/atomos/Saturar.frag', 'opacity': 1.0, 'in': 'chain', 'id': 'a1', 'fx': {'saturacao': 0.2 if name == 'C' else 0.9}}], 'fx': {}},
+                '@n1': {'shaders': [{'file': 'presets/atomos/Vinheta.frag', 'opacity': 1.0, 'in': 'chain', 'id': 'a2' if name == 'C' else 'a3'}], 'fx': {}}}}
+
+
+# so' um lado da passagem: a que sai tem que seguir INTEIRA ate' o fim, a que entra tem que NASCER pronta (2026-12-18: "fica tudo preto", "as coisas
+# estao erradas e se ajeitam": no' lendo no' ('@id') perdia a textura na cena que saia, e camadas/knobs da nova deslizavam a transicao inteira)
+SONDA = '// ms: 1200\n// cat: misturar\n// sonda\nvec4 transition(vec2 uv) { return %s(uv); }\n'
 
 
 def quadro():
@@ -52,6 +60,8 @@ def main():
     b[..., 2], b[..., 1] = 220, 40 + x // 8
     cv2.imwrite(os.path.join(tmp, 'media', IA), a)
     cv2.imwrite(os.path.join(tmp, 'media', IB), b)
+    for n, fn in (('zz_velha', 'getFromColor'), ('zz_nova', 'getToColor')):
+        open(os.path.join(tmp, 'transitions', n + '.glsl'), 'w', encoding='utf-8').write(SONDA % fn)
     home = os.path.join(tmp, 'home')
     os.makedirs(home)
     env = dict(os.environ, HOME=home, PRISMA_HIDDEN='1', PRISMA_PORT=str(PORT), PRISMA_NO_BROWSER='1', PRISMA_CHECK='1')
@@ -82,7 +92,7 @@ def main():
         post('/scene', {'name': 'C'})
         qb = (olha(0.4), olha(0.6))[1][-1][1]
         dif = lambda p, q: float(np.abs(p - q).mean())
-        check(dif(qa, qb) > 40, f'as duas cenas sao diferentes: {dif(qa, qb):.0f}')
+        check(dif(qa, qb) > 25, f'as duas cenas sao diferentes: {dif(qa, qb):.0f}')
         for f in sorted(glob.glob(os.path.join(tmp, 'transitions', '*.glsl'))):
             n = os.path.basename(f)
             ms = int(re.search(r'// ms: (\d+)', open(f, encoding='utf-8').read()).group(1))
@@ -93,6 +103,13 @@ def main():
             post('/scene-transition', {'name': 'C', 'transition': n})
             antes = olha(0.2)[-1][1]
             post('/scene', {'name': 'C'})
+            if n.startswith('zz_'):
+                qs = olha(1.0)
+                alvo = qa if n.startswith('zz_velha') else qb
+                fora = max(min(dif(q, alvo), dif(q, qa)) if t - qs[0][0] < 0.15 else dif(q, alvo) for t, q in qs)
+                check(fora < 2, f"{'a cena que SAI segue inteira' if n.startswith('zz_velha') else 'a cena que ENTRA nasce pronta'}: o maior erro foi {fora:.1f}")
+                olha(0.6)
+                continue
             qs = olha(ms / 1000 + 0.7)
             meio = [t for t, q in qs if dif(q, qa) > 3 and dif(q, qb) > 3]
             dura = (meio[-1] - meio[0]) * 1000 if meio else 0

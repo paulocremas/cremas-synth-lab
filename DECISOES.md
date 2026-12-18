@@ -1195,3 +1195,13 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 ### 2026-12-18 — MIDI: a marca de quem está ligado aparece SEMPRE (pedido: "queria uma forma de identificar quais os elementos estão linkados no midi")
 - Antes: só com o learn aberto ou de longe (zoom < 42%). Agora, também de perto: contorno azul fino no controle + o selo da peça (coluna e
   knob/fader/botão), menor e na borda de BAIXO, porque em cima tampava o nome do knob. No learn segue como era. Teste `t6_midi_marca_sempre`.
+
+### 2026-12-18 — troca de cena: a que sai segue inteira, a que entra nasce pronta (pedido: "fica tudo preto", "as coisas estão erradas e se ajeitam")
+- **Defeito**: só a cena no ar guardava as saídas dos módulos (`tap_tex`, marcas). No GO, a que saía perdia a fonte de todo módulo que lê outro e virava
+  preto no 1º quadro: nenhuma transição tinha o que misturar. Agora ela leva as texturas (`grafo_passa`), os movimentos e os gatilhos dela (`mix_fora`).
+- **Saiu o MORPH de 22/10**: camadas subiam de 0% e knobs vinham dos valores da outra cena durante a transição inteira. Cena nova nasce nos valores
+  dela (`entra`); ADSR com o gate já aberto nasce assentado.
+- A transição só começa a andar quando as fontes novas têm imagem (`TRANS_ESPERA_S`, no máximo 1,5 s): até lá a antiga segue inteira.
+- **As 13 transições redesenhadas** (pedido: "muito secas"): borda larga, mistura em luz linear, começo e fim devagar, imagens que andam de leve. Os tempos
+  próprios subiram (0,9 a 1,8 s); com a duração em batidas, valem as batidas.
+- `tests/transicoes_motor.py` usa cenas com módulos encadeados e duas sondas (só a que sai, só a que entra): falha no motor de antes.

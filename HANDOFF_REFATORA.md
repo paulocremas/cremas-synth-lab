@@ -29,6 +29,12 @@ FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PR
   `midiSegue`/`midiOnde` procuram o alvo antes de podar (knob = id do átomo; fader da mistura = o mesmo jack). Teste: `t6_midi_segue_o_modulo`
 - Entregue no `dist/prisma/` e na pasta de dados. Antes: `/home/karma/prisma-backup/2026-12-18-0023-antes-midi-segue/`
 
+## 18/12, 2h: "a mudança de cena é bugada, fica tudo preto, se ajeita depois" (CONSERTADO, `native_synth.py` + as 13 `transitions/`)
+- Causa e escolhas: última entrada do `DECISOES.md`. Medido com as cenas dele numa cópia (Pre-Fuzz → Pre-Seaport → Seaport)
+- Entregue no `dist/prisma/` e na pasta de dados com o app ABERTO: o motor só vale quando ele fechar e abrir. Antes: `~/prisma-backup/2026-12-18-antes-da-transicao/`
+- `escurece_motor` falhava por causa do palco do repo (imagem em 44% da largura): o teste agora usa o palco inteiro e passa. `anda_motor` ("anda pra direita":
+  metade da velocidade esperada) já falhava no `77f3d8d`, falta olhar
+
 ## PRÓXIMO PASSO: entregar o software FUNCIONANDO (ele fechou o PRISMA em 17/12 à noite e pediu isto; o show é 18/12, neste PC)
 Não há código novo a escrever: é conferir, com ele na frente da tela, e consertar o que aparecer.
 1. **Antes de ele abrir** (FEITO em 17/12 às 21h: app igual ao repo, suíte lenta rodada, ver TESTES) (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo

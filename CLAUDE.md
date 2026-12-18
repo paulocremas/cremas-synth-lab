@@ -45,7 +45,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   O que roda na ABERTURA do script (`fader`/`reg` → `paintMidiMark` → `midiAlvoExiste`) não lê `let`/`const` declarado abaixo: espera `MIDI.pronto`
   (última linha). Os gestos abrem com `localStorage` vazio; o perfil dele (`~/.config/prisma/dash-browser`) não.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
-  frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`).
+  frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); transição VIVA em `render_mix` (`lt['old']`):
+  cena FORA do ar = texturas em `grafo_fora` e movimentos próprios (`mix_fora`); a que entra NASCE nos valores dela (`entra`, sem deslizar).
   A cena que vai entrar (`_cena_chegando`: PRÓXIMA há `PROX_S`, ou a troca esperando a batida) já abre os VÍDEOS, parados no 1º quadro (`e['espera']`,
   ~0% de CPU); câmera e vídeo com 🔊 só no ar. Vídeo que sai fecha depois de `SOLTA_S`.
 - Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth` (`PARAM_SMOOTH_MS` = tempo até CHEGAR, 3 constantes); som e
