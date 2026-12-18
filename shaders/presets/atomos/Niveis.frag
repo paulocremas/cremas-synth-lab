@@ -1,5 +1,6 @@
 // fx: forca=0.75
 // cat: luz
+// fader: opacidade
 // mod: forca=passos
 // ATOMOS · Níveis. Poucos tons, como serigrafia (posterizar). forca = de nada (0) a só 2 tons por cor (1).
 

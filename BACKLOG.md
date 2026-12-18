@@ -22,7 +22,7 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
 - FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). No app desde 17/12.
 - FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. No app desde 17/12.
 
-- **Síntese visual** (pesquisa em `design/refatora/PESQUISA.md`; ele escolhe): 1. átomo Relevo em linhas (Rutt/Etra); 2. átomo Tempo (eco e slit-scan; pede
+- **Síntese visual** (pesquisa em `design/refatora/PESQUISA.md`; ele escolhe): 1. FEITO em 18/12 (átomo Linhas); 2. átomo Tempo (eco e slit-scan; pede
   uma memória nova no motor); 3. cabo de imagem entrando num knob (o `modulate*` do Hydra como regra; pede desenho antes).
 - **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
   1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
@@ -236,7 +236,6 @@ Nada daqui entra na `dashboard-channels-output` antes do show. Cada item = uma m
   - `_sync_overlays`/`_sync_pool` reabrem a fonte quando o canvas muda (`e['win'] != win`), mesmo em `fill` (que não depende do
     canvas), e o ffmpeg novo nasce antes de o leitor velho terminar o `_kill` (v4l2 é exclusivo: pode nascer com "busy").
     Correção: reabrir só se a fonte é `fit`, e `join` no leitor velho antes de abrir.
-  - A saída não lembra o monitor (`out_cfg` só vem da linha de comando): reabrindo o app, o monitor é escolhido de novo à mão.
   - HDMI que cai e volta: hoje é o botão "↻ reabrir" (Equipamento › Telão). Falta recolocar a janela SOZINHA — vigiar o
     `xrandr` (via `plat`, fora do laço GL) e reabrir quando o monitor pedido reaparece.
   - `subject_thread` sem `try` por volta: uma exceção mata a thread e o Assunto fica parado até reabrir (mesma rede do `video_thread`).

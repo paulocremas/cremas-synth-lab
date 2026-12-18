@@ -487,6 +487,65 @@ def t_camera_volta_com_outro_numero():
     assert not e['thr'].is_alive()
 
 
+def mesa(b_off):
+    """duas fontes num mixer ligado na saida; a 2a com a entrada desligada ou nao (so' o CABO muda, a lista de fontes nao)."""
+    return [{'file': 'webcam:/dev/falsaA', 'opacity': 1.0, 'id': 'fa'}, {'file': 'webcam:/dev/falsaB', 'opacity': 1.0, 'id': 'fb'},
+            {'kind': 'mix', 'id': 'm1', 'jacks': 4, 'layers': [{'from': '@fa', 'slot': 0}, dict({'from': '@fb', 'slot': 1}, **({'off': 1} if b_off else {}))]},
+            {'kind': 'out', 'id': 'o1', 'layers': [{'from': '@m1'}]}]
+
+
+def com_video_thread(fn):
+    """o video_thread DE VERDADE rodando com o ffmpeg falso; fn() faz o show."""
+    ns._spawn_ffmpeg = Roteiro('ok')
+    antes = {k: ns.state.get(k) for k in ('overlays', 'bindings', 'pool', 'video', 'video_id')}
+    ns.state.update(overlays=mesa(True), bindings={}, pool=None)
+    ns.running = True
+    t = threading.Thread(target=ns.video_thread, args=('webcam', None, '/dev/falsaA'), daemon=True)
+    t.start()
+    try:
+        fn()
+    finally:
+        ns.running = False
+        t.join(5.0)
+        ns.running = True
+        ns.state.update(antes)
+    assert not t.is_alive(), 'o video_thread nao terminou'
+
+
+def t_entrada_religada_abre_a_fonte():
+    """(2026-12-18) entrada do mixer desligada quando a mesa foi conferida -> a fonte sem leitor; RELIGADA, ela tem que abrir (antes so'
+    uma mudanca na LISTA de fontes conferia de novo: o video ficava parado/preto ate' trocar de cena ou reabrir o app)."""
+    A, B = 'webcam:/dev/falsaA', 'webcam:/dev/falsaB'
+
+    def show():
+        assert espera(lambda: A in ns._ovl and inteiro(ns._ovl[A])), 'a fonte ligada nao abriu'
+        assert B not in ns._ovl, 'a fonte de entrada desligada nao precisa de leitor'
+        ns.state['overlays'] = mesa(False)
+        assert espera(lambda: B in ns._ovl and inteiro(ns._ovl[B]), 3.0), 'religou a entrada do mixer e a fonte ficou SEM leitor'
+        ea, eb = ns._ovl[A], ns._ovl[B]
+        n = len(ns._spawn_ffmpeg.procs)
+        ns.state['overlays'] = mesa(True)      # desligar ao vivo nao fecha (religar volta na hora, sem recomecar)
+        time.sleep(0.5)
+        ns.state['overlays'] = mesa(False)
+        time.sleep(0.5)
+        assert ns._ovl.get(A) is ea and ns._ovl.get(B) is eb and len(ns._spawn_ffmpeg.procs) == n, 'reabriu fonte a toa'
+    com_video_thread(show)
+
+
+def t_leitor_que_morreu_renasce():
+    """a thread do leitor acabou por um erro com a fonte na mesa: o quadro congelava pra sempre; agora outra assume."""
+    A = 'webcam:/dev/falsaA'
+
+    def show():
+        assert espera(lambda: A in ns._ovl and inteiro(ns._ovl[A])), 'a fonte nao abriu'
+        e = ns._ovl[A]
+        e['proc'] = None                       # o proximo uso levanta: a thread morre
+        assert espera(lambda: not e['thr'].is_alive(), 2.0), 'o leitor devia ter morrido'
+        assert espera(lambda: ns._ovl.get(A) not in (None, e) and inteiro(ns._ovl[A]), 4.0), 'o leitor morreu e ninguem assumiu: imagem congelada'
+        assert e not in ns._readers, 'o leitor morto seguiu na lista do vigia'
+    com_video_thread(show)
+
+
 def main():
     global FALSO_PATH
     FALSO_PATH = os.path.join(TMP, 'falso.py')

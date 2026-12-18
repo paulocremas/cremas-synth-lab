@@ -1,5 +1,6 @@
 // fx: forca=0.4, tamanho=0.3
 // cat: textura
+// fader: opacidade
 // mod: forca=pulsa
 // ATOMOS · Afiar. O oposto do Desfocar: realça as bordas e os detalhes (máscara de nitidez). forca = quanto (0 =
 // nada); tamanho = detalhe fino (0) a contorno grosso (1).

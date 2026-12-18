@@ -13,7 +13,7 @@ entra na biblioteca. `dash_data.atom_check` separa **QUEBRA** (não compila por 
 `cat:` nova, sem `ATOMOS ·`, knob sem uso… — roda, a biblioteca mostra ! com o motivo, a matriz só avisa). Ler o som
 (`u_bass`, `u_kick`, faixas, `u_chan`…) ou o rastreio/assunto (`u_rosto`, `u_corpo`, `u_subject`…) em QUALQUER átomo é
 **declarado**: o motor liga, o dash mostra ♪/olho pro leigo saber. Cabeçalhos que CONTRARIAM a dedução: `// entra: troca |
-cima` (como junta na corrente; padrão pela `cat:`) e `// marca: mudanca | alfa` (o que "em cima" pega dele, §7.4).
+cima` (como junta na corrente; padrão pela `cat:`) e `// marca: mudanca | alfa` (o que "em cima" pega dele, §7.4); `// fader: opacidade` (o fader do módulo não é a `forca`, §4).
 `// montagem: <o que descreve>` = átomo de AJUSTE DO LUGAR (geometria do telão, ex. Lente): mexe uma vez, não no show
 — pode ter até 6 knobs (`ATOM_MAX_KNOBS_MONTAGEM`).
 
@@ -45,6 +45,7 @@ mostrar a escolha. Vetor no fio = RG centrado em 0.5 em 8 bits (o Hydra usa RG s
 // entra: cima                                  (contraria a cat: troca = filtro, cima = desenha por cima)
 // marca: alfa                                  (o que EM CIMA pega: mudanca = onde mudou, alfa = a saída como está)
 // bipolar: angulo                              (knob de dois lados: 0.5 = nada)
+// volta: giro                                  (0 e 1 são o MESMO lugar: a ligação pode girar SEM FIM, §10)
 // ritmo: velocidade                            (knob de rapidez: pode travar no BPM — UI no próximo chat)
 // montagem: a geometria dos telões             (ajuste do LUGAR, não do show: até 6 knobs)
 // oculto: use o Assunto com inverter           (RODA, mas não aparece pra montar: o que ficou repetido; cena antiga segue)
@@ -81,6 +82,10 @@ escolha: escreva `floor(K * u_fx_X)`).
   neutro = o efeito entra e sai.
 - **Quem desenha ou gera** (`cat: gerador`, ou alfa < 1 no padrão: Contornar, Listras) tem o "quanto" na
   **opacidade** da peça; o principal pode ser forma (quantos, tamanho).
+- **O fader do módulo** = a `forca`, quando ela é o principal de um filtro com 0 = nada (`dash_data.atom_quanto`, deduzido: nada a declarar);
+  no zero o efeito para, em vez de ficar transparente. Nos outros (quem desenha ou gera, `forca` bipolar, principal com outro nome) = a opacidade. `// fader: opacidade`
+  contraria: a `forca` segue knob e o fader é a opacidade. Use em quem só mexe em luz ou cor (Brilhar, Raios, Vinheta, Grão, Afiar, Paleta,
+  Tingir, Níveis, Limiar): não há movimento pra parar, e o som mexe na força com o fader livre.
 - O padrão do `// fx:` faz algo visível (ninguém solta uma peça e "nada acontece").
 
 ## 5. Espaço, tempo, acaso, saída
@@ -149,6 +154,8 @@ pelo KNOB (o átomo **não lê o som**: nem `u_bass`, nem `on_*`, nem `layer`) �
 ducking; várias fontes = a mais forte) · movimento = fonte → modo → forma · evento só dispara · ação discreta cai na
 grade · mesmo id = o mesmo movimento. `mod[knob] = {b, lo, hi, modo: loop|disparo|segue, lfo, ev: {src, cond}, env,
 seg, q, id, nome}` (`native_synth._mod_value`). `// mod: knob=preset` só sugere (`dash_data.MOV_PRESETS`).
+**Sem fim** (`mod[knob].gira = 1`, tecla ∞ da linha; só em knob do `// volta:`): o empurrão `(hi - lo) × sinal` é a VELOCIDADE (faixa cheia = 1
+volta/s; `lo > hi` = pro outro lado) e o motor soma a partir do valor do knob (`_mod_total`, `dash_data.gira_passo`). A marca é da ligação, não da receita.
 
 ## 10b. Quem MEXE no valor é outro nó (2026-11-04)
 Cor é de átomo de cor (Matiz, Tingir, Paleta, Saturar); quem desenha/entorta não tem `matiz`, `giro` de cor nem som dentro
@@ -168,7 +175,9 @@ movimentos) e saíram da biblioteca; as cenas antigas continuam rodando o `.frag
   **Falhou = buraco na regra, não "combinação proibida".** `python src/matriz.py <pasta>` grava um PNG por átomo.
 
 ## Os átomos
-Filtros: Afiar, Blocos, Brilhar, Desfocar, Deslocar, Dobrar, Espelhar, Espelho duplo (`Duplo.frag`), Esticar, Fatias, Gota, Grão, Inverter, Limiar,
-Luz, Matiz, Misturar, Máscara, Mover, Multiplicar, Níveis, Onda, Paleta, Polar, Rodar, Saturar, Separar, Tingir, Vinheta. Traço/gerador: Contornar, Listras, Pontos.
+Filtros: Afiar, Bandeira, Blocos, Brilhar, Desfocar, Deslocar, Dobrar, Espelhar, Espelho duplo (`Duplo.frag`), Esticar, Fatias, Gota, Grão, Inverter, Limiar,
+Luz, Matiz, Misturar, Máscara, Mover, Multiplicar, Níveis, Onda, Paleta, Polar, Rodar, Saturar, Separar, Tingir, Vinheta,
+Bolha, Escorrer, Espelho quebrado (`Quebrado.frag`), Falha, Fractal, Infinito, Letras, Meio-tom (`Meiotom.frag`), Pintura, Raios, Torcer, TV de tubo (`Tubo.frag`),
+Vidro canelado (`Canelado.frag`), Virar, Vitral. Traço/gerador: Contornar, Linhas (Rutt/Etra), Listras, Pontos.
 Matéria: Ruído, Rampa, Células. Com estado: Feedback, Reação (Gray-Scott), Fluido (Stable Fluids), Movimento (fluxo
 óptico). Máscaras: §9.

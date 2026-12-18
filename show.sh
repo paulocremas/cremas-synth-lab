@@ -1,7 +1,7 @@
 #!/bin/bash
 # SHOW: abre o PRISMA e REABRE sozinho se ele cair (excecao no loop GL, crash do driver) — sem isso o telao
 # fica mostrando a area de trabalho ate' alguem perceber. Sair de proposito (Esc 2 s, fechar pelo dash, Ctrl+C)
-# encerra o laco. A saida so' lembra o monitor pela linha de comando: passe aqui.
+# encerra o laco. O app reabre no monitor em que estava (tuning.SAIDA); --monitor aqui manda nele.
 #   ./show.sh --app --monitor DP-1     o APP instalado (dist/prisma, com as cenas dele): no PC onde o app mora (o show de 18/12/2026)
 #   ./show.sh --monitor HDMI-1         o codigo DESTE repositorio, no branch em que ele estiver, com o src/tuning.py daqui
 # (o resto dos argumentos vai pro native_synth.py)     Log: ~/prisma-show.log

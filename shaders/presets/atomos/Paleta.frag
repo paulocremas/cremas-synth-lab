@@ -1,6 +1,7 @@
 // fx: forca=1.0, matiz=0.0, paleta=0
 // opcoes: paleta=arco-íris|fogo|mar|ácido
 // cat: cor
+// fader: opacidade
 // mod: matiz=anda
 // ATOMOS · Paleta. O colorizador: cada brilho vira uma cor (preto → uma ponta da paleta, branco → a outra), com as
 // paletas de cosseno do Inigo Quilez (o fogo é a rampa clássica preto → vermelho → amarelo → branco).

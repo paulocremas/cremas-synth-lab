@@ -44,11 +44,16 @@ Cada ferramenta isolada, depois comparar, só então compor.
   self-check confere as chaves do CSS); trocar "de A até B" = listar antes o que há entre A e B (já sumiram 8 testes assim).
   O que roda na ABERTURA do script (`fader`/`reg` → `paintMidiMark` → `midiAlvoExiste`) não lê `let`/`const` declarado abaixo: espera `MIDI.pronto`
   (última linha). Os gestos abrem com `localStorage` vazio; o perfil dele (`~/.config/prisma/dash-browser`) não.
+- **REABRIR = COMO ESTAVA** (regra do usuário, 18/12/2026): ajuste novo nasce gravado (cena, `tuning.py` ou `LS` do dash), nunca só em `state`. Saída =
+  `SAIDA` (`_guarda_saida` ← `set_output`; `saida_ao_abrir`: monitor ausente = janela), som = `SOM_ENTRADA`, `TELA_ACESA`; a linha de comando manda.
+  Não voltam de propósito: congelar, TAP/BPM, PRÓXIMA. Teste `tests/reabrir_motor.py`.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); a que SAI é fotografada em `_persist['sai']` (gesto ainda sem gravar não se perde); transição VIVA em `render_mix` (`lt['old']`):
   cena FORA do ar = texturas em `grafo_fora` e movimentos próprios (`mix_fora`); a que entra NASCE nos valores dela (`entra`, sem deslizar).
   A cena que vai entrar (`_cena_chegando`: PRÓXIMA há `PROX_S`, ou a troca esperando a batida) já abre os VÍDEOS, parados no 1º quadro (`e['espera']`,
-  ~0% de CPU); câmera e vídeo com 🔊 só no ar. Vídeo que sai fecha depois de `SOLTA_S`.
+  ~0% de CPU); câmera e vídeo com 🔊 só no ar. Vídeo que sai fecha depois de `SOLTA_S`. Quem precisa de leitor = o GRAFO
+  (cabo, entrada do mixer ligada), não a lista de fontes: `_falta_leitor` (a cada `FALTA_S`) abre o que falta e troca leitor morto; só ABRE (desligar a
+  entrada ao vivo não fecha o vídeo).
 - Ao vivo: knobs/opacidades/intensidade (`OUTPUT_GRADE.fxamt`) passam por `_smooth` (`PARAM_SMOOTH_MS` = tempo até CHEGAR, 3 constantes); som e
   master/blackout NÃO. Dash: envio ao vivo = `aoVivo` (1º na hora, depois a cada 25 ms).
 - **Som** (`src/ritmo.py`: `Tempo`, `Key`, `Secao`, `Ataque`): o `audio_thread` alimenta o `Tempo` com TODO chunk (pular distorce o BPM);
@@ -63,7 +68,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Faixa = magnitude / teto da PRÓPRIA faixa, teto ≥ `BAND_FLOOR` × pico longo (sem piso, faixa vazia amplifica o chiado). Faixas/espectrograma/calibrar leem o espectro COMBINADO (`GraveLongo`); kick/ataques/tempo seguem na FFT curta.
   CALIBRAR SILÊNCIO (`POST /silencio` → `tuning.SILENCIO`) só vale na `fonte` medida.
 - **Movimento** (`shaders/ATOMO.md` §10): `mod[knob]` → `_mod_value`/`_mod_total`; MESMO `id` = o mesmo movimento, menos o que é da LIGAÇÃO
-  (`lo`/`hi`/`mais`/`pausa`: `_MOV_FAIXA` = `INV_FAIXA`; estado em `_MV`,
+  (`lo`/`hi`/`mais`/`pausa`/`gira` = SEM FIM, só em knob `// volta:`: `_MOV_FAIXA` = `INV_FAIXA`; estado em `_MV`,
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
   `grid_apply`. Vocabulário em `dash_data` (`MOV_PRESETS`, `EVENTS`, `/vocab`). Alterador = item de `~ctl` com `mod.sinal`; `syncCtls`
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).
@@ -79,7 +84,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Telão › "↻ reabrir" = `/output` com `again`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
   reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). UMA FONTE = UM ARQUIVO (sem bandeja nem pool; trocar = `_ponte_frame` segura o último quadro). Canal `file#N` = mesma fonte 2×; pilha por
-  canal em `BINDINGS` pela POSIÇÃO; fora do `pool` some mas fica lembrado (pilha pela chave = arquivo).
+  canal em `BINDINGS` pela POSIÇÃO (pilha pela chave = arquivo; fonte que saiu fica lembrada).
+  O QUE ESTÁ NA MESA FUNCIONA: nada filtra efeito/fonte por uma lista à parte (o `pool` das cenas saiu em 18/12/2026; `tests/mesa_vale_motor.py`).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = QUADRO TARDE (vsync + `glFinish`; começa p90 do trabalho
   + folga antes do vblank: `late_start`/`late_margin`; sem vsync = prazo absoluto `pace_t`; `QUADRO_TARDE = 0` desliga; `__GL_YIELD=USLEEP` no topo do native: sem ele o `glFinish` gira em falso, +60% de CPU); nada de análise no loop
   GL (prévias só enquanto pedidas: `comp_want`/`out_want`). Vídeo: `fps=30` ANTES do `scale`; o ritmo
@@ -93,11 +99,13 @@ Cada ferramenta isolada, depois comparar, só então compor.
   "Saída"). Unidades de textura ocupadas: 8 `u_poly`, 10/11/12 `in`/`ins`, 13 `u_subject`. `cv2` precisa estar no `.venv`.
 - **ÁTOMO** = `.frag` em `shaders/presets/atomos/` (regras: `shaders/ATOMO.md`; `parse_meta`/`atom_check`; `src/matriz.py` = todo par). Átomo que
   ANDA = `// anda: rapidez, angulo` → `u_anda` (o motor soma; nunca `u_time*knob`); teste `tests/anda_motor.py`.
+  FADER do módulo = a `forca` onde ela é o "quanto" (`dash_data.atom_quanto` → `meta.quanto` → `faderDe`), senão a opacidade (só mexe em luz/cor = `// fader: opacidade`); opacidade mexida numa
+  cena antiga aparece como knob (`opVelha`).
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT com cabo = pega a
   ponta dele; Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
-  (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou`; módulo
+  (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou` (REC ARM/limite), `pegaCena`/`pegouCena` (troca de cena: todos soltos, por tecla>alvo); módulo
   apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`); a marca no canvas = `midiAlvos`. Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast` (rótulo = `labelInk`). Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
   (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Módulo novo entra por `entraNo` (nunca `lastOverlays.push` + `binding`: a chave pode ter a pilha de um apagado). Rolar a vista NÃO refaz fios; escolher nó/fio
@@ -110,7 +118,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   anti-estrobo): `tests/transicoes.py` (placa) e `transicoes_motor.py`. Família nova = `TRANS_FAMS` no dash + `FAMS` no teste.
 - **Arquivo de cenas** (`.prisma` = zip; `src/arquivo_cenas.py` + rotas `/cenas-*`): é CÓPIA; abrir faz backup em `cenas/copias/` e nunca sobrescreve
   mídia/efeito. Teste no motor: `tests/cenas_motor.py`. SVG = `svgPng` no dash vira PNG ao enviar (`/media-add?fit=fit`); fundo da imagem = `OVERLAYS[].fundo` (`_still_fundo`).
-- SSE manda overlays/bindings/pool/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.
+- SSE manda overlays/bindings/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.
 
 ## Testes
 `tests/tudo.sh` = os self-checks; os GESTOS só com `--lento` (+ motor com GL); `--stress` ≈ 15 min. STRESS

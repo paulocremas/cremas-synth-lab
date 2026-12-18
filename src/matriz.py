@@ -320,6 +320,8 @@ class Matriz:
         for n in flt:                                     # NEUTRO = identidade
             rel, src, meta, fx = self.at[n]
             if not fx or meta['cat'] == 'gerador' or not self.troca(n) or solo[n][..., 3].mean() < 0.98:
+                if dash_data.atom_quanto(rel, src):
+                    self.bad(n, 'o fader dele e\' a forca (atom_quanto), mas a forca 0 nao da\' pra conferir: declare // entra: cima')
                 continue                                  # sem knob / gerador / quem desenha (POR CIMA, mesmo opaco): o "quanto" e' a opacidade
             k = next(iter(fx))
             if k in (meta.get('escolha') or {}) or k in (meta.get('chave') or []):

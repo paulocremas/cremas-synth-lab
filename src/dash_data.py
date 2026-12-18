@@ -44,7 +44,7 @@ def parse_meta(src):
     src = src or ''
     m = re.search(r'(?m)^//\s*cat:\s*(\S+)', src)
     i = re.search(r'(?m)^//\s*in:\s*(.+)$', src)
-    d = re.search(r'(?m)^//(?!\s*(?:fx|cat|in|mod|opcoes|bipolar|ritmo|estado|escala|B|entra|marca|montagem|oculto|anda):)\s*(.+)$', src)
+    d = re.search(r'(?m)^//(?!\s*(?:fx|cat|in|mod|opcoes|bipolar|ritmo|estado|escala|B|entra|marca|fader|montagem|oculto|anda|volta):)\s*(.+)$', src)
     mo = re.search(r'(?m)^//\s*mod:\s*(.+)$', src)
     desc = d.group(1).strip() if d else ''
     nome = ''
@@ -66,7 +66,7 @@ def parse_meta(src):
     es = knob_choices(src)
     if es:
         out['escolha'] = es
-    for tag in ('bipolar', 'ritmo'):   # ATOMO v2: knob de dois lados (0.5 = nada) / que pode travar no BPM
+    for tag in ('bipolar', 'ritmo', 'volta'):   # ATOMO v2: knob de dois lados (0.5 = nada) / que pode travar no BPM / que FECHA A VOLTA (0 = 1: pode girar sem fim)
         if _header_list(src, tag):
             out[tag] = _header_list(src, tag)
     est = parse_estado(src)
@@ -128,6 +128,8 @@ MARCA_LO, MARCA_HI = 0.012, 0.06
 ATOM_ENTRA = ('troca', 'cima')                 # // entra: contraria a cat: (filtro TROCA / desenha POR CIMA)
 ATOM_MARCAS = ('mudanca', 'alfa')               # // marca: o que EM CIMA pega deste atomo (PLANO_CONVERSA §9.4)
 
+ATOM_FADERES = ('opacidade',)                   # // fader: contraria atom_quanto (a forca vira knob, o fader e' a opacidade)
+
 
 def _header_word(src, tag):
     m = re.search(r'(?m)^//\s*' + tag + r':\s*(\S+)', src or '')
@@ -144,6 +146,17 @@ def atom_replaces(rel, src):
     if e in ATOM_ENTRA:                       # o desenvolvedor contraria a deducao
         return e == 'troca'
     return parse_meta(src)['cat'] not in ATOM_DRAW_CATS
+
+
+def atom_quanto(rel, src):
+    """O FADER do modulo (2026-12-18, pedido: "mudar opacidade por forca nos modulos que tem essa propriedade": no zero o efeito PARA em
+    vez de sumir): 'forca' quando ela e' o "quanto" do efeito = o principal, 0 = nada (a matriz confere). '' = o fader e' a opacidade:
+    quem desenha ou gera (forca 0 ainda pinta), a forca de dois lados (0.5 = nada) e quem declara // fader: opacidade (so' mexe em
+    luz ou cor: Brilhar, Paleta...; nao ha' movimento pra parar, e com o som na forca o fader tem de ficar livre pra entrar e sair)."""
+    if _header_word(src, 'fader') in ATOM_FADERES:
+        return ''
+    return 'forca' if next(iter(parse_fx_defaults(src)), '') == 'forca' and atom_replaces(rel, src) and \
+        'forca' not in _header_list(src, 'bipolar') else ''
 
 
 def atom_marca(rel, src):
@@ -259,6 +272,16 @@ def anda_passo(p, vel, ang, dt, aspecto):
     return (p[0] + math.cos(a) * d / max(1e-6, aspecto)) % 1.0, (p[1] - math.sin(a) * d) % 1.0
 
 
+def parse_volta(src):
+    """'// volta: giro' -> ('giro',): knobs em que 0 e 1 sao o MESMO lugar. So' neles a ligacao pode GIRAR SEM FIM (mod[knob].gira)."""
+    return tuple(_header_list(src, 'volta'))
+
+
+def gira_passo(p, vel, dt):
+    """SEM FIM: a volta `p` (0..1) depois de `dt` s a `vel` voltas/s (negativa = pro outro lado)."""
+    return (p + vel * max(0.0, min(0.1, dt))) % 1.0
+
+
 def _header_list(src, tag):
     """'// bipolar: giro, zoom' -> ['giro', 'zoom']."""
     m = re.search(r'(?m)^//\s*' + tag + r':\s*(.+)$', src or '')
@@ -324,11 +347,11 @@ def atom_check(src):
             w.append(f'// mod: knob {k} nao existe no // fx:')
         if v not in MOV_PRESETS:
             w.append(f"// mod: '{v}' nao e' um movimento ({', '.join(MOV_PRESETS)})")
-    for tag in ('bipolar', 'ritmo'):
+    for tag in ('bipolar', 'ritmo', 'volta'):
         for k in _header_list(src, tag):
             if k not in fx:
                 w.append(f'// {tag}: knob {k} nao existe no // fx:')
-    for tag, ok in (('entra', ATOM_ENTRA), ('marca', ATOM_MARCAS)):
+    for tag, ok in (('entra', ATOM_ENTRA), ('marca', ATOM_MARCAS), ('fader', ATOM_FADERES)):
         v = _header_word(src, tag)
         if v and v not in ok:
             w.append(f"// {tag}: '{v}' nao e' {' | '.join(ok)} (vale o padrao)")
@@ -413,6 +436,29 @@ def pin_rect(p):
     px = x + w - ww - m if p['onde'] in ('se', 'ne') else x + m
     py = y + h - hh - m if p['onde'] in ('se', 'sw') else y + m
     return px, py, ww, hh
+
+
+def saida_guardada(v):
+    """tuning.SAIDA (a janela de saida como ficou: volta ao reabrir) -> o cfg do native set_output | None (nunca guardou / estragado)."""
+    if not isinstance(v, dict):
+        return None
+    try:
+        out = {'monitor': str(v.get('monitor') or ''), 'fullscreen': int(bool(v.get('fullscreen'))),
+               'w': max(0, min(16384, int(v.get('w') or 0))), 'h': max(0, min(16384, int(v.get('h') or 0)))}
+    except (TypeError, ValueError):
+        return None
+    if out['monitor'] == PIN_MON:
+        out.update(fullscreen=0, pin=norm_pin(v.get('pin')))
+        if not out['pin']:
+            return None
+    return out
+
+
+def saida_ao_abrir(v, monitores):
+    """a saida guardada, se da' pra voltar AGORA. Monitor que nao esta' ligado = None (janela comum: em tela cheia ela cairia em cima do
+    painel); o guardado fica, e volta na proxima abertura com o cabo no lugar."""
+    s = saida_guardada(v)
+    return s if s and (s['monitor'] in ('', PIN_MON) or s['monitor'] in monitores) else None
 
 
 GATE_MODES = ('ativa', 'teto')   # LIMIAR da faixa de audio (dash: coluna do mixer): ativa = gate, teto = limite
@@ -608,6 +654,9 @@ BTN_PADRAO = {'g': 1, 'a': 0.0, 'd': 0.0, 's': 1.0, 'r': 0.0, 'q': 1.0}
 ADSR_PADRAO = {'a': 0.15, 'd': 0.3, 's': 0.7, 'r': 0.4}   # sobe ~0,1 s · assenta ~0,37 s · nivel 70% · cai ~0,65 s (knobs 0..1 -> btn_s)
 
 
+BTN_PULSO = 0.12   # s: DISPARAR dura no minimo isto (12-18: o pulso era de 10 ms, menos que um quadro: o knob andava 5% e o ADSR nem abria)
+
+
 def btn_step(bt, st, now, on, presses):
     """ENVELOPE DE BOTAO (2026-12-05, pedido: "o botao envelope de botao, que ativa no ratio que eu definir conforme aperto"):
     bt = {g, a, r, q} (knobs 0..1; a/r -> btn_s); st = o estado dele (dict, mudado aqui); on = segurando AGORA; presses = contador de
@@ -616,7 +665,7 @@ def btn_step(bt, st, now, on, presses):
     `r` (a curva do env), quanto tempo segura nao importa. Saida 0..1 x `q` (QUANTO MEXE).
     ADSR (2026-12-06, pedido: "faca o 1" = D e S no envelope de botao): `d` = ASSENTA (o tempo de ir do topo ate' o nivel) e `s` = o
     NIVEL que fica enquanto segura (0..1). SEGURAR: sobe -> assenta em s -> fica -> cai ao soltar. DISPARAR: sobe -> assenta -> cai
-    sozinho (do nivel s). s = 1 = sem D (o de antes)."""
+    sozinho (do nivel s). s = 1 = sem D (o de antes). Forma mais curta que BTN_PULSO SEGURA no topo (no nivel s) o que falta."""
     ta, tr = btn_s(bt.get('a', BTN_PADRAO['a'])), btn_s(bt.get('r', BTN_PADRAO['r']))
     sl = max(0.0, min(1.0, float(bt.get('s', BTN_PADRAO['s']))))
     td = btn_s(bt.get('d', BTN_PADRAO['d'])) if sl < 1.0 else 0.0
@@ -647,11 +696,11 @@ def btn_step(bt, st, now, on, presses):
             y, ph = max(0.0, y - dt / tr * st.get('yr', 1.0)), 'r'
         st['y'], st['ph'] = y, ph
     else:
-        x = now - st['t0']
+        x, h = now - st['t0'], max(0.0, BTN_PULSO - ta - td - tr)
         if x < ta + td or td <= 0:
-            y = env(ta, tr, x) if td <= 0 else (x / ta if x < ta else 1.0 - (1.0 - sl) * (x - ta) / td) if x >= 0 else 0.0
+            y = env(ta, tr, x, h) if td <= 0 else (x / ta if x < ta else 1.0 - (1.0 - sl) * (x - ta) / td) if x >= 0 else 0.0
         else:
-            u = (x - ta - td) / tr
+            u = max(0.0, (x - ta - td - h) / tr)
             y = sl * (1.0 - u) ** 2 if u < 1 else 0.0
     st['t'] = now
     return y * max(0.0, min(1.0, float(bt.get('q', 1.0))))
@@ -1151,7 +1200,7 @@ MODULE_CTRL_MENU = ['movimento', 'movimento e eventos', 'mistura desta entrada',
 # Quem chama: o servidor depois de cada transação (PRISMA_CHECK=1 = falha alto; sem = só avisa no log) e os testes.
 INV_CODES = ('id_repetido', 'fio_solto', 'movimento_divergente', 'cena_repetida')   # (2026-12-05: os bancos de cenas sairam)
 # (pilha de fonte que SAIU não é erro: "fora do pool some mas fica lembrado" — volta com a fonte; os ids dela não contam)
-_MOV_FAIXA = ('lo', 'hi', 'mais', 'pausa')   # o que cada knob tem de SEU num movimento compartilhado (pausa = REC ARM); o resto (a receita) é igual pro mesmo id
+_MOV_FAIXA = ('lo', 'hi', 'mais', 'pausa', 'gira')   # o que cada knob tem de SEU num movimento compartilhado (pausa = REC ARM; gira = SEM FIM); o resto (a receita) é igual pro mesmo id
 
 
 def _mods(overlays, bindings):
@@ -1454,6 +1503,12 @@ def resolve_mirrors(bindings):
 if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert pin_rect({'box': [100, 50, 400, 400], 'onde': 'programa', 'aspect': 2}) == (100, 150, 400, 200), 'fixada: cabe no PROGRAMA'
     assert pin_rect({'box': [0, 0, 1000, 800], 'onde': 'se', 'tam': 0.3, 'aspect': 1.5}) == (684, 584, 300, 200), 'fixada: canto sudeste'
+    _sd = {'monitor': 'HDMI-0', 'fullscreen': True, 'w': 1920, 'h': 1080, 'again': 1}
+    assert saida_ao_abrir(_sd, ['DP-1', 'HDMI-0']) == {'monitor': 'HDMI-0', 'fullscreen': 1, 'w': 1920, 'h': 1080}, 'a saida volta no monitor de antes'
+    assert saida_ao_abrir(_sd, ['DP-1']) is None and saida_guardada(_sd), 'monitor fora do cabo: janela comum, o guardado fica'
+    assert saida_ao_abrir({'monitor': '', 'w': 800, 'h': 450}, [])['w'] == 800, 'janela: o tamanho volta'
+    assert saida_ao_abrir({'monitor': PIN_MON, 'pin': {'box': [0, 0, 900, 500], 'onde': 'se'}}, [])['pin']['onde'] == 'se', 'por cima do PRISMA volta'
+    assert saida_guardada(None) is None and saida_guardada({'w': 'x'}) is None and saida_guardada({'monitor': PIN_MON}) is None
     assert pin_rect({'box': [0, 0, 1000, 800], 'onde': 'nw', 'tam': 0.3, 'aspect': 1.5})[:2] == (16, 16) and norm_pin({'box': [1, 2]}) is None
     assert band_gate(0.3, None) == 0.3 and band_gate(0.3, {'th': 0.4, 'm': 'ativa'}) == 0.0 and band_gate(0.5, {'th': 0.4}) == 0.5, 'limiar ativa = gate'
     assert band_gate(0.9, {'th': 0.6, 'm': 'teto'}) == 0.6 and band_gate(0.2, {'th': 0.6, 'm': 'teto'}) == 0.2, 'limiar teto = limite'
@@ -1515,6 +1570,13 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     btn_step(bt, st, 0.0, False, 0)
     assert btn_step(bt, st, 0.0, True, 1) == 0.0 and btn_step(bt, st, 0.01, True, 1) == 1.0 and btn_step(bt, st, 0.5, True, 1) < 0.5 and btn_step(bt, st, 1.2, True, 1) == 0.0, \
         'disparar: cai sozinho mesmo segurando'
+    for fase in (0.0, 0.004, 0.008, 0.012):   # DISPARAR a 60 fps, o aperto em qualquer ponto do quadro: chega ao topo, o knob suavizado tambem, o ADSR abre
+        st, ad, y, v = {}, {}, 0.0, []
+        for i in range(40):
+            v.append(btn_step(dict(BTN_PADRAO, g=0), st, i / 60 + fase, False, int(i >= 6)))
+            y = max(y, y + (v[-1] - y) * (1 - math.exp(-1 / 60 / (0.08 / 3))))
+            adsr_step({}, ad, i / 60 + fase, v[-1])
+        assert max(v) == 1.0 and y > 0.9 and v[-1] == 0.0 and 6 <= sum(x > 0.9 for x in v) <= 8 and ad['g'] == [1, False], f'disparar: o pulso tem de ser visto {y} {v}'
     assert btn_s(0) == 0.01 and abs(btn_s(1) - 4.01) < 1e-9
     so = [{'file': 'a.png', 'id': 'r1', 'semsaida': 1}]
     assert migrate_graph(so) is so, 'semsaida (a ultima saida apagada) nao migra'
@@ -1656,6 +1718,10 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert atom_replaces(rel, ok) and atom_marca(rel, ok) == 'mudanca'
     assert not atom_replaces(rel, ok.replace('// cat: cor', '// cat: cor\n// entra: cima')) and atom_marca(rel, ok.replace('// cat: cor', '// cat: cor\n// entra: cima')) == 'alfa'
     gen = ok.replace('// cat: cor', '// cat: gerador')
+    assert atom_quanto(rel, ok) == 'forca' and not atom_quanto('presets/default/T.frag', ok), 'o fader do filtro = a forca'
+    assert not any(atom_quanto(rel, x) for x in (gen, ok.replace('cat: cor', 'cat: forma'), ok.replace('// cat: cor', '// cat: cor\n// bipolar: forca'), ok.replace('fx: forca', 'fx: giro=0, forca'))), 'quem gera/desenha, forca de dois lados ou forca que nao e\' o principal: opacidade'
+    _fo = ok.replace('// cat: cor', '// cat: cor\n// fader: opacidade')
+    assert not atom_quanto(rel, _fo) and parse_meta(_fo)['desc'] == 'x' and atom_avisos(_fo) == [] and atom_avisos(_fo.replace('opacidade', 'zz')), '// fader: opacidade'
     assert not atom_replaces(rel, gen) and atom_replaces(rel, gen.replace('// cat: gerador', '// cat: gerador\n// entra: troca'))
     assert atom_marca(rel, ok.replace('// cat: cor', '// cat: cor\n// marca: alfa')) == 'alfa' and parse_meta(ok.replace('// cat: cor', '// cat: cor\n// marca: alfa'))['desc'] == 'x'
     assert any("'zz'" in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// marca: zz')))
@@ -1680,6 +1746,10 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert any('u_time' in x for x in atom_avisos(st_.replace('* u_vista', '* u_vista * u_time')))
     assert any('sem "// estado:"' in x for x in atom_problems(ok.replace('A(uv())', 'E(uv())')))
     assert any('bipolar: knob zz' in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// bipolar: zz')))
+    vo_ = ok.replace('// cat: cor', '// cat: cor\n// volta: forca')   # SEM FIM: o knob que fecha a volta
+    assert parse_volta(vo_) == ('forca',) and parse_meta(vo_)['volta'] == ['forca'] and parse_meta(vo_)['desc'] == parse_meta(ok)['desc'] and parse_volta(ok) == ()
+    assert any('volta: knob zz' in x for x in atom_avisos(ok.replace('// cat: cor', '// cat: cor\n// volta: zz')))
+    assert abs(gira_passo(0.95, 1.0, 0.1) - 0.05) < 1e-9 and abs(gira_passo(0.05, -1.0, 0.1) - 0.95) < 1e-9 and abs(gira_passo(0.0, 1.0, 9.0) - 0.1) < 1e-9
     assert atom_source('presets/atomos/X.frag', 'y').startswith(ATOM_PRELUDE) and atom_source('presets/sortidos/X.frag', 'y') == 'y'
     assert parse_estado('// estado: canais=9, passos=x, escala=0.25') == {'canais': 4, 'passos': 1, 'fases': 1, 'escala': 0.25}
     sw = '// fx: limiar=0.5, inverter=0\nuniform float u_fx_limiar, u_fx_inverter;\nvoid main(){ float m = step(u_fx_limiar, 0.3); m = mix(m, 1.0 - m, step(0.5, u_fx_inverter)); }'

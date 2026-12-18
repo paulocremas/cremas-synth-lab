@@ -651,6 +651,23 @@ def set_output(cfg):
     state['output_req'] = req
     if cfg.get('again'):   # REABRIR mesmo com o pedido IGUAL (botao "reabrir" do dash): o HDMI caiu e voltou, o gerenciador de
         state['output_force'] = True   # janelas largou a saida em outro monitor e pedir o mesmo de novo nao fazia nada
+    threading.Thread(target=_guarda_saida).start()   # disco fora do loop GL (Esc/F11 passam por aqui); nao daemon: fechar logo depois nao perde
+
+
+_saida_lock = threading.Lock()
+
+
+def _guarda_saida():
+    """A saida volta como estava ao reabrir: tuning.SAIDA. Grava o pedido MAIS NOVO (duas trocas seguidas nao se invertem); a fixada que so'
+    andou junto com o painel nao regrava (o dash mede o lugar de novo ao abrir)."""
+    sem_lugar = lambda s: s and dict(s, pin=s.get('pin') and dict(s['pin'], box=0))   # noqa: E731
+    with _saida_lock:
+        s = dash_data.saida_guardada(state['output_req'])
+        if s and sem_lugar(s) != sem_lugar(dash_data.saida_guardada(getattr(tuning, 'SAIDA', None))):
+            try:
+                dash_server._write_var('SAIDA', s, 'a janela de saida como ficou (monitor, tela cheia, tamanho): volta ao reabrir; --monitor/--fullscreen mandam')
+            except (OSError, ValueError, SyntaxError) as e:
+                print('saida: nao gravou o monitor escolhido:', e)
 
 
 def pick_window(title=None):
@@ -1055,7 +1072,8 @@ def _mod_value(v, m, levels, trk=None):
     elif modo == 'disparo' and isinstance(m.get('ev'), dict):
         e, key = m['ev'], _mv_key(m)
         if len(_MV) > 512:
-            _MV.clear()
+            for k_ in [k_ for k_ in _MV if not isinstance(k_, tuple)]:   # (tupla = a volta somada do SEM FIM: zerar daria um salto)
+                del _MV[k_]
         st = _MV.setdefault(key, {})
         src = str(e.get('src') or '')
         evs = levels.get('ev') or {}
@@ -1100,11 +1118,34 @@ def _mod_value(v, m, levels, trk=None):
     return lo + (hi - lo) * x
 
 
-def _mod_total(v, m, levels, trk=None):
+def _mod_total(v, m, levels, trk=None, volta=None):
     """VARIOS ATIVADORES no mesmo knob (2026-11-16): m = o 1o movimento; m['mais'] = [outros movimentos] — cada um SOMA
-    o empurrao dele, (hi - lo) * sinal, em cima do 1o (como CVs somando num modulo); o total fica em 0..1."""
+    o empurrao dele, (hi - lo) * sinal, em cima do 1o (como CVs somando num modulo); o total fica em 0..1.
+    SEM FIM (2026-12-18, pedido: "girar infinito, ao inves de no maximo -100 e 100"): na ligacao com gira = 1, esse mesmo empurrao e' a
+    VELOCIDADE (faixa cheia = 1 volta/s; de > ate' = pro outro lado): soma quadro a quadro a partir do valor do knob e da' a volta.
+    volta = (semente do no', knob) so' nos knobs do // volta: do atomo; None = a marca nao vale."""
     r = _mod_value(v, m, levels, trk)
     extra = (m or {}).get('mais') if isinstance(m, dict) else None
+    sem_fim = lambda e: volta is not None and isinstance(e, dict) and e.get('gira') and not e.get('pausa')
+    if sem_fim(m) or any(sem_fim(e) for e in extra or ()):
+        vel = 0.0
+        for e in [m] + list(extra or ()):
+            if not isinstance(e, dict) or not (e.get('b') or e.get('ev') or e.get('modo') in ('botao', 'adsr')):
+                continue
+            d = (r if e is m else _mod_value(v, e, levels, trk)) - e.get('lo', v)
+            if e is m:
+                r = v if sem_fim(e) else r
+            if sem_fim(e):
+                vel += d
+            elif e is not m and not e.get('pausa'):
+                r += d
+        st, now = _MV.setdefault(('volta',) + tuple(volta), {}), levels.get('now_t', 0.0)
+        st['p'] = dash_data.gira_passo(st.get('p', 0.0), 0.0 if levels.get('mv_freeze') else vel, now - st.get('t', now))
+        st['t'] = now                                     # (lido 2x no quadro: dt 0, anda uma vez so')
+        r = (r + st['p']) % 1.0
+        if m.get('id'):                                   # o ponteiro do knob no dash: '<movimento>@<knob>@<no>'
+            MV_OUT[f"{m['id']}@{volta[1]}@{round(volta[0] * 1000003)}"] = r
+        return r
     if not extra:
         return r
     for e in extra:
@@ -1161,6 +1202,8 @@ def _music_events(st, tp, mem, bars=PHRASE_BARS):
         ev[k] = ev.get(k, 0) + n
     cm = mem.setdefault('cmp', {})   # COMPARADOR (plano fase 3): cada movimento vira o evento 'cmp:<id>', que sobe quando o sinal dele PASSA
     for mid, x in list(MV_OUT.items()):   # de 0,5 pra cima (histerese: arma em 0,6, desarma em 0,4 — o som nao faz tremer)
+        if '@' in str(mid):               # (o lugar de um knob SEM FIM, nao um sinal)
+            continue
         q = cm.setdefault(mid, [0, False])
         if not q[1] and x >= 0.6:
             q[0], q[1] = q[0] + 1, True
@@ -2436,13 +2479,11 @@ def _graph_wants(bindings, overlays, preview=False):
 
 def _overlay_items(chans=False, scene=None):
     """[(item de MEDIA | id de fonte viva, opacidade)] das camadas validas, de baixo pra cima.
-    So' as disponiveis no set ativo (state['pool']['sources']; ausente = todas). chans=True
-    acrescenta a chave do canal (a mesma fonte pode vir 2x, cada canal com a sua pilha).
-    scene = {overlays, pool} de OUTRA cena (a que sai numa transicao); None = a ativa."""
+    chans=True acrescenta a chave do canal (a mesma fonte pode vir 2x, cada canal com a sua pilha).
+    scene = {overlays, bindings} de OUTRA cena (a que sai numa transicao); None = a ativa."""
     ms = getattr(tuning, 'MEDIA_SET', 'default')
     by_file = {m.get('file', ''): m for m in dash_server.media_items(MEDIA_DIR)}
     sc = scene if scene is not None else state
-    avail = (sc.get('pool') or {}).get('sources')
     need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=scene is None)[2]
     ovl = _graph(sc.get('overlays'))[0]
     oa = _out_alpha(ovl)
@@ -2451,9 +2492,8 @@ def _overlay_items(chans=False, scene=None):
         if o.get('kind'):                      # staging/saida: nao e' fonte (o loop GL mistura)
             continue
         f = o.get('file') or ''
-        ok = avail is None or f in avail or f.startswith('@')
-        on = ok and _chkey(o) in oa
-        if not on and not (ok and _chkey(o) in need):   # fora da saida mas lida por outra (ramo/entrada B/staging): roda a 0%
+        on = _chkey(o) in oa
+        if not on and _chkey(o) not in need:   # fora da saida mas lida por outra (ramo/entrada B/staging): roda a 0%
             continue
         a = oa[_chkey(o)] if on else 0.0
         ck = (_chkey(o),) if chans else ()
@@ -2540,6 +2580,38 @@ def _sync_overlays():
     return falta
 
 
+FALTA_S = 0.1       # de quanto em quanto tempo o video_thread confere se toda fonte da mesa tem leitor
+_morto_t = [0.0]
+
+
+def _falta_leitor():
+    """(2026-12-18, "bugou um video") Alguma fonte que a cena no ar USA esta' sem leitor vivo? Quem decide o que roda e' o GRAFO (cabos,
+    entrada do mixer ligada), e o video_thread so' conferia quando mudava a LISTA de fontes: entrada religada = video parado ate' trocar de
+    cena. Aqui so' ABRE o que falta: desligar a entrada ao vivo nao fecha o video (religar volta na hora, sem recomecar). Leitor cuja thread
+    ACABOU com a fonte na mesa (um erro) sai daqui, e o _sync_overlays poe outro."""
+    now = time.monotonic()
+    for path, e in list(_ovl.items()):
+        if e.get('run') and e.get('thr') and not e['thr'].is_alive() and now - _morto_t[0] > 1.0:   # (1 s: erro que se repete nao vira rajada)
+            _morto_t[0] = now
+            print(f'fonte {_video_label(e["v"])}: o leitor parou com erro — abrindo outro')
+            e['run'] = False
+            _ovl.pop(path, None)
+            if e in _readers:
+                _readers.remove(e)
+            for p in (e.get('proc'), (e.get('prep') or {}).get('proc')):
+                if p:
+                    _kill(p)   # (espera sair: a camera e' exclusiva)
+    for m, _ in _overlay_items():
+        if isinstance(m, str):
+            if _is_live(m) and m not in _ovl:
+                return True
+        else:
+            v = _media_v(m)
+            if v['media_kind'] == 'video' and v['path'] not in _ovl:
+                return True
+    return False
+
+
 SRC_STALE_S = 2.0   # fonte da mistura sem frame novo por isso = parada (saude no dash)
 _no_reader = {}     # fonte da mistura sem entrada no _ovl -> desde quando (troca de cena deixa sem por um instante)
 
@@ -2596,7 +2668,7 @@ def _source_frames(scene=None, alpha=None):
     """[(chave, opacidade, frame)] das fontes MARCADAS com frame pronto, de baixo pra cima.
     chave = a do CANAL (OVERLAYS/BINDINGS: id da fonte viva ou file da midia, '#N' se repetida).
     Deixa em _alpha_now (ou no dict `alpha`) a transparencia de cada canal (imagem com alpha; None =
-    opaca). scene = outra cena ({overlays, pool}: a que sai numa transicao)."""
+    opaca). scene = outra cena ({overlays, bindings}: a que sai numa transicao)."""
     out = []
     alpha = _alpha_now if alpha is None else alpha
     alpha.clear()
@@ -2794,6 +2866,7 @@ def video_thread(mode, region=None, device=None):
     cur = dict(state['video'])
     cur_win = (FIT_W, FIT_H)
     ovl_sig = None
+    falta_t = 0.0
     proc = None
 
     def _feed(v):
@@ -2831,9 +2904,12 @@ def video_thread(mode, region=None, device=None):
                              for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
                 osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
                         tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
-                        tuple((state.get('pool') or {}).get('sources') or ()),
                         _cena_chegando()[0], bool(state.get('scene_from')))   # (sem estes dois: a PROXIMA nunca abria antes do GO, e a
                 _apply_play()                                                 # cena que saiu numa transicao seguia decodificando)
+                if osig == ovl_sig and time.monotonic() - falta_t > FALTA_S:
+                    falta_t = time.monotonic()
+                    if _falta_leitor():
+                        ovl_sig = None
                 if osig != ovl_sig:
                     ovl_sig = osig
                     # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
@@ -3371,8 +3447,14 @@ def image_dash_data(arr, hue, sat, val, gx, gy, frame, w, h, dominant, peaks, pr
 
 
 def pick_audio_source(name=None):
+    """--audio > a entrada escolhida no painel (tuning.SOM_ENTRADA), se estiver ligada > o som do sistema"""
     if name:
         return name
+    g = str(getattr(tuning, 'SOM_ENTRADA', '') or '')
+    if g:
+        if g in [a['id'] for a in _list_audio_sources()]:
+            return g
+        print('audio: a entrada guardada nao esta ligada, usando o som do sistema:', g)
     return plat.default_audio()
 
 
@@ -3452,15 +3534,14 @@ def _has_audio(path):
 
 def _audio_media():
     """path do video marcado 🔊 na mesa (`audio: 1` na entrada de OVERLAYS) — ele SUBSTITUI a
-    fonte do PulseAudio enquanto estiver na saida. None = sem (ou canal desligado / fora do pool /
+    fonte do PulseAudio enquanto estiver na saida. None = sem (ou canal desligado /
     rebate / sem trilha de audio): volta pro PulseAudio. TESTE: o audio vem de uma 2a saida do
     mesmo ffmpeg do video (p.audio) e o audio_thread alinha pelos frames (p.nframes)."""
-    avail = (state.get('pool') or {}).get('sources')
     need = _graph_wants(state.get('bindings'), state.get('overlays'))[2]   # chega numa SAIDA (direto ou por atomos/staging)
     for o in _graph(state.get('overlays'))[0]:
         if not o.get('audio'):
             continue
-        if _chkey(o) not in need or (avail is not None and o.get('file') not in avail):
+        if _chkey(o) not in need:
             return None
         m = next((x for x in dash_server.media_items(MEDIA_DIR) if x.get('file') == o.get('file')), None)
         if not m or m.get('kind') != 'video' or m.get('bounce'):
@@ -3536,6 +3617,8 @@ def list_inputs():
 def set_input(kind, ident):
     if kind == 'audio':
         state['audio_source'] = ident
+        if ident and ident != getattr(tuning, 'SOM_ENTRADA', ''):
+            dash_server._write_var('SOM_ENTRADA', str(ident), 'a entrada de som escolhida no painel: volta ao reabrir (desligada = o som do sistema)')
     elif kind == 'video':
         state['video'] = _video_from_id(ident)  # video_thread ve o dict novo e re-spawna o ffmpeg
         state['video_id'] = _video_id(state['video'])  # canonico p/ o dropdown ('media:foo' -> 'media')
@@ -4429,6 +4512,7 @@ def _prog_locs(prog, manifest):
     for k in ('dt', 'seed', 'vista', 'fase', 'semear', 'agl'):         # ATOMO v2 (preludio): passo, semente, estado
         u[k] = g('u_' + k)
     u['ustate'] = g('u_state')
+    u['volta'] = ()                                                     # layer_program poe o // volta: do arquivo
     u['anda'], u['anda_u'] = (), g('u_anda')                            # layer_program poe o // anda: do arquivo
     u['estado'] = None                                                  # layer_program poe o // estado: do arquivo
     u['track'] = {}                                                     # RASTREIO (rosto/corpo/objeto): so' quem le
@@ -4923,6 +5007,15 @@ def main():
         out_cfg = {'monitor': mon['name'], 'fullscreen': True, 'w': mon['w'], 'h': mon['h']}
     elif args.fullscreen:
         out_cfg = {'monitor': '', 'fullscreen': True, 'w': 0, 'h': 0}
+    elif getattr(tuning, 'SAIDA', None):   # sem pedido na linha de comando: como estava ao fechar
+        try:
+            ligados = [m['name'] for m in get_monitors()]
+        except Exception:
+            ligados = []
+        volta = dash_data.saida_ao_abrir(tuning.SAIDA, ligados)
+        out_cfg = volta or out_cfg
+        if not volta:
+            print('saida: o monitor guardado nao esta ligado, abrindo numa janela:', tuning.SAIDA)
 
     pygame.init()
     (WIN_W, WIN_H, out_pos, out_mode, vbo, tex, tex_prev,
@@ -5003,6 +5096,7 @@ def main():
         locs['estado'] = dash_data.parse_estado(src) if dash_data.is_atom_path(rel) else None
         locs['troca'] = dash_data.atom_replaces(rel, src)   # FILTRO: substitui a entrada (TROCA); quem desenha vai POR CIMA
         locs['anda'] = tuple(k for k in dash_data.parse_anda(src) if k in manifest)   # knobs (rapidez, angulo) do caminho que o motor soma (u_anda)
+        locs['volta'] = dash_data.parse_volta(src)          # knobs que fecham a volta: a ligacao pode girar SEM FIM (_mod_total)
         locs['fx'] += [(k, -1, manifest[k]) for k in locs['anda'] if k not in {n for n, _, _ in locs['fx']}]   # o atomo nao le esses knobs: sem isso nao tinham movimento
         locs['marca'] = dash_data.atom_marca(rel, src)       # EM CIMA: 'mudanca' (filtro) = extrai a marca; 'alfa' = a saida como esta'
         prog_cache[lp] = (mt, prog, src, manifest, locs)
@@ -5590,7 +5684,7 @@ def main():
                     vals = {}
                     for n, loc, d in uniforms['fx']:   # sk = chave da suavizacao (None = valor cru)
                         v = fx.get(n, d)
-                        vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), mv_st[0], trk)
+                        vals[n] = _mod_total(smv(sk + (n,), v) if sk else v, mod.get(n), mv_st[0], trk, (seed, n) if n in uniforms['volta'] else None)
                 for n, loc, d in uniforms['fx']:
                     glUniform1f(loc, vals.get(n, d))
                 if len(uniforms.get('anda') or ()) == 2:                  # ANDA: o caminho somado, 1x por quadro por no' (a semente = o id dele)
@@ -5677,7 +5771,7 @@ def main():
                 poly_tex[1] = poly_sig
             glActiveTexture(GL_TEXTURE0 + POLY_UNIT)
             glBindTexture(GL_TEXTURE_2D, poly_tex[0])
-            # TRANSICAO VIVA: a cena que SAI (scene_tr['old'] = overlays/bindings/pool/grade dela) continua
+            # TRANSICAO VIVA: a cena que SAI (scene_tr['old'] = overlays/bindings/grade dela) continua
             # sendo desenhada, com as fontes dela ainda abertas (state['scene_from'] -> _sync_overlays) —
             # a transicao mistura DUAS imagens em movimento, nao uma foto congelada.
             old = scene_tr.get('old') if scene_tr else None
@@ -5738,7 +5832,7 @@ def main():
 
             def render_mix(pair, sc, frames, alpha, live):
                 """MISTURA de uma cena -> uma das texturas de `pair` (ping-pong), que e' devolvida: cada fonte
-                pela pilha dela, a imagem da cena e a calibracao por tela. sc = {overlays, bindings, pool,
+                pela pilha dela, a imagem da cena e a calibracao por tela. sc = {overlays, bindings,
                 grade}. live=False = a cena que SAI numa transicao: valores crus (sem suavizacao), sem previas."""
                 sv = smv if live else (lambda key, v, start=None: v)
                 tap_tex, mark_tex, mark_fundo, mark_ok, lane_out = grafo_vivo if live else \
@@ -5749,7 +5843,6 @@ def main():
                 glClear(GL_COLOR_BUFFER_BIT)
                 oi = 0
                 ovl, bindings = _graph(sc.get('overlays'), sc.get('bindings') or {})   # cena antiga = migrada; espelhos resolvidos
-                sh_avail = (sc.get('pool') or {}).get('shaders')   # disponiveis no set (None = todos)
                 src_auto = {_chkey(o) for o in ovl if o.get('auto')}
                 src_id = {_chkey(o): o.get('id') for o in ovl if o.get('id') and not o.get('kind')}
                 # raias que algum modulo le (ins): a saida delas fica guardada (lane_out); modulos que alguem le (ramo
@@ -5979,8 +6072,7 @@ def main():
                     blend_into(lt['src'][0], ftex, ftex, 1.0, 0, flip=1, lv=lv, mask=1 if al is not None else 0, aout=2)
                     b = bindings.get(key) or {}
                     mt = b.get('matte') or {}
-                    mt_items = [x for x in mt.get('items') or () if not x.get('off') and
-                                (sh_avail is None or x['file'] in sh_avail)]
+                    mt_items = [x for x in mt.get('items') or () if not x.get('off')]
                     if mt_items:                            # MASCARA DA CAIXA: guarda a ENTRADA (passa fora da mascara)
                         blend_into(own_tex('m_in', rgba=True), lt['src'][0], lt['src'][0], 1.0, 0, aout=2)
                     # ASSUNTO: pilha com region (ou previa da mascara aberta) -> pede a mascara dessa fonte
@@ -6009,7 +6101,7 @@ def main():
                         sjt = None
                     for oj, o in enumerate(b.get('shaders') or []):
                         a = min(1.0, float(o.get('opacity', 0)))
-                        if o.get('off') or (sh_avail is not None and o['file'] not in sh_avail):
+                        if o.get('off'):
                             a = 0
                         rg = o.get('region')
                         if rg == 'subject' and sjt is None:     # sem mascara (ainda): assunto vazio
@@ -6346,7 +6438,7 @@ def main():
             bb_lay.clear()
             bb_acao.clear()
             mixed = render_mix(lt['out'], {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
-                                           'pool': state.get('pool'), 'grade': getattr(tuning, 'SCENE_GRADE', None)},
+                                           'grade': getattr(tuning, 'SCENE_GRADE', None)},
                                src_frames, _alpha_now, True)
             # PROTECAO DA SAIDA (Limiter; tuning.LIMITS; fase 0B 2026-12-03): mede a MISTURA a 16 px (leitura async, quase de
             # graca; ANTES de transicao/master/protecao — o ganho nao entra na conta) e, com estrobo, SUAVIZA NO TEMPO
@@ -6430,7 +6522,7 @@ def main():
                         row = next((o for o in state.get('overlays') or [] if _chkey(o) == tr['key']), None)
                         if row:
                             tsc = {'overlays': [dict({k: v for k, v in row.items() if k not in ('rect', 'blend', 'off')}, opacity=1.0)],
-                                   'bindings': dict(state.get('bindings') or {}, **{tr['key']: tr['v'][i]}), 'pool': None, 'grade': None}
+                                   'bindings': dict(state.get('bindings') or {}, **{tr['key']: tr['v'][i]}), 'grade': None}
                             t_alpha = {}
                             ttex = render_mix(lt['cue'], tsc, _source_frames(tsc, t_alpha), t_alpha, False)
                             glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
@@ -6760,7 +6852,7 @@ def main():
                 # a cena que SAI segue viva na transicao (render_mix com os dados dela + fontes abertas).
                 # ponytail: trocar NO MEIO de uma transicao larga a cena que ja' saia (corte nela); encadear
                 # 3 cenas = guardar uma lista de 'old' em vez de uma
-                old_sc = {'overlays': state.get('overlays'), 'bindings': state.get('bindings'), 'pool': state.get('pool'),
+                old_sc = {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
                           'grade': getattr(tuning, 'SCENE_GRADE', None)} if pend.get('transition') else None
                 try:
                     dash_server.apply_scene(pend['name'], defer=True)   # memoria agora; disco numa thread (sem perder frame)
@@ -7000,11 +7092,11 @@ def _selfcheck():
                    {'name': 'x', 'file': 'S2/x.mp4', 'kind': 'video'}]   # outro set -> fora
     tuning.MEDIA_SET = 'S1'
     open(os.path.join(MEDIA_DIR, 'S1', 'solta.mp4'), 'wb').write(b'')   # na pasta, fora de MEDIA (como a galeria mostra)
-    _ov, _pl = state.get('overlays'), state.get('pool')
-    state['overlays'], state['pool'] = [{'file': 'S1/solta.mp4', 'opacity': 1.0}], None
+    _ov = state.get('overlays')
+    state['overlays'] = [{'file': 'S1/solta.mp4', 'opacity': 1.0}]
     it = _overlay_items()
     assert it and it[0][0]['kind'] == 'video', ('midia solta posta na mesa tem que entrar na mistura', it)
-    state['overlays'], state['pool'] = _ov, _pl
+    state['overlays'] = _ov
     for k, val in _keep.items():
         setattr(tuning, k, val) if val is not None else delattr(tuning, k)
     MEDIA_DIR = _md0
@@ -7069,9 +7161,9 @@ def _selfcheck():
     assert _source_frames() == [], 'tela sem ffmpeg ainda devia ser pulada'
     _ovl['screen:HDMI-9'] = {'frame': np.zeros(FRAME_SIZE, np.uint8)}
     assert [k for k, _, _ in _source_frames()] == ['screen:HDMI-9'] and int(comp()[0]) == 0
-    state['pool'] = {'sources': ['default/a.png']}                               # fora do set = fora da saida
+    state['pool'] = {'sources': ['default/a.png']}   # (12-18) lista de disponiveis de uma cena antiga: nao esconde nada da mesa
     state['overlays'] = [{'file': 'screen:HDMI-9', 'opacity': 1.0}, {'file': 'default/a.png', 'opacity': 1.0}]
-    assert [k for k, _, _ in _source_frames()] == ['default/a.png'], _source_frames()
+    assert [k for k, _, _ in _source_frames()] == ['screen:HDMI-9', 'default/a.png'], _source_frames()
     state.pop('pool')
     state['overlays'] = [{'file': 'screen:HDMI-9', 'opacity': 1.0, 'off': 1}]  # desligada = fora da saida
     assert _source_frames() == [], _source_frames()
@@ -7106,6 +7198,16 @@ def _selfcheck():
     two = {'b': ['subbass'], 'lo': 0.2, 'hi': 0.6, 'mais': [{'b': ['air'], 'lo': 0.5, 'hi': 0.7}]}
     assert abs(_mod_total(0.3, two, lv) - (0.4 + 0.2 * 0.9)) < 1e-9, 'varios ativadores: o 2o SOMA (hi-lo)*sinal'
     assert _mod_total(0.3, dict(two, mais=[{'b': ['air'], 'lo': 0.0, 'hi': 1.0}]), lv) == 1.0, 'soma fica em 0..1'
+    gi = {'b': ['subbass'], 'lo': 0.2, 'hi': 0.7, 'gira': 1, 'id': 'gi'}   # SEM FIM: o empurrao (0,5 x sinal) e' a velocidade, em voltas/s
+    for i_ in range(101):   # 5 s a 0,5 volta/s = 2,5 voltas, saindo do valor do knob
+        g_ = _mod_total(0.3, gi, {'subbass': 1.0, 'now_t': i_ * 0.05}, None, (0.5, 'giro'))
+    assert abs(g_ - 0.8) < 1e-6 and abs(MV_OUT['gi@giro@500002'] - g_) < 1e-9, ('sem fim: passa do fim do knob e da a volta', g_)
+    assert abs(_mod_total(0.3, gi, {'subbass': 1.0, 'now_t': 5.0}, None, (0.5, 'giro')) - g_) < 1e-9, 'sem fim: lido 2x no quadro anda uma vez'
+    assert abs(_mod_total(0.3, gi, {'subbass': 0.0, 'now_t': 5.05}, None, (0.5, 'giro')) - g_) < 1e-9, 'sem fim: sinal 0 = para onde esta, nao volta'
+    assert abs(_mod_total(0.3, dict(gi, lo=0.7, hi=0.2), {'subbass': 1.0, 'now_t': 5.10}, None, (0.5, 'giro')) - (g_ - 0.025)) < 1e-6, 'sem fim invertido = pro outro lado'
+    assert abs(_mod_total(0.3, gi, {'subbass': 1.0, 'now_t': 5.15, 'mv_freeze': 1}, None, (0.5, 'giro')) - (g_ - 0.025)) < 1e-6, 'sem fim: congelar para'
+    assert _mod_total(0.3, dict(gi, pausa=1), lv, None, (0.5, 'giro')) == 0.3, 'sem fim pausado (REC ARM): o knob manda'
+    assert abs(_mod_total(0.3, gi, {'subbass': 1.0}) - 0.7) < 1e-9, 'knob que nao fecha a volta: a marca nao vale'
     assert _mod_total(0.3, None, lv) == 0.3 and abs(_mod_total(0.3, {'b': ['subbass'], 'lo': 0.2, 'hi': 0.6}, lv) - 0.4) < 1e-9
     near = lambda a, b: abs(a - b) < 1e-9
     assert near(_mod_value(0.0, {'b': ['lfo'], 'lo': 0.2, 'hi': 0.6, 'lfo': {'f': 'saw', 'r': 4}}, {'bpos': 2.0}), 0.4), 'lfo: serra no meio'

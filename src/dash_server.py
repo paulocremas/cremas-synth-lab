@@ -832,6 +832,8 @@ def _shader_meta(names):
                     if ck[k]:
                         m[k] = ck[k]
                 m['marca'] = dash_data.atom_marca(rel, src)
+                if hasattr(dash_data, 'atom_quanto') and (q := dash_data.atom_quanto(rel, src)):
+                    m['quanto'] = q   # o fader do modulo = a forca (sem isto = a opacidade)
             else:
                 m['atom'] = False
             out[rel] = m
@@ -1472,6 +1474,8 @@ def _norm_mod1(v, extra=True):
         d['nome'] = v['nome'].strip()[:24]
     if v.get('pausa'):   # PAUSADO nesta ligacao (REC ARM do MIDI Mix, 2026-12-06): o knob/fader manda, o alterador nao
         d['pausa'] = 1
+    if v.get('gira'):   # SEM FIM nesta ligacao (2026-12-18): o sinal e' a VELOCIDADE e o knob da' a volta (native _mod_total; so' em knob // volta:)
+        d['gira'] = 1
     if extra and isinstance(v.get('mais'), list):
         mais = [x for x in (_norm_mod1(e, False) for e in v['mais'][:7]) if x]
         if mais:
@@ -1910,59 +1914,10 @@ def select_source(key):
     return key
 
 
-# ---------------- DISPONÍVEIS por set: pool = {'sources': [...], 'shaders': [...]} ----------------
-# Quais fontes/midias e quais shaders o set ATIVO oferece. Lista ausente = TUDO (set antigo, ou
-# nunca editado). Tirar do set esconde do editor E da saida (o native filtra), mas as ligacoes
-# (BINDINGS) e a marcacao (OVERLAYS) ficam lembradas — voltar ao set traz como estava. Vivo em
-# _state['pool'] (o apply_scene poe o do set); gravado so dentro do set (campo 'pool').
-def _norm_pool(p):
-    if not isinstance(p, dict):
-        return None
-    out = {}
-    for k in ('sources', 'shaders'):
-        if isinstance(p.get(k), list):
-            seen = []
-            for x in p[k]:
-                x = str(x or '')
-                if x and '..' not in x and x not in seen:
-                    seen.append(x)
-            out[k] = seen
-    return out or None
-
-
-def _current_pool():
-    return _norm_pool((_state or {}).get('pool'))
-
-
-def set_pool(pool):
-    """Troca o que o set ativo oferece (o dash manda a lista explicita inteira) e auto-salva."""
-    if _state is not None:
-        _state['pool'] = _norm_pool(pool)
-    save_active_scene()
-    return _current_pool()
-
-
-def _pool_add(kind, key):
-    """Arquivo NOVO na Biblioteca (upload / + criar .frag) entra no set ativo, se a lista dele e'
-    explicita (lista ausente = tudo, ja entra)."""
-    pool = _current_pool()
-    if pool and kind in pool and key not in pool[kind]:
-        pool[kind].append(key)
-        set_pool(pool)
-
-
-def _remap_pool(pool, files=None, shaders=None):
-    if not pool:
-        return pool
-    files, shaders = files or {}, shaders or {}
-    out = dict(pool)
-    if 'sources' in out:
-        out['sources'] = [files.get(k, k) for k in out['sources'] if files.get(k, k)]
-    if 'shaders' in out:
-        out['shaders'] = [shaders.get(k, k) for k in out['shaders'] if shaders.get(k, k)]
-    return out
-
-
+# O 'pool' SAIU (2026-12-18, "desconfigurou uma cena sozinha"): cada cena tinha uma lista do que estava DISPONIVEL (resto da bandeja, que
+# ja' nao tinha tela) e o motor escondia, calado, o efeito ou a fonte da mesa que nao estivesse nela. O dash gravou a lista da cena ANTERIOR
+# na nova e a Bandeira, o Brilhar e as Linhas pararam com o cabo no lugar. Regra: O QUE ESTA' NA MESA FUNCIONA. Cena antiga que ainda traz o
+# campo: ninguem le, e ele some na proxima gravacao dela (scene_capture: 'pool' None).
 # ---------------- SETS (cenas): SCENES = [{...}], SCENE = "<nome do ativo>" ----------------
 # Um set guarda TUDO que o Visuals mostra: 'sources' (as fontes/midias MARCADAS = a saida, igual
 # OVERLAYS), 'bindings' (os shaders + forcas de cada fonte, igual BINDINGS) e 'selected' (a fonte
@@ -2064,11 +2019,11 @@ def _migrate_banks(tuning_path=None):
 
 
 def scene_capture():
-    """O estado ao vivo, nos campos de um set ('pool' None = tudo disponivel -> campo some). Um momento so' (a trava da grade)."""
+    """O estado ao vivo, nos campos de um set ('pool' None = o campo velho sai da cena). Um momento so' (a trava da grade)."""
     with _GRID_LOCK:
         g = _current_scene_grade()
         return {'selected': _current_selected(), 'sources': _current_overlays(), 'bindings': _current_bindings(),
-                'pool': _current_pool(), 'grade': g if (g['fx'] or not g['on']) else None}
+                'pool': None, 'grade': g if (g['fx'] or not g['on']) else None}
 
 
 def _scene_with(sc, cap):
@@ -2128,8 +2083,6 @@ def _apply_scene(name, tuning_path, defer):
                 _persist['sai'][sai] = scene_capture()   # a que SAI fica como foi deixada (memoria; o disco grava junto com a troca)
             if _tuning is not None:
                 _tuning.SCENE = name
-            if _state is not None:
-                _state['pool'] = _norm_pool(sc.get('pool'))
             set_overlays(sc.get('sources') or [], tuning_path=path)
             set_bindings(sc.get('bindings') or {}, tuning_path=path)
             set_scene_grade(sc.get('grade') or {}, save=False)   # sem campo = neutra
@@ -2173,10 +2126,10 @@ def _persist_scene(name, sc, path, gen):
 
 
 def _cena_fora_do_ar(name):
-    """a cena `name` como o native le uma que nao esta' na mesa: {overlays, bindings, pool, grade}"""
+    """a cena `name` como o native le uma que nao esta' na mesa: {overlays, bindings, grade}"""
     sc = _find_scene(name)
     return {'overlays': _norm_overlays(sc.get('sources') or []), 'bindings': _norm_bindings(sc.get('bindings') or {}),
-            'pool': _norm_pool(sc.get('pool')), 'grade': sc.get('grade') or {}}
+            'grade': sc.get('grade') or {}}
 
 
 def set_cue(name=None, step=0):
@@ -2328,8 +2281,6 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
     files, shaders, trans = files or {}, shaders or {}, trans or {}
     if files or shaders:
         _remap_live_bindings(files, shaders, tuning_path)
-        if _state is not None and _state.get('pool'):
-            _state['pool'] = _remap_pool(_state['pool'], files, shaders)
     scenes = _read_scenes()
     changed = False
     for sc in scenes:
@@ -2337,8 +2288,6 @@ def _remap_scenes(files=None, shaders=None, names=None, trans=None, tuning_path=
         sc['sources'] = [dict(o, file=files[o['file']]) if o.get('file') in files else o
                          for o in sc.get('sources') or [] if files.get(o.get('file'), 1)]
         sc['bindings'] = _remap_bindings(sc.get('bindings') or {}, files, shaders)
-        if sc.get('pool'):
-            sc['pool'] = _remap_pool(sc['pool'], files, shaders)
         if sc.get('selected') and _base_key(sc['selected']) in files:
             sc['selected'] = _remap_key(sc['selected'], files) or ''
         if sc.get('transition') in trans:
@@ -2483,7 +2432,7 @@ def _cena_de_fora(sc):
     out = dict(sc, sources=_norm_overlays(sc.get('sources') or []), bindings=_norm_bindings(sc.get('bindings') or {}),
                key=key if re.fullmatch(r'[a-z0-9]', key) else '', transition=tn if tn == 'none' or tn in _list_transitions() else '',
                selected=str(sc.get('selected') or ''))
-    return arquivo_cenas.limpa({k: v for k, v in out.items() if not (k in ('pool', 'grade') and not isinstance(v, dict))})
+    return arquivo_cenas.limpa({k: v for k, v in out.items() if k != 'pool' and not (k == 'grade' and not isinstance(v, dict))})
 
 
 def abre_cenas(arq, modo='somar', midi=None, tuning_path=None):
@@ -3248,7 +3197,7 @@ def _grid_apply(g):
 
 def src_swap(g):
     """Troca o ARQUIVO de uma fonte (grid_apply; uma fonte = um arquivo): acha a fonte pela chave (ou pelo id, se ela ja' trocou desde o
-    pedido), muda o file (dup igual ao renameRowKey do dash), move a pilha/mascara dela pra chave nova e liga no pool."""
+    pedido), muda o file (dup igual ao renameRowKey do dash), move a pilha/mascara dela pra chave nova."""
     cur = [dict(o) for o in _current_layers('overlays', 'OVERLAYS')]
     o = next((x for x in cur if not x.get('kind') and g.get('id') and x.get('id') == g.get('id')), None) or \
         next((x for x in cur if not x.get('kind') and _chkey(x) == g.get('key')), None)
@@ -3275,10 +3224,6 @@ def src_swap(g):
                         it['ins'] = [new]
             set_bindings(b, save=False)
     set_overlays(cur, save=False)
-    pool = _current_pool()   # o arquivo novo entra no set ativo SO' no vivo (estamos dentro da trava da grade: o disco = grid_flush)
-    if pool and 'sources' in pool and f not in pool['sources'] and _state is not None:
-        pool['sources'].append(f)
-        _state['pool'] = _norm_pool(pool)
     return new
 
 
@@ -3302,9 +3247,19 @@ def tela(segurar=None):
             if not s:
                 raise ValueError('o sistema não deixou segurar a tela acesa: ponha “nunca” nas configurações de proteção de tela e de energia')
             _acesa['s'] = s
+        if int(bool(segurar)) != int(getattr(_tuning, 'TELA_ACESA', 0) or 0):
+            _write_var('TELA_ACESA', int(bool(segurar)), 'segurar a tela acesa enquanto o PRISMA esta aberto (Equipamento > Telao): volta ao reabrir')
+        if segurar:
             time.sleep(0.2)   # o gerenciador de sessao registra o pedido: a resposta ja' conta com ele
     r = plat.tela_apaga()
     return dict(r, segura=int(bool(_acesa.get('s')))) if r else {}
+
+
+def _tela_ao_abrir():
+    try:
+        tela(1)
+    except (OSError, ValueError) as e:
+        print('tela acesa: nao deu pra segurar ao abrir:', e)
 
 
 def _payload():
@@ -3377,7 +3332,6 @@ def _payload():
         'bindings': mesa_viva[1],  # shaders + forcas por fonte (sincroniza abas do dash)
         'selected': _current_selected(),  # fonte selecionada (lista de efeitos mostra a dela)
         'source_fit': dict(getattr(_tuning, 'SOURCE_FIT', None) or {}),   # camera/tela em 'fit'
-        'pool': _current_pool(),          # disponiveis no set ativo (None = tudo)
         'scene': cena,   # set ativo, do MESMO momento da mesa (a lista vem de /scenes)
         'bounce_busy': [os.path.relpath(p, _media_dir()).replace(os.sep, '/')
                         for p in _state.get('bounce_busy', [])],
@@ -3604,7 +3558,6 @@ def _r_channels(raw, path, base):
 @rota('/new-shader')
 def _r_new_shader(raw, path, base):
     rel = new_shader(_j(raw)['name'])
-    _pool_add('shaders', rel)
     return {'shader': rel}
 
 
@@ -3764,11 +3717,6 @@ def _r_scene(raw, path, base):
     else:
         set_scene_transition(b['name'], b.get('transition', ''))
     return _scenes_payload()
-
-
-@rota('/pool')   # {pool: {sources?: [...], shaders?: [...]}} — disponiveis no set ativo
-def _r_pool(raw, path, base):
-    return {'pool': set_pool(_j(raw)['pool'])}
 
 
 @rota('/source-fit')   # {src: 'webcam:..' | 'screen:..', fit: 'fill' | 'fit'}
@@ -4010,7 +3958,7 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, 'text/plain', b'nope')
 
-    _SSE_DIFF = ('overlays', 'bindings', 'pool', 'source_fit')   # so' quando mudam (+ refresco a cada 1 s)
+    _SSE_DIFF = ('overlays', 'bindings', 'source_fit')   # so' quando mudam (+ refresco a cada 1 s)
 
     def _sse(self):
         self.send_response(200)
@@ -4020,7 +3968,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             # `self.server is _cfg['srv']` deixa de bater quando um hot-reload troca o servidor
             # -> este loop sai, o EventSource do browser cai e reconecta sozinho no novo.
-            # ESTADO POR DIFERENCA (plano, fase 1, 2026-11-26): o patch (overlays/bindings/pool/fit) so' vai quando MUDA (+ 1x por
+            # ESTADO POR DIFERENCA (plano, fase 1, 2026-11-26): o patch (overlays/bindings/fit) so' vai quando MUDA (+ 1x por
             # segundo de refresco): antes ia inteiro 30x/s e o dash trocava os objetos dos nos no meio dos gestos (boxDrag, TOUCH_MS)
             last, tick, cena, ate = {}, 0, None, 0
             while _cfg['is_running']() and self.server is _cfg.get('srv'):
@@ -4060,7 +4008,6 @@ class _Handler(BaseHTTPRequestHandler):
             try:
                 q = urllib.parse.parse_qs(self.path.partition('?')[2])
                 entry = add_media(q.get('name', [''])[0], stream=body, length=length, fit=q.get('fit', [''])[0])
-                _pool_add('sources', entry['file'])
                 self._send(200, 'application/json', json.dumps(entry).encode())
             except (KeyError, ValueError, TypeError, OSError) as e:
                 body.drain()   # recusou antes de ler tudo: esvazia o socket pro navegador ver o erro
@@ -4231,6 +4178,7 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
     = frame atual de uma fonte viva (bytes rgb24, w, h) | None, pra miniatura da mesa."""
     global _state, _tuning
     _state, _tuning = state, tuning_mod
+    state.pop('pool', None)   # (12-18) native aberto antes da retirada ainda filtra por ele: sem a lista, tudo que esta' na mesa volta ja'
     _mesa_log('overlays', rev_now(), _current_layers('overlays', 'OVERLAYS'))   # (fase 3) a 1a base da mescla = a mesa que abriu
     _mesa_log('bindings', rev_now(), _current_bindings())
     port = int(os.environ.get('PRISMA_PORT') or port)   # testes do motor inteiro (fase 0B/5): porta propria, longe do app aberto
@@ -4261,6 +4209,8 @@ def start(state, tuning_mod, tuning_path, is_running, audio_source='', video_mod
     _cfg['srv'] = srv  # o handler do SSE compara com isso pra sair quando um reload troca o srv
     # poll_interval curto: stop() (shutdown) volta em ~0.1s em vez de 0.5s -> hot-reload sem glitch
     threading.Thread(target=lambda: srv.serve_forever(poll_interval=0.1), daemon=True).start()
+    if getattr(_tuning, 'TELA_ACESA', 0) and not _acesa.get('s'):   # estava segurando a tela acesa ao fechar
+        threading.Thread(target=_tela_ao_abrir, daemon=True).start()
     url = f'http://127.0.0.1:{port}'
     print(f'dash: {url}/v6')
     if open_browser:
@@ -4435,6 +4385,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert fl['filhos'] == {'fundo': [-200, 30], 'sentido': [10000, -5]}, fl
     bm = _norm_mod1({'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 2, 'r': 'x', 'q': 0.3}, 'id': 'v1'})
     assert bm == {'b': [], 'modo': 'botao', 'btn': {'g': 0, 'a': 1.0, 'd': 0.0, 's': 1.0, 'r': 0.0, 'q': 0.3}, 'id': 'v1'}, bm   # envelope de botao: limites e padrao (gate)
+    assert _norm_mod1({'b': ['lfo'], 'gira': True})['gira'] == 1 and 'gira' not in _norm_mod1({'b': ['lfo'], 'gira': 0}), 'sem fim: a marca da ligacao passa'
     am = _norm_mod1({'b': [], 'modo': 'adsr', 'adsr': {'a': 3, 's': 0.5}, 'ent': 'v2', 'id': 'v3', 'lo': 0.1})
     assert am == {'b': [], 'lo': 0.1, 'modo': 'adsr', 'adsr': {'a': 1.0, 'd': 0.3, 's': 0.5, 'r': 0.4}, 'ent': 'v2', 'id': 'v3'}, am   # ADSR no fio
     assert _norm_mod1({'b': [], 'modo': 'adsr', 'ent': 'x y'}) == {'b': [], 'modo': 'adsr', 'adsr': dict(dash_data.ADSR_PADRAO)}, 'ADSR sem entrada valida: fica (sem ent)'
@@ -4892,7 +4843,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     globals()['_state'] = st
     calls = []
     _cfg['on_set_input'] = lambda k, i: calls.append(i)
-    _tp0, _cfg['tuning_path'] = _cfg['tuning_path'], p2   # setters sem tuning_path (set_pool...) -> temp
+    _tp0, _cfg['tuning_path'] = _cfg['tuning_path'], p2   # setters sem tuning_path -> temp
     _migrate_to_scenes(p2)
     assert sorted(os.listdir(_MEDIA)) == ['default'] and sorted(os.listdir(os.path.join(_MEDIA, 'default'))) == ['v.mp4', 'w.png']
     assert sorted(os.listdir(os.path.join(_SHADERS, 'presets'))) == ['default']
@@ -5053,14 +5004,13 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         pass
     save_active_scene(p2)
     assert _find_scene('prn')['selected'] == 'webcam:/dev/video0'
-    # disponiveis por set: lista explicita some da tela/saida mas lembra; None = tudo (campo some)
-    assert 'pool' not in _find_scene('prn'), 'set sem pool nao devia ganhar campo null'
-    set_pool({'sources': ['default/w.png', 'default/w.png'], 'shaders': ['presets/default/a-show.frag']})
-    assert _find_scene('prn')['pool'] == {'sources': ['default/w.png'], 'shaders': ['presets/default/a-show.frag']}
-    assert 'webcam:/dev/video0' in _find_scene('prn')['bindings'], 'tirar do set nao apaga a ligacao'
-    _pool_add('shaders', 'presets/default/novo.frag')
-    assert _find_scene('prn')['pool']['shaders'][-1] == 'presets/default/novo.frag'
-    assert 'pool' not in _find_scene('default')
+    # (12-18) cena antiga com a lista de disponiveis ('pool'): a lista nao chega no motor (nem no ar, nem fora dele) e sai ao gravar
+    _scs = _read_scenes(); _find_scene('prn', _scs)['pool'] = {'sources': [], 'shaders': ['presets/default/a-show.frag']}
+    _write_scenes(_scs, tuning_path=p2)
+    assert 'pool' not in _cena_fora_do_ar('prn') and 'pool' in _find_scene('prn')
+    assert 'pool' not in _cena_de_fora(_find_scene('prn')), 'cena de arquivo trouxe a lista de disponiveis'
+    save_active_scene(p2)
+    assert 'pool' not in _find_scene('prn'), 'a lista de disponiveis ficou na cena'
     # criar = copia do vivo e vira ativo; tecla unica
     create_scene('B', p2)
     assert _active_scene_name() == 'B' and _find_scene('B')['bindings'] == _find_scene('prn')['bindings']
@@ -5074,7 +5024,7 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
         pass
     # aplicar: fontes marcadas + ligacoes + selecao; o apply NAO auto-salva no caminho
     apply_scene('default', p2)
-    assert _current_pool() is None, 'set sem pool = tudo'
+    assert 'pool' not in _state
     assert calls[-1] == 'media:w' and _active_scene_name() == 'default', calls
     assert _current_bindings() == _find_scene('default')['bindings'] and _current_overlays() == _find_scene('default')['sources']
     assert _find_scene('B')['selected'] == 'webcam:/dev/video0', 'apply nao devia gravar em outro set'
@@ -5086,8 +5036,6 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _remap_scenes(shaders={'presets/default/b.frag': None}, tuning_path=p2)
     assert [o['file'] for o in _find_scene('prn')['bindings']['default/w2.png']['shaders']] == ['presets/default/a-show.frag']
     assert 'presets/default/b.frag' not in _find_scene('prn')['bindings']['default/w2.png']['fx']
-    assert _find_scene('prn')['pool']['sources'] == ['default/w2.png'], 'renomear segue no pool'
-    assert 'presets/default/b.frag' not in _find_scene('prn')['pool']['shaders']
     rename_transition('fade.glsl', 'glow', p2, _TRANS)
     assert _find_scene('prn')['transition'] == 'glow.glsl'
     # SO' CENAS (2026-12-05): UMA lista na ordem do SCENES; ◀ ▶ / PROXIMA / GO andam nela; arrastar = /scene-move
@@ -5257,6 +5205,17 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     # acento antes (o ast conta BYTES), recusa o que nao rele igual (sem gravar nada), nasce no fim so' com `add`, revisao sobe
     p = tempfile.mktemp(suffix='.py')
     open(p, 'w', encoding='utf-8').write('# ção: acento antes de tudo\nA = 1  # comentário fica\nB = {"x": [1,\n  2]\n    }\nC = "ç"; D = 2\n')
+    _pl = plat
+    class _PlatFalso:   # SEGURAR ACESA volta ao reabrir: a escolha vai pro arquivo (nada de mexer no protetor de tela de verdade aqui)
+        segura_acesa = staticmethod(lambda: open(os.devnull))
+        tela_apaga = staticmethod(lambda: {'s': 0, 'inibida': 0})
+    _tp1, _cfg['tuning_path'], globals()['plat'] = _cfg['tuning_path'], p, _PlatFalso
+    antes_ = open(p, encoding='utf-8').read()
+    assert tela(1)['segura'] == 1 and 'TELA_ACESA = 1' in open(p, encoding='utf-8').read()
+    _tuning = types.SimpleNamespace(TELA_ACESA=1)
+    assert tela(0)['segura'] == 0 and 'TELA_ACESA = 0' in open(p, encoding='utf-8').read()
+    _tuning, _cfg['tuning_path'], plat = None, _tp1, _pl
+    open(p, 'w', encoding='utf-8').write(antes_)
     r0 = rev_now()
     _tx(p, {'A': ('7', 7), 'B': ('{"x": [3]}', {'x': [3]}), 'C': ('"ão"', 'ão')})
     got = open(p, encoding='utf-8').read()

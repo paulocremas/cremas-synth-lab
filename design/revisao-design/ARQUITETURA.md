@@ -61,7 +61,7 @@ SOBREVIVE (antes a revisão voltava a 0: as abas achavam todo SSE velho e uma de
 | `movimento_divergente` | o mesmo `mod.id` tem a mesma receita em todo lugar (só `lo`/`hi`/`mais` são de cada knob) |
 | `cena_repetida` | cenas com nome único (os bancos e as invariantes deles saíram em 2026-12-05) |
 
-Pilha de fonte que saiu **não** é erro ("fora do pool some mas fica lembrado"): os ids dela não contam. O mapa do MIDI
+Pilha de fonte que saiu **não** é erro (fica lembrada): os ids dela não contam. O mapa do MIDI
 mora só no dash e não entra.
 
 **Quem confere:** com `PRISMA_CHECK=1` (testes, depuração), o servidor roda as invariantes depois de **cada** mudança e, quando

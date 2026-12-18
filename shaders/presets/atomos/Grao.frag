@@ -1,5 +1,6 @@
 // fx: forca=0.3, tamanho=0.2
 // cat: textura
+// fader: opacidade
 // mod: forca=grave
 // ATOMOS · Grão. Ruído de filme que muda a cada quadro. forca = quanto (0 = nada); tamanho = grão fino (0) a grosso (1).
 

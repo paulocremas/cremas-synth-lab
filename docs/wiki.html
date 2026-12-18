@@ -347,11 +347,11 @@
   <div class="tw"><table>
     <tr><th>família</th><th>o que faz</th><th>exemplos</th></tr>
     <tr><td><b>cor</b></td><td>muda as cores</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
-    <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Vinheta</td></tr>
-    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Lente</td></tr>
-    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Gota, Separar</td></tr>
-    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão</td></tr>
-    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar</td></tr>
+    <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Raios, Vinheta</td></tr>
+    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Infinito, Fractal, Vitral, Espelho quebrado, Lente</td></tr>
+    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Escorrer, Falha, Separar</td></tr>
+    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Letras, Pintura, TV de tubo</td></tr>
+    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas</td></tr>
     <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
     <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback</td></tr>
     <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
@@ -360,6 +360,18 @@
   <details><summary>Espelhar ou Espelho duplo?</summary><p><b>Espelhar</b> dobra a imagem no meio: cada lado mostra metade dela. <b>Espelho duplo</b>
   divide a tela em duas e repete a mesma imagem nos dois lados, um espelhado do outro: <b>onde</b> escolhe que parte aparece, <b>inteira</b> põe a
   imagem toda em cada lado (apertada).</p></details>
+  <details><summary>Infinito</summary><p>Põe a imagem dentro dela mesma, sem fim. <b>tamanho</b> é a cópia de dentro; <b>fase</b> entra na imagem e, em 1,
+  chega na cópia seguinte, igual ao começo. Com um movimento que anda na <b>fase</b>, a viagem não acaba nem dá salto.</p></details>
+  <details><summary>Virar</summary><p>A imagem vira no espaço, como um cartão girando na sua frente. <b>giro</b> é quanto virou (0,5 = as costas, ao
+  contrário); <b>angulo</b> é pra onde; <b>fundo</b> é preto ou transparente. Com um alterador no <b>giro</b> e a tecla <b>∞</b> acesa, não para.</p></details>
+  <details><summary>Fractal</summary><p>Dobra a imagem, gira e dobra de novo. <b>quantos</b> vai de nenhuma a cinco dobras; <b>giro</b> muda o desenho
+  inteiro, e com a tecla <b>∞</b> ele se transforma sem parar.</p></details>
+  <details><summary>Falha</summary><p>Sinal com defeito. <b>forca</b> é quantas faixas falham e quão longe pulam; <b>tamanho</b> vai de faixas finas a
+  blocos grandes. Os defeitos são sorteados 10 vezes por segundo: pra falhar só na batida, ligue o bumbo na <b>forca</b>.</p></details>
+  <details><summary>Letras</summary><p>A imagem escrita em letrinhas. Em <b>sinais</b>, o claro vira @ e #, e o escuro, ponto; em <b>letras</b>, são
+  sorteadas e vão trocando. Letra pequena mostra melhor a imagem; grande, o texto.</p></details>
+  <details><summary>Linhas</summary><p>A imagem vira linhas deitadas que sobem onde ela é clara, como montanhas. <b>forca</b> é a altura do relevo;
+  <b>fundo</b> escolhe preto ou transparente, com as linhas por cima do que estiver embaixo.</p></details>
   <details><summary>Multiplicar</summary><p>Repete a imagem numa grade: <b>quantos</b> vai de 1 a 12 cópias por lado. <b>distancia</b> abre um
   vão transparente entre elas (0 = coladas). Com <b>velocidade</b> acima de
   zero elas andam sem parar para onde o <b>angulo</b> aponta (0 = direita, 0,25 = para cima). Mudar o ângulo no meio não dá salto.</p></details>
@@ -367,7 +379,8 @@
   <ul>
     <li><b>No máximo 3 knobs</b>, todos de 0 a 1 (velocidade e ângulo de quem anda contam como um). O 1º é o principal ("o quanto").</li>
     <li><b>Knob principal em 0 = não faz nada</b>: a imagem passa intacta. Knob de dois lados tem o "nada" no meio (0,5).</li>
-    <li>Cada módulo tem a luz <b>LIGA</b> e um fader de opacidade.</li>
+    <li>Cada módulo tem a luz <b>LIGA</b> e um fader. Onde a <b>força</b> entorta ou move a imagem (Bandeira, Onda, Polar…), o fader é
+      ela: baixar acalma o efeito até parar. Nos outros (Brilhar, Paleta, Vinheta…), é a <b>opacidade</b>: baixar deixa o efeito transparente.</li>
     <li><b>Filtro</b> (Desfocar, Matiz) <b>troca</b> a imagem que entra; <b>desenho</b> (Listras, Contornar) desenha <b>por cima</b>.</li>
     <li>Alguns têm <b>memória</b> (Fluido, Reação, Feedback): lembram do quadro anterior. Um evento pode limpar ou semear essa memória.</li>
   </ul>
@@ -553,6 +566,9 @@
       Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶ de um vídeo. Ex.: o "pulsa" no kick, com o ½ no
       ▶ de um vídeo = o vídeo volta pra marca junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
+    <li><b>∞ sem fim</b> (a teclinha ao lado da ↗/↘, só em knob que fecha a volta: o <b>giro</b> do Polar, do Virar e do Fractal). Apagada, o knob vai e volta dentro da
+      faixa. Acesa, o <span class="t sig">sinal</span> vira <b>velocidade</b> e o giro não para no fim: segue dando voltas. A largura da faixa é a
+      velocidade (a faixa inteira = 1 volta por segundo) e a ↗/↘ escolhe o lado. Com um som, gira enquanto ele toca e para onde estiver.</li>
     <li><b>Frequência</b> (o knob embaixo da tela, nos alteradores de <b>relógio</b>: envelope de batida/compasso e os LFOs — respira,
       anda, passos, acaso, gatilho ao acaso). Gira em paradas do compasso: de "1 ciclo a cada 8 compassos" (esquerda, lento) até "⅛ de batida"
       (direita, rápido); ao lado, o mesmo em Hz pelo BPM de agora. No <b>envelope</b>, mexer nele faz o soco <b>repetir sozinho</b> nesse
@@ -564,7 +580,7 @@
   </ul>
   <h2>Botão</h2>
   <p>Na roda, família <b>Mão</b> › <b>botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho. Tecla <b>segurar</b> = o
-  sinal fica alto enquanto você segura; <b>disparar</b> = cada aperto dá um pulso curto. Knob <b>quanto</b> = até onde vai. Sem forma
+  sinal fica alto enquanto você segura; <b>disparar</b> = cada aperto dá um pulso curto (0,12 s, segurando ou não). Knob <b>quanto</b> = até onde vai. Sem forma
   própria: pra subir devagar, assentar e cair, ponha um <b>ADSR no fio</b>.</p>
   <ul>
     <li>MIDI: clique direito no botão (ou learn) e aperte um botão do controlador; soltar o físico solta aqui. O knob também aprende.</li>
@@ -694,7 +710,7 @@
       sinal apagado há 3 s = uma piscada curtinha a cada 3 s, só pra mostrar que está ativo; LFO acima de ~6 Hz = pisca rápido fixo). Enquanto o alterador manda, o
       <b>fader ajusta o teto da variação</b> (o “até” da faixa, no alcance do próprio controle) — <b>segurar o REC ARM
       um pouco e soltar</b> troca entre o teto e o piso (o “de”) — passou do tempo, o REC ARM <b>pisca rápido</b>: já pode soltar; <b>apagado</b> = o fader sem alvo.
-      Trocar quem manda (ou o teto/piso) arma a <b>pegada</b>: o fader só volta a mexer quando passa pelo valor de agora (a chave "soft takeover"). Vale só naquela ligação; o alterador continua andando (e desenhando a onda) enquanto o fader manda.
+      Trocar quem manda (ou o teto/piso) arma a <b>pegada</b>: o fader só volta a mexer quando passa pelo valor de agora (a chave "soft takeover"). <b>Trocar de cena</b> arma a pegada em todos os knobs e faders: cada um só volta a mexer quando passa pelo valor da cena nova (se já está nele, segue direto). O REC ARM vale só naquela ligação; o alterador continua andando (e desenhando a onda) enquanto o fader manda.
       O REC ARM é <b>sempre</b> esse mutador. O mapa do fader é <b>por cena</b>: se o fader não tem alvo nesta
       cena, apertar o REC ARM abre "escolha o alvo" — clique no knob/fader da tela que o fader vai controlar (Esc ou clique no vazio cancela).
       No <b>MIDI learn</b> o REC ARM é o fader da coluna: ligado = aceso, livre = pisca; com um knob escolhido na tela, apertar o REC ARM
@@ -915,6 +931,8 @@
   fps, se a tela vai apagar sozinha, com “segurar acesa”), a cor do telão e o <b>padrão de teste</b>. Mais de um painel: abra <b>Vários
   painéis</b>, em 3 passos: 1 palco · 2 no sinal · 3 saídas; tem identificar, exportar mapa e setas de 1 px. Em "3 · saídas", <b>⧉</b> copia uma saída: outra
   com a mesma imagem, numa tela livre (também no clique direito da saída › copiar saída).</p>
+  <p>Ao <b>reabrir</b>, a imagem volta no mesmo monitor, em tela cheia se estava, e o som na mesma entrada. Monitor fora do cabo: abre numa
+  janela, e volta a ele na próxima abertura com o cabo no lugar.</p>
   <details><summary>Como testo sem telão de verdade?</summary><p><code>src/telao_sim.py</code> é uma processadora de mentira (Linux): monta
   um telão, anuncia uma saída <code>SIM-1</code> e mostra se o mapa do PRISMA bate com o dela. Com o módulo de teste, uma linha com degrau =
   mapeamento errado.</p>
@@ -1220,7 +1238,7 @@ void main() {
   <p class="um">As palavras do PRISMA, e o nome que cada uma tem no código.</p>
   <dl class="gl">
     <dt>módulo</dt><dd>peça que faz uma coisa só com a imagem. No código: <b>átomo</b>. → <a href="#modulos">Módulos</a></dd>
-    <dt>fonte</dt><dd>de onde vem a imagem. No motor, item de <code>OVERLAYS</code>/<code>pool</code>. → <a href="#fontes">Fontes</a></dd>
+    <dt>fonte</dt><dd>de onde vem a imagem. No motor, item de <code>OVERLAYS</code>. → <a href="#fontes">Fontes</a></dd>
     <dt>cabo</dt><dd>ligação entre duas peças; a cor diz o que passa.</dd>
     <dt>jack</dt><dd>onde o cabo encaixa. Redondo = imagem ou sinal; quadrado = evento.</dd>
     <dt>sinal</dt><dd>número de 0 a 1 que muda com o tempo. No código: <b>cv</b>.</dd>

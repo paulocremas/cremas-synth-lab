@@ -87,8 +87,8 @@ def main():
     def post(path, obj):
         urllib.request.urlopen(urllib.request.Request(V.URL + path, data=json.dumps(obj).encode(), method='POST'), timeout=5).read()
 
-    def mesa(**fx):
-        post('/bindings', {'bindings': {IMG: {'shaders': [{'file': 'presets/atomos/Multiplicar.frag', 'opacity': 1.0, 'in': 'chain', 'id': 'mu1', 'fx': fx}], 'fx': {}}}, 'save': True})
+    def mesa(atomo='Multiplicar', **fx):
+        post('/bindings', {'bindings': {IMG: {'shaders': [{'file': f'presets/atomos/{atomo}.frag', 'opacity': 1.0, 'in': 'chain', 'id': 'mu1', 'fx': fx}], 'fx': {}}}, 'save': True})
     try:
         t0 = time.time()
         while time.time() - t0 < 40 and not V.up() and proc.poll() is None:
@@ -101,11 +101,15 @@ def main():
         mede(1.0)
         p = mede(0.6)
         check(bool(p) and abs(p[-1][1] - 0.5) < 0.02 and abs(p[-1][2] - 0.5) < 0.02, f'parado = no lugar: {p[-1:]}')
-        mesa(quantos=0.0, angulo=0.0, velocidade=0.6)   # 0,36 altura/s = 0,2025 da largura/s em 16:9
+        h_, w_ = quadro().shape
+        asp = w_ / h_                                        # com dois monitores o --screen abre 32:9: a conta em largura depende disso
+        vx0 = 0.36 / asp
+        print(f'      tela {w_}x{h_}', flush=True)
+        mesa(quantos=0.0, angulo=0.0, velocidade=0.6)   # 0,36 altura/s
         mede(0.4)
         ps = mede(4.0)
         vx, vy = vel(ps)
-        check(abs(vx - 0.2025) < 0.02 and abs(vy) < 0.01, f'anda pra direita: {vx:.3f} telas/s (0.2025), y {vy:.3f}')
+        check(abs(vx - vx0) < 0.1 * vx0 and abs(vy) < 0.01, f'anda pra direita: {vx:.3f} telas/s ({vx0:.4f}), y {vy:.3f}')
         antes = mede(0.1)[-1]
         mesa(quantos=0.0, angulo=0.25, velocidade=0.6)
         tr = [antes] + mede(0.7)
@@ -135,6 +139,18 @@ def main():
             mede(0.3)
             area.append(quadro().sum())
         check(abs(area[1] / area[0] - 0.575 ** 2) < 0.06, f'distancia 0.5 encolhe a copia: area {area[1] / area[0]:.2f} (0.33)')
+        mesa('Bandeira', forca=1.0, angulo=0.0, velocidade=0.6, sombra=0.0)   # o balanco do Polar/desenrolar com o giro andando: cada ponto anda em CIRCULO
+        mede(0.6)
+        ps = mede(5.0)                                       # 2 voltas por tela de caminho (em 16:9, 0,405 volta/s)
+        z = np.array([(x - 0.5) * asp + 1j * (y - 0.5) for _, x, y in ps])
+        raio, ph = np.abs(z), np.unwrap(np.angle(z))
+        giro = abs(ph[-1] - ph[0]) / (2 * np.pi) / (ps[-1][0] - ps[0][0])
+        check(abs(giro - 2 * vx0) < 0.2 * vx0 and 0.05 < raio.min() and raio.max() < 0.10, f'Bandeira: {giro:.3f} volta/s ({2 * vx0:.3f}), raio {raio.min():.3f} a {raio.max():.3f} da altura (0.075)')
+        check(np.abs(np.diff(ph)).max() < 1.0, f'Bandeira nao pula: maior passo {np.abs(np.diff(ph)).max():.2f} rad')
+        mesa('Bandeira', forca=1.0, angulo=0.0, velocidade=0.0, sombra=0.0)
+        mede(0.6)
+        a, b = mede(0.2)[-1], (time.sleep(0.5), mede(0.3))[1][-1]
+        check(abs(passo(a[1], b[1])) < 0.004 and abs(passo(a[2], b[2])) < 0.004, 'Bandeira: velocidade 0 = para onde esta\'')
         bad = [ln for ln in open(os.path.join(tmp, 'native.log'), encoding='utf-8', errors='replace') if 'invariantes ->' in ln or 'Traceback' in ln or 'erro no shader' in ln]
         check(not bad, f'sem erro no log do motor: {bad[:2]}')
     finally:

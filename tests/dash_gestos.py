@@ -980,6 +980,23 @@ def t6_pele_unica(c):
 
 
 @v6
+def t6_reabrir_no_blackout(c):
+    """/v6 (2026-12-18, "tudo deve manter as configuracoes ao reabrir"): fechar com o BLACKOUT ligado e reabrir: continua ligado, e soltar volta pro
+    brilho de ANTES dele (voltava em 100%: um clarao no telao)"""
+    c.js("delete lastGrade.fxamt; lastGrade.master = 0.4; syncMaster(); sendGrade(true); blackout(); return 1")
+    time.sleep(0.6)
+    c.send('Page.reload')
+    time.sleep(4)
+    try:
+        assert c.js("return masterVal()") == 0, 'o blackout ligado devia continuar ligado'
+        c.js("blackout(); return 1")
+        assert c.js("return masterVal()") == 0.4, 'soltar o blackout devia voltar pro brilho de antes'
+    finally:
+        c.js("preBlack = 1; LS.set('v6preBlack', 1); delete lastGrade.master; syncMaster(); sendGrade(true); return 1")
+        time.sleep(0.4)
+
+
+@v6
 def t6_vazio_abre_menu(c):
     """/v6: cabo NOVO solto no VAZIO abre o menu (o no' nasce ali, ja' ligado)"""
     o = scr(c, f"G6.outAt({SRC})")
@@ -1469,6 +1486,37 @@ def t6_cena_fica_como_deixei(c):
     time.sleep(1.5)
     assert c.js("return lastOverlays") == DS._current_layers('overlays', 'OVERLAYS'), 'a aba nao adotou a cena nova depois'
     c.js("lastOverlays.find(o => !o.kind).opacity = 1; return post('/mesa', { overlays: lastOverlays, save: true }).then(() => 1)")
+
+
+@v6
+def t6_cor_da_cena_nao_vaza(c):
+    """(2026-12-18, "acabou de desconfigurar uma cena sozinha") a IMAGEM DA CENA mexida logo antes da troca: a aba adota a da cena nova na
+    hora, e o proximo toque nao grava a cor da velha nela. E a lista de disponiveis (que vazava do mesmo jeito) nao existe mais no dash"""
+    import dash_server as DS
+    cur = c.js("return activeScene")
+    other = next((s['name'] for s in DS._read_scenes() if s.get('name') != cur), None)
+    if not other:
+        c.js("scenePost('/scene-new', { name: 'cor' }); return 1")
+        time.sleep(0.8)
+        other, cur = cur, 'cor'
+    time.sleep(1.0)
+    antes, minha = DS._find_scene(other).get('grade') or {}, DS._current_scene_grade()
+    try:
+        c.js("lastSGrade = { on: 1, fx: { contraste: 0.91 } }; sendSGrade(true); return 1")
+        time.sleep(0.1)
+        c.js("sgTouched = now(); return 1")   # a mao ainda no knob quando a cena troca
+        DS.apply_scene(other)
+        time.sleep(0.25)                      # menos que o TOUCH_MS
+        assert c.js("return lastSGrade.fx") == (antes.get('fx') or {}), 'a aba ficou com a cor da cena velha'
+        c.js("sendSGrade(true); return 1")
+        time.sleep(0.3)
+        assert ((DS._find_scene(other).get('grade') or {}).get('fx') or {}) == (antes.get('fx') or {}), f'a cor da cena velha foi pra nova (era {antes})'
+        assert DS._find_scene(cur)['grade']['fx']['contraste'] == 0.91, 'a cena que saiu perdeu a cor dela'
+        assert c.js("return typeof ensurePool + typeof setPool") == 'undefinedundefined'
+    finally:
+        DS.apply_scene(cur)
+        DS.set_scene_grade(minha, save=True)
+        time.sleep(1.0)
 
 
 @v6
@@ -2237,6 +2285,80 @@ def t6_inverter_alterador(c):
 
 
 @v6
+def t6_forca_no_fader(c):
+    """/v6 (2026-12-18, pedido: "mudar opacidade por força nos modulos que tem essa propriedade"): o fader embaixo da tela = a FORCA onde ela e' o
+    "quanto" (o knob dela sai da fileira); o cabo do alterador (no fader e na tela) e o arrasto mexem nela; a opacidade so' aparece, como knob, em
+    cena antiga que a deixou mexida; quem desenha (Linhas), a forca de dois lados (Torcer) e o Brilhar (// fader: opacidade: "nesse nao fazia
+    sentido trocar") seguem com a opacidade"""
+    k = c.js(f"return {NK('Matiz')}.key"); K = json.dumps(k); N = f"G6.scene.by[{K}]"
+    def vira(f, extra=''):
+        c.js(f"const s = stackOf({K})[0]; s.file = 'presets/atomos/{f}.frag'; s.fx = {{}}; s.opacity = 1; delete s.mod; {extra}; sendBindings(true); cvSig = ''; renderBoxes(); G6.fit(true); return 1")
+        time.sleep(0.6)
+        return c.js(f"const n = {N}, f = n.ctrls.find(q => q.kind === 'fader'); return {{ id: f.id.split(':').pop(), jack: n.ctrls.find(q => q.kind === 'cvj' && !q.kn).n, kn: n.knobs.map(q => q.n), v: f.get(), lbl: n.L.hfader.lbl }}")
+    for f, kn in (('Onda', ['tamanho', 'velocidade']), ('Esticar', [])):
+        r = vira(f)
+        assert r['id'] == r['jack'] == 'forca' and r['kn'] == kn and r['lbl'] == 'força', f'{f}: o fader devia ser a forca: {r}'
+    for f in ('Linhas', 'Torcer', 'Matiz', 'Raios', 'Vinheta', 'Grao', 'Afiar', 'Paleta', 'Tingir', 'Niveis', 'Limiar'):
+        r = vira(f)
+        assert r['id'] == r['jack'] == 'opacity' and 'opacity' not in r['kn'] and not r['lbl'], f'{f}: o fader devia seguir a opacidade: {r}'
+        assert f in ('Linhas', 'Torcer', 'Matiz') or 'forca' in r['kn'], f'{f}: a forca devia seguir knob: {r}'
+    # Brilhar: a forca e' knob e o som pode mexer nela com o fader LIVRE
+    r = vira('Brilhar', "s.opacity = 0.8; s.mod = { forca: { b: ['agudo'], lo: 0, hi: 0.46, modo: 'segue', seg: { a: 10, r: 200 }, id: 'brl' } }")
+    assert r['id'] == r['jack'] == 'opacity' and r['kn'] == ['forca', 'limiar', 'tamanho'] and not r['lbl'], f'Brilhar: o fader e a opacidade, a forca e knob: {r}'
+    x, y = scr(c, CTXY(N, 'fader'))
+    c.drag([(x, y), (x - 30, y), (x - 60, y)]); time.sleep(0.5)
+    v = c.js(f"const s = stackOf({K})[0]; return [s.opacity, (s.mod.forca || {{}}).id]")
+    assert v[0] < 0.7 and v[1] == 'brl', f'com o som na forca, o fader do Brilhar devia mexer na opacidade: {v}'
+    r = vira('Onda', 's.fx = { forca: 0.5 }')
+    x, y = scr(c, CTXY(N, 'fader'))
+    c.drag([(x, y), (x - 30, y), (x - 60, y)]); time.sleep(0.5)
+    v = c.js(f"const s = stackOf({K})[0]; return [s.fx.forca, s.opacity ?? 1]")
+    assert v[0] < 0.4 and v[1] == 1, f'arrastar o fader devia baixar a forca, nao a opacidade: {v}'
+    # cena antiga: a opacidade mexida aparece como knob, com o valor; em 100% (e sem alterador) some
+    assert 'opacity' in vira('Onda', 's.opacity = 0.4')['kn'], 'a opacidade guardada ficou escondida'
+    c.js(f"const q = {N}.ctrls.find(q => q.kind === 'knob' && q.kn.n === 'opacity'); q.set(1); q.io.commit(); renderBoxes(); return 1"); time.sleep(0.5)
+    assert 'opacity' not in c.js(f"return {N}.knobs.map(q => q.n)"), 'de volta em 100%, o knob da opacidade devia sumir'
+    # o cabo de um alterador: no fader e na tela do modulo = a forca
+    c.js(f"const n = {NK('Contornar')}; applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); G6.fit(true); return 1"); time.sleep(0.7)
+    for alvo in (CTXY(N, 'fader'), f"(n => [n.x + n.L.scr.x + 30, n.y + n.L.scr.y + 30])({N})"):
+        c.js(f"delete stackOf({K})[0].mod; sendBindings(true); cvSig = ''; renderBoxes(); return 1"); time.sleep(0.5)
+        a, b = scr(c, "(k => [k.x + k.out[0], k.y + k.out[1]])(G6.scene.ctls[0])"), scr(c, alvo)
+        c.drag([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 60), b]); time.sleep(0.6)
+        r = c.js(f"const n = {N}, j = n.ctrls.find(q => q.kind === 'cvj' && !q.kn), v = G6.scene.cvs.find(v => v.n === n); return [Object.keys(stackOf({K})[0].mod || {{}}), v && [v.kn.x - j.x, v.kn.y - j.y]]")
+        assert r == [['forca'], [0, 0]], f'o cabo devia ligar na forca e chegar no jack do fader: {r}'
+
+
+@v6
+def t6_sem_fim(c):
+    """/v6 (2026-12-18, pedido: "o girar do polar com algum modulador seja capaz de girar infinito"): a tecla ∞ so' aparece na linha de um knob que
+    fecha a volta (// volta: do atomo), marca SO' aquela ligacao (gira = 1), sobrevive a mudar o alterador e nao vai junto pra ligacao nova"""
+    k = c.js(f"const n = {NK('Matiz')}, s = stackOf(n.key)[0]; s.file = 'presets/atomos/Polar.frag'; s.fx = {{ giro: 0.5 }}; delete s.mod; applyPreset(n.key, 0, 'giro', 'respira'); cvSig = ''; renderBoxes(); return n.key")
+    time.sleep(0.6)
+    cid = c.js("return G6.scene.ctls[0].id")
+    c.js(f"const n = {NK('Contornar')}; linkMv(n.key, 0, knobsOf(n.an.file)[0], {json.dumps(cid)}); G6.fit(true); return 1")
+    time.sleep(0.6)
+    rows = c.js("const c = G6.scene.ctls[0]; return c.rg.map((u, i) => [u.n, !!c.L.rows[i].gx])")
+    assert len(rows) == 2 and all(gx == (n == 'giro') for n, gx in rows), f'a tecla ∞ so no knob que fecha a volta: {rows}'
+    i = [n for n, _ in rows].index('giro')
+    PT, MOD = f"(c => [c.x + c.L.rows[{i}].gx, c.y + c.L.rows[{i}].y])(G6.scene.ctls[0])", f"return stackOf({json.dumps(k)})[0].mod.giro"
+    antes = c.js(MOD)
+    c.click(*scr(c, PT))
+    time.sleep(0.6)
+    m = c.js(MOD)
+    assert m.get('gira') == 1 and [m['lo'], m['hi']] == [antes['lo'], antes['hi']], f'a tecla devia ligar o sem fim e deixar a faixa: {antes} -> {m}'
+    import dash_server as _ds
+    srv = [x for b in _ds._state['bindings'].values() for s in b.get('shaders') or () for x in (s.get('mod') or {}).values() if x.get('gira')]
+    assert len(srv) == 1, f'o servidor devia ter UMA ligacao sem fim: {srv}'
+    c.js(f"frqSet({json.dumps(cid)}, 2, true); return 1")   # mudar a receita viaja; a marca e' da ligacao
+    time.sleep(0.5)
+    r = c.js(f"const L = []; forEachMod((m, w) => {{ if (m.id === {json.dumps(cid)}) L.push([w.n, m.gira || 0, m.lfo.r]); }}); return L")
+    assert sorted(x[1] for x in r) == [0, 0, 1] and all(x[2] == 2 for x in r), f'so o giro gira, e todos na frequencia nova: {r}'
+    c.click(*scr(c, PT))
+    time.sleep(0.5)
+    assert 'gira' not in c.js(MOD), 'de novo = volta a ser vai e volta'
+
+
+@v6
 def t6_trocar_fonte(c):
     """/v6 (2026-11-26, pedido: "trocar a fonte de algo que ja' existe direto no canvas"): a tecla TROCAR embaixo da tela abre ali a lista de
     fontes (a que toca marcada); escolher outra = ela entra no LUGAR da que estava; Esc fecha"""
@@ -2845,10 +2967,10 @@ def t6_dentro_do_relevo(c):
       const files = lastShaderList.filter(f => /presets\\/atomos\\//.test(f)); let i = 0, made = [];
       for (const f of files){ const o = newNode(ref, [40 + (i % 6) * 700, 900 + Math.floor(i / 6) * 420], newModule(f)); made.push(o); i++; }
       const m2 = newMix('mix', ref, [40, 9000], 2), m8 = newMix('mix', ref, [800, 9000], 8), m4 = newMix('mix', ref, [1600, 9000], 4);
-      const mz = made.find(o => tvKnobs(stackOf(chKey(o))[0]).length >= 3) || made[0], ks = tvKnobs(stackOf(chKey(mz))[0]);
+      const mz = made.find(o => tvKnobs(chKey(o), stackOf(chKey(o))[0]).length >= 3) || made[0], ks = tvKnobs(chKey(mz), stackOf(chKey(mz))[0]);
       applyPreset(chKey(mz), 0, ks[0], 'respira');   // alterador com 1 ligacao (e o knob ligado)
-      const m1 = made.find(o => o !== mz && tvKnobs(stackOf(chKey(o))[0]).length >= 1); applyPreset(chKey(m1), 0, tvKnobs(stackOf(chKey(m1))[0])[0], 'pulsa');
-      const id = stackOf(chKey(m1))[0].mod[tvKnobs(stackOf(chKey(m1))[0])[0]].id; linkMv(chKey(mz), 0, ks[1], id); linkLayerMv(chKey(m2), 0, id);   // 3 ligacoes
+      const m1 = made.find(o => o !== mz && tvKnobs(chKey(o), stackOf(chKey(o))[0]).length >= 1); applyPreset(chKey(m1), 0, tvKnobs(chKey(m1), stackOf(chKey(m1))[0])[0], 'pulsa');
+      const id = stackOf(chKey(m1))[0].mod[tvKnobs(chKey(m1), stackOf(chKey(m1))[0])[0]].id; linkMv(chKey(mz), 0, ks[1], id); linkLayerMv(chKey(m2), 0, id);   // 3 ligacoes
       binding(CTL_KEY, true).shaders.push({ file: 'ctl', opacity: 1, id: 'vsolto', xy: [40, 9600], mod: { sinal: { b: ['lfo'], lfo: { forma: 'seno', bat: 4 } } } });   // 0 ligacoes
       tidy(); sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); G6.dirty(); return files.length""")
     time.sleep(1.0)
@@ -3904,6 +4026,11 @@ def t6_adsr_no_fio(c):
     py = [round(D.adsr_step(p, st, t, x), 6) for t, x in seq]
     js = c.js(f"const st = {{}}, p = {json.dumps(p)}; return {json.dumps(seq)}.map(([t, x]) => Math.round(adsrStepJs(p, st, t, x) * 1e6) / 1e6)")
     assert js == py, f'adsrStepJs != dash_data.adsr_step: {js} {py}'
+    for bt in ({'g': 0}, {'g': 0, 'a': 0.0, 'd': 0.0, 's': 0.4, 'r': 0.0}, {'g': 0, 'a': 0.2, 'd': 0.3, 's': 0.5, 'r': 0.4}):   # DISPARAR: o pulso daqui = o do motor
+        st, sq = {}, [(i / 60, int(i >= 3)) for i in range(90)]
+        py = [round(D.btn_step(bt, st, t, False, n), 6) for t, n in sq]
+        js = c.js(f"const st = {{}}, b = Object.assign({{}}, BTN_PADRAO, {json.dumps(bt)}); return {json.dumps(sq)}.map(([t, n]) => Math.round(btnStepJs(b, st, t, false, n) * 1e6) / 1e6)")
+        assert max(py) >= 0.4 and max(abs(a - b) for a, b in zip(js, py)) < 2e-6, f'btnStepJs != dash_data.btn_step no disparar: {bt} {js} {py}'
     xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
     c.js(f"newCtl({{kind: 'btn'}}, {json.dumps(xy)}); newCtl({{kind: 'adsr'}}, [{xy[0] + 320}, {xy[1]}]); return 1")
     time.sleep(0.8)

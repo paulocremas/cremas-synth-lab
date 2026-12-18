@@ -1,5 +1,6 @@
 // fx: forca=1.0, corte=0.5, borda=0.15
 // cat: luz
+// fader: opacidade
 // mod: corte=respira
 // ATOMOS · Limiar. O keyer: tudo que passa do corte vira BRANCO, o resto PRETO (a chave do sintetizador de vídeo).
 // Junto de Paleta pinta zonas; junto de Dobrar, linhas. forca = quanto vira chave (0 = nada); corte = a partir de que

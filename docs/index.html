@@ -219,11 +219,11 @@ segundo. Por isso o PRISMA aguenta muitos módulos sem engasgar.</p>
 <thead><tr><th>família</th><th>o que faz</th><th>exemplos</th></tr></thead>
 <tbody>
 <tr><td><b>cor</b></td><td>muda as cores, sem mexer no lugar de nada</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
-<tr><td><b>luz</b></td><td>muda claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Vinheta</td></tr>
-<tr><td><b>geometria</b></td><td>muda <i>onde</i> as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Lente</td></tr>
-<tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Gota, Separar</td></tr>
-<tr><td><b>textura</b></td><td>mexe no detalhe fino</td><td>Desfocar, Afiar, Grão</td></tr>
-<tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar</td></tr>
+<tr><td><b>luz</b></td><td>muda claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Raios, Vinheta</td></tr>
+<tr><td><b>geometria</b></td><td>muda <i>onde</i> as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Infinito, Fractal, Vitral, Espelho quebrado, Lente</td></tr>
+<tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Escorrer, Falha, Separar</td></tr>
+<tr><td><b>textura</b></td><td>mexe no detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Letras, Pintura, TV de tubo</td></tr>
+<tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas</td></tr>
 <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
 <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback (rastro)</td></tr>
 <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
@@ -235,13 +235,15 @@ segundo. Por isso o PRISMA aguenta muitos módulos sem engasgar.</p>
   <li>Todo knob vai de <b>0 a 1</b> — por isso qualquer movimento cabe em qualquer knob.</li>
   <li>O knob principal em 0 = o módulo <b>não faz nada</b>: a imagem passa intacta. Knobs de dois lados têm o "nada" no meio.</li>
   <li>Algumas escolhas são teclas (<i>imagem / preto</i>), réguas com entalhes ou seletores giratórios.</li>
-  <li>Cada módulo tem uma luzinha <b>LIGA</b> no canto e um fader de opacidade embaixo da telinha.</li>
+  <li>Cada módulo tem uma luzinha <b>LIGA</b> no canto e um fader embaixo da telinha: a <b>força</b>, nos que entortam ou movem
+    a imagem, ou a opacidade, nos outros.</li>
 </ul>
 <div class="pq"><p>O "nada previsível" é o que faz o movimento parecer musical. Se o knob pulsa do 0 até 0,8 no bumbo, o efeito
 <b>aparece e some</b> na batida. Se o 0 não fosse "nada", o efeito nunca sumiria e o pulso viraria tremedeira.</p></div>
 <h3>Trocar ou desenhar por cima</h3>
 <p>Um <b>filtro</b> (Desfocar, Matiz) <i>substitui</i> a imagem que entra; um <b>desenho</b> (Listras, Contornar) desenha
-<i>sobre</i> ela, como uma folha transparente. Nos dois casos, a opacidade diz quanto do efeito aparece.</p>
+<i>sobre</i> ela, como uma folha transparente. O fader do módulo diz quanto: a força, nos que
+entortam ou movem a imagem, ou a opacidade, nos outros.</p>
 <h3>Módulos com memória</h3>
 <p>Alguns módulos lembram do quadro anterior: o <b>Fluido</b> (tinta que escorre), a <b>Reação</b> (padrões que crescem
 sozinhos), o <b>Feedback</b> (rastros). Um evento da música pode <b>semear</b> ou <b>limpar</b> essa memória: "no drop, o
@@ -317,7 +319,8 @@ módulo prateado com uma telinha de osciloscópio, que desenha a onda que ele es
       <b>∿</b> (redondo) = o <span class="t sig">sinal</span> de 0 a 1 que vai para os knobs;
       <b>½</b> (quadrado) = o <b>comparador</b>, que manda um <span class="t ev">evento</span> toda vez que o sinal passa da metade.</li>
   <li><b>Inverter</b> (a tecla no canto de cima): o que subia no bumbo passa a descer.</li>
-  <li><b>Linhas de baixo</b>: uma por knob ligado, com a faixa <b>de / até</b>.</li>
+  <li><b>Linhas de baixo</b>: uma por knob ligado, com a faixa <b>de / até</b>.
+      No giro do Polar, do Virar e do Fractal há também a tecla <b>∞</b>: acesa, ele gira sem parar, e a faixa vira a velocidade.</li>
 </ul>
 <h3>Ligar: clique pega, clique solta</h3>
 <p>Clique no jack ∿ do alterador: o cabo fica na sua mão. Clique num knob: ligou. Com Shift, junta vários knobs antes de

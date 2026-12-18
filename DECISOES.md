@@ -1213,3 +1213,63 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
   a cena velha POR CIMA da nova. Agora ele só aceita mexer depois de receber a mesa nova (`mesaCena`), e o servidor a repete por 0,5 s.
 - **Continua igual**: o que um evento da música muda (desligar módulo, trocar fonte) fica gravado na cena, e os faders M1–M4, o master e a
   calibração do telão são do show, não da cena. Teste `t6_cena_fica_como_deixei`.
+
+### 2026-12-18 — pegada (soft takeover) na troca de cena (pedido: "quando trocar de cena quero soft switch também para ativar o knob ou fader do midi")
+- Trocou a cena = TODO knob/fader do MIDI fica solto; cada alvo só anda quando o físico chega a 4% do valor da cena nova ou o cruza. Se o físico já
+  está no valor, segue direto. Segue a chave "soft takeover" do Controle.
+- **O que pulava**: (1) voltar pra uma cena que ficou como o fader a deixou, depois de mexer esse fader em outra cena (o painel achava que ele ainda
+  mandava); (2) o teto/piso, quando o alterador manda, não tinha pegada na troca.
+- Entre a troca e a chegada da mesa nova (até ~0,5 s), o fader de módulo não mexe em nada: mexeria na cena velha.
+- Botões e encoders não mudam. Teste `t6_midi_pega_na_troca_de_cena`.
+
+### 2026-12-18 — reabrir = tudo como estava (pedido: "lembre-se que tudo deve manter as configurações que estavam ao reabrir")
+- **Passou a voltar**: o monitor, a tela cheia e o tamanho da saída (`SAIDA`); a entrada de som (`SOM_ENTRADA`); "segurar acesa" (`TELA_ACESA`); e o
+  brilho de antes do BLACKOUT e dos EFEITOS 0% (reabrir no BLACKOUT e soltar voltava em 100%).
+- **Monitor ou entrada fora do cabo**: abre numa janela comum / com o som do sistema; o guardado fica e volta na próxima abertura. Em tela cheia sem o
+  monitor, a imagem cairia em cima do painel.
+- A linha de comando (`show.sh --monitor`, `--audio`) manda no guardado e não grava por cima.
+- **Não voltam, pelo padrão**: congelar movimentos (socorro), o BPM do TAP (é da música que tocava) e a PRÓXIMA marcada.
+- Testes `tests/reabrir_motor.py` e `t6_reabrir_no_blackout`.
+
+### 2026-12-18 — 8 efeitos novos (pedido: "faça efeitos novos")
+- Linhas (o Rutt/Etra da pesquisa), Meio-tom, Vitral, Vidro canelado, Torcer, Infinito, Raios, Escorrer. Escolhidos por não repetirem os que havia.
+- **Infinito** não tem velocidade própria: a `fase` fecha igual em 0 e 1, e quem anda é um movimento no knob.
+- **Linhas** nasce com fundo preto: colorida por cima da própria imagem, quase não aparecia.
+- Linha fina (Linhas, Vitral) é desenhada pela área que cobre do pixel: a mesma em qualquer resolução, sem cintilar.
+
+### 2026-12-18 — girar sem fim (pedido: "o girar do polar com algum modulador seja capaz de girar infinito, ao invés de no máximo -100 e 100")
+- Tecla **∞** na linha da ligação, ao lado da ↗/↘: o sinal vira velocidade e o motor soma, com qualquer alterador (LFO, som, botão, ADSR).
+- **A faixa é a velocidade** (inteira = 1 volta/s) e a ↗/↘ é o lado: nenhum controle novo além da tecla. Sinal em zero = para onde está, não volta.
+- Nasce apagada: ligar um alterador continua sendo vai e volta, e as cenas prontas não mudam.
+- Só em knob que fecha a volta, declarado no átomo (`// volta: giro`). Por ora só o Polar.
+- Testes `tests/gira_motor.py` e `t6_sem_fim`.
+
+### 2026-12-18 — o fader do módulo é a força (pedido: "vamos mudar opacidade por força nos módulos que têm essa propriedade")
+- **Menos em quem só mexe em luz ou cor** (Brilhar: "nesse não fazia sentido trocar"; depois, com o ok do usuário, Raios, Vinheta, Grão, Afiar,
+  Paleta, Tingir, Níveis e Limiar): não há movimento pra parar, e com o som na força o fader ficava preso. `// fader: opacidade` no átomo.
+- Por quê (palavras do usuário): "faz o movimento parar ao invés de sumir".
+- **Regra**: filtro cujo principal é a `forca`, com 0 = nada, que entorta ou move a imagem (11 efeitos hoje). O knob da força sai da fileira: o fader é ele, com o nome escrito.
+- **Seguem com a opacidade**: quem desenha ou gera (Linhas, Fluido, Reação, Movimento: força 0 ainda pinta) e o Torcer (força de dois lados: o "nada"
+  fica no meio, e nos faders o "nada" é à esquerda).
+- **Cena antiga não muda de imagem**: opacidade fora de 100%, com alterador ou com atalho MIDI aparece como knob; em 100% e solta, some. Não
+  converti opacidade em força porque num efeito de forma as duas dão imagens diferentes (o Polar a 88% é um fantasma da imagem original).
+- O motor não mudou. Teste `t6_forca_no_fader`.
+
+### 2026-12-18 — o "disparar" do botão sai inteiro (pedido: "o disparar não funciona direito, meio que não sai quase nada")
+- O pulso era de 10 ms, menos que um quadro (16,7 ms): o botão chegava a 11%, o knob andava 5% e um ADSR no fio nunca abria.
+- **Agora dura 0,12 s** (`BTN_PULSO`, no motor e no dash): com a suavização dos knobs (80 ms) o knob chega a 98%. Mais longo = ADSR no fio.
+- Botão antigo com forma própria mais longa que isso não muda.
+
+### 2026-12-18 — mais 8 efeitos (pedido: "faça mais efeitos")
+- Letras, Pintura, TV de tubo, Falha, Espelho quebrado, Bolha, Virar, Fractal. Escolhidos por fazerem o que nenhuma combinação dos outros faz.
+- **Virar e Fractal** fecham a volta (`// volta: giro`): são os primeiros depois do Polar com a tecla ∞.
+- **Falha** sorteia 10 vezes por segundo, sem knob de rapidez: o ritmo vem de um alterador na força.
+- **Letras** leva um fundo fraco da própria cor: só com as letras, a imagem escurecia demais.
+- **Bolha** tem a força de dois lados (incha | murcha), então o fader dela é a opacidade, como no Torcer.
+
+### 2026-12-18 — a lista de disponíveis da cena saiu (pedido: "acabou de desconfigurar uma cena sozinha, isso nunca deve acontecer")
+- Cada cena guardava uma lista do que estava disponível (`pool`), resto da bandeja antiga. Nenhuma tela mostrava, e o motor escondia calado o
+  que não estivesse nela: o módulo e os cabos ficavam no lugar, sem efeito. Pôr outro módulo igual acrescentava o nome à lista, e "voltava".
+- O dash gravou a lista de outra cena na The Bombers. Bandeira, Brilhar e Linhas pararam ali.
+- **O que está na mesa funciona**: a lista saiu do motor, do servidor e do dash. Cena antiga que ainda a traz: ninguém lê, e ela some ao gravar.
+- A cor da cena (`SCENE_GRADE`) podia vazar igual, mexida menos de 0,6 s depois da troca: a aba agora adota a da cena nova na hora.
