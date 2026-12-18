@@ -4521,6 +4521,10 @@ def t6_js_python_concordam(c):
     assert r[0] == list(D.BAND_NAMES), f'faixas: {r[0]}'
     assert r[1] == list(D.SOUND_EVENTS), f'eventos do som: {r[1]}'
     assert r[2] == list(D.LFO_SHAPES), f'formas de LFO: {r[2]}'
+    ps = [k / 7 + 0.01 for k in range(-20, 600)]   # a conta de cada forma, igual nos dois lados (GATILHO ao acaso incluido)
+    for f in D.LFO_SHAPES:
+        js = c.js(f"return {json.dumps(ps)}.map(b => lfoNow({{ f: '{f}', r: 2 }}, b))")
+        assert max(abs(x - D.lfo({'f': f, 'r': 2}, b)) for x, b in zip(js, ps)) < 1e-6, f'lfoNow != dash_data.lfo: {f}'
     assert set(D.MOV_PRESETS) <= set(r[3]), f'preset sem texto no painel: {set(D.MOV_PRESETS) - set(r[3])}'
     assert r[4] == list(DS.LAYER_BLENDS), f'modos de mistura: {r[4]}'
     uni = dict(zip(D.BAND_NAMES, ('subbass', 'lowmid', 'midrange', 'highmid', 'presence', 'treble_hi', 'brilho', 'air')))

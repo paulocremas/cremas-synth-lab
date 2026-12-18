@@ -1132,6 +1132,12 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - Todas são compiladas na abertura do app: compilar leva 4 a 40 ms, e na hora da troca isso era quadro perdido.
 - Defeito achado no caminho: o botão "arquivo" da lista de cenas deixava a lista aberta por cima da página, e o clique no nome escolhia uma cena.
 
+### 2026-12-17 — gatilho ao acaso (pedido: "dispara um sinal quadrado completo toda vez aleatoriamente, não que fique variando de nível")
+- Alterador novo (forma `gat`), ao lado do `acaso`, que ficou como era: as cenas que o usam não mudam. O `acaso` sorteia um NÍVEL por ciclo, então o
+  comparador (½) e o ADSR só viam disparo quando o nível cruzava a metade; o gatilho vai sempre de 0 a 1 e volta a 0 dentro do ciclo.
+- Decidido pelo padrão (reverter se pedido): cai no ritmo (começo do ciclo, 1 batida; muda na FREQUÊNCIA), 40% de chance por ciclo, pulso de meio ciclo,
+  e depois de 3 ciclos calados o próximo dispara sempre.
+
 ### 2026-12-17 — fundo da imagem: sem, claro ou escuro (pedido: "um botão para decidir se quero fundo preenchido ou não, claro ou escuro, na fonte")
 - UMA tecla no módulo da fonte, ao lado do trocar, que anda sem → claro → escuro (`OVERLAYS[].fundo`). Dividiu a linha que já existia: o módulo não cresceu,
   nenhuma cena arrumada saiu do lugar. Vale para toda imagem, não só SVG (os logos são PNG para o motor); vídeo e câmera não têm.

@@ -375,7 +375,7 @@ def img_mod_levels(image):
     return {k: max(0.0, min(1.0, float(tot.get(g, 0.0)))) for k, g in IMG_MODS}
 
 
-LFO_SHAPES = ('sin', 'tri', 'saw', 'sq', 'rnd', 'sh', 'passos')   # sh = acaso SEGURADO (S&H); passos = sequencia 'st'
+LFO_SHAPES = ('sin', 'tri', 'saw', 'sq', 'rnd', 'sh', 'gat', 'passos')   # sh = acaso SEGURADO (S&H); gat = GATILHO ao acaso; passos = sequencia 'st'
 
 
 PIN_MON = '@topo'   # SAIDA "por cima do PRISMA" (2026-11-04): janela sempre no topo, ancorada no dash (no lugar do monitor)
@@ -490,6 +490,8 @@ def lfo(p, bpos, o=0.0):
     if f in ('rnd', 'sh'):
         a, b = _h(math.floor(c)), _h(math.floor(c) + 1)
         return a if f == 'sh' else a + (b - a) * (0.5 - 0.5 * math.cos(math.pi * x))
+    if f == 'gat':   # GATILHO ao acaso: cada ciclo sorteia se dispara; disparou = um pulso quadrado INTEIRO (0 -> 1 -> 0)
+        return 1.0 if x < 0.5 and gat_bate(math.floor(c)) else 0.0
     if f == 'passos':
         st = [v for v in p.get('st') or () if isinstance(v, (int, float))] or [1.0, 0.0, 0.5, 0.0]
         return max(0.0, min(1.0, float(st[min(len(st) - 1, int(x * len(st)))])))
@@ -532,6 +534,11 @@ def _h(k):
     return (math.sin(k * 12.9898 + 78.233) * 43758.5453) % 1.0
 
 
+def gat_bate(k):
+    """GATILHO ao acaso: o ciclo k dispara? 40% de chance; 3 ciclos calados seguidos = o proximo dispara (nunca parece parado)."""
+    return _h(k) < 0.4 or all(_h(k - i) >= 0.4 for i in (1, 2, 3))
+
+
 # MOVIMENTO (Claude Doc "PRISMA — sync com a musica"): fonte -> modo -> forma -> faixa. mod[knob] = {b, lo, hi, lfo?,
 # modo?, ev?, env?, seg?, q?, id?, nome?}. Formato velho (sem modo) = 'loop' se b tem 'lfo', senao 'segue' sem slew.
 MOV_MODES = ('loop', 'disparo', 'segue', 'botao', 'adsr')   # botao = ENVELOPE DE BOTAO (btn_step); adsr = ADSR NO FIO (adsr_step)
@@ -552,6 +559,7 @@ MOV_PRESETS = {
     'anda':    {'mod': {'b': ['lfo'], 'modo': 'loop', 'lfo': {'f': 'saw', 'r': 16, 'ph': 0}}, 'faixa': None},
     'passos':  {'mod': {'b': ['lfo'], 'modo': 'loop', 'lfo': {'f': 'passos', 'r': 4, 'ph': 0, 'st': [1, 0, 0.5, 0, 0.75, 0, 0.25, 0]}}, 'faixa': (-0.3, 0.3)},
     'acaso':   {'mod': {'b': ['lfo'], 'modo': 'loop', 'lfo': {'f': 'sh', 'r': 1, 'ph': 0}}, 'faixa': (-0.3, 0.3)},
+    'gatilho': {'mod': {'b': ['lfo'], 'modo': 'loop', 'lfo': {'f': 'gat', 'r': 1, 'ph': 0}}, 'faixa': None},
     'grave':   {'mod': {'b': ['grave'], 'modo': 'segue', 'seg': {'a': 10, 'r': 200}}, 'faixa': (0.0, 1.0)},
     'drop':    {'mod': {'b': [], 'modo': 'disparo', 'ev': {'src': 'secao:drop'}, 'env': {'a': 0, 'd': 8}}, 'faixa': (0.0, 1.0)},
     'abaixa':  {'mod': {'b': [], 'modo': 'disparo', 'ev': {'src': 'kick'}, 'env': {'a': 0, 'd': 0.5}}, 'faixa': (0.0, -0.5)},
@@ -1526,6 +1534,10 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     assert near(lfo({'f': 'rnd', 'r': 2}, 6), lfo({'f': 'rnd', 'r': 2}, 6.0)) and lfo(None, 1) == lfo({'f': 'sin', 'r': 4}, 1), 'deterministico; padrao = seno de 4 batidas'
 
     assert lfo({'f': 'sh', 'r': 1}, 2.1) == lfo({'f': 'sh', 'r': 1}, 2.9) != lfo({'f': 'sh', 'r': 1}, 3.1), 'acaso segurado: um valor por ciclo'
+    gt = [[lfo({'f': 'gat', 'r': 2}, 2 * k + d) for d in (0, 0.5, 0.99, 1, 1.5, 1.99)] for k in range(2000)]
+    assert all(g in ([1, 1, 1, 0, 0, 0], [0] * 6) for g in gt), 'gatilho: pulso quadrado inteiro ou nada'
+    gs = ''.join('#' if g[0] else '.' for g in gt)
+    assert 0.35 < gs.count('#') / len(gs) < 0.6 and '....' not in gs and '##' in gs and '...' in gs, 'gatilho: irregular, nunca 4 ciclos calado'
     assert lfo({'f': 'passos', 'r': 4, 'st': [1, 0, 0.5, 0]}, 0.1) == 1 and lfo({'f': 'passos', 'r': 4, 'st': [1, 0, 0.5, 0]}, 2.5) == 0.5, 'passos'
     assert env(0, 1, -0.1) == 0 and env(0, 1, 0) == 1 and near(env(0, 1, 0.5), 0.25) and env(0, 1, 1) == 0, 'envelope: soco e cauda'
     assert near(env(1, 1, 0.5), 0.5) and env(1, 1, 1) == 1, 'ataque linear'

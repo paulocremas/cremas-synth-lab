@@ -1377,6 +1377,7 @@
   <symbol id="i-sq" viewBox="0 0 24 24"><path d="M2 16h4V8h6v8h6V8h4"/></symbol>
   <symbol id="i-rnd" viewBox="0 0 24 24"><path d="M2 14h3.5V8H9v9h3.5v-6H16v4h3.5V6H22"/></symbol>
   <symbol id="i-sh" viewBox="0 0 24 24"><path d="M2 15h5V9h5v6h5V7h5"/></symbol>
+  <symbol id="i-gat" viewBox="0 0 24 24"><path d="M2 17h3V7h3v10h7V7h3v10h4"/></symbol>
   <symbol id="i-passos" viewBox="0 0 24 24"><path d="M3 20V9M8 20v-5M13 20V5M18 20v-8"/></symbol>
   <symbol id="i-pico" viewBox="0 0 24 24"><path d="M2 19h4l2-14 2.5 9 2.5-2 9 7"/></symbol>
   <symbol id="i-segue" viewBox="0 0 24 24"><path d="M2 17c3 0 3-9 6-9s3 11 6 11 3-7 6-7h2"/></symbol>
@@ -5274,16 +5275,16 @@ const MACROS = [['m1', 'M1'], ['m2', 'M2'], ['m3', 'M3'], ['m4', 'M4']];
 const SOUND_GRP = [['grave', 'grave'], ['medio', 'médio'], ['agudo', 'agudo']];   // = dash_data.SOUND_GROUPS: a mais forte das finas de cada grupo
 const GRP_OF = { grave: ['subbass', 'lowmid'], medio: ['midrange', 'highmid', 'presence'], agudo: ['treble_hi', 'brilho', 'air'] };
 const FINE_BANDS = MOD_BANDS.filter(([b]) => b !== 'kick');
-const LFO_SHAPES = [['sin', 'seno'], ['tri', 'triângulo'], ['saw', 'serra'], ['sq', 'quadrada'], ['rnd', 'acaso'], ['sh', 'acaso segurado'], ['passos', 'passos']];
+const LFO_SHAPES = [['sin', 'seno'], ['tri', 'triângulo'], ['saw', 'serra'], ['sq', 'quadrada'], ['rnd', 'acaso'], ['sh', 'acaso segurado'], ['gat', 'gatilho ao acaso'], ['passos', 'passos']];
 const LFO_RATES = [[0.25, '¼ batida'], [0.5, '½ batida'], [1, '1 batida'], [2, '2 batidas'], [4, '1 compasso'], [8, '2 compassos'], [16, '4 compassos'], [32, '8 compassos']];
 // MOVIMENTO (Claude Doc "PRISMA — sync com a música"; dash_data.MOV_*): fonte -> modo (loop | disparo | segue) -> forma -> faixa.
 // Vocabulario vem do /vocab (presets, eventos); os textos de tela ficam aqui.
 let VOCAB = { presets: {}, events: [], secoes: ['intro', 'sobe', 'drop', 'pausa'] }, mvLive = {}, mvFreeze = 0, modOpenAdv = false;
 const PRESET_TXT = { pulsa: ['pulsa', 'salta no kick e cai em ½ batida'], respira: ['respira', 'sobe e desce uma vez por compasso'],
   anda: ['anda', 'vai de 0 a 1 em 4 compassos e recomeça'], passos: ['passos', '8 passos por compasso (clique nos passos pra desenhar)'],
-  acaso: ['acaso', 'um valor novo a cada batida'], grave: ['segue o grave', 'acompanha o grave com ataque rápido e soltura de 200 ms'],
+  acaso: ['acaso', 'um valor novo a cada batida'], gatilho: ['gatilho ao acaso', 'a cada batida sorteia: ou um pulso quadrado inteiro (0 → 1 → 0), ou nada'], grave: ['segue o grave', 'acompanha o grave com ataque rápido e soltura de 200 ms'],
   drop: ['estoura no drop', 'abre tudo quando a seção vira DROP e fecha em 8 batidas'], abaixa: ['abaixa no kick', 'cai a cada kick e volta (o sidechain do produtor)'] };
-const presetIcon = p => ({ pulsa: 'pico', respira: 'sin', anda: 'saw', passos: 'passos', acaso: 'sh', grave: 'segue', drop: 'pico', abaixa: 'pico' })[p] || 'sin';
+const presetIcon = p => ({ pulsa: 'pico', respira: 'sin', anda: 'saw', passos: 'passos', acaso: 'sh', gatilho: 'gat', grave: 'segue', drop: 'pico', abaixa: 'pico' })[p] || 'sin';
 const EV_TXT = { batida: 'batida', compasso: 'compasso (o “1”)', frase: 'frase', kick: 'kick', caixa: 'caixa', chimbal: 'chimbal', golpe: 'golpe (qualquer ataque)',
   'secao:intro': 'seção intro', 'secao:sobe': 'seção sobe', 'secao:drop': 'seção drop', 'secao:pausa': 'seção pausa',
   'rosto.on': 'rosto aparece', 'mao.on': 'mão aparece', 'corpo.on': 'corpo aparece', 'obj.on': 'objeto aparece',
@@ -5351,7 +5352,8 @@ const lfoPuro = m => m && !['disparo', 'botao', 'segue'].includes(m.modo) && !m.
 const lfoHz = p => lastBpm ? lastBpm / 60 / Math.max(1 / 16, p.r || 4) : 0, LFO_FORMULA_HZ = 3, LFO_LED_HZ = 6;
 const lfoNow = (p, bp) => { p = p || {}; const c = bp / Math.max(1 / 16, p.r || 4) + (p.ph || 0), x = c - Math.floor(c), f = p.f || 'sin';   // = dash_data.lfo
   if (f === 'tri') return 1 - Math.abs(2 * x - 1); if (f === 'saw') return x; if (f === 'sq') return x < 0.5 ? 1 : 0;
-  if (f === 'rnd' || f === 'sh'){ const hh = k => { const v = Math.sin(k * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); }, n = Math.floor(c);
+  if (f === 'rnd' || f === 'sh' || f === 'gat'){ const hh = k => { const v = Math.sin(k * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); }, n = Math.floor(c);
+    if (f === 'gat') return x < 0.5 && (hh(n) < 0.4 || [1, 2, 3].every(i => hh(n - i) >= 0.4)) ? 1 : 0;   // = dash_data.gat_bate
     return f === 'sh' ? hh(n) : hh(n) + (hh(n + 1) - hh(n)) * (0.5 - 0.5 * Math.cos(Math.PI * x)); }
   if (f === 'passos'){ const st = p.st && p.st.length ? p.st : [1, 0, 0.5, 0]; return st[Math.min(st.length - 1, Math.floor(x * st.length))]; }
   return 0.5 - 0.5 * Math.cos(2 * Math.PI * x); };
