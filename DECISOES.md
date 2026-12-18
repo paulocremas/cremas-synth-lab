@@ -1132,6 +1132,15 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - Todas são compiladas na abertura do app: compilar leva 4 a 40 ms, e na hora da troca isso era quadro perdido.
 - Defeito achado no caminho: o botão "arquivo" da lista de cenas deixava a lista aberta por cima da página, e o clique no nome escolhia uma cena.
 
+### 2026-12-17 — fundo da imagem: sem, claro ou escuro (pedido: "um botão para decidir se quero fundo preenchido ou não, claro ou escuro, na fonte")
+- UMA tecla no módulo da fonte, ao lado do trocar, que anda sem → claro → escuro (`OVERLAYS[].fundo`). Dividiu a linha que já existia: o módulo não cresceu,
+  nenhuma cena arrumada saiu do lugar. Vale para toda imagem, não só SVG (os logos são PNG para o motor); vídeo e câmera não têm.
+- É de cada fonte em cada cena, não do arquivo: o mesmo logo pode ser claro numa cena e vazado em outra.
+- Claro = branco puro, escuro = preto puro, cobrindo o quadro inteiro (as margens do encaixe também). Cor à escolha não foi pedida.
+- O motor prepara as duas versões quando lê a imagem (+0,2 s por logo na abertura, fora do laço): trocar ao vivo não custa quadro. A cor é multiplicada
+  pelo alfa antes de reduzir, senão sobrava um contorno escuro no branco.
+- Fundo pintado DENTRO do desenho não sai: para o motor é desenho.
+
 ### 2026-12-17 — SVG, Multiplicar e Espelho duplo (pedidos; detalhes decididos pelo padrão, reverter se pedido)
 - **SVG** vira PNG no próprio painel, ao enviar (2560 px no lado maior, transparente): o navegador já sabe desenhar SVG, igual no Linux e no Windows, e o
   motor não ganha dependência. Entra ENCAIXADO (`fit=fit`), porque logo esticado é defeito. SVG animado fica parado.

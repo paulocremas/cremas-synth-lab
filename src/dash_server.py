@@ -1536,6 +1536,8 @@ def _norm_overlays(items, dedupe=True):
                 o['gname'] = str(it['gname'])[:40]
         if it.get('auto'):  # fonte com AUTO-NIVEL (native _auto_levels: faixa estavel na troca de camera/luz)
             o['auto'] = 1
+        if it.get('fundo') in ('claro', 'escuro'):   # FUNDO da imagem transparente (logo, SVG); ausente = transparente (native _still_fundo)
+            o['fundo'] = it['fundo']
         if it.get('audio') and not aud:   # 🔊 video = fonte de audio no lugar do PulseAudio (so' 1)
             o['audio'], aud = 1, True
         try:                # TOCAR DO PONTO (2026-12-08; a VELOCIDADE saiu): ini = a marca na barra do video (0..1 da duracao); 0 = ausente
@@ -5066,6 +5068,8 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert set_cue(step=1) == 'B' and set_cue(step=1) == 'prn', 'o encoder anda na ordem da lista (parte da no ar, da a volta)'
     assert set_cue(step=1) == '' and not _state.get('scene_cue') and set_cue(step=-1) == 'prn', 'voltar pra NO AR (default) = sem PROXIMA'
     _nv = _norm_overlays([{'file': 'a.mp4', 'ini': 9, 'rev': True, 'vel': 2}, {'file': 'b.mp4', 'ini': 0}, {'file': 'c.mp4', 'ini': 'x', 'rev': 0}])
+    assert [o.get('fundo') for o in _norm_overlays([{'file': 'a.png', 'fundo': 'claro'}, {'file': 'b.png', 'fundo': 'escuro'},
+                                                    {'file': 'c.png', 'fundo': 'roxo'}, {'file': 'd.png'}])] == ['claro', 'escuro', None, None]
     _np = _norm_overlays([{'file': 'a.mp4', 'pausa': True, 'acao': {'tocar': 'kick'}}])[0]
     assert _np.get('pausa') == 1 and _np.get('acao') == {'tocar': 'kick'}, ('pausa e o evento no ▶ (tocar) do video', _np)
     assert _nv[0]['ini'] == 1.0 and _nv[0]['rev'] == 1 and 'vel' not in _nv[0] and all('ini' not in o and 'rev' not in o for o in _nv[1:]), \

@@ -108,7 +108,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - **Transições** (`transitions/*.glsl`: `// ms:`, `// cat:`, `// nome:`, frase): começo = a cena que sai, fim = a que entra, sem piscar (passam DEPOIS do
   anti-estrobo): `tests/transicoes.py` (placa) e `transicoes_motor.py`. Família nova = `TRANS_FAMS` no dash + `FAMS` no teste.
 - **Arquivo de cenas** (`.prisma` = zip; `src/arquivo_cenas.py` + rotas `/cenas-*`): é CÓPIA; abrir faz backup em `cenas/copias/` e nunca sobrescreve
-  mídia/efeito. Teste no motor: `tests/cenas_motor.py`. SVG = `svgPng` no dash vira PNG ao enviar (`/media-add?fit=fit`).
+  mídia/efeito. Teste no motor: `tests/cenas_motor.py`. SVG = `svgPng` no dash vira PNG ao enviar (`/media-add?fit=fit`); fundo da imagem = `OVERLAYS[].fundo` (`_still_fundo`).
 - SSE manda overlays/bindings/pool/source_fit SÓ quando mudam (`_SSE_DIFF`). Prévias `/frame?which=…` só enquanto pedidas.
 
 ## Testes

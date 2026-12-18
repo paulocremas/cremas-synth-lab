@@ -3312,6 +3312,38 @@ def t6_envelope_de_botao(c):
 
 
 @v6
+def t6_fundo_da_imagem(c):
+    """/v6 (2026-12-17, pedido: "quando a fonte e' uma SVG o fundo fica so' o da SVG; um botao para decidir fundo preenchido ou nao, claro ou
+    escuro, na fonte"): a fonte de IMAGEM tem a tecla FUNDO ao lado do trocar: sem -> claro -> escuro -> sem (Shift = volta), gravada em
+    OVERLAYS[].fundo; video e camera nao tem; as duas teclas nao se cobrem; MIDI learn"""
+    import dash_server
+    f = 'default/zz-fundo.png'
+    c.js(f"lastMedia = [...lastMedia, {{ name: 'zz-fundo', file: '{f}', kind: 'image', fit: 'fit', transition: '' }}]; mediaTouched = now(); "
+         f"const n = G6.scene.nodes.reduce((a, n) => Math.max(a, n.y + n.h), 0); newBox('{f}', [40, n + 120]); return 1")
+    time.sleep(0.8)
+    key = c.js(f"return chKey(lastOverlays.find(o => o.file === '{f}'))")
+    N = f"G6.scene.nodes.find(n => n.key === {json.dumps(key)})"
+    assert c.js("return G6.scene.nodes.filter(n => n.kind === 'src' && (/^(webcam|screen):/.test(rowOf(n.key).file) || (lastMedia.find(m => m.file === rowOf(n.key).file) || {}).kind === 'video'))"
+                ".every(n => !n.ctrls.some(q => q.kind === 'fundo'))"), 'camera/tela/video nao tem fundo'
+    c.js(f"const n = {N}; G6.frameBox(n.x - 40, n.y - 40, n.x + n.w + 40, n.y + n.h + 40); return 1")
+    time.sleep(1.0)
+    a, b = c.js(f"return ['addc', 'fundo'].map(k => {{ const q = {N}.ctrls.find(q => q.kind === k); return q && [q.x - q.bw / 2, q.x + q.bw / 2, q.bh]; }})")
+    assert b and a[1] <= b[0] and b[2] >= 24, f'a tecla FUNDO devia ficar ao lado da de trocar: {a} {b}'
+    K = json.dumps(key)
+    at = lambda kind, u=0.5: c.js(f"const n = G6.scene.nodes.find(n => n.key === {K}), v = n.ctrls.find(q => q.kind === '{kind}'); "
+                                  f"return G6.scr(n.x + (v.x0 != null ? v.x0 + (v.x1 - v.x0) * {u} : v.x), n.y + v.y)")
+    val = lambda: (c.js(f"return rowOf({json.dumps(key)}).fundo || ''"), next(o.get('fundo', '') for o in dash_server._state['overlays'] if o.get('file') == f))
+    visto = []
+    for _ in range(3):
+        c.click(*at('fundo'))
+        time.sleep(0.5)
+        visto.append(val())
+    assert visto == [('claro',) * 2, ('escuro',) * 2, ('', '')], f'cada clique devia andar sem -> claro -> escuro -> sem, aqui e no servidor: {visto}'
+    oid = c.js(f"return rowOf({json.dumps(key)}).id")
+    assert c.js(f"const k = CTRL['fundo:{oid}']; k.fire(); return [k.kind, k.get(), midiLayer('fundo:{oid}')]") == ['trig', 1, 'scene'], 'MIDI learn na tecla FUNDO'
+
+
+@v6
 def t6_video_marca_inverter(c):
     """/v6 (2026-12-08, pedido: "o botao da play no video em uma parte da duracao escolhida — algo pra arrastar e escolher a parte, como a
     barra de progresso de um player; o botao reinicia a partir do momento que foi setado · ao lado um botao de inverter o sentido, toggle ·

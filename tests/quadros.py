@@ -43,6 +43,7 @@ TUNING = '''
 MEDIA = [
     {"name": "qa", "file": "default/qa.png", "kind": "image", "fit": "fill", "transition": ""},
     {"name": "qb", "file": "default/qb.png", "kind": "image", "fit": "fill", "transition": ""},
+    {"name": "qc", "file": "default/qc.png", "kind": "image", "fit": "fit", "transition": ""},
 ]
 MEDIA_SET = "default"
 MEDIA_KEYS = {}
@@ -165,7 +166,8 @@ def arvore(tmp, rev=None):
         f.write(RODA)
     med = os.path.join(tmp, 'media', 'default')
     os.makedirs(med)
-    for nome, fonte in (('qa.png', 'testsrc2=size=1280x720'), ('qb.png', 'smptehdbars=size=1280x720')):
+    logo = 'color=c=white:s=600x600,format=rgba,geq=r=255:g=255:b=255:a=255*lt(hypot(X-300\\,Y-300)\\,200)'   # disco branco no vazio (um logo)
+    for nome, fonte in (('qa.png', 'testsrc2=size=1280x720'), ('qb.png', 'smptehdbars=size=1280x720'), ('qc.png', logo)):
         subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', fonte, '-frames:v', '1', os.path.join(med, nome)], check=True)
 
 
@@ -302,6 +304,27 @@ def prova_reabre(nat):
     return [f'reabre: a cena mudou depois do reabrir com again — {d}'] if d else []
 
 
+def prova_fundo(nat):
+    """FUNDO da fonte transparente (logo, SVG; OVERLAYS[].fundo): sem = aparece a de tras; claro/escuro = cobre o quadro inteiro (as margens do
+    encaixe tambem), com o desenho por cima; e' de cada fonte e muda ao vivo"""
+    def ve(fundo):
+        logo = dict({'file': 'default/qc.png', 'opacity': 1.0, 'id': 'sc'}, **({'fundo': fundo} if fundo else {}))
+        nat.cena({'overlays': [FB, logo, {'kind': 'mix', 'id': 'm1', 'n': 2, 'layers': [{'from': '@sb'}, {'from': '@sc'}]}, saida('@m1')]})
+        return nat.parado('cv')
+    sem, claro, escuro, de_novo = ve(''), ve('claro'), ve('escuro'), ve('')
+    h, w = sem.shape[:2]
+    falhas = []
+    if sem.std() < 10 or sem[h // 2, w // 2].min() < 250:
+        falhas.append('fundo: sem fundo, devia ver as barras de tras e o disco branco no meio')
+    if claro.min() < 250:
+        falhas.append(f'fundo: disco branco no fundo claro devia dar tudo branco (pior pixel {int(claro.min())}: contorno escuro ou margem vazia)')
+    if escuro[2, 2].max() > 3 or escuro[h // 2, 2].max() > 3 or escuro[h // 2, w // 2].min() < 250:
+        falhas.append('fundo: escuro devia ser preto em volta, com o disco branco')
+    if difere(sem, de_novo):
+        falhas.append('fundo: voltar pra sem fundo nao deu a mesma imagem')
+    return falhas
+
+
 def prova_quadro_falha(nat):
     """EXCECAO NUM QUADRO GL: o app nao fecha, o quadro e' largado e, passada a falha, a imagem volta IGUAL (o estado GL
     largado no meio nao vaza). Falhando seguido por ~2 s, o native sai com erro (o show.sh reabre). Roda por ultimo:
@@ -333,7 +356,7 @@ def prova_quadro_falha(nat):
     return falhas
 
 
-PROVAS = {'reabre': prova_reabre, 'quadro_falha': prova_quadro_falha}   # alem das cenas: so' no codigo do repo (a referencia de um commit velho pode ter o bug)
+PROVAS = {'fundo': prova_fundo, 'reabre': prova_reabre, 'quadro_falha': prova_quadro_falha}   # alem das cenas: so' no codigo do repo (a referencia de um commit velho pode ter o bug)
 
 
 def roda(nomes, rev=None, provas=()):

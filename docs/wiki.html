@@ -274,6 +274,9 @@
   <ul>
     <li>O módulo de fonte mostra a imagem crua. Embaixo dela, <b>trocar a fonte ▾</b> abre a lista: o escolhido SUBSTITUI
       o de agora, e os módulos ligados nele continuam ligados.</li>
+    <li><b>Fundo</b> (só imagem: PNG, SVG…), ao lado do trocar: cada clique passa de <b>sem fundo</b> (o vazio deixa ver o que está atrás) para
+      <b>fundo claro</b> (branco) e <b>fundo escuro</b> (preto), que cobrem a tela inteira. Vale para aquela fonte, naquela cena, e aceita MIDI. O fundo que
+      já vem pintado dentro do desenho não sai.</li>
     <li><b>Barra do vídeo</b> (só vídeo e GIF animado), embaixo da tela: a agulha mostra onde ele está; a <b>marca</b> âmbar é de onde
       o <b>▶</b> toca — arraste ou clique na barra pra marcar; Ctrl+clique = do começo. <b>Pegar a agulha</b> (a risca branca) e arrastar
       leva o vídeo pra outro lugar: ele segue tocando dali (pausado, mostra o quadro e segue pausado). <b>▶</b> (ao lado da tela) = recomeça na marca.
@@ -300,6 +303,8 @@
   vídeo: toca em laço e tem a barra, o ▶ e o inverter. (Ele perde a transparência; o GIF parado continua foto, com transparência.)</p></details>
   <details><summary>E desenho em SVG?</summary><p>Pode enviar em Equipamento › Arquivos › Mídia, como qualquer imagem. O painel o transforma em PNG grande
   (2560 pixels no lado maior), com o fundo transparente, e ele entra encaixado, sem esticar. SVG animado fica parado no começo.</p></details>
+  <details><summary>Meu logo é preto e não aparece.</summary><p>Sem fundo, o que está vazio no desenho deixa ver o que vem atrás, e atrás costuma ser
+  preto. Aperte a tecla <b>fundo</b> embaixo da imagem até <b>fundo claro</b>.</p></details>
   <details><summary>Tirei uma fonte e os efeitos dela sumiram?</summary><p>Não: "fora some mas fica lembrado". Pondo a fonte de volta, a
   pilha dela volta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
@@ -309,6 +314,8 @@
       vez por formato, só vale com quadro vindo da placa; GIF na CPU), <code>fps=30</code> antes do <code>scale</code>.</li>
     <li>O ffmpeg roda sem <code>-re</code> e o <code>_pool_reader</code> marca o ritmo (30 quadros/s; o pipe cheio segura o ffmpeg) e
       CONTA os quadros: posição = <code>state['vpos']</code> (SSE <code>vpos</code>). GIF animado = <code>dash_server._gif_animado</code>.</li>
+    <li>Fundo: <code>OVERLAYS[].fundo</code> = <code>claro</code> | <code>escuro</code> (ausente = transparente); o motor guarda a imagem já pronta
+      sobre cada cor (<code>native._still_fundo</code>), então trocar ao vivo é só trocar de quadro.</li>
     <li>Marca/▶/pausa/inverter: <code>OVERLAYS[].ini</code> (0..1), <code>.pausa</code> e <code>.rev</code>; ▶ = <code>POST /vid</code> →
       <code>state['vgo']</code> (o evento: <code>acao.tocar</code>, o motor soma no mesmo contador); pausa = o leitor para de ler (com 🔊
       o ffmpeg morre e renasce no ponto: parado no pipe, o <code>-re</code> correria pra alcançar);

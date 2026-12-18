@@ -11,6 +11,10 @@ FASE ATUAL: etapas 1 a 8 feitas; o app instalado = este branch desde 17/12 · PR
   as 5 cenas, sem erro, e o mapa dele intacto. Entregue com ele fechado; `tuning.py` e painel antigos em `~/prisma-backup/2026-12-17-2109-antes-do-conserto-midi/`
 - Às 21h16, já com o painel novo, saiu da Idle o alterador "respira" `vd1fy7w` (ligado no ângulo do Separar). Não se sabe se foi ele; está no backup acima
 
+## 17/12, 22h: tecla FUNDO na fonte de imagem (pedido dele)
+- Sem fundo → claro → escuro, ao lado do "trocar" no módulo (`OVERLAYS[].fundo`, `native._still_fundo`). Testes: `t6_fundo_da_imagem`, prova `fundo` do `quadros.py`
+- Entregue SÓ em `dist/prisma/` (o PRISMA estava aberto): vale quando ele fechar e abrir. Os arquivos de antes: `~/prisma-backup/2026-12-17-2200-antes-do-fundo/`
+
 ## PRÓXIMO PASSO: entregar o software FUNCIONANDO (ele fechou o PRISMA em 17/12 à noite e pediu isto; o show é 18/12, neste PC)
 Não há código novo a escrever: é conferir, com ele na frente da tela, e consertar o que aparecer.
 1. **Antes de ele abrir** (FEITO em 17/12 às 21h: app igual ao repo, suíte lenta rodada, ver TESTES) (PRISMA fechado; nada na porta 8765): `git status` limpo; o app igual ao repo

@@ -1510,6 +1510,32 @@ def _video_label(v):
 # tamanho de janela). Dezenas de imagens x 2-3 tamanhos = poucos MB. Poe um LRU se crescer.
 _still_cache = {}
 _still_alpha = {}   # mesma chave -> alpha (np.uint8[FRAME_SIZE], replicado em RGB); ausente = opaca
+_still_fundo = {}   # mesma chave -> {'escuro' | 'claro': a imagem sobre preto | branco, opaca}; ausente = sem transparencia
+
+
+def _still_rgba(v, pre=''):
+    """a imagem encaixada no quadro, np.uint8[HEIGHT*WIDTH, 4] (None se falhar). pre = filtro ANTES de reduzir."""
+    vf = 'format=rgba,' + pre + _fit_vf(v.get('fit', 'fill'), *(_probe_dims(v['path']) or (0, 0)), pad='black@0')
+    try:
+        out = subprocess.run(
+            ['ffmpeg', '-loglevel', 'error', '-i', v['path'], '-vf', vf, '-frames:v', '1',
+             '-pix_fmt', 'rgba', '-f', 'rawvideo', '-'],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15).stdout
+    except (subprocess.SubprocessError, OSError):
+        return None
+    n = WIDTH * HEIGHT * 4
+    return np.frombuffer(out[:n], dtype=np.uint8).reshape(-1, 4) if len(out) >= n else None
+
+
+def _fundos(v):
+    """FUNDO da imagem transparente (OVERLAYS[].fundo, 2026-12-17): {'escuro': sobre preto, 'claro': sobre branco}. A cor e' multiplicada
+    pelo alfa ANTES de reduzir: o pixel vazio de um PNG e' preto, e reduzido junto deixaria um contorno escuro em volta do logo no branco."""
+    px = _still_rgba(v, pre='premultiply=inplace=1,')
+    if px is None:
+        return None
+    esc = np.ascontiguousarray(px[:, :3]).reshape(-1)
+    vazio = np.repeat(255 - px[:, 3], 3)
+    return {'escuro': esc, 'claro': np.minimum(esc.astype(np.uint16) + vazio, 255).astype(np.uint8)}
 
 
 def _decode_still(v):
@@ -1520,18 +1546,14 @@ def _decode_still(v):
     key = (v['path'], v.get('fit', 'fill'), FIT_W, FIT_H)
     arr = _still_cache.get(key)
     if arr is None:
-        vf = 'format=rgba,' + _fit_vf(v.get('fit', 'fill'), *(_probe_dims(v['path']) or (0, 0)), pad='black@0')
-        try:
-            out = subprocess.run(
-                ['ffmpeg', '-loglevel', 'error', '-i', v['path'], '-vf', vf, '-frames:v', '1',
-                 '-pix_fmt', 'rgba', '-f', 'rawvideo', '-'],
-                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=15).stdout
-        except (subprocess.SubprocessError, OSError):
-            out = b''
-        n = WIDTH * HEIGHT * 4
-        if len(out) >= n:
-            px = np.frombuffer(out[:n], dtype=np.uint8).reshape(-1, 4)
+        px = _still_rgba(v)
+        if px is not None:
             arr = np.ascontiguousarray(px[:, :3]).reshape(-1)
+            fd = _fundos(v) if px[:, 3].min() < 255 else None   # (ja' prontos: trocar o fundo ao vivo e' so' trocar de quadro)
+            if fd:
+                _still_fundo[key] = fd
+            else:
+                _still_fundo.pop(key, None)
             if px[:, 3].min() < 255:
                 _still_alpha[key] = np.repeat(px[:, 3], 3)
             else:
@@ -2558,6 +2580,7 @@ def _source_frames(scene=None, alpha=None):
     sc = scene if scene is not None else state
     need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=scene is None)[2]
     now = time.monotonic()
+    fundo = {_chkey(o): o['fundo'] for o in sc.get('overlays') or () if o.get('fundo')}
     ids = {_chkey(o): o.get('id') for o in sc.get('overlays') or () if not o.get('kind')} if scene is None else {}   # (a ponte e' so' da cena no ar)
     for m, a, ck in _overlay_items(chans=True, scene=scene):
         if a <= 0 and ck not in need:          # a 0% so' roda quem outro le (ramo, entrada B)
@@ -2572,6 +2595,10 @@ def _source_frames(scene=None, alpha=None):
                 f = None
         else:
             f, al = _overlay_frame(m), _overlay_alpha(m)
+            if ck in fundo and al is not None:      # FUNDO claro/escuro: a imagem ja' pronta sobre a cor, opaca daqui pra frente
+                cheio = _overlay_fundo(m, fundo[ck])
+                if cheio is not None:
+                    f, al = cheio, None
         f, al = _ponte_frame(ids.get(ck), f, al, now)
         if f is not None:
             out.append((ck, a, f))
@@ -2694,6 +2721,13 @@ def _overlay_alpha(m):
     """alpha de uma camada de MIDIA (so imagem com transparencia; None = opaca)."""
     v = _media_v(m)
     return None if v['media_kind'] == 'video' else _still_alpha.get((v['path'], v['fit'], FIT_W, FIT_H))
+
+
+def _overlay_fundo(m, cor):
+    """a imagem transparente sobre o fundo 'claro' | 'escuro' (opaca) | None = nao tem (video, imagem opaca)."""
+    v = _media_v(m)
+    f = (_still_fundo.get((v['path'], v['fit'], FIT_W, FIT_H)) or {}).get(cor) if v['media_kind'] != 'video' else None
+    return f if f is not None and len(f) == FRAME_SIZE else None
 
 
 def _overlay_frame(m):
@@ -6842,6 +6876,21 @@ def _selfcheck():
     assert _decode_still(v) is a, 'segundo decode nao veio do cache'
     assert int(a[0]) > 200 and int(a[1]) < 60 and int(a[2]) < 60, a[:3].tolist()  # vermelho
     os.remove(p)
+    # FUNDO (2026-12-17): imagem transparente sobre claro/escuro; o logo BRANCO no claro tem que sumir inteiro (sem contorno escuro na borda)
+    import cv2
+    im = np.zeros((900, 900, 4), np.uint8)
+    cv2.circle(im, (450, 450), 300, (255, 255, 255, 255), -1, cv2.LINE_AA)
+    im[im[..., 3] > 0, :3] = 255                # (o cv2 escurece a COR da borda junto com o alfa; um PNG de SVG tem a cor inteira)
+    cv2.imwrite(p, im)
+    v = {'path': p, 'fit': 'fit'}
+    kf = (p, 'fit', FIT_W, FIT_H)
+    _decode_still(v)
+    cl, es, meio = _still_fundo[kf]['claro'], _still_fundo[kf]['escuro'], (HEIGHT // 2 * WIDTH + WIDTH // 2) * 3
+    assert int(cl.min()) >= 253, ('branco no claro: sobrou contorno', int(cl.min()))
+    assert int(es[0]) == 0 and int(es[meio]) == 255, 'escuro: preto em volta, o desenho inteiro'
+    os.remove(p)
+    for d in (_still_cache, _still_alpha, _still_fundo):
+        d.pop(kf, None)
     print('native_synth still-cache self-check ok')
 
     # --- PONTE: trocou o arquivo da fonte e o novo ainda nao tem quadro = o ultimo da antiga, ate' PONTE_S ---
@@ -6946,7 +6995,12 @@ def _selfcheck():
     _still_alpha[ka] = np.zeros(FRAME_SIZE, np.uint8)
     state['overlays'] = [{'file': 'default/a.png', 'opacity': 1.0}]
     assert int(comp()[0]) == 0, 'alpha 0 devia deixar ver o de baixo (preto)'
-    _still_alpha.pop(ka)
+    _still_fundo[ka] = {'claro': np.full(FRAME_SIZE, 255, np.uint8), 'escuro': np.zeros(FRAME_SIZE, np.uint8)}
+    state['overlays'] = [{'file': 'default/a.png', 'opacity': 1.0}, {'file': 'default/a.png', 'opacity': 1.0, 'dup': 2, 'fundo': 'claro'}]
+    _sf = {k: f for k, _, f in _source_frames()}
+    assert int(_sf['default/a.png'][0]) == 200 and int(_sf['default/a.png#2'][0]) == 255 and list(_alpha_now) == ['default/a.png'], 'o fundo e\' de CADA fonte'
+    assert int(comp()[0]) == 255, 'fundo claro = opaca'
+    _still_alpha.pop(ka); _still_fundo.pop(ka)
     state['overlays'] = [{'file': 'default/a.png', 'opacity': 1.0}, {'file': 'default/a.png', 'opacity': 1.0, 'dup': 2}]
     assert [k for k, _, _ in _source_frames()] == ['default/a.png', 'default/a.png#2'], 'mesma fonte 2x = 2 canais'
     _ovl.pop('screen:HDMI-9'); state['frame'], state['video_id'] = _f0, _v0
