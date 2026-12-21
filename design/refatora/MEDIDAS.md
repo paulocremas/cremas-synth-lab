@@ -195,3 +195,19 @@ Contra o commit anterior, 3 rodadas alternadas, só a câmera no ar, com a anál
 | CPU do motor, painel fechado | 32,2% | **30,4%** |
 
 `tests/quadros.py --contra`: diferença de 0 em todas as cenas.
+
+## 21/12: PRÉ, lista da fonte e o leitor que fecha o pipe antes de matar o ffmpeg
+`medir_atraso.py --contra HEAD`, alternando. Câmera = 3 rodadas; GO = 3 medidas de 3 rodadas cada (54 GOs de cada lado).
+
+| | Antes | Depois |
+|---|---|---|
+| câmera: quadro → flip, mediana / p95 | 28,4 / 58,0 ms | **20,9 / 55,1 ms** |
+| câmera: quadros por segundo | 50,6 | 52,2 |
+| troca de fonte: pedido → novo, mediana (1 rodada) | 550 ms | **426 ms** |
+| troca de fonte: tela preta, pior (1 rodada) | 32 ms | **0** |
+| GO: pedido → vídeo novo, mediana (as 3 medidas) | 45,6 · 46,5 · 43,3 ms | 60,8 · 42,8 · 39,9 ms |
+| GO: pior (as 3 medidas) | 124 · 182 · 94 ms | **1262** · 195 · 92 ms |
+| GO: tela preta | 0 | 0 |
+
+O GO de 1,3 s (e um de 0,5 s) saiu numa medida só e não voltou nas duas seguintes; nada do caminho do GO fora do PRÉ mudou (o PRÉ
+só age com a prévia pedida). Fica de olho: se aparecer de novo, ver se o vídeo da PRÓXIMA já estava aberto na hora do GO.

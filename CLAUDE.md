@@ -75,7 +75,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   sinal em `MV_OUT` → SSE `mv` + `mv_t`). Eventos = CONTADORES (`_music_events` → `state['ev']`). GRADE `/grid` → `grid_q` →
   `grid_apply`. Vocabulário em `dash_data` (`MOV_PRESETS`, `EVENTS`, `/vocab`). Alterador = item de `~ctl` com `mod.sinal`; `syncCtls`
   nunca apaga; `forEachMod`/`dropMod` tratam knob, extra (`mais`) e camada igual. Evento vira cabo: o cabo mora no DESTINO (`acao`).
-  Botão = gate (`modo:'botao'` → `POST /btn` → `dash_data.btn_step`, espelho `btnStepJs`); ADSR no fio = `modo:'adsr'` + `ent` (`adsr_step`/`adsrStepJs`, `native._ctl_recipe`); idem `env_ciclo`/`envCiclo` e `lfo`/`lfoNow` (FREQUÊNCIA: `r` = batidas | `hz` = segundos, `periodo`/`lfoClk`): mudar os dois.
+  Botão = `modo:'botao'` → `POST /btn` → `dash_data.btn_step` (espelho `btnStepJs`); com a forma dentro = `btn.adsr` + a/d/s/r (o da roda, 12-20; `isBtnAdsr`), sem = gate; ADSR no fio = `modo:'adsr'` + `ent` (`adsr_step`/`adsrStepJs`, `native._ctl_recipe`); idem `env_ciclo`/`envCiclo` e `lfo`/`lfoNow` (FREQUÊNCIA: `r` = batidas | `hz` = segundos, `periodo`/`lfoClk`): mudar os dois.
 - Testar o native: em segundo plano, `PRISMA_HIDDEN=1` (`PRISMA_GL_CHECK=1` religa a checagem do PyOpenGL). Com o app aberto: numa
   CÓPIA com `PRISMA_PORT` e HOME próprios + navegador de mentira e `--screen` (o padrão abre a webcam) — modelos
   `tests/escurece_motor.py`, `fechar_motor.py`, `video_motor.py` (leitor de vídeo sem GL: `medir_video.py`); editar o `tuning.py` pelo AST.
@@ -86,7 +86,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Show: `./show.sh --app --monitor <saída>` (o APP; sem `--app` = o código do repo, no branch em que estiver) reabre o native se cair (log `~/prisma-show.log`); exceção num quadro GL é largada (rede no laço,
   `FRAME_FAIL_S`); vigia `_watch_readers` mata o ffmpeg preso no meio de um frame; Telão › "↻ reabrir" = `/output` com `again`.
 - Câmera NUNCA presa: ffmpeg nasce via `plat.child_cmd` (`--pdeathsig`; criar só de thread longa); `plat.reap_orphans`; `_pool_reader`
-  reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). UMA FONTE = UM ARQUIVO (sem bandeja nem pool; trocar = `_ponte_frame` segura o último quadro). Canal `file#N` = mesma fonte 2×; pilha por
+  reabre o travado. v4l2 é exclusivo → `/select` não mexe na saída (`_feed` copia do `_ovl`). UMA FONTE = UM ARQUIVO (sem bandeja nem pool; trocar = `_ponte_frame` segura o último quadro). LISTA DA FONTE = `OVERLAYS[].lista` (só nomes): ▶▶ `vnext:<id>` | `acao.proxima` → `/grid src_next` → `lista_proxima`. Canal `file#N` = mesma fonte 2×; pilha por
   canal em `BINDINGS` pela POSIÇÃO (pilha pela chave = arquivo; fonte que saiu fica lembrada).
   O QUE ESTÁ NA MESA FUNCIONA: nada filtra efeito/fonte por uma lista à parte (o `pool` das cenas saiu em 18/12/2026; `tests/mesa_vale_motor.py`).
 - 60 fps: `src_tex`/`comp_last` só refazem se o frame é OUTRO objeto (`is`); ritmo = QUADRO TARDE (vsync + `glFinish`; começa p90 do trabalho
@@ -100,6 +100,10 @@ Cada ferramenta isolada, depois comparar, só então compor.
 - Canvas = SEMPRE o palco (`SCREENS` + vãos; `_stage` = `stageOf`/`canvasOf`). Telão = `PIXEL_MAP` (`_out_blocks`); `isBlock`:
   redimensionar no palco não mexe em pw/ph. `telao_sim.py` captura a saída pelo WM_CLASS `prisma.prisma` (o título do dash também tem
   "Saída"). Unidades de textura ocupadas: 8 `u_poly`, 10/11/12 `in`/`ins`, 13 `u_subject`. `cv2` precisa estar no `.venv`.
+- **PRÉ** (editar a PRÓXIMA; `DECISOES.md` 12-21): o pedido diz a cena (`X-Prisma-Cena` → `_req.pre`, só nas `_PRE_ROTAS`; `_PRE_NAO` = 400) e quem lê/grava a mesa vai
+  pra `_persist['sai'][cena]` (`_fora`, `_foto_fora`, `_poe_fora`, `_grava_fora`): rota nova que mexe na MESA entra em `_PRE_ROTAS`, a que vale pra todas as cenas em
+  `_PRE_NAO`. Dash: `PRE.cena`, trocada só no `preMesa` (mesa inteira na mensagem, fora de gesto); `activeScene` = a cena da MESA, `noAr` = a do telão (não confundir). MIDI
+  no PRÉ = `preBarra`. Motor: `_cena_do_pre` (`lv` = botões/pads dela), prévias `pre~<chave>`, viva enquanto pedem `/frame?which=cue&src=pre`. Teste `tests/pre_motor.py`.
 - **ÁTOMO** = `.frag` em `shaders/presets/atomos/` (regras: `shaders/ATOMO.md`; `parse_meta`/`atom_check`; `src/matriz.py` = todo par). Átomo que
   ANDA = `// anda: rapidez, angulo` → `u_anda` (o motor soma; nunca `u_time*knob`); teste `tests/anda_motor.py`.
   FADER do módulo = a `forca` onde ela é o "quanto" (`dash_data.atom_quanto` → `meta.quanto` → `faderDe`), senão a opacidade (só mexe em luz/cor = `// fader: opacidade`); opacidade mexida numa
@@ -107,8 +111,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT com cabo = pega a
-  ponta dele; Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
-  (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou` (REC ARM/limite), `pegaCena`/`pegouCena` (troca de cena: todos soltos, por tecla>alvo); módulo
+  ponta dele; Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); learn = SESSÃO (`setLearn`, Shift+M, SOLO = `learn` se livre) | UM TIRO (`umTiro`, M); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
+  (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos` (BANK, SEND ALL, MUTE 8 = PRÉ); clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou` (REC ARM/limite), `pegaCena`/`pegouCena` (troca de cena: todos soltos, por tecla>alvo); módulo
   apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`); a marca no canvas = `midiAlvos`. Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast` (rótulo = `labelInk`). Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
   (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Módulo novo entra por `entraNo` (nunca `lastOverlays.push` + `binding`: a chave pode ter a pilha de um apagado). Rolar a vista NÃO refaz fios; escolher nó/fio
@@ -130,7 +134,7 @@ afrouxar sem dizer por quê). Self-checks avulsos: `.venv/bin/python src/dash_se
 `src/dash_data.py`, `src/ritmo.py`, `src/telao_sim.py --selfcheck`, `packaging/updater.py`, `packaging/check_imports.py` (o CI roda).
 LEITOR: `tests/leitor.py` = `_pool_reader` real com ffmpeg falso, sem GL. QUADROS: `tests/quadros.py [--grava|--contra <commit>|--anterior]`
 = o native INTEIRO desenhando cenas fixas, pixel a pixel contra o commit anterior (referência em `tests/.quadros/`, fora do git).
-GESTOS: `tests/dash_gestos.py [palavra]` (CDP, porta 8799) — todo bug de usabilidade vira teste; rodar antes de entregar mudança no dash5;
+GESTOS: `tests/dash_gestos.py [palavra | i/n = a parte i de n]` (CDP, porta 8799; parte i > 1 = 8800+i) — todo bug de usabilidade vira teste; rodar antes de entregar mudança no dash5;
 recusa rodar se a 9333 tem navegador órfão (matar pelo PID: `pkill -f prisma-gestos-` mata o próprio shell); alguns falham só na suíte. Medir o dash: `tests/medir_dash.py`. Fotos:
 `tests/estetica.py`, `tests/paineis_foto.py`, `tests/tela_foto.py`. TELÃO: `tests/ficha_hdmi.py` (grava EDID/modos/fps/som/protetor em `~/prisma-telao/`; `confere` no dia). Build fora do `dist/`: `DIST=<pasta> packaging/build.sh`.
 Testes que gravam usam `tuning_path` temporário (e dão flush antes de devolver). Rodar o native do repo migra o `src/tuning.py` do repo;

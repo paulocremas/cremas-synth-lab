@@ -643,13 +643,39 @@
   #toast.err { border-color: var(--bad); color: #ffb3b6; }
   #toast.midi { border-color: var(--midi); }
   #sc-ins { position: absolute; left: 12px; right: 12px; height: 3px; border-radius: 2px; background: var(--sel); pointer-events: none; z-index: 6; }
-  #midi-bar { position: fixed; left: 50%; top: 58px; transform: translateX(-50%); z-index: 98; display: flex; align-items: center; gap: 8px; max-width: min(640px, 90vw);
-    padding: 4px 4px 4px 5px; border-radius: 8px; background: #0d1824f2; border: 1px solid var(--midi); color: #dbe9f7; font: 500 12.5px var(--sans); box-shadow: 0 6px 18px #000a; }
-  #midi-bar .mb-ico { font: 800 10px var(--mono); background: var(--midi); color: #06121f; padding: 2px 5px; border-radius: 4px; flex: none; }
-  #midi-bar .mb-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  /* PRE (12-21, pedido: "e' a mudanca mais perigosa no show: moldura e faixa no painel inteiro, cor propria"): VIOLETA = o que esta' na mao e' a
+     PROXIMA (verde = no ar, laranja = escolhido, vermelho = perigo, azul = MIDI). Tudo que muda de cor aqui sai do body.pre */
+  body { --pre: #b18cff; }
+  #pre-bar { display: none; }
+  body.pre #pre-bar { position: fixed; left: 0; right: 0; top: var(--toph); z-index: 44; display: flex; align-items: center; gap: 12px; height: 38px; box-sizing: border-box;
+    padding: 0 0 0 14px; background: #1d1433f7; border-bottom: 2px solid var(--pre); color: #e9e0ff; font: 500 14px var(--sans); }
+  body.pre.learn #pre-bar { top: calc(var(--toph) + 44px); }
+  #pre-bar > b { font: 800 12px var(--mono); letter-spacing: .06em; background: var(--pre); color: #160b2e; padding: 4px 9px; border-radius: 4px; flex: none; }
+  #pre-bar .pb-t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #pre-bar .pb-t em { font-style: normal; font-weight: 800; color: #fff; }
+  #pre-bar .pb-t i { font-style: normal; font-weight: 700; color: var(--live); }
+  #pre-bar button { align-self: stretch; border: 0; padding: 0 20px; font: 800 13px var(--sans); cursor: pointer; flex: none; background: #ffffff14; color: #e9e0ff; }
+  #pre-bar button:hover { filter: brightness(1.25); } #pre-bar button small { font: 600 11px var(--mono); opacity: .75; margin-left: 7px; }
+  #pre-bar .pb-go { background: #2f6b4f; color: #dcffee; }
+  body.pre::after { content: ''; position: fixed; inset: 0; border: 4px solid var(--pre); pointer-events: none; z-index: 96; }
+  body.pre .drawer { top: calc(var(--toph) + 48px); }
+  body.pre #pvw:not(.bg) { border-color: var(--pre); } body.pre #pvw-tab i { background: var(--pre); box-shadow: 0 0 6px var(--pre); }
+  body.pre #pgm-p .mon, body.pre.blackout #pgm-p .mon { box-shadow: 0 0 0 2px var(--pre); } body.pre #pgm-p .mon > .tag { background: var(--pre); color: #160b2e; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.pre #pgm-p .mon > .blk { display: none; }
+  #pre-ar { display: none; } body.pre #pre-ar { display: block; position: absolute; right: 8px; bottom: 8px; width: 34%; aspect-ratio: 16 / 9; background: #000; border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 2px var(--live); }
+  body.pre.blackout #pre-ar { box-shadow: 0 0 0 2px var(--bad); } #pre-ar canvas { width: 100%; height: 100%; display: block; } #pre-ar .tag { left: 4px; top: 4px; font-size: 9px; padding: 2px 5px; }
+  #top #pre-btn.on { background: var(--pre) !important; color: #160b2e !important; border-color: var(--pre) !important; }
+  body.pre #cue-tag b { color: var(--pre) !important; }
+  /* FAIXA DO LEARN (12-21, pedido: "faixa fixa e visivel MAPEANDO MIDI com um botao de sair grande"): de lado a lado, embaixo da barra */
+  #midi-bar { position: fixed; left: 0; right: 0; top: var(--toph); z-index: 98; display: flex; align-items: center; gap: 12px; height: 44px; box-sizing: border-box;
+    padding: 0 0 0 14px; background: #0d1824f5; border-bottom: 2px solid var(--midi); color: #dbe9f7; font: 500 14px var(--sans); box-shadow: 0 6px 18px #000a; }
+  #midi-bar .mb-ico { font: 800 12px var(--mono); letter-spacing: .06em; background: var(--midi); color: #06121f; padding: 4px 9px; border-radius: 4px; flex: none; }
+  #midi-bar .mb-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
   #midi-bar .mb-t b { color: #fff; font-weight: 800; } #midi-bar .mb-in { font: 11px var(--mono); color: #8fb6da; white-space: nowrap; }
+  #midi-bar .mb-sai { align-self: stretch; border: 0; padding: 0 26px; background: var(--midi); color: #06121f; font: 800 14px var(--sans); cursor: pointer; flex: none; }
+  #midi-bar .mb-sai:hover { filter: brightness(1.12); } #midi-bar .mb-sai small { font: 600 11px var(--mono); opacity: .75; margin-left: 8px; }
   #midi-bar.armed { animation: mbpulse 1s ease-in-out infinite; } #midi-bar.ok { border-color: var(--live); } #midi-bar.erro { border-color: #ec4a3f; }
-  @keyframes mbpulse { 50% { box-shadow: 0 0 0 4px #5eb0ff55, 0 10px 30px #000b; } }
+  @keyframes mbpulse { 50% { box-shadow: 0 0 0 3px #5eb0ff55, 0 10px 30px #000b; } }
+  .midi-selo { position: fixed; z-index: 97; pointer-events: none; transform: translate(-50%, -60%); height: 15px; padding: 0 5px; border-radius: 4px; background: var(--midi); color: #06121f; font: 800 10px/15px var(--mono); white-space: nowrap; }
   dialog#confirm { background: var(--s1); color: var(--tx); border: 1px solid var(--line2); border-radius: 12px; padding: 18px; max-width: 420px; }
   dialog#confirm::backdrop { background: rgba(0,0,0,.55); }
   dialog#confirm .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
@@ -1465,6 +1491,7 @@
     <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶ escolhe a PRÓXIMA, SEND ALL leva"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
     <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
     <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
+    <button class="btn" id="pre-btn" title="PRÉ: o painel passa a mostrar e EDITAR a PRÓXIMA; o telão segue na cena de agora. O GO leva ela já editada (e o PRÉ desliga) · P · no MIDI Mix, o MUTE da última coluna">PRÉ</button>
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
@@ -1504,11 +1531,11 @@
   <section id="center">
     <div class="panel" id="cv-p">
       <div id="cvw"><div id="cv"><div id="cv-in"><svg id="cv-hits"></svg><svg id="cv-wires"></svg><svg id="cv-wires-top"></svg></div></div>
-        <div id="pvw" hidden><div class="pvh" title="arraste pra mover · o canto de baixo muda o tamanho"><span class="lbl">Programa</span><span class="hint">no ar</span><span class="grow"></span>
+        <div id="pvw" hidden><div class="pvh" title="arraste pra mover · o canto de baixo muda o tamanho"><span class="lbl" id="pvw-lbl">Programa</span><span class="hint" id="pvw-hint">no ar</span><span class="grow"></span>
           <button class="btn sm" id="pvw-bg" title="vira o FUNDO do canvas (os nós por cima)">fundo</button><button class="x" id="pvw-x" title="recolher numa aba NO AR (clique na aba traz de volta)">▾</button></div>
           <div id="pvw-body"></div></div>
         <button class="btn sm" id="pvw-back" hidden title="o PROGRAMA volta a ser o monitor do canto">↗ monitor</button>
-        <button id="pvw-tab" hidden title="PROGRAMA recolhido — clique: o monitor volta"><i></i>NO AR</button>
+        <button id="pvw-tab" hidden title="PROGRAMA recolhido — clique: o monitor volta"><i></i><span>NO AR</span></button>
         <button class="btn" id="no-out" hidden title="a cena está SEM SAÍDA: nada vai pro telão. Clique: uma saída nova lendo o módulo escolhido (ou a ponta da corrente)"><svg class="ico sm"><use href="#i-tela"/></svg><span>nada vai pro ar</span><b>+ saída</b></button>
         <div id="cv-nav" title="a VISTA do canvas">
           <button class="nb" id="undo-btn" title="desfazer a última mudança nesta cena (Ctrl+Z)"><svg class="ico sm"><use href="#i-desfazer"/></svg><span class="num">0</span></button><i class="sep"></i>
@@ -1535,7 +1562,7 @@
   <aside id="right">
     <div class="panel" id="pgm-p">
       <div class="ph"><span class="lbl">Programa</span><span class="hint">o que o público vê</span><span class="grow"></span><span id="pgm-meta"></span></div>
-      <div class="pb"><div class="mon"><canvas id="pgm"></canvas><div class="wait">aguardando a saída…</div><span class="tag">NO AR</span><span class="blk">BLACKOUT</span><span class="lim" id="pgm-lim"></span></div></div>
+      <div class="pb"><div class="mon"><canvas id="pgm"></canvas><div class="wait">aguardando a saída…</div><span class="tag" id="pgm-tag">NO AR</span><span class="blk">BLACKOUT</span><span class="lim" id="pgm-lim"></span><div id="pre-ar"><canvas id="pre-pv"></canvas><span class="tag">NO AR</span></div></div></div>
     </div>
     <div class="panel" id="next-p">
       <div class="ph"><span class="lbl" id="next-lbl">Próxima</span><span class="hint" id="next-hint"></span><span class="grow"></span>
@@ -1732,6 +1759,12 @@ function icon(name, cls){
 // Mesclado (outra aba / o pad do MIDI mexeu na mesma lista) = o servidor juntou os dois: esta aba so' avanca a base quando ADOTAR a
 // mesa do SSE. 409 = base velha demais ou de antes da troca de cena: nada aplicado, esta aba adota o estado do servidor e avisa.
 const TAB_ID = Math.random().toString(36).slice(2, 10), MESA_URL = { '/overlays': 'ov', '/bindings': 'b' };
+// PRE (12-21, DECISOES "PRÉ"; pedido: editar a PROXIMA sem tocar no telao): a mesa na mao desta aba (lastOverlays, lastBindings, lastSGrade, o MIDI da
+// cena, o desfazer) e' a do AR ou, com PRE.cena, a da PROXIMA: todo pedido diz qual (X-Prisma-Cena) e o servidor grava NELA. quer = o que o botao pediu;
+// a troca acontece no process(), de uma vez, na mensagem que traz a mesa inteira e fora de qualquer gesto (senao um arrasto gravaria uma na outra).
+// activeScene = a cena da MESA (o que se edita) · noAr = a do telao. Fora do PRE as duas sao a mesma.
+const PRE = { cena: '', quer: false, indo: false, off: false, t: 0 };
+const preHdr = () => PRE.cena ? { 'X-Prisma-Cena': encodeURIComponent(PRE.cena) } : {};
 const mesaKs = (url, body) => url === '/mesa' ? [body.overlays && 'ov', body.bindings && 'b'].filter(Boolean) : MESA_URL[url] ? [MESA_URL[url]] : [];
 const revBase = { ov: null, b: null }, revHold = { ov: false, b: false }, inflight = { ov: 0, b: 0 };   // inflight = pedidos da mesa SEM resposta: o SSE nao troca a mesa (foto do meio da fila)   // null = ainda nao adotou nada (a pagina acabou de abrir): sem base, aplica como veio
 let revMine = 0, revConflT = -1e9;   // (-1e9: o 1o aviso sai mesmo nos 4 s depois de abrir a pagina)
@@ -1750,10 +1783,10 @@ const post = (url, body) => { const ks = mesaKs(url, body || {});
   for (const k of ks) inflight[k]++;
   if (url === '/mesa') body = Object.assign({}, body, { base: { ov: revBase.ov, b: revBase.b } });   // a base de cada lista (null = ainda nao adotou)
   const one = url !== '/mesa' && ks.length && revBase[ks[0]] != null ? { 'X-Prisma-Base': String(revBase[ks[0]]) } : {};
-  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prisma-Client': TAB_ID, ...one },
+  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Prisma-Client': TAB_ID, ...preHdr(), ...one },
     body: JSON.stringify(body || {}) }).finally(() => { for (const k of ks) inflight[k]--; })
     .then(r => !revResp(r, ks) ? Promise.reject('conflito') : r.ok ? r.json().catch(() => ({})) : r.text().then(t => Promise.reject(t)))
-    .then(r => { if (body && body.save) salvou(url); return r; }, e => { if (body && body.save && e !== 'conflito') naoSalvou(url, e); throw e; }); };
+    .then(r => { if (body && body.save) salvou(url); return r; }, e => { if (/saia do PRÉ/.test(e)) toast(String(e), 'err'); else if (body && body.save && e !== 'conflito') naoSalvou(url, e); throw e; }); };
 // NAO SALVOU = AVISA E TENTA DE NOVO (2026-12-18): disco cheio / sem permissao / servidor recarregando — antes a tela mudava, o disco nao, e
 // ninguem dizia nada. Tenta a cada 3 s com o valor de AGORA (nao o do pedido que falhou) ate' gravar.
 const REENVIA = { '/mesa': () => { postOverlays(true); postBindings(true); }, '/output-grade': () => sendGrade(true), '/scene-grade': () => sendSGrade(true),
@@ -1765,7 +1798,7 @@ function naoSalvou(url, e){
 }
 function salvou(url){ if (!(url in salvaFalta)) return; clearTimeout(salvaFalta[url]); delete salvaFalta[url]; if (!Object.keys(salvaFalta).length) toast('agora salvou'); }
 const postForm = (url, obj) => fetch(url, { method: 'POST',
-  headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Prisma-Client': TAB_ID }, body: new URLSearchParams(obj).toString() }).then(r => { revResp(r); return r; });
+  headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Prisma-Client': TAB_ID, ...preHdr() }, body: new URLSearchParams(obj).toString() }).then(r => { revResp(r); return r; });
 // O QUE O PAINEL GUARDA (2026-12-18): o localStorage so' vai pro disco uns 5 s depois (fechar antes = o atalho MIDI sumia) e nao tinha copia.
 // Cada LS.set vai TAMBEM pro arquivo da pasta de dados (/painel), com a hora (LS.t); ao abrir, de cada chave vale a MAIS NOVA dos dois lados
 // (empate = a daqui). So' ficam aqui as de vista, que mudam o tempo todo, e o recado que atravessa o recarregar.
@@ -2021,19 +2054,20 @@ const PVW0 = { x: null, y: null, w: 280, st: 'win' };
 const pvwCfg = () => Object.assign({}, PVW0, LS.get('v6pvw', {}) || {});
 const NAV_H = 56;   // a pilula da vista (36) + as margens: o monitor e a aba ficam em cima dela
 function placePvw(){
-  const p = pvwCfg(), el = $('#pvw'), W = $('#cvw');
+  const p = pvwCfg(), el = $('#pvw'), W = $('#cvw'), y0 = PRE.cena ? 44 : 0;   // (PRE: embaixo da faixa)
+  if (PRE.cena && p.st === 'off' && !PRE.off) p.st = 'win';   // entrou no PRE com o monitor recolhido: ele abre (▾ recolhe; saindo, volta ao de antes)
   el.hidden = p.st === 'off'; el.classList.toggle('bg', p.st === 'bg');
   $('#pvw-back').hidden = p.st !== 'bg'; $('#pvw-tab').hidden = p.st !== 'off';
   if (p.st === 'win'){ const cw = W.clientWidth || 800, ch = W.clientHeight || 600, w = Math.min(p.w, cw - 20);
     el.style.width = w + 'px'; el.style.left = (p.x == null ? cw - w - 12 : Math.max(0, Math.min(cw - 80, p.x))) + 'px';
     const hh = el.offsetHeight || Math.round(w * 9 / 16) + 40;
-    el.style.top = (p.y == null ? Math.max(0, ch - hh - NAV_H) : Math.max(0, Math.min(ch - 40, p.y))) + 'px'; }
+    el.style.top = (p.y == null ? Math.max(y0, ch - hh - NAV_H) : Math.max(y0, Math.min(ch - 40, p.y))) + 'px'; }
   else { el.style.left = el.style.top = el.style.width = ''; }
 }
 function setPvw(patch){ const c = pvwCfg(); if (patch.st === 'win' && !('x' in patch)) Object.assign(patch, { x: null, y: null });   // "monitor" = volta pro canto
   LS.set('v6pvw', Object.assign(c, patch)); placePvw(); if (!$('#nav-menu').hidden) syncPvSeg(); }
 $('#pvw-bg').onclick = () => setPvw({ st: 'bg' });
-$('#pvw-x').onclick = () => setPvw({ st: 'off' });
+$('#pvw-x').onclick = () => { PRE.off = true; setPvw({ st: 'off' }); };
 $('#pvw-back').onclick = () => setPvw({ st: 'win' });
 $('#pvw-tab').onclick = () => setPvw({ st: 'win' });
 $('#pvw .pvh').onpointerdown = e => {
@@ -2325,6 +2359,7 @@ function addPreview(canvas, url, fps, after, draw){ const p = { canvas, url, fps
 // IMAGEM VIVA dos nos (mini TV): o MESMO canvas sobrevive ao renderBoxes (zoom, clique, cena) -> nada pisca preto; e so' as que
 // estao NA VISTA sao pedidas (antes: todas, mesmo fora da tela, a 4 qps)
 function pumpPreviews(){
+  if (PRE.cena && !PGM.busy && now() - PGM.last > 500) pullPreview(PGM);   // monitor recolhido no PRE: o pedido segue (e' ele que mantem a PROXIMA viva no motor)
   const t = now(); let C = null;
   for (let i = PV.length - 1; i >= 0; i--){
     const p = PV[i];
@@ -2548,7 +2583,7 @@ function midiSemBancos(){   // (2026-12-05, uma vez) os botoes de cena guardados
 midiSemBancos();
 // (2026-12-17, pedido: "removi uma conexao de um botao midi mas seguiu aceso") TUDO que mora num modulo e' da cena: o BOTAO, os knobs dos
 // envelopes e os controles do video iam pro global, e a luz ficava acesa sem o modulo (apagado, ou em outra cena)
-const midiLayer = id => /^(bar|lay|row|k|src|btn|bk|frq|hold|vini|vpos|vgo|vrev|vpau|fundo):/.test(id) ? 'scene' : 'global';
+const midiLayer = id => /^(bar|lay|row|k|src|btn|bk|frq|hold|vini|vpos|vgo|vrev|vpau|vnext|fundo):/.test(id) ? 'scene' : 'global';
 function midiLayerMap(layer, make){
   if (layer === 'global') return MIDI.map;
   if (!MIDI.scenes[activeScene] && make) MIDI.scenes[activeScene] = {};
@@ -2563,6 +2598,7 @@ function midiLayerMap(layer, make){
 // ‹ › no navegador troca. LED (uma cor so'): apagado = vazio · aceso = tem cena · pisca LENTO = no ar · pisca RAPIDO = PROXIMA.
 // Botoes EXTRAS (learn, global) pra uma cena fixa, pelo NOME (ex.: um MUTE). SOLO ficou livre (era o SHIFT da pagina).
 const REC_ARM = [3, 6, 9, 12, 15, 18, 21, 24].map(n => 'note/1/' + n), MIX_SOLO = 'note/1/27';
+const temMidi = () => !!MIDI.access && [...MIDI.access.inputs.values()].some(i => !/Midi Through/i.test(i.name));   // ha' um controlador ligado
 const isMix = () => !!MIDI.access && [...MIDI.access.inputs.values()].some(i => /MIDI Mix/i.test(i.name));
 // REC ARM LIVRE (2026-12-05, pedido: "o rec arm ainda esta' interagindo com o prisma… quero usar como um pulse"): o automatico das cenas
 // virou OPCAO (Equipamento › MIDI, LS v6recCenas), DESLIGADA: os 8 REC ARM ficam livres pro learn (ex.: um pad da MÃO = um pulso).
@@ -2575,7 +2611,7 @@ function recAuto(){ const o = {}; if (recOn()) REC_ARM.forEach((k, i) => { o[k] 
 function recPress(i){
   const sc = recScene(i);
   if (!sc) return toast(`REC ARM ${i + 1}: sem cena aqui`, 'midi');
-  if (sc.name === activeScene) return toast(`“${sc.name}” já está no ar`, 'midi');
+  if (sc.name === noAr) return toast(`“${sc.name}” já está no ar`, 'midi');
   const off = sc.name === lastCue; cueScene(off ? '' : sc.name);
   toast(off ? 'sem PRÓXIMA' : `PRÓXIMA: ${sc.name}`, 'midi');
 }
@@ -2591,12 +2627,15 @@ function bankCena(){ if (LS.get('v6midiBankCena', false) || !isMix()) return;   
     if ((!M[k] || MIDI.map[k] === was) && !midiKeyOf(id)) MIDI.map[k] = id;
   saveMidi(); toast('BANK ◀ ▶ escolhe a próxima cena · SEND ALL leva pro ar', 'midi'); }
 function cueStep(d){ if (!lastScenes.length) return toast('nenhuma cena ainda', 'midi');
+  if (PRE.quer){   // no PRE pula a que esta' no ar (parar nela = sem PROXIMA = o MIDI voltaria a mexer no telao sem ninguem pedir)
+    const L = lastScenes.map(x => x.name).filter(n => n !== noAr), i = L.indexOf(lastCue); if (L.length < 2) return toast('é a única fora do ar', 'midi');
+    return cueScene(L[(i + d + L.length) % L.length]).then(() => toast(`PRÓXIMA: ${lastCue}`, 'midi')); }
   post('/cue', { step: d }).then(r => { lastCue = r.cue; cenasMudaram(); midiLeds(true); toast(r.cue ? `PRÓXIMA: ${r.cue}` : 'sem PRÓXIMA', 'midi'); }).catch(() => {}); }
 reg('cue:prev', { kind: 'trig', fire: () => cueStep(-1), label: '◀ PRÓXIMA (a cena de antes na lista)' });
 reg('cue:next', { kind: 'trig', fire: () => cueStep(1), label: 'PRÓXIMA ▶ (a cena seguinte na lista)' });
 reg('page:prev', { kind: 'trig', fire: () => recPageStep(-1), label: '‹ página dos REC ARM (8 cenas antes)' });
 reg('page:next', { kind: 'trig', fire: () => recPageStep(1), label: 'página dos REC ARM › (8 cenas depois)' });
-function recFollow(){ const i = lastScenes.findIndex(x => x.name === activeScene); if (i >= 0) MIDI.page = Math.floor(i / 8); }
+function recFollow(){ const i = lastScenes.findIndex(x => x.name === noAr); if (i >= 0) MIDI.page = Math.floor(i / 8); }
 function recMigrate(){   // REC ARM virou automatico: tira (uma vez) o que o learn tinha posto nessas 8 notas
   LS.set('v6midiMixRec', true); let n = 0;
   for (const L of [MIDI.map, ...Object.values(MIDI.scenes)]) for (const k of REC_ARM) if (k in L){ delete L[k]; n++; }
@@ -2615,7 +2654,11 @@ const liveMd = m => m && !m.pausa ? m : null;   // PAUSADO (REC ARM): o controle
 const recModAuto = () => { const o = {}; if (isMix() && !recOn()) REC_ARM.forEach((k, i) => { o[k] = 'recmod:' + (i + 1); }); return o; };
 // FIXOS DE VERDADE (12-06, pedido: "faca o send all, bank left e right nao possiveis de deletar"): no MIDI Mix eles valem SEMPRE (camada
 // por cima de tudo); a lista nao tem o × deles e "apagar todos" nao os tira
-const mixFixos = () => isMix() ? { 'note/1/25': 'cue:prev', 'note/1/26': 'cue:next', 'sendall/0/0': 'cue:go' } : {};
+// (12-21, pedido: "o MUTE da extrema direita do MIDI Mix liga e desliga o pre") MUTE 8 = PRE, fixo; o que estava nele fica guardado, sem agir (aviso uma vez)
+const MIX_PRE = 'note/1/22';
+function mixPreAviso(){ if (LS.get('v6midiPre', false) || !isMix()) return; LS.set('v6midiPre', true);
+  const v = [MIDI.map, ...Object.values(MIDI.scenes)].flatMap(L => asIds(L[MIX_PRE])); if (v.length) toast(`o MUTE 8 agora liga o PRÉ — “${midiLabel(v[0])}” ficou sem botão: mapeie em outro`, 'midi'); }
+const mixFixos = () => isMix() ? { 'note/1/25': 'cue:prev', 'note/1/26': 'cue:next', 'sendall/0/0': 'cue:go', [MIX_PRE]: 'pre' } : {};
 // MESMA TECLA, VARIOS ALVOS (12-08, pedido: "selecionar o mesmo botao do midi para mais de um elemento"): o valor de uma tecla numa camada e'
 // um alvo (string, como sempre) OU uma lista; aprender uma tecla que ja' tem alvo SOMA (cada alvo segue com UMA tecla so'); as 2 camadas
 // (cena + global) somam; as fixas do MIDI Mix (REC ARM, BANK, SEND ALL) mandam sozinhas. midiMap() = o 1o alvo (desenho/LED/rotulo);
@@ -2626,6 +2669,7 @@ function midiMapAll(){   // tecla -> [alvos]
   for (const L of [MIDI.scenes[activeScene] || {}, MIDI.map]) for (const k in L) for (const id of asIds(L[k])){ if (L === MIDI.map && !midiAlvoExiste(id)) continue;   // (mapa global velho de um modulo que nao esta' nesta cena: nao manda nem acende)
     const a = o[k] || (o[k] = []); if (!a.includes(id)) a.push(id); }
   for (const [k, id] of Object.entries(Object.assign(recAuto(), recModAuto(), mixFixos()))) o[k] = [id];
+  if (isMix() && !o[MIX_SOLO]) o[MIX_SOLO] = ['learn'];   // (12-21) o SOLO liga e desliga o learn, SE estiver livre: um mapa de quem ja' usava o SOLO vence
   return o; }
 const midiMap = () => { const o = {}, A = midiMapAll(); for (const k in A) if (A[k].length) o[k] = A[k][0]; return o; };
 function midiAdd(L, k, id){ const a = asIds(L[k]).filter(x => x !== id); a.push(id); L[k] = a.length > 1 ? a : a[0]; }
@@ -2636,15 +2680,31 @@ function recMutMigrate(){ if (LS.get('v6midiRecMut', false) || !isMix() || recOn
   saveMidi(); if (n) toast('REC ARM = o mudo do fader de baixo', 'midi'); }
 const faderKey = i => `cc/1/${MIX_CC(i) + 3}`;
 function recPick(i){   // fader i sem alvo: o learn ao contrario (o proximo controle clicado vira o alvo do fader)
-  if (MIDI.pickFor === faderKey(i)) return setLearn(false);   // de novo = cancela
-  midiInit(); setLearn(true); MIDI.pickFor = faderKey(i); midiBar();
+  if (MIDI.pickFor === faderKey(i)) return void learnSolta();   // de novo = cancela
+  const sess = MIDI.learn && !MIDI.um; midiInit(); setLearn(true); MIDI.pickFor = faderKey(i); MIDI.sess = sess; midiBar();   // (sess: ligou o fader, a sessao segue)
   toast(`fader ${i + 1}: clique no que ele vai mover`, 'midi'); }
 // REC ARM APERTADO COM O LEARN ABERTO (12-06, 3a: "REC ARM de fader livre pisca: clicar nele = atribuir o fader"): com um alvo
 // CONTINUO escolhido na tela = o fader da coluna passa a mexer nele; alvo botao = recusa; sem alvo = escolher o alvo do fader (recPick,
 // tambem pra trocar o de um fader ja' ligado)
 let learnHov = '';   // o alvo do learn sob o mouse no canvas (acende)
+// O BOTAO DO CONTROLADOR QUE LIGA O LEARN (12-21): age ao SOLTAR e so' se nada mais foi apertado no meio (no MIDI Mix, SOLO segurado + MUTE =
+// outra nota: midiMsg zera o learnDown). No MIDI Mix e' o SOLO, sem precisar mapear; outro controlador = Equipamento › MIDI
+reg('learn', { kind: 'trig', get: () => MIDI.learn, fire: () => { MIDI.learnDown = true; }, up: () => { if (MIDI.learnDown) setLearn(!MIDI.learn); MIDI.learnDown = false; }, label: 'mapear MIDI (liga e desliga)' });
+// UM TIRO (12-21, pedido: "com um controle selecionado, uma tecla arma o learn so' pra ele"): M = o controle embaixo do mouse, ou o ultimo em que
+// se mexeu; mexeu no controlador = atribui e o learn sai sozinho (MIDI.um). M de novo = desiste. Com a sessao aberta, M so' escolhe o alvo.
+// Quem sabe O QUE esta' embaixo do mouse e' a tela (G6.midiSob); o resto nao depende do canvas.
+function alvoMidi(){
+  const el = [...document.querySelectorAll('[data-midi]:hover')].pop(), id = el ? el.dataset.midi : G6 && G6.midiSob() || MIDI.ult;
+  return id && CTRL[id] && midiAlvoExiste(id) ? id : ''; }
+function umTiro(id = alvoMidi()){
+  if (MIDI.um){ const mesmo = !id || MIDI.armed === id; setLearn(false); if (mesmo) return; }
+  if (!id) return toast('passe o mouse num controle (ou mexa nele) e toque M', 'midi');
+  if (!MIDI.learn){ midiInit(); setLearn(true, true); }
+  learnArm(id); }
+const alvoNome = id => { const p = midiLabel(id).split(' · '); return id.startsWith('bar:') && p.length === 2 ? `${p[1]} do ${p[0]}` : p.join(' · '); };   // "força do Neon"
 function learnSolta(){   // clicou FORA de um alvo com o learn aberto: desfaz a escolha (o "escolha o alvo" do REC ARM fecha o learn) | false = nada escolhido
-  if (MIDI.pickFor){ setLearn(false); return true; }
+  if (MIDI.um || (MIDI.pickFor && !MIDI.sess)){ setLearn(false); return true; }
+  if (MIDI.pickFor){ MIDI.pickFor = MIDI.miss = ''; midiBar(); midiLeds(true); return true; }   // (12-21) no meio de uma SESSAO: so' desfaz a escolha
   if (MIDI.armed){ MIDI.armed = ''; MIDI.miss = ''; paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); return true; }
   return false; }
 function recLearnPress(i){
@@ -2658,7 +2718,7 @@ function learnArm(id){
     const bot = !k.startsWith('cc');   // (2026-12-17) vale pra qualquer peca: knob/fader move valor, botao dispara
     if (!c || (bot ? c.kind === 'cont' : c.kind === 'trig')){ MIDI.miss = bot ? 'botão só dispara ação — clique em outra coisa' : 'fader só move knob ou fader — clique em outro'; midiBar(); return; }
     if (MIDI.troca) for (const l of ['scene', 'global']) delete midiLayerMap(l)[k];   // "trocar" no desenho: sai o de antes (sem isso a peca SOMA os alvos)
-    MIDI.armed = id; midiAssign(k); const v = MIDI.volta; setLearn(false); if (v){ mxEsc = k; openDrawer('eq', 'midi'); } return; }
+    MIDI.armed = id; midiAssign(k); const v = MIDI.volta; if (MIDI.sess){ MIDI.pickFor = ''; midiBar(); return midiLeds(true); } setLearn(false); if (v){ mxEsc = k; openDrawer('eq', 'midi'); } return; }
   MIDI.armed = id; MIDI.done = null; MIDI.miss = ''; paintMidiMarks(); renderMidi(); midiBar(); }
 function modOfCtrl(id){   // o movimento ligado no alvo de um controle (bar: knob/opacidade do atomo | lay:/row: a entrada do mixer/saida) | null
   id = String(id || '');
@@ -2705,7 +2765,7 @@ MIDI.gone = [];
 function midiAlvoExiste(id){
   const p = String(id).split(':');
   if (p[0] === 'src') return false;   // (2026-12-16) a tecla ▶▶ da bandeja, que saiu
-  if (!/^(bar|lay|row|btn|bk|frq|hold|vini|vpos|vgo|vrev|vpau|fundo)$/.test(p[0])) return true;   // alvo que NAO mora num modulo (master, GO, cena…): sempre existe
+  if (!/^(bar|lay|row|btn|bk|frq|hold|vini|vpos|vgo|vrev|vpau|vnext|fundo)$/.test(p[0])) return true;   // alvo que NAO mora num modulo (master, GO, cena…): sempre existe
   // (2026-12-17, bug: "os botoes nao funcionam") alvo de MODULO perguntado NA ABERTURA (o fader do master se desenha e confere o mapa global): a mesa
   // (lastOverlays, ctlStore, rowOf…) so' e' declarada mais abaixo no script: ler antes = ReferenceError no topo = o painel INTEIRO morria ali, pra
   // quem tinha no mapa global um atalho de botao/camada/video. Ate' o script acabar (MIDI.pronto, ultima linha) nenhum modulo existe ainda.
@@ -2714,7 +2774,7 @@ function midiAlvoExiste(id){
   if (p[0] === 'lay' || p[0] === 'row'){ for (const o of lastOverlays) if (o.kind) for (const L of o.layers || []){ const src = nodeKeyOfRef(L.from);
     if ((o.id === 'o1' && src ? 'row:' + src : `lay:${chKey(o)}:${L.from}`) === id) return true; } return false; }
   if (/^(btn|bk|frq|hold)$/.test(p[0])) return ctlStore().some(c => c.id === p[1]);
-  if (/^v(ini|pos|go|rev|pau)$/.test(p[0])){ const oid = p.slice(1).join(':'); return lastOverlays.some(o => (o.id || chKey(o)) === oid); }
+  if (/^v(ini|pos|go|rev|pau|next)$/.test(p[0])){ const oid = p.slice(1).join(':'); return lastOverlays.some(o => (o.id || chKey(o)) === oid); }
   return true; }
 // O ATALHO SEGUE O MODULO (2026-12-18, bug: "ao conectar um novo modulo os knobs do midi desconectaram"): o alvo leva a CHAVE do modulo, que e' o
 // que ele LE: um modulo novo no meio do fio (ou trocar a entrada) muda a chave de quem esta' depois, e a poda tomava por apagado. Antes de podar,
@@ -2754,9 +2814,18 @@ const midiLabel = id => (CTRL[id] || {}).label || id;
 function saveMidi(){ LS.set('v2midiMap', MIDI.map); LS.set('v6midiScene', MIDI.scenes); paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }
 // BARRA DO LEARN (2026-12-02, pedido: "deixe mais claro o que esta' sendo mapeado"): fixa no topo enquanto o learn esta' ligado —
 // o PASSO de agora (escolha o alvo | mexa o controle pra X | feito: CC → X), a ultima mensagem que CHEGOU do controlador e o problema, se houver
+// CADA ALVO MOSTRA A TECLA QUE JA' TEM (12-21): no canvas e' o learnMarks; aqui, os controles em HTML (master, GO, cenas…). O selo e' um elemento
+// solto por cima (o ::after dos botoes ja' tem dono, e mudar o position deles quebrava o lugar)
+function midiSelos(){
+  document.querySelectorAll('.midi-selo').forEach(x => x.remove()); if (!MIDI.learn) return;
+  for (const el of $$('[data-midi].mapped')){ const r = el.getBoundingClientRect(), k = midiKeyOf(el.dataset.midi); if (!k || !r.width || !r.height) continue;
+    const m = el.ownerDocument.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!m || !(el.contains(m) || m.contains(el))) continue;   // (tapado por uma gaveta)
+    document.body.append(h('div', { class: 'midi-selo', text: hwName(k), style: `left:${r.left + r.width / 2}px;top:${r.top}px` })); } }
+window.addEventListener('resize', () => { if (MIDI.learn) midiSelos(); });
+document.addEventListener('pointerover', e => { const el = temMidi() && e.target.closest && e.target.closest('[data-midi]'); if (el && el.title && !el.title.includes('M = MIDI')) el.title += ' · M = MIDI'; }, { passive: true });   // a tecla do umTiro na dica
 function midiBar(){
   let b = document.getElementById('midi-bar');
-  if (!MIDI.learn){ if (b) b.remove(); return; }
+  if (!MIDI.learn){ if (b) b.remove(); return midiSelos(); }
   if (!b){ b = h('div', { id: 'midi-bar' }); document.body.append(b); }
   const devs = MIDI.access ? [...MIDI.access.inputs.values()].map(i => i.name).filter(n => !/Midi Through/i.test(n)) : [];
   // (12-06, 3a: "a barra do learn e' grande demais · tudo mais intuitivo e simples"): UMA frase curta = o que fazer agora; o problema (miss)
@@ -2765,13 +2834,14 @@ function midiBar(){
     : MIDI.miss ? ['erro', '⚠ ' + MIDI.miss]
     : MIDI.pickFor ? ['armed', 'clique no que o ', hwName(MIDI.pickFor), (MIDI.pickFor.startsWith('cc') ? ' vai mover' : ' vai disparar') + ' · Esc cancela']
     : MIDI.armed ? ['armed', ((k_ => k_ === 'trig' ? 'APERTE um botão pra ' : k_ === 'rel' ? 'GIRE um knob ou aperte um botão pra ' : 'GIRE um knob ou mexa um fader pra ')((CTRL[MIDI.armed] || {}).kind)),
-        midiLabel(MIDI.armed)]
-    : MIDI.done ? ['ok', '✓ ' + hwName(MIDI.done[0]) + ' → ', midiLabel(MIDI.done[1])]
+        alvoNome(MIDI.armed), MIDI.map && midiKeyOf(MIDI.armed) ? ' · hoje: ' + hwName(midiKeyOf(MIDI.armed)) : '']
+    : MIDI.done ? ['ok', '✓ ' + hwName(MIDI.done[0]) + ' → ', alvoNome(MIDI.done[1]), ' · clique no próximo controle']
     : ['', 'clique no controle da tela que você quer comandar'];
   b.className = step[0]; b.innerHTML = '';
-  b.append(h('span', { class: 'mb-ico', text: 'MIDI' }), h('span', { class: 'mb-t' }, step[1], step[2] ? h('b', { text: step[2] }) : '', step[3] || ''),
+  b.append(h('span', { class: 'mb-ico', text: MIDI.um ? 'MIDI · SÓ ESTE' : 'MAPEANDO MIDI' }), h('span', { class: 'mb-t' }, step[1], step[2] ? h('b', { text: step[2] }) : '', step[3] || ''),
     h('span', { class: 'mb-in', text: MIDI.last ? 'chegou: ' + MIDI.last : '' }),
-    h('button', { class: 'btn sm', text: 'sair', title: 'Esc', onclick: () => setLearn(false) }));
+    h('button', { class: 'mb-sai', title: 'sair do mapeamento', onclick: () => setLearn(false) }, MIDI.um ? 'CANCELAR' : 'SAIR', h('small', { text: isMix() && midiKeyOf('learn') === MIX_SOLO ? 'Esc · SOLO' : 'Esc' })));
+  midiSelos();
 }
 // LEDs DO CONTROLADOR (2026-12-02, pedido: "por que meu midi esta' apagado?"): controladores como o AKAI MIDI Mix nao tem luz de
 // ligado — o LED de cada botao so' acende quando o PROGRAMA manda (nota de volta pro mesmo numero). Aceso = botao mapeado aqui;
@@ -2799,7 +2869,7 @@ function recBlink(k, m, t){
 // jeito 'learn' (pisca DUPLO). SEND ALL e BANK nao tem LED no aparelho: o pisca do SEND ALL aparece no desenho e no GO da barra.
 const MIX_LEDS = [...Array(8).keys()].flatMap(i => ['note/1/' + (3 * i + 1), 'note/1/' + (3 * i + 3)]);   // MUTE e REC ARM: os 16 com LED
 // FIXOS no MIDI Mix (12-06, pedido: "bank left, right e send all nao devem piscar porque sao imutaveis"): o learn recusa; no learn nao piscam
-const MIX_FIXOS = ['note/1/25', 'note/1/26', 'sendall/0/0'];
+const MIX_FIXOS = ['note/1/25', 'note/1/26', 'sendall/0/0', MIX_PRE];
 function midiLeds(force){
   if (!MIDI.access) return;
   const outs = [...MIDI.access.outputs.values()].filter(o => !/Midi Through/i.test(o.name));
@@ -2811,12 +2881,14 @@ function midiLeds(force){
   for (const [k, id] of Object.entries(MM)){
     if (!k.startsWith('note/') && k !== 'sendall/0/0') continue;
     const c = CTRL[id]; let on = true;
-    const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === activeScene ? LEDCFG.air : LEDCFG.has, t);
+    const scLed = nm => ledPat(nm === lastCue ? LEDCFG.cue : nm === noAr ? LEDCFG.air : LEDCFG.has, t);
     if (id === 'cue:go') on = ledPat(lastCue ? LEDCFG.go : LEDCFG.map, t);   // GO / SEND ALL: pisca enquanto ha' PROXIMA
     else if (id.startsWith('recmod:')){ const i = +id.slice(7) - 1, r = recModOf(i), d = MIDI.recDown[i];   // (12-06: "rec arm ligado quando o fader esta' sincronizado e pisca quando clicado")
       // (12-06, 3a: "REC ARM aceso ao ligar um fader, mesmo sem alterador" · "segurando: um sinal claro antes de soltar"): fader sem alvo =
       // apagado · com alvo (sem alterador, ou o fader manda) = ACESO · o alterador manda = o sinal dele · segurou >= REC_SEGURA = pisca RAPIDO (ja' trocou, solte)
       on = d && t - d.t >= REC_SEGURA ? ledPat('rapido', t) : !MM[faderKey(i)] ? false : !r || r.m.pausa ? true : recBlink(k, r.m, t); }
+    else if (id === 'pre') on = PRE.quer;   // MUTE 8: aceso = o painel esta' na PROXIMA
+    else if (id === 'learn') on = MIDI.learn;   // SOLO: aceso = mapeando (fora disso apagado: o MIDI Mix nao tem o que dizer nele)
     else if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') on = scLed(id.slice(6));
     else if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); on = !!sc && scLed(sc.name); }   // REC ARM: vazio · tem · no ar · PROXIMA
     else if (c && c.get && c.kind === 'trig'){ const v = c.get(); on = ledPat((typeof v === 'number' ? v >= 0.5 : !!v) ? LEDCFG.on : LEDCFG.off, t); }
@@ -2827,7 +2899,7 @@ function midiLeds(force){
   if (MIDI.learn){ const pick = ledPat(LEDCFG.learn, t), res = new Set(mix ? [...REC_ARM, ...MIX_FIXOS] : []);   // MAPEAMENTO ABERTO:
     const ak = MIDI.armed ? (CTRL[MIDI.armed] || {}).kind : '';   // (12-06, 3a) REC ARM no learn = o FADER da coluna: ligado = aceso fixo · livre = pisca
     const recL = i => ak && ak !== 'cont' ? true : MIDI.pickFor ? (MIDI.pickFor === faderKey(i) ? pick : !!MM[faderKey(i)]) : MM[faderKey(i)] ? true : pick;   // (o alvo armado e' botao: nao serve = todos acesos, sem piscar)
-    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = mix && !recOn() && REC_ARM.includes(k) ? recL(REC_ARM.indexOf(k)) : res.has(k) ? false : MM[k] ? true : pick; }   // mapeado = aceso fixo · livre = pisca · fixo = nada
+    for (const k of new Set([...(mix ? MIX_LEDS : []), ...Object.keys(want)])) want[k] = mix && !recOn() && REC_ARM.includes(k) ? recL(REC_ARM.indexOf(k)) : k === MIX_PRE && mix ? PRE.quer : res.has(k) ? false : MM[k] ? true : pick; }   // mapeado = aceso fixo · livre = pisca · fixo = nada
   mixDrawLeds(want);   // o desenho do MIDI Mix (Equipamento › MIDI) acende igual ao aparelho
   if (!outs.length) return;
   if (force) LED.sent = {};
@@ -2931,7 +3003,7 @@ function midiInit(){
   navigator.requestMIDIAccess({ sysex: true }).catch(() => navigator.requestMIDIAccess()).then(acc => {
     MIDI.access = acc; MIDI.err = '';
     const hook = () => { for (const i of acc.inputs.values()) i.onmidimessage = midiMsg;
-      bankCena(); recMutMigrate();
+      bankCena(); recMutMigrate(); mixPreAviso();
       if (!LS.get('v6midiMixRec', false) && recOn()) recMigrate();
       if (!LS.get('v6midiMixGo', false) && [...acc.inputs.values()].some(i => /MIDI Mix/i.test(i.name))){   // SEND ALL = GO
         LS.set('v6midiMixGo', true);
@@ -2966,6 +3038,9 @@ function midiMsg(e){
   MIDI.last = hwName(key) + (hwOf(key) ? ' (' + midiShort(key) + ')' : '') + (key.startsWith('cc') ? ' = ' + d2 : on ? ' apertado' : ' solto'); if (MIDI.learn) midiBar();
   mixHit(key);
   $('#eq-btn').classList.add('learn'); clearTimeout(midiDotT); midiDotT = setTimeout(() => { if (!MIDI.learn) $('#eq-btn').classList.remove('learn'); }, 90);
+  const liga = (midiMapAll()[key] || []).includes('learn');
+  if (liga && MIDI.learn && MIDI.armed !== 'learn') return midiRun(key, v, on, d2);   // o botao do learn, com um alvo armado: sai (nao vira o alvo)
+  if (on && !liga) MIDI.learnDown = false;   // (SOLO segurado + outro botao: nao era um toque)
   if (MIDI.learn && isMix() && !recOn() && REC_ARM.includes(key)){ if (on) recLearnPress(REC_ARM.indexOf(key)); return; }   // REC ARM no learn = o fader da coluna
   if (MIDI.learn && MIDI.armed){
     if (!key.startsWith('cc') && !on) return;
@@ -2977,7 +3052,7 @@ function midiMsg(e){
     if (btnCC && !d2) return;   // CC de botao: aprende no aperto (127), nao na volta
     if (REC_ARM.includes(key) && isMix()){ const n = REC_ARM.indexOf(key) + 1; MIDI.miss = recOn() ? `REC ARM ${n} = a ${n}ª cena — use outro botão`
       : `REC ARM = mutador do fader ${n} (fixo) — use outro botão`; midiBar(); return; }
-    if (MIX_FIXOS.includes(key) && isMix()){ MIDI.miss = 'BANK e SEND ALL são fixos — use outro botão'; midiBar(); return; }
+    if (MIX_FIXOS.includes(key) && isMix()){ MIDI.miss = 'BANK, SEND ALL e o MUTE 8 (PRÉ) são fixos — use outro botão'; midiBar(); return; }
     MIDI.miss = '';
     if (!isNote){ clearTimeout(MIDI.pendT); MIDI.pendT = setTimeout(() => midiAssign(key), 100); return; }   // CC: espera ver se nao e' a rajada do SEND ALL
     return midiAssign(key);
@@ -2991,19 +3066,21 @@ function midiAssign(key){
     for (const lay of ['global', 'scene']){ const M = midiLayerMap(lay); for (const k in M) if (k !== key) midiDel(M, k, id); }   // o alvo segue com UMA tecla
     midiAdd(L, key, id); MIDI.done = [key, id];   // (12-08) a tecla com alvo SOMA: o mesmo botao manda nos dois
     const n = (midiMapAll()[key] || []).length;
-    toast(`${hwName(key)} → ${midiLabel(id)}` + (n > 1 ? ` · e mais ${n - 1} no mesmo botão` : ''), 'midi');
-    MIDI.armed = ''; saveMidi(); return;
+    toast(`${hwName(key)} → ${alvoNome(id)}` + (n > 1 ? ` · e mais ${n - 1} no mesmo botão` : ''), 'midi');
+    MIDI.quieto = performance.now() + 1800;   // (o fader ainda esta' na mao: o "passe por 40%" nao cobre o aviso)
+    MIDI.armed = ''; if (MIDI.um) setLearn(false); saveMidi(); return;
   }
 }
 // SOFT TAKEOVER NA TROCA (12-06, 3a: "ao o fader voltar a mandar — e ao trocar teto/piso — o valor so' muda quando o fader PASSA pelo valor
 // atual"): trocar quem manda (REC ARM) ou o limite (segurar) arma MIDI.pega[cc do fader]; o fader so' volta a mexer quando chega perto
 // (4%) ou cruza o valor de agora. Respeita a chave "soft takeover" (desligada = salta, como antes).
 MIDI.pega = {};
+const passePor = (cur, nome) => { if (performance.now() > (MIDI.quieto || 0)) toast(`passe por ${Math.round(cur * 100)}% pra pegar ${nome}`, 'midi'); };
 function pegaArma(i){ if (MIDI.takeover) MIDI.pega[faderKey(i)] = { m: MIDI.phys[faderKey(i)] ?? null }; }
 function pegou(key, cur, v, nome){
   const P = MIDI.pega[key]; if (!P || !MIDI.takeover) return true;
   if (Math.abs(v - cur) < 0.04 || (P.m != null && (P.m - cur) * (v - cur) <= 0)){ delete MIDI.pega[key]; return true; }
-  P.m = v; toast(`passe por ${Math.round(cur * 100)}% pra pegar ${nome}`, 'midi'); return false; }
+  P.m = v; passePor(cur, nome); return false; }
 // E NA TROCA DE CENA (2026-12-18, pedido: "quando trocar de cena quero soft switch tambem para ativar o knob ou fader do midi"): TODO knob/fader volta
 // solto: cada alvo so' anda quando o fisico chega perto (4%) ou cruza o valor da cena nova. `base` = onde cada um estava na troca (so' o que chegou
 // nesta sessao: o do LS pode ser velho); `livre` = os que ja' pegaram nesta cena; `espera` = a mesa nova ainda nao chegou (o valor aqui e' o da velha).
@@ -3013,9 +3090,22 @@ function pegouCena(key, id, cur, v, nome){
   const e = key + '>' + id; if (!MIDI.base || !MIDI.takeover || MIDI.livre[e]) return true;
   const L = MIDI.livre, m = MIDI.base[e] ?? MIDI.base[key];
   if (Math.abs(v - cur) < 0.04 || (m != null && (Math.abs(m - cur) < 0.04 || (m - cur) * (v - cur) <= 0))){ L[e] = true; MIDI.pick[id] = { m: v, a: cur }; return true; }
-  MIDI.base[e] = v; toast(`passe por ${Math.round(cur * 100)}% pra pegar ${nome}`, 'midi'); return false; }
+  MIDI.base[e] = v; passePor(cur, nome); return false; }
 function midiRun(key, v, on, d2){ for (const id of midiMapAll()[key] || []) midiRun1(key, id, v, on, d2); }   // (12-08) todos os alvos da tecla
+// NO PRE O MIDI SO' MEXE NA PROXIMA (decisao do usuario): os alvos da cena dela, mais o que navega (GO, BANK, REC ARM, o proprio PRE, o learn) e o
+// BLACKOUT (seguranca). Botao de cena = marca a PROXIMA em vez de cortar. MASTER, EFEITOS, TAP, M1–M4… = recusados com aviso.
+const PRE_MIDI = /^(cue:|rec:|recmod:|page:|pad:|pre$|learn$|blackout$)/;
+function preBarra(key, id, v, on){   // true = este toque nao passa
+  if (!PRE.cena && !PRE.quer || PRE_MIDI.test(id)) return false;
+  const cc = key.startsWith('cc');
+  if (midiLayer(id) === 'scene'){ if (PRE.quer === !!PRE.cena) return false; if (cc && MIDI.base) MIDI.base[key] = v; return true; }   // (a mesa esta' trocando: nao e' nem de uma nem de outra)
+  if (cc ? v < 0.5 : !on) return true;
+  if (id === 'scene:prev' || id === 'scene:next') cueStep(id === 'scene:next' ? 1 : -1);
+  else if (id.startsWith('scene:')){ const n = id.slice(6); if (n === noAr) toast(`“${n}” já está no ar`, 'midi'); else if (n !== lastCue) cueScene(n).then(() => toast(`PRÓXIMA: ${n}`, 'midi')); }
+  else if (performance.now() - (preBarra.t || -1e9) > 1500){ preBarra.t = performance.now(); toast(`PRÉ: ${midiLabel(id)} mexeria no telão — saia do PRÉ pra usar`, 'midi'); }
+  return true; }
 function midiRun1(key, id, v, on, d2){
+  if (preBarra(key, id, v, on)) return;
   const c = CTRL[id];
   if (!c || (c.el && !c.el.isConnected)) return;
   if (c.kind === 'rel'){
@@ -3048,7 +3138,7 @@ function midiRun1(key, id, v, on, d2){
   const ours = p.a !== null && Math.abs(cur - p.a) < 0.002;
   const ok = !MIDI.takeover || ours || Math.abs(v - cur) < 0.04 || (p.m !== null && (p.m - cur) * (v - cur) <= 0);
   p.m = v;
-  if (!ok){ toast(`passe por ${Math.round(cur * 100)}% pra pegar ${c.label}`, 'midi'); return; }
+  if (!ok){ passePor(cur, c.label); return; }
   c.set(v); p.a = c.get();
   clearTimeout(MIDI.commitT[id]);
   MIDI.commitT[id] = setTimeout(() => { const cc = CTRL[id]; if (cc && cc.commit) cc.commit(); }, 300);
@@ -3059,19 +3149,20 @@ function paintMidiMark(el){
   el.classList.toggle('armed', MIDI.learn && MIDI.armed === id);
 }
 function paintMidiMarks(){ $$('[data-midi]').forEach(paintMidiMark); }
-function setLearn(on){
+function setLearn(on, um){   // um = so' um alvo (umTiro): atribuiu, sai; sem ele = SESSAO: fica ate' sair (Esc, a faixa, SOLO, Shift+M)
   if (on) ledIntroEnd();
-  MIDI.learn = on; MIDI.armed = ''; MIDI.done = null; MIDI.pickFor = ''; MIDI.miss = ''; MIDI.volta = MIDI.troca = false;
+  MIDI.learn = on; MIDI.armed = ''; MIDI.done = null; MIDI.pickFor = ''; MIDI.miss = ''; MIDI.volta = MIDI.troca = MIDI.sess = false; MIDI.um = !!(on && um);
   document.body.classList.toggle('learn', on); $('#eq-btn').classList.toggle('learn', on);
   paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true);
-  if (on) openDrawer('');
+  if (on && !um) openDrawer('');
 }
 function midiArm(id){   // arma o learn pra UM alvo sem sair da gaveta (Cenas no MIDI)
   midiInit(); if (!MIDI.learn){ MIDI.learn = true; document.body.classList.add('learn'); $('#eq-btn').classList.add('learn'); }
   MIDI.armed = MIDI.armed === id ? '' : id; MIDI.done = null; MIDI.miss = ''; paintMidiMarks(); renderMidi(); midiBar(); }
 document.addEventListener('pointerdown', e => {
-  if (!MIDI.learn) return;
   const el = e.target.closest('[data-midi]');
+  if (el) MIDI.ult = el.dataset.midi;   // o ultimo em que se mexeu: o alvo do M (umTiro)
+  if (!MIDI.learn) return;
   if (!el && !e.target.closest('#midi-bar, #eq, canvas, .drawer')){ learnSolta(); return; }   // (12-06, 3a) clicou fora: desfaz a escolha
   if (!el || el.closest('#eq')) return;
   e.preventDefault(); e.stopPropagation();
@@ -3167,7 +3258,7 @@ function mixShort(id){
   if (id.startsWith('rec:')){ const sc = recScene(+id.slice(4) - 1); return sc ? sc.name : '—'; }
   if (id.startsWith('recmod:')){ const r = recModOf(+id.slice(7) - 1); return r ? (r.m.pausa ? 'fader manda' : 'alterador manda') : 'fader ⇄ alt.'; }
   if (id.startsWith('scene:') && id !== 'scene:prev' && id !== 'scene:next') return id.slice(6);
-  return ({ 'page:prev': '‹ página', 'page:next': 'página ›', 'cue:prev': '◀ próxima', 'cue:next': 'próxima ▶', 'cue:go': 'GO', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
+  return ({ 'page:prev': '‹ página', 'page:next': 'página ›', 'cue:prev': '◀ próxima', 'cue:next': 'próxima ▶', 'cue:go': 'GO', pre: 'PRÉ', 'scene:prev': '◀ cena', 'scene:next': 'cena ▶', 'cue:step': 'próxima' })[id] || midiLabel(id);
 }
 function mixDraw(){   // FIEL AO APARELHO (2026-12-03, foto do usuario): 9 colunas; knobs x3 | SEND ALL, BANK LEFT, BANK RIGHT; MUTE | SOLO; REC ARM; 1–8 | MASTER; faders
   const M = midiMap(), MA = midiMapAll(), MX = { cells: {} };
@@ -3232,8 +3323,8 @@ function mxAlvo(el){
   el.replaceChildren(h('b', { text: hwName(k) }));
   if (!ids.length) el.append(h('span', { class: 'hint', text: 'não faz nada ainda' }));
   for (const id of ids) el.append(h('span', { class: 'mx-al' }, '→ ' + mixShort(id) + (fixo ? (k in mixFixos() ? ' (fixo)' : ' (automático)') : ''), fixo ? null : h('button', { class: 'ib del', title: 'tirar', 'aria-label': 'tirar ' + midiLabel(id), onclick: () => mxTira(k, id) }, icon('x', 'sm'))));
-  if (fixo) return;
-  el.append(h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: ids.length ? 'trocar' : 'escolher o alvo', onclick: () => mxPega(k, true) }), ids.length ? h('button', { class: 'btn sm', text: '+ outro', title: 'o mesmo controle manda em mais um', onclick: () => mxPega(k, false) }) : null);
+  if (fixo && ids[0] !== 'learn') return;   // (o SOLO vem com o learn, mas e' livre: escolher outro alvo troca)
+  el.append(h('span', { class: 'grow' }), h('button', { class: 'btn sm', text: ids.length ? 'trocar' : 'escolher o alvo', onclick: () => mxPega(k, true) }), ids.length ? h('button', { class: 'btn sm', text: '+ outro', title: 'o mesmo controle manda em mais um', onclick: () => mxPega(k, false) }) : '');   // (null no append vira o texto "null")
 }
 function mxTira(k, id){ for (const l of ['scene', 'global']) midiDel(midiLayerMap(l), k, id); saveMidi(); }
 const MX_DOB = {};   // as linhas que dobram desta pagina, que se refaz a cada mapa: quais estao abertas
@@ -3244,6 +3335,7 @@ function renderMidi(){
   const L = [];
   // o controlador: aprender + o desenho + o escolhido
   const cx = h('div', { class: 'box' }, h('div', { class: 'irow', style: 'margin-top:0' }, h('button', { class: 'btn' + (MIDI.learn ? ' on' : ''), text: MIDI.learn ? 'aprendendo… (Esc sai)' : 'aprender', title: 'MIDI learn: clique num controle da tela e mexa no controlador', onclick: () => { midiInit(); setLearn(!MIDI.learn); } }),
+    (k => h('button', { class: 'btn sm' + (MIDI.learn && MIDI.armed === 'learn' ? ' on' : ''), text: k ? 'liga com ' + hwName(k) : 'ligar por um botão', title: 'um botão do controlador que abre e fecha o mapeamento · clique e aperte o botão', onclick: () => midiArm('learn') }))(midiKeyOf('learn')),
     h('span', { class: 'hint', text: MIDI.err || (!devs.length ? (MIDI.access ? 'nenhum controlador ligado: ponha no USB, ele entra sozinho' : 'o MIDI ainda não foi ligado: aperte “aprender”') : mixOn ? 'clique num controle do desenho pra ver ou trocar o que ele faz' : devs.join(', ')), style: 'flex:1;min-width:0' })));
   if (mixOn){ const dz = mixDraw(); if (!MXD.cells[mxEsc]) mxEsc = `cc/1/${MIX_CC(0)}`;
     for (const k in MXD.cells){ const c = MXD.cells[k]; c.classList.toggle('esc', k === mxEsc); c.onclick = () => mxEscolhe(k); }
@@ -3292,7 +3384,7 @@ function renderMidi(){
     rows.push(h('div', { class: 'arq-gt', text: tit }));
     for (const [k, id] of ents)
       rows.push(h('div', { class: 'mrow' }, hwTag(k), h('span', { class: 'ml', text: (CTRL[id] || {}).label || id, title: id }),
-        (k in mixFixos()) ? h('span', { class: 'hint', text: 'fixo', title: 'BANK ◀ ▶ e SEND ALL do MIDI Mix são fixos (escolher a PRÓXIMA e levar pro ar)' })
+        (k in mixFixos()) ? h('span', { class: 'hint', text: 'fixo', title: 'no MIDI Mix são fixos: BANK ◀ ▶ escolhe a PRÓXIMA, o MUTE 8 liga o PRÉ (editar ela), SEND ALL leva pro ar' })
           : h('button', { class: 'ib del', title: 'tirar este mapa', onclick: () => { midiDel(M, k, id); saveMidi(); } }, icon('x', 'sm'))));
   }
   if (n || Object.keys(MIDI.scenes).length) rows.push(h('div', { class: 'krow' }, h('button', { class: 'btn sm danger', text: 'apagar todos, de todas as cenas',
@@ -3600,7 +3692,7 @@ function specRecipe(spec){   // algo da biblioteca (preset / LFO / som / macro) 
   if (spec.kind === 'lfo') return { b: ['lfo'], modo: 'loop', lfo: { f: spec.f || 'sin', r: spec.r || 4, ph: 0 } };
   if (spec.kind === 'som') return spec.seg ? { b: spec.b, modo: 'segue', seg: { a: 10, r: 200 } } : { b: spec.b || ['subbass'] };
   if (spec.kind === 'ev') return { b: [], modo: 'disparo', ev: { src: spec.src }, env: { a: 0, d: spec.d || 0.5 } };   // ENVELOPE num evento
-  if (spec.kind === 'btn') return { b: [], modo: 'botao', btn: Object.assign({}, BTN_PADRAO) };   // ENVELOPE DE BOTAO
+  if (spec.kind === 'btn') return { b: [], modo: 'botao', btn: Object.assign({}, BTN_PADRAO, ADSR_PADRAO, { adsr: 1 }) };   // BOTAO ADSR (12-20: a forma mora no proprio botao)
   if (spec.kind === 'adsr') return { b: [], modo: 'adsr', adsr: Object.assign({}, ADSR_PADRAO) };   // ADSR NO FIO (a entrada liga depois)
   return null;
 }
@@ -3838,21 +3930,13 @@ function dropLegacy(){
   if (n) setTimeout(() => toast(`${n} efeito(s) antigo(s) (de antes dos átomos) saíram desta cena`), 0);
   return n > 0;
 }
-// BOTAO COM FORMA -> ADSR NO FIO (12-06): o botao de antes trazia sobe/assenta/nivel/cai; agora ele e' GATE PURO e a forma mora num ADSR
-// ao lado dele, no fio ate' os knobs (o "quanto" passa pra faixa de cada ligacao: hi = lo + (hi - lo) x quanto). Vale na 1a vez que a cena abre.
+// BOTAO COM FORMA (12-06 a 12-19 virava um ADSR no fio ao lado) = o BOTAO ADSR de 12-20: so' ganha a marca `adsr` (a forma, o "quanto" e as
+// ligacoes ficam como estao: o motor ja' tocava a forma dele). Botao sem forma (gate puro) e ADSR no fio seguem iguais.
 function migraBotaoAdsr(){
-  const cs = ctlStore(); let n = 0;
-  for (const c of [...cs]){ const m = (c.mod || {}).sinal; if (!m || m.modo !== 'botao' || !m.btn) continue;
-    const b = m.btn, gate = !(+b.a > 0) && !(+b.r > 0) && !(+(b.s ?? 1) < 1); if (gate) continue;
-    const nid = 'v' + rid(), q = clamp01(b.q ?? 1), xy = c.xy ? snapXY([c.xy[0] + CTL6.W + 48, c.xy[1]]) : undefined;
-    const ad = { b: [], modo: 'adsr', id: nid, ent: c.id, adsr: { a: r3(+b.a || 0), d: +(b.s ?? 1) < 1 ? r3(b.d ?? 0.3) : 0, s: r3(b.s ?? 1), r: r3(+b.r || 0) } };
-    forEachMod((mm, w) => { if (w.ctl || mm.id !== c.id) return;
-      const lo = mm.lo, hi = mm.hi, pz = mm.pausa, ms = mm.mais, gi = mm.gira; for (const k of Object.keys(mm)) delete mm[k];
-      Object.assign(mm, JSON.parse(JSON.stringify(ad))); if (lo != null) mm.lo = lo; if (hi != null) mm.hi = r3((lo ?? 0) + (hi - (lo ?? 0)) * q);
-      if (pz) mm.pausa = 1; if (gi) mm.gira = 1; if (ms) mm.mais = ms; });
-    cs.push({ file: 'ctl', opacity: 1, id: nid, xy, mod: { sinal: ad } });
-    m.btn = { g: b.g ?? 1, a: 0, d: 0, s: 1, r: 0, q: 1 }; n++; }
-  if (n) setTimeout(() => toast(`${n} botão(ões) com forma: a forma foi pra um ADSR no fio, ao lado`), 0);
+  let n = 0;
+  for (const c of ctlStore()){ const m = (c.mod || {}).sinal; if (!m || m.modo !== 'botao' || !m.btn || m.btn.adsr) continue;
+    const b = m.btn; if (!(+b.a > 0) && !(+b.r > 0) && !(+(b.s ?? 1) < 1)) continue;
+    m.btn = Object.assign({}, b, { adsr: 1 }); shareMv(m); n++; }
   return n > 0;
 }
 function graphFix(){ const s0 = semSaida(), g0 = migrateGraph() || s0, l = dropLegacy() | migraBotaoAdsr(), g = outOneInput() || g0 || l, a = normalizeNodes(), f = flattenPosts(), b = topoOrder(), c = syncCtls(true); if (g || a || f || b || c){ cvSig = ''; ctlSig = ''; } return g || a || f || b || c; }
@@ -3941,7 +4025,7 @@ function applyMesa(snap){
 function renderUndo(){ const b = $('#undo-btn'); b.disabled = !undoStack.length; b.lastChild.textContent = String(undoStack.length); b.title = (undoStack.length ? `desfazer (${undoStack.length} passos nesta cena) · Ctrl+Z` : 'nada pra desfazer nesta cena') + (redoStack.length ? ` · refazer (${redoStack.length}): Ctrl+Shift+Z` : ''); }
 $('#undo-btn').onclick = undo;
 function sceneLeft(name, next){
-  if (name){ prevScene = name; UNDO_BY[name] = { u: undoStack.slice(), r: redoStack.slice() }; }
+  if (name){ UNDO_BY[name] = { u: undoStack.slice(), r: redoStack.slice() }; }
   const g = UNDO_BY[next || ''] || { u: [], r: [] }; undoStack.length = 0; undoStack.push(...g.u); redoStack.length = 0; redoStack.push(...g.r);
   undoBase = null; renderUndo(); }
 function setSourceFit(id, fit){ fitTouched = now(); if (fit === 'fit') lastSourceFit[id] = 'fit'; else delete lastSourceFit[id]; post('/source-fit', { src: id, fit }).catch(() => {}); }
@@ -3989,20 +4073,21 @@ function fillSel(sel, items, current){
 // =====================================================================================
 // CENAS (esquerda): pad = vai pro ar; clique direito / segurar = PROXIMA; GO leva a proxima
 // =====================================================================================
-var lastScenes = [], activeScene = '', sceneSig = '', sceneAdding = false, lastCue = '';
+var lastScenes = [], activeScene = '', noAr = '', sceneSig = '', sceneAdding = false, lastCue = '';
 // SO' CENAS (2026-12-05, pedido: "esquecer a ideia de sets e usar so' cenas — o tonebank nao tem sets"): os BANCOS (playlists) sairam.
 // lastScenes = TODAS as cenas, na ordem do servidor (SCENES): ◀ ▶, PROXIMA, GO, os REC ARM e o arrasto andam nela.
 let lastTrans = [], lastTransDefault = 'none';
 function loadScenes(){ fetch('/scenes').then(r => r.json()).then(gotScenes).catch(() => {}); }
 function gotScenes(d){
   lastScenes = d.list || [];
-  const was = activeScene;
   if ('cue' in d){ lastCue = d.cue || ''; renderNext(); }
-  if ((d.active || '') !== activeScene) sceneLeft(activeScene, d.active || ''); activeScene = d.active || '';
-  if (was !== activeScene) recFollow();   // REC ARM: a pagina segue a cena NO AR
+  arMudou(d.active || ''); if (!PRE.cena) mesaDaCena(noAr);
   sceneSig = ''; renderScenes(); syncSGrade();
-  if (was !== activeScene){ paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }   // a camada do MIDI da outra cena
 }
+function arMudou(n){ if (n === noAr) return false; if (noAr) prevScene = noAr; noAr = n; recFollow(); return true; }   // outra cena no telao (REC ARM: a pagina segue ela)
+function mesaDaCena(n){   // a mesa na mao passou a ser a da cena n: o desfazer e a camada do MIDI dela
+  if (n === activeScene) return;
+  sceneLeft(activeScene, n); activeScene = n; paintMidiMarks(); renderMidi(); midiBar(); midiLeds(true); }
 function renameMidiScene(o, n){   // a cena mudou de nome: os mapas DELA e os botoes que a tocam seguem
   if (MIDI.scenes[o]){ MIDI.scenes[n] = MIDI.scenes[o]; delete MIDI.scenes[o]; }
   for (const k in MIDI.map){ const a = asIds(MIDI.map[k]).map(id => id === 'scene:' + o ? 'scene:' + n : id); MIDI.map[k] = a.length > 1 ? a : a[0]; }
@@ -4026,13 +4111,13 @@ window.addEventListener('pointerdown', e => {
 // (padrao Ableton "escolher != disparar" + QLab standby/GO; decidido pelo padrao, DECISOES.md). DIREITO = o menu da cena (verbos + 1 linha).
 // Arrastar = ordem. O painel de engrenagem, o "próx" de cada linha e o segurar SAIRAM (tudo tem caminho no menu).
 let padClick = { name: '', t: 0 };
-function sceneState(sc){ return !sc ? 'vazio' : sc.name === activeScene ? 'air' : sc.name === lastCue ? 'cue' : 'has'; }
+function sceneState(sc){ return !sc ? 'vazio' : sc.name === noAr ? 'air' : sc.name === lastCue ? 'cue' : 'has'; }
 function ledMode(st){ return st === 'air' ? LEDCFG.air : st === 'cue' ? LEDCFG.cue : st === 'has' ? LEDCFG.has : 'apagado'; }
 function renderScenes(){
   if (scDrag && scDrag.on) return void (scDrag.dirty = true);   // arrastando uma cena: nao recria a lista (perderia o ponteiro)
-  $('#cn-name').textContent = activeScene || '—';
+  $('#cn-name').textContent = noAr || '—';
   const mix = recOn(), rp = recPage();
-  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), activeScene, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp, LEDCFG]);
+  const sig = JSON.stringify([lastScenes.map(s => [s.name, s.key, s.transition]), noAr, lastTrans, lastTransDefault, sceneAdding, mode, lastCue, mix, rp, LEDCFG]);
   if (sig === sceneSig) return;
   sceneSig = sig;
   if (MXD && MXD.el.isConnected) setTimeout(renderMidi, 0);   // o desenho do MIDI Mix: os nomes do REC ARM seguem ordem/pagina
@@ -4067,7 +4152,7 @@ function renderScenes(){
     pad.onclick = e => { if (pad._dragged){ pad._dragged = false; return; }
       const t = performance.now(), dbl = padClick.name === sc.name && t - padClick.t < 450;   // (a lista e' recriada no 1o clique: o duplo e' por TEMPO)
       padClick = { name: sc.name, t: dbl ? 0 : t };
-      if (sc.name === activeScene){ if (!dbl) toast(`“${sc.name}” já está NO AR`); return; }
+      if (sc.name === noAr){ if (!dbl) toast(`“${sc.name}” já está NO AR`); return; }
       if (dbl) return void cueScene(sc.name).then(() => { if (lastCue === sc.name) cueGo(); });
       if (sc.name !== lastCue) cueScene(sc.name).then(() => { if (lastCue === sc.name) toast(`PRÓXIMA: ${sc.name} — GO (ou Espaço) leva pro ar`); }); };
     pad.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); ctxMenu(e, sceneMenuItems(sc), { t: sc.name, d: st === 'air' ? 'NO AR' : st === 'cue' ? 'PRÓXIMA' : `${idx + 1}ª da lista` }); };
@@ -4086,7 +4171,7 @@ function renderScenes(){
       onclick: () => { sceneAdding = true; sceneSig = ''; renderScenes(); } }));
   }
   const tr = $('#sc-trans'); tr.innerHTML = '';
-  const cur = lastScenes.find(x => x.name === activeScene);
+  const cur = lastScenes.find(x => x.name === noAr);
   if (cur){
     const tsel = h('select', { class: 'inp sm', title: 'transição de ENTRADA da cena no ar (cada cena tem a sua: direito numa cena muda a dela)' });
     const op = v => h('option', { value: v, text: transDe(v), ...(v === (cur.transition || '') ? { selected: true } : {}) });
@@ -4104,11 +4189,11 @@ function transMenu(sc){   // a transicao no MENU DA CENA: a de sempre e as famil
 function trSummary(){   // a linha da TRANSICAO recolhida: o que vale agora, sem abrir
   const q = { '': 'na hora', beat: 'na batida', bar: 'no compasso', phrase: 'na frase' }[tpCfg.quant || ''] || tpCfg.quant;
   const b = +(tpCfg.beats || 0), d = !b ? 'tempo do arquivo' : b === 1 ? '1 batida' : b < 4 ? b + ' batidas' : (b / 4) + (b === 4 ? ' compasso' : ' compassos');
-  const cur = lastScenes.find(x => x.name === activeScene), t = cur && cur.transition ? transNome(cur.transition) : 'padrão';
+  const cur = lastScenes.find(x => x.name === noAr), t = cur && cur.transition ? transNome(cur.transition) : 'padrão';
   const el = $('#tr-sum'); if (el) el.textContent = `${q} · ${d} · ${t}`;
 }
 function sceneMenuItems(sc){   // o MENU DA CENA (direito): o que era a engrenagem + PROXIMA/no ar + a transicao DELA
-  const air = sc.name === activeScene, cue = sc.name === lastCue;
+  const air = sc.name === noAr, cue = sc.name === lastCue;
   return [
     air ? null : ['pôr no ar agora', 'corta pra ela já (com a transição dela)', () => goScene(sc.name)],
     air ? null : [cue ? 'desmarcar PRÓXIMA' : 'marcar como PRÓXIMA', cue ? 'o GO fica sem destino' : 'o GO (ou Espaço) leva ela pro ar', () => cueScene(cue ? '' : sc.name)],
@@ -4174,7 +4259,7 @@ $('#next-x').onclick = () => { if (tryOn()) { stopTry(); closeVariants(); } else
 // VAI E VOLTA (REPAGINADA 2026-11-27, pedido: "controle de cena tipo vai e volta"): ◀ / ▶ na barra = a cena de antes / a seguinte NA LISTA
 // (dá a volta no fim); PRÓXIMA + GO moram do lado (eram da janela do PROGRAMA). Os 3 e CADA cena aceitam MIDI learn (Equipamento › MIDI).
 function sceneStep(d){ if (!lastScenes.length) return toast('nenhuma cena ainda — crie no “cena ▾”');
-  const i = lastScenes.findIndex(x => x.name === activeScene), n = lastScenes.length, j = i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n;
+  const i = lastScenes.findIndex(x => x.name === noAr), n = lastScenes.length, j = i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n;
   goScene(lastScenes[j].name); toast((d > 0 ? '▶ ' : '◀ ') + lastScenes[j].name); }
 $('#sc-prev').onclick = () => sceneStep(-1);
 $('#sc-next').onclick = () => sceneStep(1);
@@ -4186,6 +4271,21 @@ reg('scene:next', { kind: 'trig', fire: () => sceneStep(1), label: 'cena ▶ (va
 reg('cue:step', { kind: 'rel', step: n => post('/cue', { step: n }).then(r => { lastCue = r.cue; cenasMudaram(); }).catch(() => {}),
   label: 'escolher a PRÓXIMA cena (knob gira · botão avança)', el: $('#next-p') });
 addPreview($('#next-pv'), '/frame?which=cue', 8).when = () => !!lastCue;
+// PRE: liga e desliga (o botao, P, o MUTE da ultima coluna do MIDI Mix). Sem PROXIMA, o servidor marca a seguinte da lista
+function preLiga(on = !PRE.quer){
+  if (PRE.indo || on === PRE.quer) return; PRE.indo = true;
+  return post('/pre', { on: on ? 1 : 0 }).then(r => { PRE.quer = on; PRE.t = now(); if (r.cue !== lastCue){ lastCue = r.cue; cenasMudaram(); } }, e => toast('PRÉ: ' + e, 'err'))
+    .finally(() => { PRE.indo = false; preUI(); midiLeds(true); }); }
+$('#pre-btn').onclick = () => preLiga();
+reg('pre', { kind: 'trig', get: () => PRE.quer, fire: () => preLiga(), label: 'PRÉ (editar a PRÓXIMA)', el: $('#pre-btn') });
+function preUI(){   // tudo que diz "isto nao esta' no ar": moldura, faixa, monitor
+  const on = !!PRE.cena; document.body.classList.toggle('pre', on); $('#pre-btn').classList.toggle('on', PRE.quer);
+  $('#pgm-tag').textContent = on ? 'PRÓXIMA · ' + PRE.cena : 'NO AR'; $('#pvw-lbl').textContent = on ? 'Próxima' : 'Programa'; $('#pvw-hint').textContent = on ? 'fora do ar' : 'no ar'; $('#pvw-tab span').textContent = on ? 'PRÓXIMA' : 'NO AR';
+  let b = document.getElementById('pre-bar'); if (!on){ if (b) b.remove(); return; }
+  if (!b){ b = h('div', { id: 'pre-bar' }); document.body.append(b); }
+  b.replaceChildren(h('b', { text: 'PRÉ' }), h('span', { class: 'pb-t' }, 'editando a PRÓXIMA: ', h('em', { text: PRE.cena }), ' · o telão segue em ', h('i', { text: noAr || '—' })),
+    h('button', { class: 'pb-go', title: 'leva a PRÓXIMA pro ar, já editada; o PRÉ desliga', onclick: cueGo }, 'GO', h('small', { text: 'Espaço' })),
+    h('button', { class: 'pb-sai', title: 'volta a editar a cena no ar; a PRÓXIMA fica guardada como está', onclick: () => preLiga(false) }, 'SAIR', h('small', { text: isMix() ? 'P · MUTE 8' : 'P' }))); }
 function syncCue(c){ if (c === undefined || c === lastCue) return; lastCue = c; cenasMudaram(); }
 // o mesmo lugar mostra: PROXIMA (normal) | PREVIA fora do ar (arrasto) | VARIACOES (mutacao)
 function cenasMudaram(){ sceneSig = ''; renderScenes(); renderNext(); }   // (4b) as cenas mudaram: redesenha a lista e a PROXIMA
@@ -4393,11 +4493,12 @@ function hzLayout(key){
   const jackCell = (p, cx, top) => ({ p, x: cx, y: top + HZ.LBL + 3 + HZ.JR });   // rotulo EM CIMA, o jack embaixo
   if (src){   // [másc] [nome em cima da tela (+ a BARRA do video) + a tecla TROCAR embaixo dela] ([▶ ◀]) [OUT] — nome comprido de video nao estica o modulo
     const vid = ((lastMedia.find(m => m.file === o.file) || {}).kind === 'video'), VW = vid ? HZ.PLAY_W : 0, BH = vid ? HZ.VBAR_H + 6 : 0;   // (12-08) so' video/GIF animado
-    const TR = HZ.SWAP_H, ch = HZ.NAME_H + 4 + sh + BH + 8 + TR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP + VW, H);
+    const TR = HZ.SWAP_H, LR = (o.lista || []).length ? TR + 6 : 0, ch = HZ.NAME_H + 4 + sh + BH + 8 + TR + LR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP + VW, H);
     const W = g4u(sx + sw + HZ.GAP + VW + HZ.OUT_W + I), sy_ = ty + HZ.NAME_H + 4, px = sx + sw + HZ.GAP + VW / 2 - 4;
     return { kind: 'src', fam, I, W, H, scr: { x: sx, y: sy_, w: sw, h: sh }, name: { x: sx, y: ty, w: sw - 20 - numW }, num: [sx + sw - 16, ty + 11], r1: null,
       swap: { x: sx, y: sy_ + sh + BH + 8, w: temFundo(key) ? sw - HZ.FUNDO_W - 6 : sw, h: TR },   // (imagem: a tecla FUNDO divide a linha com ela) TROCAR A FONTE (2026-12-16: uma fonte = UM arquivo; a bandeja saiu)
       fundo: temFundo(key) ? { x: sx + sw - HZ.FUNDO_W, y: sy_ + sh + BH + 8, w: HZ.FUNDO_W, h: TR } : null,
+      prox: LR ? { x: sx, y: sy_ + sh + BH + 8 + TR + 6, w: sw, h: TR } : null,   // (12-20) ▶▶ o proximo da LISTA da fonte, com "2/5"
       vbar: vid ? { x: sx, y: sy_ + sh + 6, w: sw, h: HZ.VBAR_H } : null,   // a BARRA do video: onde esta' + a MARCA do ▶
       play: vid ? [px, g4(sy_ + sh / 2) - 32, g4(sy_ + sh / 2) + 32, g4(sy_ + sh / 2)] : null,   // ▶ da marca (em cima) · ◀ inverter (embaixo) · ⏸ pausa (no meio)
       rail: [jackCell('m', I + HZ.RAIL_W / 2, g4(H / 2) - (HZ.LBL + 3 + HZ.JR))], rows: [], out: oc.out, tab: oc.tab, knobs: [], wide: null, liveLed: [sx + sw - 6, ty + 11] };
@@ -4429,6 +4530,7 @@ function hzLayout(key){
 const CTL6 = { W: 236, ROW: 20, SCR_Y: 56, SCR_H: 50 };
 const ctlRowsOf = id => mvUses(id).filter(u => u.extra == null && ((u.key && u.key !== POST_KEY) || u.layer != null));
 const isBtnCtl = c => (((c || {}).mod || {}).sinal || {}).modo === 'botao';
+const isBtnAdsr = c => (m => m.modo === 'botao' && !!(m.btn || {}).adsr)((((c || {}).mod || {}).sinal) || {});   // BOTAO ADSR (12-20): a forma no proprio botao
 // FREQUENCIA (2026-12-06, pedido: "no envelope de tempo quero fazer algo mais tipo lfo, podendo controlar a frequencia por knob"): os
 // alteradores de RELOGIO ganham um knob — no LFO muda lfo.r (batidas por ciclo); no envelope de batida/compasso poe env.r e ele passa a
 // repetir SOZINHO nesse ritmo, preso ao relogio, com a forma escalando junto (dash_data.env_ciclo). Paradas = divisoes do compasso
@@ -4489,7 +4591,7 @@ function ctlLay(c){
     name: [I, I], sub: [I, I + HZ.NAME_H + 4], inv: [W - I - 16, I + 11], scr: { x: I + 44, y: sy, w: ox - I - 50, h: sh },
     rows: R.map((u, i) => Object.assign({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 88, x1: W - I - 8, lx: I + 2, ix: I + 72 }, useVolta(u) ? { gx: I + 94, x0: I + 112 } : null)),   // ix = o INVERTER desta linha; gx = o SEM FIM (∞, so' em knob que fecha a volta)
     btn: bt ? (y0 => ({ b: [I + 2, y0, 96, 40], m: [[I + 106, y0, W - 2 * I - 108, 18], [I + 106, y0 + 22, W - 2 * I - 108, 18]],
-      k: BK.map((_, i) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / BK.length, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
+      k: envkOf(c).K.map((_, i, K) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / K.length, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
     ek: ek.length ? ek.map((t, i) => ({ t, k: [I + 44 + i * 112, CTL6.SCR_Y + CTL6.SCR_H + 26], u: t === 'frq' ? [0, 1].map(j => [I + 72, CTL6.SCR_Y + CTL6.SCR_H + 9 + j * 17, 32, 15]) : null })) : null,   // os knobs do envelope (FREQUENCIA, SEGURA)
     adsr: ad ? { k: AK.map((_, i) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / AK.length, CTL6.SCR_Y + CTL6.SCR_H + 26]) } : null };   // ADSR: sobe · assenta · nivel · cai
 }
@@ -4513,8 +4615,9 @@ function adsrSet(id, fn, save){   // muda os knobs do ADSR nele e em TODA ligaca
   if (G6) G6.dirty(); }
 // os knobs de envelope de um alterador (botao: quanto | ADSR: sobe/assenta/nivel/cai) — o mesmo gesto, o mesmo id de MIDI bk:<id>:<k>
 const ENVK = { btn: { K: BK, N: BK_NOME, get: id => btnOf(id) || BTN_PADRAO, set: (id, fn, sv) => btnSet(id, fn, sv) },
+  btnadsr: { K: [...BK, ...AK], N: [...BK_NOME, ...AK_NOME], get: id => btnOf(id) || BTN_PADRAO, set: (id, fn, sv) => btnSet(id, fn, sv) },   // BOTAO ADSR: tudo em m.btn
   adsr: { K: AK, N: AK_NOME, get: id => adsrOf(id) || ADSR_PADRAO, set: (id, fn, sv) => adsrSet(id, fn, sv) } };
-const envkOf = c => ENVK[isAdsrCtl(c && c.c ? c.c : c) ? 'adsr' : 'btn'];
+const envkOf = c => (x => ENVK[isAdsrCtl(x) ? 'adsr' : isBtnAdsr(x) ? 'btnadsr' : 'btn'])(c && c.c ? c.c : c);
 const ADSR_ST = {};   // id -> o estado do ADSR daqui (a TELA sem ligacao: o motor so' calcula quem move um knob)
 function adsrStepJs(p, st, now, x){   // = dash_data.adsr_step
   const g = st.g || (st.g = [0, false]);
@@ -5455,7 +5558,7 @@ function srcName(x){
     || TRACK_SRC.find(q => q[0] === x) || MUSIC_SRC.find(q => q[0] === x) || [x, x])[1];
 }
 function modShort(m){
-  if (m.modo === 'botao'){ const b = Object.assign({}, BTN_PADRAO, m.btn); return `botão · ${b.g ? 'segurar' : 'disparar'} · ${btnFmt('q', b.q)}`; }
+  if (m.modo === 'botao'){ const b = Object.assign({}, BTN_PADRAO, m.btn); return `botão${b.adsr ? ' ADSR' : ''} · ${b.g ? 'segurar' : 'disparar'} · ${btnFmt('q', b.q)}`; }
   if (m.modo === 'adsr') return 'ADSR · ' + (ctlRec(m.ent) ? 'de ' + ctlName(ctlRec(m.ent)) : 'sem entrada');
   if (m.modo === 'disparo' && m.ev) return 'envelope · ' + evTxt(m.ev.src) + condTxt(m.ev.cond) + (m.ev.rel ? ' · ⏱' : '');
   return (m.b || []).map(x => x === 'lfo' ? 'LFO ' + ((LFO_SHAPES.find(s => s[0] === (m.lfo || {}).f) || ['', 'seno'])[1]) + ' · ' + ((m.lfo || {}).hz ? hzFmt(m.lfo.hz) : rateTxt((m.lfo || {}).r || 4)) : srcName(x)).join(' + ')
@@ -5754,13 +5857,13 @@ function modEditor(key, j, n, md, ctl){   // o MOVIMENTO do knob: presets + (abr
 // processado e os ultimos 60 -> com o dash mais lento (zoom, layout) a onda andava devagar e mudava de forma. Agora TODA mensagem do
 // SSE entra com a hora em que chegou (scopeIn, no onmessage: so' o trecho "mv"), e o traco e' redesenhado a cada quadro numa janela fixa.
 const SCOPE = {}, SCOPE_MS = 2200;   // id -> [[t, v], ...] dos ultimos SCOPE_MS
-const MV_RE = /"mv": (\{[^{}]*\})/, MVT_RE = /"mv_t": ([\d.]+)/;
+const MV_RE = /"mv": (\{[^{}]*\})/, PRE_MV_RE = /"pre_mv": (\{[^{}]*\})/, MVT_RE = /"mv_t": ([\d.]+)/;
 // RAJADAS (2026-11-18, "a animacao dos alteradores esta bugada": o LFO saia em retas e quinas): com o navegador ocupado as mensagens chegam
 // AMONTOADAS — a hora da chegada dava degraus (varias no mesmo instante) e buracos (retas). Agora cada amostra usa a hora em que o SERVIDOR
 // leu o sinal (mv_t), trazida pro relogio daqui pela MENOR demora vista (o caminho mais rapido = o atraso real; relaxa devagar se o relogio andar)
 let mvOff = null;
 function scopeIn(raw){
-  const m = MV_RE.exec(raw); if (!m) return; let o; try { o = JSON.parse(m[1]); } catch { return; }
+  const m = (PRE.cena ? PRE_MV_RE : MV_RE).exec(raw); if (!m) return; let o; try { o = JSON.parse(m[1]); } catch { return; }
   const now_ = performance.now(), st = MVT_RE.exec(raw);
   let t = now_;
   if (st){ const ts = +st[1], d = now_ - ts; mvOff = mvOff == null ? d : Math.min(mvOff + 0.02, d); t = Math.min(now_, ts + mvOff); }
@@ -5838,6 +5941,23 @@ function srcGo(key, f, now){
   post('/grid', { op: 'src_set', key, id: o.id, file: f }).then(() => toast(`${srcLabel(f)} entra ${gridTxt()}`)).catch(e => toast('fonte: ' + e, 'err'));
   return key;
 }
+// LISTA DA FONTE (12-20, pedido: "lista por fonte"): OVERLAYS[].lista = os arquivos que a tecla ▶▶ (clique, MIDI, o cabo de evento
+// o.acao.proxima: o kick, um pad…) poe no lugar, UM POR VEZ. A UMA FONTE = UM ARQUIVO de 12-16 segue: so' o de agora tem leitor, e a troca e'
+// a mesma do "trocar a fonte" (o motor segura o ultimo quadro: _ponte_frame); os outros da lista ficam fechados. Montar: direito › lista da fonte.
+const srcLista = key => (rowOf(key) || {}).lista || [];
+const listaPos = key => { const o = rowOf(key) || {}, L = srcLista(key); return [L.indexOf(o.file) + 1, L.length]; };   // [0 = fora da lista, total]
+const VNEXT_FLASH = {};
+function srcNext(key){
+  const o = rowOf(key); if (!o) return; const L = srcLista(key);
+  if (!L.length) return toast('a lista desta fonte está vazia: direito no módulo › lista da fonte');
+  const f = L.includes(o.file) ? L[(L.indexOf(o.file) + 1) % L.length] : L[0]; if (f === o.file) return toast('a lista só tem o que já está tocando');
+  VNEXT_FLASH[o.id || key] = performance.now();
+  if (!onGrid()) return void srcGo(key, f, true);
+  post('/grid', { op: 'src_next', key, id: o.id }).then(() => toast(`${srcLabel(f)} entra ${gridTxt()}`)).catch(e => toast('fonte: ' + e, 'err'));   // (o servidor anda na lista: 2 apertos = 2 passos)
+}
+const srcNextId = oid => { const o = lastOverlays.find(x => !x.kind && (x.id || chKey(x)) === oid); if (o) srcNext(chKey(o)); };   // (MIDI/teclado: a chave muda a cada troca, o id fica)
+function listaToggle(key, f){ const o = rowOf(key); if (!o) return; const L = [...(o.lista || [])], i = L.indexOf(f);
+  if (i >= 0) L.splice(i, 1); else L.push(f); if (L.length) o.lista = L; else delete o.lista; cvSig = ''; mesa('o'); }
 function srcPick(key, e){
   const o = rowOf(key); if (!o) return; let L = null; const arm = popup(() => [L && L.el]);
   const items = srcItems().map(([f, ic, n, k]) => ({ t: n, d: k + (f === o.file ? ' · tocando' : ''), ic, cur: f === o.file, f }));
@@ -5997,7 +6117,7 @@ function ctlItems(){   // a lista dos ALTERADORES (roda, paleta), por FAMILIA (g
     { name: 'imagem: movimento', icon: 'olho', spec: { kind: 'som', b: ['mov'] }, desc: 'o que se mexe na frente da câmera mexe o knob', g: 'corpo' },
     { name: 'mão: altura', icon: 'olho', spec: { kind: 'som', b: ['mao.y'] }, desc: 'a mão sobe, o knob sobe (rastreio)', g: 'corpo' },
     env('corpo', 'rosto.on', 'olho', 'salta quando um rosto aparece'),
-    { name: 'botão', icon: 'pico', spec: { kind: 'btn' }, desc: 'você aperta (na tela ou no MIDI): SEGURAR = alto enquanto segura · DISPARAR = um pulso · forma: ponha um ADSR no fio', g: 'mao' },
+    { name: 'botão', icon: 'pico', spec: { kind: 'btn' }, desc: 'você aperta (na tela, no MIDI ou segurando B): sobe, assenta, fica no nível enquanto segura, cai ao soltar · DISPARAR = a forma inteira de uma vez', g: 'mao' },
     { name: 'ADSR', icon: 'pico', spec: { kind: 'adsr' }, desc: 'vai NO FIO entre um alterador e o knob: o sinal passando de ½ abre — sobe, assenta, fica no nível, cai ao fechar', g: 'mao' },
   ];
 }
@@ -6371,7 +6491,8 @@ function reloadLists(){ loadInputs(); loadMedia(); loadShaders(); loadScenes(); 
 // =====================================================================================
 const TM = { kick: meter($('#m-kick'), 'o', '*', 60), bands: {} };
 for (const n of BAND_NAMES){ const i = h('i', { style: `background:${BAND_COLORS[n]}` }); $('#m-bands').append(h('span', { class: 'vb', title: n }, i)); TM.bands[n] = meter(i, 'y', '*'); }
-addPreview($('#pgm'), '/frame?which=out', 15);
+const PGM = addPreview($('#pgm'), () => PRE.cena ? '/frame?which=cue&src=pre' : '/frame?which=out', 15);   // no PRE: a PROXIMA (src=pre = o motor a desenha com os botoes dela)
+addPreview($('#pre-pv'), '/frame?which=out', 8);   // e o NO AR vira a miniatura (so' aparece no PRE)
 const FPS_HIST = [], FPS_SPAN = 120000;
 function pushFps(o){ const t = now(), last = FPS_HIST[FPS_HIST.length - 1]; if (last && t - last.t < 250) return;
   motorHud = { t, fps: +o.fps || 0, ms: o.ms != null ? +o.ms : null, tgt: +o.fps_target || 60 };   // (revisao geral R5) o MOTOR no HUD do canvas
@@ -8270,7 +8391,11 @@ const HOLD_MS = 450;
 let holdT = null, holdKey = '', holdMiss = null;
 function armHold(e, fn, miss){ clearTimeout(holdT); holdKey = e.code || e.key; holdMiss = miss || null; holdT = setTimeout(() => { holdT = null; holdKey = ''; holdMiss = null; fn(); }, HOLD_MS); }
 document.addEventListener('keyup', e => { if ((e.code || e.key) === holdKey){ const m = holdT && holdMiss; clearTimeout(holdT); holdT = null; holdKey = ''; holdMiss = null; if (m) m(); } });
-window.addEventListener('blur', () => { clearTimeout(holdT); holdT = null; holdKey = ''; });
+window.addEventListener('blur', () => { clearTimeout(holdT); holdT = null; holdKey = ''; if (kbdBtn){ btnPress(kbdBtn, false); kbdBtn = null; } });
+// TECLADO NO BOTAO (12-20, pedido: "o botao (tela, MIDI, teclado) abre o gate"): com um BOTAO escolhido, B apertado = o botao apertado; soltar = solta
+let kbdBtn = null;
+const btnSelId = () => { const c = sel.key === CTL_KEY ? ctlStore()[sel.j] : null; return c && isBtnCtl(c) ? c.id : null; };
+document.addEventListener('keyup', e => { if (kbdBtn && (e.key || '').toLowerCase() === 'b'){ btnPress(kbdBtn, false); kbdBtn = null; } });
 function posFromKey(e){
   const m = mixKeys.family === 'fkeys' ? (e.shiftKey && /^F([1-9])$/.exec(e.key)) : mixKeys.family === 'numpad' ? /^Numpad([1-9])$/.exec(e.code || '') : /^([1-9])$/.exec(e.key);
   return m ? +m[1] : 0;
@@ -8328,9 +8453,13 @@ document.addEventListener('keydown', e => {
   if (n){ const o = rowByNo(n); if (o){ e.preventDefault(); const k = chKey(o); setSel(k, -1); armHold(e, () => toggleRow(k)); } return; }
   if (e.key.length !== 1) return;
   const k = e.key.toLowerCase(); if (!/[a-z]/.test(k)) return;
+  if (k === 'p' && !lastScenes.some(x => x.key === 'p')){ e.preventDefault(); return void preLiga(); }   // P = PRE (12-21); cena com a letra P: tocar = PRE, segurar = a cena
+  if (k === 'm' && e.shiftKey){ e.preventDefault(); midiInit(); return setLearn(!MIDI.learn); }   // SHIFT+M = a sessao de mapear; M = um tiro (12-21)
   const sc = lastScenes.find(x => x.key === k);
   // CENA POR LETRA = SEGURAR (revisao geral C5, 2026-11-27): uma letra tocada sem querer nao troca mais a cena no ar; segurar (HOLD_MS, como 1-9) vai
-  if (sc){ e.preventDefault(); armHold(e, () => goScene(sc.name), () => toast(`segure ${k.toUpperCase()} pra pôr “${sc.name}” no ar`)); return; }
+  if (sc){ e.preventDefault(); armHold(e, () => goScene(sc.name), () => k === 'p' ? preLiga() : k === 'm' && alvoMidi() ? umTiro() : toast(`segure ${k.toUpperCase()} pra pôr “${sc.name}” no ar`)); return; }
+  if (k === 'm'){ e.preventDefault(); return umTiro(); }
+  if (k === 'b' && btnSelId()){ e.preventDefault(); kbdBtn = btnSelId(); btnPress(kbdBtn, true); return; }   // B SEGURADO = aperta o BOTAO escolhido (12-20)
   if (k === 'h' && !e.repeat){ e.preventDefault(); fitAll(); }
   if (k === 'g' && !e.repeat && G6){ e.preventDefault(); G6.frameSel(); }   // G = ENQUADRAR o escolhido (Houdini H/G; de novo = volta) — revisao geral C7   // CABER TUDO (a tecla de cena, se houver uma no H, vem antes)
 });
@@ -8365,7 +8494,8 @@ function ctxMenu(e, items, head){
       const b = h('button', { class: 'nm-it' + (o.on != null ? ' ck' : '') + (o.on ? ' ckon' : '') + (o.danger ? ' danger' : ''), type: 'button', role: o.on != null ? 'menuitemcheckbox' : 'menuitem', 'aria-checked': o.on != null ? String(!!o.on) : null },
         h('b', { text: t + (o.sub ? '  ▸' : o.input ? '…' : '') }), h('small', { text: d || '' }));
       b.onclick = ev => { ev.stopPropagation();
-        if (o.sub) return fill(o.sub(), { t, d }, true);
+        if (o.sub) return (m._re = () => fill(o.sub(), { t, d }, true))();
+        if (o.stay && m._re){ if (f) f(); return m._re(); }   // (12-20) item de submenu que marca varios: refaz a lista, nao fecha
         if (o.input){ const q = h('input', { class: 'inp', value: o.input.value || '', placeholder: t });
           m.innerHTML = ''; m.append(h('div', { class: 'ctx-h' }, h('b', { text: t }), h('small', { text: 'Enter grava · Esc fecha' })), q);
           q.onkeydown = kv => { kv.stopPropagation(); if (kv.key === 'Enter'){ kv.preventDefault(); close(); o.input.save(q.value.trim()); } else if (kv.key === 'Escape'){ kv.preventDefault(); close(); } };
@@ -8433,6 +8563,12 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
       if (info.video){ const md = med() || {};
         it.push(['rebater', 'o vídeo vai e volta', () => { const x = med(); if (x){ x.bounce = !x.bounce; sendMedia(); } }, { on: !!md.bounce }]);
         it.push(['usar o som deste vídeo', 'move os átomos no lugar da entrada de áudio (e toca)', () => { const on = !o.audio; lastOverlays.forEach(x => delete x.audio); const x = rowOf(key); if (x && on) x.audio = 1; sendOverlays(true); ctlSig = ''; }, { on: !!o.audio }]); } }
+    if (!s && !info.tap){ const nL = (o.lista || []).length;   // (12-20) LISTA DA FONTE: marcar = entra no fim; o submenu fica aberto pra marcar varios
+      it.push(['lista da fonte', nL ? `${nL} na lista · a tecla ▶▶ (ou um evento nela) passa pra próxima` : 'imagens e vídeos que a tecla ▶▶ põe no lugar, um por vez', null, { sub: () => {
+        const L = (rowOf(key) || {}).lista || [];
+        return [...lastMedia.filter(m => m.kind === 'image' || m.kind === 'video').map(m => { const i = L.indexOf(m.file);
+            return [(i >= 0 ? (i + 1) + ' · ' : '') + srcLabel(m.file), i >= 0 ? 'na lista · clique tira' : (m.kind === 'video' ? 'vídeo' : 'imagem') + ' · clique põe no fim', () => listaToggle(key, m.file), { on: i >= 0, stay: true }]; }),
+          ...(L.length ? ['-', ['esvaziar a lista', 'a fonte fica no arquivo de agora', () => setO(x => { delete x.lista; cvSig = ''; })]] : [])]; } }]); }
     const mt = stackOf(key + MK), mm = matteOf(key) || {}, setM = fn => { const x = matteOf(key, true); fn(x); sendBindings(true); cvSig = ''; ctlSig = ''; renderBoxes(); };
     if (mt.length){ it.push(['fora da máscara', mm.cut ? 'recorta (transparente)' : 'passa a entrada', null, { sub: () => [
         ['passa a entrada', 'o efeito só age dentro (a imagem fica inteira)', () => setM(x => delete x.cut), { on: !mm.cut }],
@@ -8501,7 +8637,7 @@ function ctrlMenuItems(kt, mid){   // DIREITO num CONTROLE: movimento (popover) 
   if (kt && kt.layer){ const L = ((rowOf(kt.key) || {}).layers || [])[kt.i];
     if (L) it.push(['mistura desta entrada', (LAYER_BLENDS.find(([v]) => v === (L.blend || 'normal')) || [0, 'normal'])[1], null, { sub: () => LAYER_BLENDS.map(([v, t]) => [t, '', () => {
       const x = ((rowOf(kt.key) || {}).layers || [])[kt.i]; if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; mesa('o'); }, { on: (L.blend || 'normal') === v }]) }]); }
-  if (mid) it.push(['aprender MIDI', 'o próximo knob/pad físico que mexer passa a mandar aqui', () => midiArm(mid)]);
+  if (mid) it.push(['aprender MIDI', 'tecla M · o próximo knob/pad físico que mexer passa a mandar aqui', () => umTiro(mid)]);
   const mk = mid && midiKeyOf(mid);   // (12-08) a tecla pode ter varios alvos: tirar SO' este
   if (mk && !(mk in recAuto()) && !(mk in recModAuto()) && !(mk in mixFixos())) it.push(['tirar o MIDI', hwName(mk) + ' para de mandar aqui (os outros alvos dele ficam)', () => {
     for (const lay of ['global', 'scene']) midiDel(midiLayerMap(lay), mk, mid); saveMidi(); toast(`${hwName(mk)} ✕ ${midiLabel(mid)}`, 'midi'); }]);
@@ -8531,7 +8667,8 @@ function canvasFind(){
   setTimeout(() => window.addEventListener('pointerdown', away, true), 0);
   run(); q.focus(); q.select();
 }
-const TECLAS = [['no show', [['Espaço', 'GO: a próxima cena vai pro ar'], ['.', 'blackout'], ['a–z segurado', 'põe no ar a cena dessa letra'], ['Shift', 'com a grade ligada: na hora'], ['Esc segurado 2 s', 'fecha o PRISMA']]],
+const TECLAS = [['no show', [['Espaço', 'GO: a próxima cena vai pro ar'], ['P', 'PRÉ: editar a PRÓXIMA sem tocar no telão; de novo = sai'], ['.', 'blackout'], ['a–z segurado', 'põe no ar a cena dessa letra'], ['B segurado', 'com um BOTÃO escolhido: aperta o botão (a cena com a letra B vem antes)'], ['Shift', 'com a grade ligada: na hora'], ['Esc segurado 2 s', 'fecha o PRISMA']]],
+  ['MIDI', [['M', 'mapeia o controle embaixo do mouse (ou o último em que você mexeu): mexa no controlador e pronto'], ['Shift+M', 'mapear vários: abre e fecha (no MIDI Mix, também o SOLO)']]],
   ['no canvas', [['2 cliques, Enter', 'módulo novo'], ['H', 'caber tudo; de novo = volta'], ['G', 'enquadra o escolhido; de novo = volta'], ['+  −', 'zoom'], ['Ctrl+F', 'ir até um módulo'], ['#num', 'escolhe o módulo do número; segurar = liga e desliga'], ['← → ↑ ↓', 'anda entre módulos'], ['Delete', 'tira o escolhido (com o mouse num fio: só o fio)'], ['Esc', 'fecha, cancela']]],
   ['copiar e voltar', [['Ctrl+Z', 'desfazer (cada cena guarda o seu)'], ['Ctrl+Shift+Z', 'refazer'], ['Ctrl+X C V', 'recortar, copiar, colar'], ['Ctrl+arrastar', 'cópia solta'], ['Ctrl+Shift+arrastar', 'espelho']]]];   // os gestos de mouse estao na wiki
 function renderKeys(){
@@ -8559,6 +8696,18 @@ function serverGone(){
   try { window.close(); } catch {}
   setTimeout(() => { document.title = 'encerrado'; document.body.innerHTML = '<div id="gone"><b>PRISMA</b> foi encerrado.<br>Pode fechar esta janela.</div>'; }, 350);
 }
+function preMesa(d, stale){   // qual mesa desta mensagem e' a desta aba: a do ar, ou a da PROXIMA (PRE). -> true = trocou agora
+  if (PRE.quer && d.pre_cena === '' && (PRE.cena || now() - PRE.t > 1500)) PRE.quer = false;   // foi pro ar (GO), desmarcada ou apagada: volta pra do ar
+  const alvo = PRE.quer ? d.pre_cena || '' : '';
+  const livre = !drag && !boxDrag && !wireDrag && !activeDrag && !knobHeld && !stale && !inflight.b && !inflight.ov;
+  const trocou = alvo !== PRE.cena && livre && !!d.overlays && !!d.bindings && (!alvo || !!d.pre);
+  if (trocou){ for (const id in BTN_HELD) if (BTN_HELD[id].on) btnPress(id, false);   // botao segurado na troca: solta na mesa de onde veio (o soltar cairia na outra, e ele ficava preso)
+    PRE.cena = alvo; }
+  if (PRE.cena){
+    const p = d.pre_cena === PRE.cena && d.pre || {};
+    if (d.pre_cena !== PRE.cena) d.rev = null;   // (a mesa desta mensagem e' de outra cena: nao avanca a base desta)
+    Object.assign(d, { scene: PRE.cena, overlays: p.overlays, bindings: p.bindings, selected: p.selected, scene_grade: p.scene_grade, mv: d.pre_mv }); }
+  return trocou; }
 function process(stateOnly){
   if (!rawD) return;
   const d = JSON.parse(rawD); rawD = null;
@@ -8567,9 +8716,10 @@ function process(stateOnly){
   if (d.evc) lastEvc = d.evc;   // contadores dos EVENTOS (o modulo relogio e som pisca)
   if (d.image) for (const g of d.image.grids || []){ const k = { BRILHO: 'luz', MOVIMENTO: 'mov' }[g.name]; if (k) imgLv[k] = imgLv[k] * 0.5 + Math.min(1, Math.max(0, g.total || 0)) * 0.5; }   // = native
   const stale = d.rev != null && d.rev < revMine;   // (fase 3) foto de ANTES da ultima mudanca DESTA aba que o servidor confirmou: mesa velha
+  const ar = d.scene, trocou = preMesa(d, stale);   // (PRE: daqui pra baixo d.scene, d.overlays… sao os da PROXIMA)
   // TROCOU A CENA: o que esta aba tem e' a mesa da VELHA ate' chegar uma mensagem COM a nova (a aba le so' a ultima por quadro e o servidor so' a repete
   // a cada 1 s). Sem segurar a base, ela passava por atual e mexer nesse meio gravava a cena velha por cima da nova; e o toque de antes nao adia a adocao.
-  if (d.scene !== undefined && d.scene !== mesaCena){ if (mesaCena !== null){ revHold.ov = revHold.b = true; bindTouched = mediaTouched = sgTouched = 0; bindV.corta(); ovlV.corta(); sgV.corta(); pegaCena(); } mesaCena = d.scene; }
+  if (d.scene !== undefined && (d.scene !== mesaCena || trocou)){ if (mesaCena !== null){ revHold.ov = revHold.b = true; bindTouched = mediaTouched = sgTouched = 0; bindV.corta(); ovlV.corta(); sgV.corta(); pegaCena(); } mesaCena = d.scene; }
   const okB = now() - bindTouched >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !activeDrag && !stale && !inflight.b;
   if (d.bindings && okB) lastBindings = d.bindings;   // no meio de um arrasto o stream nao troca o objeto
   if (d.rev != null && okB && (d.bindings || !revHold.b)){ revBase.b = Math.max(revBase.b || 0, d.rev); revHold.b = false; }   // a mesa desta aba = a do servidor nesta revisao
@@ -8585,7 +8735,9 @@ function process(stateOnly){
   if (now() - Math.max(bindTouched, mediaTouched) >= TOUCH_MS && !drag && !boxDrag && !wireDrag) undoBase = snapMesa();   // no meio de um gesto (ponta de fio solta) a base fica a de antes
   if (now() - Math.max(bindTouched, mediaTouched) >= TOUCH_MS && !drag && !boxDrag && !wireDrag && !knobHeld && (d.overlays || d.bindings) && graphFix()){
     postOverlays(true); postBindings(true); undoBase = snapMesa(); }   // cena antiga (varios atomos numa caixa) -> corrente de nos, uma vez
-  if (d.scene !== undefined && d.scene !== activeScene){ sceneLeft(activeScene, d.scene); activeScene = d.scene; loadScenes(); }
+  if (ar !== undefined && arMudou(ar)){ loadScenes(); preUI(); }
+  if (d.scene !== undefined && d.scene !== activeScene){ mesaDaCena(d.scene); loadScenes(); }
+  if (trocou){ PRE.off = false; preUI(); placePvw(); midiLeds(true); toast(PRE.cena ? `PRÉ: editando “${PRE.cena}” — o telão segue em “${noAr}”` : `de volta à cena no ar: “${noAr}”`); }
   if (d.output_grade && now() - gradeTouched > TOUCH_MS && !activeDrag.startsWith('grade:') && activeDrag !== 'master' && activeDrag !== 'fxamt'){ lastGrade = d.output_grade; syncGrade(); }
   if (d.scene_grade && now() - sgTouched > TOUCH_MS && !activeDrag.startsWith('sgrade:') && JSON.stringify(d.scene_grade) !== JSON.stringify(lastSGrade)){ lastSGrade = d.scene_grade; syncSGrade(); }
   if (d.output_fps && now() - fpsTouched > TOUCH_MS && d.output_fps !== outFps){ outFps = d.output_fps; renderFpsSeg(); }
@@ -8711,6 +8863,7 @@ G6 = (() => {
           const c = v.startsWith('opcao:') ? n.ctrls.find(q => (q.kind === 'rot' || q.kind === 'notch') && q.kn && q.kn.n === v.slice(6)) : n.ctrls.find(q => q.kind === 'led');
           if (c) L.push({ ev, at: P(c), del: { t: v.startsWith('opcao:') ? 'opt' : 'led', key: n.key, v } }); } }
       if (n.kind === 'src' && (o.acao || {}).tocar){ const c = n.ctrls.find(q => q.kind === 'vgo'); if (c) L.push({ ev: o.acao.tocar, at: P(c), del: { t: 'vgo', key: n.key } }); }   // (12-08) o EVENTO no ▶ do video
+      if (n.kind === 'src' && (o.acao || {}).proxima){ const c = n.ctrls.find(q => q.kind === 'vnext'); if (c) L.push({ ev: o.acao.proxima, at: P(c), del: { t: 'vnext', key: n.key } }); }   // (12-20) o EVENTO no ▶▶ da lista
       if (o.kind) (o.layers || []).forEach((Ly, i) => { const ev = (Ly.acao || {}).alterna || (Ly.acao || {}).liga || (Ly.acao || {}).desliga; if (!ev) return;
         const c = n.ctrls.find(q => q.kind === 'eye' && q.layerIdx === i); if (c) L.push({ ev, at: P(c), del: { t: 'eye', key: n.key, i } }); }); }
     for (const c of scene.ctls){ if (c.mao) continue; const sm = (c.c.mod || {}).sinal || {}; if (sm.modo === 'disparo' && (sm.ev || {}).src) L.push({ ev: sm.ev.src, at: () => evIn(c), del: { t: 'ctl', id: c.id } }); }
@@ -8725,6 +8878,7 @@ G6 = (() => {
         if (c.kind === 'led' && n.an) T.push({ t: 'led', key: n.key, at, lbl: 'LIGA' });
         else if ((c.kind === 'rot' || c.kind === 'notch') && n.an && c.kn) T.push({ t: 'opt', key: n.key, n: c.kn.n, at, lbl: knobLabel(c.kn.n) });
         else if (c.kind === 'vgo' && !c.lock()) T.push({ t: 'vgo', key: n.key, at, lbl: '▶ da marca' });
+        else if (c.kind === 'vnext') T.push({ t: 'vnext', key: n.key, at, lbl: 'próxima da lista' });
         else if (c.kind === 'eye' && c.layerIdx != null) T.push({ t: 'eye', key: n.key, i: c.layerIdx, at, lbl: 'entra/sai' });
         else if (c.kind === 'knob' && n.an && c.kn && !c.md) T.push({ t: 'knob', key: n.key, n: c.kn.n, at, lbl: knobLabel(c.kn.n) });
         else if (c.kind === 'cvj' && n.an && !c.kn && !c.md && c.n !== 'opacity') T.push({ t: 'knob', key: n.key, n: c.n, at, lbl: knobLabel(c.n) }); } }   // o jack do fader da FORCA
@@ -8739,6 +8893,7 @@ G6 = (() => {
       if (t.t === 'led'){ delete s.acao.liga; delete s.acao.desliga; s.acao.alterna = ev; } else s.acao['opcao:' + t.n] = ev;
       sendBindings(true); toast(t.t === 'led' ? `${fxName(s.file)} liga/desliga a cada ${nm}` : `${knobLabel(t.n)} de ${fxName(s.file)}: a próxima opção a cada ${nm}`); }
     else if (t.t === 'vgo'){ const o = rowOf(t.key); if (!o) return; o.acao = Object.assign({}, o.acao, { tocar: ev }); sendOverlays(true); toast(`o vídeo volta pra marca a cada ${nm}`); }
+    else if (t.t === 'vnext'){ const o = rowOf(t.key); if (!o) return; o.acao = Object.assign({}, o.acao, { proxima: ev }); sendOverlays(true); toast(`a fonte passa pra próxima da lista a cada ${nm}`); }
     else if (t.t === 'eye'){ const o = rowOf(t.key), L = o && (o.layers || [])[t.i]; if (!L) return; L.acao = { alterna: ev }; sendOverlays(true); toast(`entrada ${t.i + 1}: entra/sai a cada ${nm}`); }
     else if (t.t === 'ctl'){ const j = ctlStore().findIndex(c => c.id === t.id); if (j < 0) return;
       editMod(CTL_KEY, j, mm => { const s0 = mm.sinal || {}; mm.sinal = Object.assign({}, s0, { modo: 'disparo', b: [], ev: Object.assign({}, s0.ev, { src: ev }), env: s0.env || { a: 0, d: 0.5 } }); delete mm.sinal.lfo; delete mm.sinal.seg; delete mm.sinal.nome; });
@@ -8749,7 +8904,7 @@ G6 = (() => {
     if (!d) return;
     if (d.t === 'led' || d.t === 'opt'){ const s = stackOf(d.key)[0]; if (!s || !s.acao) return; if (d.t === 'led'){ delete s.acao.alterna; delete s.acao.liga; delete s.acao.desliga; } else delete s.acao[d.v];
       if (!Object.keys(s.acao).length) delete s.acao; sendBindings(true); }
-    else if (d.t === 'vgo'){ const o = rowOf(d.key); if (o && o.acao){ delete o.acao.tocar; if (!Object.keys(o.acao).length) delete o.acao; sendOverlays(true); } }
+    else if (d.t === 'vgo' || d.t === 'vnext'){ const o = rowOf(d.key); if (o && o.acao){ delete o.acao[d.t === 'vgo' ? 'tocar' : 'proxima']; if (!Object.keys(o.acao).length) delete o.acao; sendOverlays(true); } }
     else if (d.t === 'eye'){ const o = rowOf(d.key), L = o && (o.layers || [])[d.i]; if (L){ delete L.acao; sendOverlays(true); } }
     else if (d.t === 'ctl') return toast('o alterador em disparo sempre ouve um evento — ligue outro jack nele pra trocar, ou mude o modo no painel dele');
     toast('cabo de evento tirado (Ctrl+Z volta)'); mesa(''); dirty = true;
@@ -8822,6 +8977,14 @@ G6 = (() => {
       g.fillStyle = '#16181bee'; rr(g, tx - tw / 2, y - 26, tw, 15, 4); g.fill(); g.fillStyle = held ? '#ffc46b' : nh ? '#f2f4f5' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, tx, y - 18.5);
       g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
     g.globalAlpha = 1; }
+  function drawVnext(c, x, y){   // (12-20) ▶▶ PRÓXIMA da lista + "2/5" (o de agora / o total; – = o de agora nao esta' na lista); pisca ao passar
+    const [i, N] = listaPos(c.key), fl = performance.now() - (VNEXT_FLASH[c.oid] || -1e9), down = (act && act.kind === 'press' && act.c === c) || fl < 220;
+    const x0 = x - c.bw / 2, y0 = y - c.bh / 2 + (down ? 1 : 0), cy = y0 + c.bh / 2; if (fl < 220) dirty = true;
+    g.fillStyle = down ? '#3a2a10' : '#2b2f35'; rr(g, x0, y0, c.bw, c.bh - 1, 5); g.fill(); g.strokeStyle = down ? '#ffb347' : '#0c0d0f'; g.lineWidth = 1; g.stroke();
+    if (!down){ g.fillStyle = '#ffffff14'; g.fillRect(x0 + 3, y0 + 1, c.bw - 6, 1); }
+    g.fillStyle = '#ffb347'; for (const dx of [0, 8]){ g.beginPath(); g.moveTo(x0 + 9 + dx, cy - 5); g.lineTo(x0 + 16 + dx, cy); g.lineTo(x0 + 9 + dx, cy + 5); g.closePath(); g.fill(); }
+    g.fillStyle = '#e6e9ed'; g.font = OPT_FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('próxima', x0 + 32, cy, c.bw - 80);
+    g.textAlign = 'right'; g.font = '700 12px system-ui, sans-serif'; g.fillText(`${i || '–'}/${N}`, x0 + c.bw - 9, cy); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
   function drawFundo(c, x, y){   // (12-17) a tecla FUNDO: a amostra (xadrez = transparente | branco | preto) + o nome
     const i = fundoIx(c.key), down = act && act.kind === 'press' && act.c === c, x0 = x - c.bw / 2, y0 = y - c.bh / 2 + (down ? 1 : 0), cy = y0 + c.bh / 2, q = x0 + 8;
     g.fillStyle = down ? '#1a1d21' : '#2b2f35'; rr(g, x0, y0, c.bw, c.bh - 1, 5); g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1; g.stroke();
@@ -8859,6 +9022,9 @@ G6 = (() => {
         for (const r_ of HL.rail) n.ports[r_.p] = [r_.x, r_.y];
         if (HL.out) n.ports.out = HL.out;
         if (n.kind === 'src' && HL.swap){ const T = HL.swap; n.ctrls.push({ kind: 'addc', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, fire: (sh, e) => srcPick(key, e) }); }   // TROCAR A FONTE (a lista ali)
+        if (n.kind === 'src' && HL.prox){ const T = HL.prox, oid = o.id || key, lid = 'vnext:' + oid;   // (12-20) ▶▶ a LISTA da fonte
+          n.ctrls.push({ kind: 'vnext', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, lid, key, oid, fire: () => srcNext(key) });
+          reg(lid, { kind: 'trig', fire: () => srcNextId(oid), get: () => 0, label: nodeTitle(key) + ' · próxima da lista' }); }
         if (n.kind === 'src' && HL.fundo){ const T = HL.fundo, lid = 'fundo:' + (o.id || key);   // FUNDO: sem -> claro -> escuro
           n.ctrls.push({ kind: 'fundo', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, lid, key, fire: back => fundoVai(key, back === true) });
           reg(lid, { kind: 'trig', fire: () => fundoVai(key), get: () => fundoIx(key) ? 1 : 0, label: nodeTitle(key) + ' · fundo (sem, claro, escuro)' }); }
@@ -8931,8 +9097,8 @@ G6 = (() => {
       reg(E.mid + ':' + id, { kind: 'cont', get: () => stopK(ekL(e.t, sm()), E.get(sm())), set: v => ekSet(id, e.t, stopOf(ekL(e.t, sm()), v), false), commit: () => ekSet(id, e.t, null, true), label: c.name + ' · ' + E.nome }); }
     for (const c of ctls) if (c.L.btn){ const id = c.id, nm = c.name;   // ENVELOPE DE BOTAO: o botao (solta = nota off) e os 3 knobs no MIDI learn
       reg('btn:' + id, { kind: 'trig', fire: () => btnPress(id, true), up: () => btnPress(id, false), get: () => btnHeld(id).on, label: nm + ' · botão' });
-      BK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
-        commit: () => btnSet(id, () => {}, true), label: nm + ' · ' + BK_NOME[i] })); }
+      const E = envkOf(c); E.K.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
+        commit: () => btnSet(id, () => {}, true), label: nm + ' · ' + E.N[i] })); }
     for (const c of ctls) if (c.L.adsr){ const id = c.id, nm = c.name;   // ADSR NO FIO: os 4 knobs no MIDI learn
       AK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (adsrOf(id) || ADSR_PADRAO)[k], set: v => adsrSet(id, b => { b[k] = r3(clamp01(v)); }, false),
         commit: () => adsrSet(id, () => {}, true), label: nm + ' · ' + AK_NOME[i] })); }
@@ -9306,7 +9472,7 @@ G6 = (() => {
     let p = PVS.get(key); if (!p){ p = { c: document.createElement('canvas'), last: 0, busy: false, ok: false }; PVS.set(key, p); }
     const t = performance.now(), want = px > 200 ? 360 : px > 100 ? 180 : 90;
     if (!p.busy && inflight < 6 && t - p.last > 125){ p.busy = true; p.last = t; inflight++;
-      fetch('/frame?which=fx&fmt=rgba&w=' + want + '&src=' + encodeURIComponent(key), { cache: 'no-store' }).then(async r => {
+      fetch('/frame?which=fx&fmt=rgba&w=' + want + '&src=' + encodeURIComponent((PRE.cena ? 'pre~' : '') + key), { cache: 'no-store' }).then(async r => {
         if (r.status !== 200) return; const w = +r.headers.get('X-W'), hh = +r.headers.get('X-H'), ab = await r.arrayBuffer(), buf = new Uint8Array(ab);
         if (!w || !hh || buf.length < w * hh * 3) return;
         if (p.c.width !== w || p.c.height !== hh){ p.c.width = w; p.c.height = hh; p.img = null; }
@@ -9376,6 +9542,7 @@ G6 = (() => {
     else if (c.kind === 'vbar') drawVbar(n, c, x, y);
     else if (c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') drawVbtn(n, c, x, y);
     else if (c.kind === 'fundo') drawFundo(c, x, y);
+    else if (c.kind === 'vnext') drawVnext(c, x, y);
     else if (c.kind === 'addc'){ const down = act && act.kind === 'press' && act.c === c, x0 = x - c.bw / 2, y0 = y - c.bh / 2 + (down ? 1 : 0);   // a tecla TROCAR A FONTE
       g.fillStyle = down ? '#1a1d21' : '#2b2f35'; rr(g, x0, y0, c.bw, c.bh - 1, 5); g.fill(); g.strokeStyle = '#0c0d0f'; g.lineWidth = 1; g.stroke();
       if (!down){ g.fillStyle = '#ffffff14'; g.fillRect(x0 + 3, y0 + 1, c.bw - 6, 1); }
@@ -9446,7 +9613,7 @@ G6 = (() => {
     const bola = (id, x, y, r) => poe(id, x - r, y - r, x + r, y + r, true);
     for (const n of scene.nodes) if (!n.fold) for (const c of n.ctrls || []){ const id = c.id || c.lid, x = n.x + c.x, y = n.y + c.y; if (!id || c.kind === 'cvj') continue;
       if (c.x1 != null) poe(id, n.x + c.x0 - 8, y - 10, n.x + c.x1 + 8, y + 10); else if (c.bw) poe(id, x - c.bw / 2, y - c.bh / 2, x + c.bw / 2, y + c.bh / 2); else bola(id, x, y, c.r || 22); }
-    for (const c of scene.ctls){ if (c.mao) continue; const B = c.L.btn, E = B ? BK.map((k, i) => [k, B.k[i]]) : c.L.adsr ? AK.map((k, i) => [k, c.L.adsr.k[i]]) : [];
+    for (const c of scene.ctls){ if (c.mao) continue; const B = c.L.btn, E = B ? envkOf(c).K.map((k, i) => [k, B.k[i]]) : c.L.adsr ? AK.map((k, i) => [k, c.L.adsr.k[i]]) : [];
       if (B) poe('btn:' + c.id, c.x + B.b[0], c.y + B.b[1], c.x + B.b[0] + B.b[2], c.y + B.b[1] + B.b[3]);
       for (const [k, q] of E) bola(`bk:${c.id}:${k}`, c.x + q[0], c.y + q[1], 17);
       for (const e of c.L.ek || []) bola(EK[e.t].mid + ':' + c.id, c.x + e.k[0], c.y + e.k[1], 17); }
@@ -9456,6 +9623,7 @@ G6 = (() => {
   const midiForma = (q, f, k = 1, dx = 0, dy = 0) => { g.beginPath();   // o contorno (f = a folga), no mundo ou (k, dx, dy) na tela
     const X = (q.x0 - dx) * k - f, Y = (q.y0 - dy) * k - f, w = (q.x1 - q.x0) * k + 2 * f, hh = (q.y1 - q.y0) * k + 2 * f;
     if (q.red) g.arc(X + w / 2, Y + hh / 2, w / 2, 0, 7); else g.roundRect(X, Y, w, hh, Math.min(hh / 2, 7)); };
+  let dica = { id: '', on: false, t: 0 };   // (12-21) o mouse PARADO num controle: a etiqueta 'M = MIDI' em cima dele (a tecla do umTiro)
   function learnMarks(){   // o mapeado = contorno + o selo da peca (fora do learn: contorno fino, rente); com o learn aberto: o armado pulsa + diz o que fazer; sob o mouse = branco
     const A = midiAlvos(), M = midiMapAll(), rev = {}; for (const k in M) for (const id of M[k]) if (!(id in rev)) rev[id] = k;
     for (const id of new Set([...Object.keys(rev), learnHov, MIDI.armed])){ const q = A[id]; if (!q) continue;
@@ -9467,6 +9635,9 @@ G6 = (() => {
       if (im) g.drawImage(im, cx - im.width / 4 * e, ty - 9 * e, im.width / 2 * e, 18 * e);   // (fora do learn: menor e na borda de BAIXO, pra nao tampar o nome)
       else if (tag){ g.font = '700 11px system-ui'; const tw = g.measureText(tag).width + 12; g.fillStyle = armed ? '#5eb0ff' : '#12263aee'; rr(g, cx - tw / 2, ty - 9, tw, 18, 5); g.fill();
         g.fillStyle = armed ? '#06121f' : '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, cx, ty); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; } }
+    const q = dica.on && !MIDI.learn && !act && A[dica.id];
+    if (q){ g.font = '700 11px system-ui'; const t = 'M = MIDI', tw = g.measureText(t).width + 12, cx = (q.x0 + q.x1) / 2; g.fillStyle = '#12263aee'; rr(g, cx - tw / 2, q.y0 - 23, tw, 18, 5); g.fill();
+      g.fillStyle = '#a9d2ff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, cx, q.y0 - 14); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; }
   }
   // DE LONGE, O MIDI DA CENA (2026-12-03, pedido: "no zoom-out simplificado mostrar quais knobs, faders ou botoes estao atribuidos na
   // cena"): embaixo da plaqueta do modulo, os SELOS das pecas (hwImg: coluna + a peca na cor da mesa) e um anel azul no controle ligado.
@@ -9598,12 +9769,12 @@ G6 = (() => {
       if (lv > 0.001){ g.fillStyle = `rgba(255,179,71,${(0.25 + 0.6 * lv / q).toFixed(3)})`; rr(g, X + 3, Y + 3, bw - 6, bh - 8, 6); g.fill(); }
       g.strokeStyle = H.on ? '#ffe2b0' : '#0b0c0e'; g.lineWidth = 1.2; rr(g, X, Y, bw, bh - 2, 8); g.stroke();
       g.font = '800 12px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = H.on || lv > 0.5 * q ? '#2a1606' : '#e8ebee';
-      g.fillText(bt.g ? 'SEGURE' : 'APERTE', X + bw / 2, Y + bh / 2 - 1);
+      g.fillText((bt.g ? 'SEGURE' : 'APERTE') + (btnSelId() === c.id ? ' · B' : ''), X + bw / 2, Y + bh / 2 - 1);
       [[1, 'segurar'], [0, 'disparar']].forEach(([gv, t], i) => { const [mx, my, mw, mh] = B.m[i], on = (bt.g ? 1 : 0) === gv, MX = c.x + mx, MY = c.y + my;   // TECLA (= a dos atomos)
         g.fillStyle = on ? '#2a2d31' : '#e3e6e9'; rr(g, MX, MY + (on ? 1 : 0), mw, mh, 4); g.fill(); g.strokeStyle = on ? '#000' : '#9aa0a5'; g.lineWidth = 1; g.stroke();
         g.fillStyle = on ? '#ffb347' : '#5c6166'; g.beginPath(); g.arc(MX + 9, MY + mh / 2 + (on ? 1 : 0), 3.2, 0, 7); g.fill();
         g.font = '700 10.5px system-ui, sans-serif'; g.textAlign = 'left'; g.fillStyle = on ? '#f2f4f5' : '#2f3235'; g.fillText(t, MX + 17, MY + mh / 2 + (on ? 1.5 : 0.5), mw - 20); });
-      envKnobs(c, B.k, ENVK.btn, bt);
+      envKnobs(c, B.k, envkOf(c), bt);
     }
     function drawAdsrPanel(c, z){   // ADSR NO FIO: os 4 knobs; a tela = o calculo daqui quando o motor nao manda (sem ligacao)
       const m = (c.c.mod || {}).sinal || {}, up = ctlRec(m.ent), tn = performance.now(), xi = up ? modLevel(up, lastAudio, 1) : 0;
@@ -9825,7 +9996,7 @@ G6 = (() => {
       if (c.L.btn){ const B = c.L.btn;   // ENVELOPE DE BOTAO: o botao, as teclas, os knobs
         if (inRect(wx, wy, c.x + B.b[0], c.y + B.b[1], B.b[2], B.b[3])) return { kind: 'bbtn', c };
         for (let k = 0; k < 2; k++){ const m_ = B.m[k]; if (inRect(wx, wy, c.x + m_[0], c.y + m_[1], m_[2], m_[3])) return { kind: 'bmode', c, g: k ? 0 : 1 }; }
-        for (let k = 0; k < BK.length; k++){ const q = B.k[k]; if (near(wx, wy, c.x + q[0], c.y + q[1], Math.max(17, 12 / cam.z))) return { kind: 'bknob', c, k }; } }
+        for (let k = 0; k < B.k.length; k++){ const q = B.k[k]; if (near(wx, wy, c.x + q[0], c.y + q[1], Math.max(17, 12 / cam.z))) return { kind: 'bknob', c, k }; } }
       for (const e of c.L.ek || []) for (const [j, [ux, uy, uw, uh]] of (e.u || []).entries()) if (wx >= c.x + ux && wx <= c.x + ux + uw && wy >= c.y + uy - 1 && wy <= c.y + uy + uh + 1) return { kind: 'funid', c, hz: j };   // a tecla bat|Hz
       for (const e of c.L.ek || []) if (near(wx, wy, c.x + e.k[0], c.y + e.k[1], Math.max(18, 12 / cam.z))) return { kind: 'fknob', c, t: e.t };   // FREQUENCIA / SEGURA
       if (c.L.inv && inRect(wx, wy, c.x + c.L.inv[0] - 16, c.y + c.L.inv[1] - 11, 32, 22)) return { kind: 'cinv', c };   // o INVERTER
@@ -9838,7 +10009,7 @@ G6 = (() => {
         for (const p of ['a', 'b', 'm']){ const q = n.ports[p] ? inAt(n, p, 0) : null; if (q && near(wx, wy, q[0], q[1], r)) return { kind: 'in', n, port: p, idx: 0, at: q }; }
         for (let k = 0; k < n.ports.L.length; k++){ const q = [n.x + n.ports.L[k][0], n.y + n.ports.L[k][1]]; if (near(wx, wy, q[0], q[1], r)) return { kind: 'in', n, port: 'L', idx: n.Lidx[k], at: q }; }
         for (const c of n.ctrls){ const cx = n.x + c.x, cy = n.y + c.y;   // CONTROLES: knob, fader, liga, olho
-          if (c.kind === 'fader' && c.vert ? inRect(wx, wy, cx - 11, n.y + c.y0 - 9, 22, c.y1 - c.y0 + 18) : c.kind === 'fader' ? inRect(wx, wy, n.x + c.x0 - 9, n.y + c.y - 11, c.x1 - c.x0 + 18, 22) : (c.kind === 'btn' || c.kind === 'addc' || c.kind === 'fundo' || c.kind === 'vbar' || c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') ? inRect(wx, wy, cx - Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)) / 2, cy - Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z)) / 2, Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)), Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z))) : c.kind === 'notch' ? inRect(wx, wy, n.x + c.x0 - 12, cy - 12, c.x1 - c.x0 + 24, 24) : near(wx, wy, cx, cy, Math.max(c.r, Math.min(c.r + 6, 12 / cam.z))))
+          if (c.kind === 'fader' && c.vert ? inRect(wx, wy, cx - 11, n.y + c.y0 - 9, 22, c.y1 - c.y0 + 18) : c.kind === 'fader' ? inRect(wx, wy, n.x + c.x0 - 9, n.y + c.y - 11, c.x1 - c.x0 + 18, 22) : (c.kind === 'btn' || c.kind === 'addc' || c.kind === 'fundo' || c.kind === 'vnext' || c.kind === 'vbar' || c.kind === 'vgo' || c.kind === 'vpau' || c.kind === 'vrev') ? inRect(wx, wy, cx - Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)) / 2, cy - Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z)) / 2, Math.max(c.bw, Math.min(c.bw + 8, 24 / cam.z)), Math.max(c.bh, Math.min(c.bh + 8, 24 / cam.z))) : c.kind === 'notch' ? inRect(wx, wy, n.x + c.x0 - 12, cy - 12, c.x1 - c.x0 + 24, 24) : near(wx, wy, cx, cy, Math.max(c.r, Math.min(c.r + 6, 12 / cam.z))))
             return { kind: 'ctrl', n, c, kn: c.kn, at: [c.kind === 'fader' ? wx : cx, cy], zone: (c.kind === 'knob' && KSTYLE === 'A' || c.kind === 'rot') && near(wx, wy, cx, cy, Math.min(HZ.KR - 6, Math.max(HZ.KJ, 12 / cam.z))) ? 'jack' : null }; }
       }
       if (inRect(wx, wy, n.x, n.y, n.w, n.h)) return { kind: 'node', n, w: [wx, wy] };
@@ -10154,7 +10325,7 @@ G6 = (() => {
     const sx = e.clientX, sy = e.clientY;
     if (e.button === 1 || e.button === 2){ camFly = null; act = { kind: 'pan', sx, sy, c0: { x: cam.x, y: cam.y }, moved: false, btn: e.button }; return; }
     if (e.button !== 0) return;
-    const p = pick(e);
+    const p = pick(e), ult_ = learnIdOf(p); if (ult_) MIDI.ult = ult_;
     if (MIDI.learn && !learnIdOf(p) && learnSolta()){ dirty = true; return void (act = { kind: 'none' }); }   // (12-06, 3a) clicou FORA de um alvo: desfaz a escolha
     if (selEv && !(p && p.kind === 'ewire')){ selEv = null; dirty = true; }
     if (p && p.kind === 'evj'){ evHand = { ev: p.ev, a: p.at, ptr: world(e), hot: null, sp: [sx, sy] }; act = { kind: 'evc', sx, sy, moved: false }; return; }   // do jack QUADRADO: cabo de evento
@@ -10209,7 +10380,7 @@ G6 = (() => {
       const E = envkOf(p.c), id_ = p.kind === 'bbtn' ? 'btn:' + p.c.id : p.kind === 'bknob' ? `bk:${p.c.id}:${E.K[p.k]}` : null;
       if (MIDI.learn && id_){ learnArm(id_); dirty = true; return void (act = { kind: 'none' }); }
       if (p.kind === 'bbtn'){ btnPress(p.c.id, true, true); act = { kind: 'bbtn', id: p.c.id }; dirty = true; return; }   // INSTRUMENTO: age no APERTO
-      if (p.kind === 'bmode'){ btnSet(p.c.id, b => { b.g = p.g; }, true); toast(p.g ? 'SEGURAR: alto enquanto segura' : 'DISPARAR: cada aperto = um pulso'); act = { kind: 'none' }; dirty = true; return; }
+      if (p.kind === 'bmode'){ btnSet(p.c.id, b => { b.g = p.g; }, true); toast(isBtnAdsr(p.c.c) ? (p.g ? 'SEGURAR: sobe, assenta e fica no nível enquanto segura; cai ao soltar' : 'DISPARAR: cada aperto = a forma inteira') : p.g ? 'SEGURAR: alto enquanto segura' : 'DISPARAR: cada aperto = um pulso'); act = { kind: 'none' }; dirty = true; return; }
       act = { kind: 'bknob', id: p.c.id, k: p.k, E, y0: e.clientY, v0: E.get(p.c.id)[E.K[p.k]] }; activeDrag = id_; dirty = true; return; }
     if (p && (p.kind === 'maof' || p.kind === 'maop')){
       const id_ = (p.kind === 'maof' ? 'macro:' : 'pad:') + (p.i + 1);
@@ -10236,6 +10407,7 @@ G6 = (() => {
     if (!act){ const p = pick(e), hk = p && p.n ? p.n.key : '', hw = p && p.kind === 'wire' ? p.w.wid : null;   // passar o mouse: o no' acende os cabos dele; o cabo, ele mesmo
       hoverKey = hk; hoverWire = hw;
       if (MIDI.learn || learnHov){ const hl = MIDI.learn && learnIdOf(p) || ''; if (hl !== learnHov){ learnHov = hl; dirty = true; } cv.style.cursor = hl ? 'pointer' : ''; }   // learn: o alvo sob o mouse acende
+      if (!MIDI.learn && temMidi()){ const id = learnIdOf(p) || ''; if (id !== dica.id){ clearTimeout(dica.t); if (dica.on) dirty = true; dica = { id, on: false, t: id ? setTimeout(() => { dica.on = true; dirty = true; }, 700) : 0 }; } }   // parado num controle = a etiqueta do M
       return; }
     if (act.kind === 'turn') return turnMove(e);
     if (act.kind === 'rng') return rangeMove(e);
@@ -10454,7 +10626,7 @@ G6 = (() => {
     const c = document.createElement('canvas'), w = 96, hh = 96; c.width = w * 2; c.height = hh * 2; const x = c.getContext('2d'); x.scale(2, 2);
     x.save(); x.translate(-12, -12); body(x, null, w + 24, hh + 24, fam); x.restore();   // um recorte do MEIO do gabinete (sem a borda)
     const u = c.toDataURL(); SWATCH.set(k, u); return u; }
-  return { midiAlvos, reskin: () => { sprites.clear(); dirty = true; }, flying: () => !!camFly, frame, cabLv: s => { const e = cabLv.get(s); return e ? [e[0], e[1]] : null; }, swatch,selFam: () => { const o = selObj(); return o && o.fam; }, evTargets: () => evTargets().map(t => Object.assign({}, t)), evLinks: () => (scene && scene.evl || []).map(l => ({ ev: l.ev, at: l.at(), del: l.del })), evHandOn: () => !!evHand, evJack: (i, k = 0) => scene && scene.evms[k] ? evJack(scene.evms[k], i) : null, hotWire: () => act && act.kind === 'move' && act.hotW ? act.hotW.sig : null, hand: () => cvHand ? { sticky: !!cvHand.sticky, from: !!cvHand.from, n: cvHand.picked.size, col: cvHand.col } : null, knobStyle: k => { KSTYLE = k; dirty = true; }, dirty: () => { dirty = true; }, fit, frameBox, frameSel, selBounds, outWires, zoom, zoomTo: zoomSmooth, zt: () => zoomTo.z, viewPt, reveal, cam, world, pick, scr, inAt, outAt, selRect, boxRects, isSel, wireNear, zones, pend: [], get scene(){ return scene; }, stats: null };
+  return { midiAlvos, midiSob: () => cvMouse && document.elementFromPoint(...cvMouse) === cv ? learnIdOf(pick({ clientX: cvMouse[0], clientY: cvMouse[1] })) : null, reskin: () => { sprites.clear(); dirty = true; }, flying: () => !!camFly, frame, cabLv: s => { const e = cabLv.get(s); return e ? [e[0], e[1]] : null; }, swatch,selFam: () => { const o = selObj(); return o && o.fam; }, evTargets: () => evTargets().map(t => Object.assign({}, t)), evLinks: () => (scene && scene.evl || []).map(l => ({ ev: l.ev, at: l.at(), del: l.del })), evHandOn: () => !!evHand, evJack: (i, k = 0) => scene && scene.evms[k] ? evJack(scene.evms[k], i) : null, hotWire: () => act && act.kind === 'move' && act.hotW ? act.hotW.sig : null, hand: () => cvHand ? { sticky: !!cvHand.sticky, from: !!cvHand.from, n: cvHand.picked.size, col: cvHand.col } : null, knobStyle: k => { KSTYLE = k; dirty = true; }, dirty: () => { dirty = true; }, fit, frameBox, frameSel, selBounds, outWires, zoom, zoomTo: zoomSmooth, zt: () => zoomTo.z, viewPt, reveal, cam, world, pick, scr, inAt, outAt, selRect, boxRects, isSel, wireNear, zones, pend: [], get scene(){ return scene; }, stats: null };
 })();
 
 // ---- boot ----

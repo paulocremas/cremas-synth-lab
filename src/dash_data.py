@@ -603,7 +603,7 @@ def gat_bate(k):
 
 # MOVIMENTO (Claude Doc "PRISMA — sync com a musica"): fonte -> modo -> forma -> faixa. mod[knob] = {b, lo, hi, lfo?,
 # modo?, ev?, env?, seg?, q?, id?, nome?}. Formato velho (sem modo) = 'loop' se b tem 'lfo', senao 'segue' sem slew.
-MOV_MODES = ('loop', 'disparo', 'segue', 'botao', 'adsr')   # botao = ENVELOPE DE BOTAO (btn_step); adsr = ADSR NO FIO (adsr_step)
+MOV_MODES = ('loop', 'disparo', 'segue', 'botao', 'adsr')   # botao = ENVELOPE DE BOTAO (btn_step; com btn.adsr = o BOTAO ADSR, a forma nele); adsr = ADSR NO FIO (adsr_step)
 TRACK_SIGNALS = ('rosto.x', 'rosto.y', 'rosto.tam', 'mao.x', 'mao.y', 'corpo.x', 'corpo.abre', 'obj.x', 'obj.y', 'obj.tam')
 TRACK_GATES = ('rosto.on', 'mao.on', 'corpo.on', 'obj.on')
 SECOES = ('intro', 'sobe', 'drop', 'pausa')
@@ -648,8 +648,9 @@ def btn_s(k):
     return 0.01 + 4.0 * k * k
 
 
-# (12-06, ADSR no fio) o BOTAO novo = GATE PURO (sobe/cai em 10 ms, sem D): a forma mora no modulo ADSR (adsr_step); botao antigo com
-# a/d/s/r guardados segue tocando igual (btn_step le os dele) — o dash migra ele pra um ADSR no fio ao abrir a cena
+# (12-06, ADSR no fio) o BOTAO = GATE PURO (sobe/cai em 10 ms, sem D): a forma mora no modulo ADSR (adsr_step). (12-20, pedido: "UM modulo:
+# o botao abre o gate e o proprio modulo tem A, D, S e R") o BOTAO ADSR = btn com a/d/s/r e a marca `adsr`: o MESMO btn_step (o que o
+# adsr_step usa por dentro), sem motor paralelo. Botao gate e ADSR no fio seguem iguais; botao antigo com forma ganha a marca ao abrir.
 BTN_PADRAO = {'g': 1, 'a': 0.0, 'd': 0.0, 's': 1.0, 'r': 0.0, 'q': 1.0}
 ADSR_PADRAO = {'a': 0.15, 'd': 0.3, 's': 0.7, 'r': 0.4}   # sobe ~0,1 s · assenta ~0,37 s · nivel 70% · cai ~0,65 s (knobs 0..1 -> btn_s)
 
@@ -1169,9 +1170,9 @@ def graph_pull(overlays, bindings, extra=()):
 # entra aqui primeiro). Portas = as chaves do G6 (a/b/m/out; L = as camadas da mistura/saída; cv = o jack de cada knob/fader).
 _MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras', 'mandar pra uma saída']   # (12-05) saída nova lendo o módulo
 MODULES = {
-    'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['addc', 'fundo', 'vbar', 'vgo', 'vpau', 'vrev'],   # fundo = sem | claro | escuro (12-17, so' imagem); addc = trocar a fonte (12-16: uma fonte = um arquivo; a bandeja saiu); (12-08) vbar = a barra do video (marca), vgo = ▶ da marca, vpau = pausa, vrev = inverter (a velocidade saiu)
-              'recebe': ['tocar'],   # tocar = o EVENTO no ▶ (a cada kick recomeca na marca)
-              'menu': ['enquadrar'] + _MENU_FONTE + ['preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
+    'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['addc', 'fundo', 'vbar', 'vgo', 'vpau', 'vrev', 'vnext'],   # vnext = ▶▶ o proximo da LISTA (12-20)   # fundo = sem | claro | escuro (12-17, so' imagem); addc = trocar a fonte (12-16: uma fonte = um arquivo; a bandeja saiu); (12-08) vbar = a barra do video (marca), vgo = ▶ da marca, vpau = pausa, vrev = inverter (a velocidade saiu)
+              'recebe': ['tocar', 'proxima'],   # tocar = o EVENTO no ▶ (a cada kick recomeca na marca); proxima = o EVENTO no ▶▶ (12-20: o proximo da lista)
+              'menu': ['enquadrar', 'lista da fonte'] + _MENU_FONTE + ['preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
     'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
               'controles': ['knob', 'rot', 'notch', 'btn', 'fader', 'cvj', 'led'], 'recebe': ['alterna', 'opcao:<knob>'],
               'menu': ['enquadrar', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
@@ -1181,7 +1182,7 @@ MODULES = {
                 'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
     'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
               'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
-    'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia'], 'recebe': [],
+    'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia', 'adsr'], 'recebe': [],   # adsr = o BOTAO ADSR (12-20: sobe/assenta/nivel/cai no proprio botao)
                   'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
     'adsr': {'fam': ['alterador'], 'entra': {'in': 'cv'}, 'sai': {'out': 'cv'}, 'controles': ['adsr'], 'recebe': [],
              'menu': ['enquadrar', 'duplicar', 'apagar']},   # ADSR NO FIO (12-06): entra o sinal de um alterador, sai o envelope

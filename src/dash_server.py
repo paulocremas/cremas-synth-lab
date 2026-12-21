@@ -245,8 +245,27 @@ _mesa = _fica('_mesa', {'overlays': collections.deque(maxlen=256), 'bindings': c
 _mesa.setdefault('fotos', {})
 
 
+# PRE (12-21, DECISOES "PRÉ"): o pedido diz em QUE CENA mexe (X-Prisma-Cena -> _req.pre, so' nas _PRE_ROTAS). Com ela, quem le e grava a mesa
+# (_current_layers, _current_bindings, _current_scene_grade, _set_layers, set_bindings, set_scene_grade, select_source, _grava_mesa,
+# save_active_scene) usa a mesa DAQUELA cena, que mora em _persist['sai'][cena] ate' o disco ter; a do ar nao e' tocada.
+_mesa.setdefault('fora', {})   # {cena: {'overlays' | 'bindings': historico}} (a mescla entre abas, por cena)
+_mesa.setdefault('eco', 0)     # subiu = o SSE manda as mesas inteiras por 0,5 s (a aba trocou de mesa e nao espera o refresco de 1 s)
+
+
+def _fora():
+    """a cena FORA DO AR que este pedido edita ('' = a mesa no ar)"""
+    return getattr(_req, 'pre', '')
+
+
+def _hist(key, cena=None):
+    cena = _fora() if cena is None else cena
+    if not cena:
+        return _mesa[key]
+    return _mesa['fora'].setdefault(cena, {}).setdefault(key, collections.deque(maxlen=64))
+
+
 def _mesa_log(key, n, value):
-    _mesa[key].append((n, getattr(_req, 'client', ''), json.dumps(value)))
+    _hist(key).append((n, getattr(_req, 'client', ''), json.dumps(value)))
 
 
 def mesa_merge(key, posted, base, client, current):
@@ -254,18 +273,18 @@ def mesa_merge(key, posted, base, client, current):
     Sem client/base (teste, script, aba velha) = aplica como veio."""
     if base is None or not client:
         return posted, False
-    h, fotos = _mesa[key], _mesa['fotos']
+    h, fotos, fk = _hist(key), _mesa['fotos'], (client, key + '~' + _fora() if _fora() else key)
     snap = next((j for n, _c, j in reversed(h) if n <= base), None)   # o historico ainda cobre desde a base
     if snap is not None:
         if len(fotos) > 200:
             fotos.clear()
-        fotos[(client, key)] = (base, snap)
+        fotos[fk] = (base, snap)
         if not any(n > base and c != client for n, c, _j in h):
             return posted, False   # so' esta aba mexeu desde a base: o que ela mandou ja' tem tudo
-    if base < _mesa['barreira']:
+    if base < _mesa['barreira'] and not _fora():
         return None, False
     if snap is None:   # o historico ja' passou da base: a foto que esta aba guardou (a mesma base) ou 409
-        f = fotos.get((client, key))
+        f = fotos.get(fk)
         if not f or f[0] != base:
             return None, False
         snap = f[1]
@@ -1525,12 +1544,26 @@ def _norm_mod1(v, extra=True):
     return d if d['b'] or 'ev' in d or 'btn' in d or 'adsr' in d else None
 
 
+LISTA_MAX = 32   # (12-20) arquivos na lista de uma fonte
+
+
+def _lista_da_fonte(v):
+    """(12-20, pedido: "lista por fonte") a LISTA de arquivos de uma fonte, limpa: caminhos de midia sem '..', sem repetir, ate' LISTA_MAX.
+    Camera/tela nao entram (a lista e' de imagens e videos)."""
+    out = []
+    for f in v if isinstance(v, list) else ():
+        f = str(f or '').replace('\\', '/').lstrip('/')
+        if f and '..' not in f and not f.startswith(('webcam:', 'screen:', '@')) and f not in out:
+            out.append(f)
+    return out[:LISTA_MAX]
+
+
 def _ev_ok(v):   # nome de EVENTO valido: o vocabulario + o COMPARADOR de um alterador (fase 3: 'cmp:<id>' sobe quando o sinal dele passa de 0,5)
     return isinstance(v, str) and (v in dash_data.EVENTS or bool(re.fullmatch(r'cmp:[A-Za-z0-9_-]{1,24}', v)))
 
 
-def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
-    return k in ('liga', 'desliga', 'alterna', 'tocar') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
+def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino (proxima = 12-20: a fonte passa pro proximo da LISTA dela)
+    return k in ('liga', 'desliga', 'alterna', 'tocar', 'proxima') or bool(re.fullmatch(r'opcao:\w{1,32}', str(k)))
 
 
 
@@ -1600,6 +1633,9 @@ def _norm_overlays(items, dedupe=True):
             o['rev'] = 1
         if it.get('pausa'):   # PAUSA (2026-12-08, toggle): o video congela no quadro de agora (native: o leitor para; com 🔊 o som tambem)
             o['pausa'] = 1
+        lista = _lista_da_fonte(it.get('lista'))
+        if lista:           # (12-20) LISTA da fonte: o que a tecla ▶▶ / o evento 'proxima' poe no lugar, um de cada vez (src_next). So' o file e' aberto
+            o['lista'] = lista
         if isinstance(it.get('fx'), dict):   # forcas desta entrada da pilha (ausente = fx[shader] da fonte)
             o['fx'] = _norm_fx(it['fx'])
         if isinstance(it.get('mod'), dict):  # ♪ knob -> {b: faixas, lo, hi}: o som anda de lo a hi (native set_uniforms)
@@ -1712,11 +1748,68 @@ def state_cmd(b, state=None):
     return {'id': b['id'], b['op']: c[b['op']]}
 
 
+def _foto_fora(cena):
+    """a mesa de uma cena FORA DO AR nos campos do scene_capture (nao gravada ainda = a de _persist['sai'])"""
+    cap = _persist['sai'].get(cena)
+    todas = getattr(_tuning, 'SCENES', None)
+    c = _foto_fora.cache
+    if c and c[0] == cena and c[1] is todas and c[2] is cap:   # (o SSE pergunta 30x por segundo; _tx troca a lista a cada gravacao)
+        return c[3]
+    sc = cap or _find_scene(cena)
+    out = {'selected': sc.get('selected') or '', 'sources': _norm_overlays(sc.get('sources') or []), 'bindings': _norm_bindings(sc.get('bindings') or {}),
+           'pool': None, 'grade': sc.get('grade')}
+    _foto_fora.cache = (cena, todas, cap, out)
+    return out
+
+
+_foto_fora.cache = None
+
+
+def _poe_fora(cena, **campos):
+    """muda a mesa de uma cena fora do ar (so' memoria); se ela e' a PROXIMA, a previa ja' ve"""
+    with _GRID_LOCK:
+        antes = _foto_fora(cena)
+        cap = _persist['sai'][cena] = dict(antes, **campos)
+        if _state is not None and _state.get('scene_cue') == cena:
+            _state['scene_cue_sc'] = {'overlays': cap['sources'], 'bindings': cap['bindings'], 'grade': cap['grade'] or {}}
+            fontes = lambda c: {(o.get('file'), o.get('audio')) for o in c['sources'] if not o.get('kind')}
+            if fontes(cap) != fontes(antes):
+                _state['scene_cue_t'] = time.monotonic() - 1.0   # fonte nova na PROXIMA: o native confere os leitores ja' (chave nova, sem o PROX_S)
+
+
+def _grava_fora(cena):
+    """o disco da cena fora do ar (_SHOW_LOCK antes da _GRID_LOCK)"""
+    with _trava_show():
+        cap = _persist['sai'].get(cena)
+        if cap is None:
+            return
+        _write_scenes(_read_scenes())
+        with _GRID_LOCK:   # (mexeram de novo no meio: a foto nova espera a gravacao dela)
+            if _persist['sai'].get(cena) is cap:
+                _persist['sai'].pop(cena, None)
+
+
+def _fora_sync(cena):
+    """o historico da mescla termina SEMPRE na mesa de agora: 1a vez, ou mudou por outro caminho (midia renomeada, passou pelo ar) = entra a versao nova"""
+    f = _foto_fora(cena)
+    for key, v in (('overlays', f['sources']), ('bindings', f['bindings'])):
+        h, j = _hist(key, cena), json.dumps(v)
+        if not h or (h[-1][2] != j and json.loads(h[-1][2]) != v):
+            h.append((rev_bump('fora'), '', j))
+    return f
+
+
 def _set_layers(key, var, items, save, tuning_path, comment, live=True):
     """Mecanica comum das camadas (midia e shader): _state[key] ao vivo; save=True reescreve o
     bloco `var = [...]` do tuning.py (acrescenta no fim se o tuning.py ainda nao tem o bloco).
     live=False = so' grava (troca de cena em segundo plano: o estado vivo ja' foi posto)."""
     clean = _norm_overlays(items)
+    if _fora() and live and key == 'overlays':
+        _poe_fora(_fora(), sources=clean)
+        _mesa_log('overlays', rev_bump(key), clean)
+        if save:
+            _grava_fora(_fora())
+        return clean
     if _state is not None and live:
         _state[key] = clean
         if key == 'overlays':
@@ -1740,6 +1833,8 @@ _ADD_MESA = {'OVERLAYS': 'camadas de midia por cima da fonte (dash, aba Visuals)
 def _grava_mesa(tuning_path=None):
     """(fase 5) GRAVA a mesa viva (OVERLAYS + BINDINGS) numa gravacao so': a foto e' tirada DENTRO da trava do show (quem grava por
     ultimo grava a mesa mais nova — antes cada pedido gravava a SUA lista e dois pedidos cruzados deixavam no disco a mais velha)."""
+    if _fora():
+        return _grava_fora(_fora())
     with _trava_show():
         with _GRID_LOCK:
             ov, bd = _norm_overlays(_current_layers('overlays', 'OVERLAYS')), _norm_bindings(_current_bindings())
@@ -1763,6 +1858,8 @@ class _se_falhar:
 
 
 def _current_layers(key, var):
+    if _fora() and key == 'overlays':
+        return list(_foto_fora(_fora())['sources'])
     ov = _state.get(key) if _state is not None else None
     return list(ov) if ov is not None else _norm_overlays(getattr(_tuning, var, []))
 
@@ -1845,6 +1942,12 @@ def _norm_bindings(b):
 def set_bindings(b, save=False, tuning_path=None, live=True):
     """Aplica as ligacoes ao vivo; save=True reescreve o bloco BINDINGS (acrescenta se nao tem)."""
     clean = _norm_bindings(b)
+    if _fora() and live:
+        _poe_fora(_fora(), bindings=clean)
+        _mesa_log('bindings', rev_bump('bindings'), clean)
+        if save:
+            _grava_fora(_fora())
+        return clean
     if _state is not None and live:
         _state['bindings'] = clean
         _vivo.add('BINDINGS')
@@ -1859,6 +1962,8 @@ def set_bindings(b, save=False, tuning_path=None, live=True):
 
 
 def _current_bindings():
+    if _fora():
+        return json.loads(json.dumps(_foto_fora(_fora())['bindings']))
     b = _state.get('bindings') if _state is not None else None
     return json.loads(json.dumps(b)) if b is not None else _norm_bindings(getattr(_tuning, 'BINDINGS', {}))
 
@@ -1959,6 +2064,9 @@ def select_source(key):
     """Seleciona a fonte (clique no nome): a lista de efeitos passa a ser a dela, e a captura/
     analise (aba Source Image) segue ela. NAO muda a saida — so o que esta marcado conta."""
     key = str(key or '')
+    if _fora():   # (a captura e a analise seguem na cena no ar)
+        _poe_fora(_fora(), selected=key)
+        return key
     if key.startswith('@'):   # fileira que nasce da saida de um modulo (dash v4): nada pra capturar
         if _state is not None:
             _state['selected'] = key
@@ -2095,6 +2203,8 @@ def _scene_with(sc, cap):
 @_no_show
 def save_active_scene(tuning_path=None):
     """Auto-save: copia o estado ao vivo pro set ativo (chamado depois de cada edicao)."""
+    if _fora():
+        return _grava_fora(_fora())
     if _applying[0] or _tuning is None or _state is None:
         return
     with _GRID_LOCK:   # (fase 5) QUAL cena esta' no ar e a MESA dela no mesmo instante: a troca de cena no motor muda os dois sob esta
@@ -2146,6 +2256,7 @@ def _apply_scene(name, tuning_path, defer):
             set_overlays(sc.get('sources') or [], tuning_path=path)
             set_bindings(sc.get('bindings') or {}, tuning_path=path)
             set_scene_grade(sc.get('grade') or {}, save=False)   # sem campo = neutra
+            _mesa['fora'].pop(name, None)   # entrou no ar: a mescla dela passa a ser a da mesa viva
             _mesa['barreira'] = rev_now()   # (fase 3) um gesto calculado na cena ANTERIOR nao mescla na nova (409: a aba adota)
         if not defer:
             _grava_troca(name, sc, path)
@@ -2200,6 +2311,7 @@ def set_cue(name=None, step=0):
     da proxima ou, sem ela, da ativa). '' = limpa. O native abre os VIDEOS dela, parados no 1o quadro, e desenha a
     previa quando pedida (state['scene_cue_sc']). Devolve o nome (ou '')."""
     names = _scene_order()
+    _mesa['eco'] += 1
     if step and names:
         cur = _state.get('scene_cue') or _active_scene_name()
         i = names.index(cur) if cur in names else -1
@@ -2273,6 +2385,8 @@ def rename_scene(name, newname, tuning_path=None):
     sc['name'] = newname
     active = newname if _active_scene_name() == name else None
     _write_show(scenes, active, tuning_path=tuning_path)
+    _persist['sai'].pop(name, None)   # (o _read_scenes de cima ja' trouxe a foto: esta' gravada com o nome novo)
+    _mesa['fora'].pop(name, None)
     if _state is not None:   # (fase 5) a PROXIMA e a troca pendente seguem o nome (antes: a PROXIMA ficava com o velho e o GO dava 400)
         if _state.get('scene_cue') == name:
             _state['scene_cue'] = newname
@@ -2292,6 +2406,8 @@ def delete_scene(name, tuning_path=None):
     scenes = [x for x in scenes if x.get('name') != name]
     was_active = _active_scene_name() == name
     _write_show(scenes, None, tuning_path=tuning_path)
+    _persist['sai'].pop(name, None)
+    _mesa['fora'].pop(name, None)
     if _state is not None and _state.get('scene_cue') == name:   # (fase 5) a PROXIMA apagada sai (antes apontava pra cena que nao existe)
         set_cue('')
     if was_active:
@@ -3050,7 +3166,7 @@ def _grade_fx(grade):
 
 
 def _current_scene_grade():
-    g = getattr(_tuning, 'SCENE_GRADE', None) or {}
+    g = (_foto_fora(_fora())['grade'] if _fora() else getattr(_tuning, 'SCENE_GRADE', None)) or {}
     return {'on': int(bool(g.get('on', 1))), 'fx': dict(g.get('fx') or {})}
 
 
@@ -3060,6 +3176,11 @@ def set_scene_grade(grade, save=True, tuning_path=None, autosave=True):
     tuning.SCENE_GRADE (ao vivo) e, com save, no set ativo (campo 'grade'; neutro = sem campo).
     save=False = arrasto de knob (so' o modulo)."""
     out = {'on': int(bool((grade or {}).get('on', 1))), 'fx': _grade_fx(grade)}
+    if _fora():
+        _poe_fora(_fora(), grade=out if out['fx'] or not out['on'] else None)
+        if save:
+            _grava_fora(_fora())
+        return out
     if _tuning is not None:
         _tuning.SCENE_GRADE = out
         _vivo.add('SCENE_GRADE')
@@ -3149,7 +3270,7 @@ def _list_recipes(rdir=None):
 
 
 
-GRID_OPS = ('fx_off', 'box_off', 'layer_off', 'ev', 'src_set', 'opt_next')   # src_set: trocar o arquivo de uma fonte; opt_next: o seletor (fase 3)
+GRID_OPS = ('fx_off', 'box_off', 'layer_off', 'ev', 'src_set', 'src_next', 'opt_next')   # src_set: trocar o arquivo de uma fonte; src_next: o proximo da LISTA dela (12-20); opt_next: o seletor (fase 3)
 
 
 def grid_request(g):
@@ -3161,7 +3282,7 @@ def grid_request(g):
     q = {k: g[k] for k in ('op', 'key', 'j', 'file', 'off', 'name', 'node', 'from', 'dir', 'id', 'n') if k in g}
     q['unit'] = '' if g.get('now') else str(getattr(_tuning, 'SCENE_QUANT', '') or '')
     q['t'] = time.time()
-    if not q['unit'] or _state is None:
+    if not q['unit'] or _state is None or _fora():   # (PRE: fora do ar nao espera a batida)
         grid_apply(q)
     else:
         _state.setdefault('grid_q', []).append(q)
@@ -3207,6 +3328,8 @@ GRID_SAVE_S = 1.5
 
 
 def _grid_persist_later():
+    if _fora():   # (o grid_apply grava a cena dela)
+        return
     global _grid_save_t
     with _GRID_LOCK:
         if _grid_save_t is not None:
@@ -3273,14 +3396,17 @@ def grava_ao_fechar():
 def grid_apply(g):
     """Aplica UMA acao da grade (chamado pelo native na fronteira, numa thread; ou na hora). So' o estado vivo: o disco = grid_flush."""
     with lote_da_mesa('grade ' + str(g.get('op'))):   # trocar a fonte (src_swap) mexe em pilhas E camadas: as duas juntas
-        return _grid_apply(g)
+        out = _grid_apply(g)
+    if _fora():
+        _grava_fora(_fora())   # (fora da trava da grade)
+    return out
 
 
 def _grid_apply(g):
     op = g.get('op')
     if op == 'ev':
         if g.get('name') in dash_data.EVENTS and _state is not None:
-            man = _state.setdefault('ev_man', {})
+            man = (_state.setdefault('pre_lv', {}) if _fora() else _state).setdefault('ev_man', {})
             man[g['name']] = man.get(g['name'], 0) + 1
         return
     if op == 'fx_off':
@@ -3318,6 +3444,13 @@ def _grid_apply(g):
         src_swap(g)
         _grid_persist_later()
         return
+    elif op == 'src_next':   # (12-20) a fonte {key | id} passa pro PROXIMO da lista dela (o.lista; fora dela = o 1o): a mesma troca do src_set
+        o = _fonte_de(g)
+        nxt = lista_proxima(o) if o else None
+        if nxt:
+            src_swap({'id': o.get('id'), 'key': _chkey(o), 'file': nxt})
+            _grid_persist_later()
+        return
     elif op in ('box_off', 'layer_off'):   # layer_off = CAMADA de um staging/saida: {node: '+<id>', from: '@<id>', off}
         cur = [dict(o) for o in _current_layers('overlays', 'OVERLAYS')]
         for o in cur:
@@ -3333,12 +3466,27 @@ def _grid_apply(g):
     _grid_persist_later()
 
 
+def _fonte_de(g, cur=None):
+    """a FONTE (camada de arquivo) pelo id do pedido ou, sem ele, pela chave"""
+    cur = cur if cur is not None else _current_layers('overlays', 'OVERLAYS')
+    return next((x for x in cur if not x.get('kind') and g.get('id') and x.get('id') == g.get('id')), None) or \
+        next((x for x in cur if not x.get('kind') and _chkey(x) == g.get('key')), None)
+
+
+def lista_proxima(o):
+    """(12-20) o arquivo que vem DEPOIS do de agora na lista da fonte o (da' a volta; o de agora fora da lista = o 1o); None = nada a trocar"""
+    L = [f for f in (o or {}).get('lista') or () if isinstance(f, str)]
+    if not L:
+        return None
+    f = L[(L.index(o['file']) + 1) % len(L)] if o.get('file') in L else L[0]
+    return f if f != o.get('file') else None
+
+
 def src_swap(g):
     """Troca o ARQUIVO de uma fonte (grid_apply; uma fonte = um arquivo): acha a fonte pela chave (ou pelo id, se ela ja' trocou desde o
     pedido), muda o file (dup igual ao renameRowKey do dash), move a pilha/mascara dela pra chave nova."""
     cur = [dict(o) for o in _current_layers('overlays', 'OVERLAYS')]
-    o = next((x for x in cur if not x.get('kind') and g.get('id') and x.get('id') == g.get('id')), None) or \
-        next((x for x in cur if not x.get('kind') and _chkey(x) == g.get('key')), None)
+    o = _fonte_de(g, cur)
     if not o or str(o.get('file', '')).startswith('@'):
         return None
     f = str(g.get('file') or '').replace('\\', '/').lstrip('/')
@@ -3402,6 +3550,11 @@ def _tela_ao_abrir():
 
 def _payload():
     with _GRID_LOCK:   # (fase 5) camadas, pilhas e a revisao de UM momento (a /mesa troca as duas sob esta trava)
+        pre = _state.get('scene_cue') or (_state.get('scene_pending') or {}).get('name') or ''   # (o GO espera a batida: segue sendo a do PRE ate' entrar)
+        try:
+            fora = _fora_sync(pre) if pre and pre != _active_scene_name() else None
+        except ValueError:   # apagada neste instante
+            fora = None
         mesa_viva, rev, cena = (_current_overlays(), _current_bindings()), rev_now(), _active_scene_name()
     return {
         'rev': rev,   # (fase 3) revisao da mesa (so' sobe): a aba descarta estado mais velho do que o que ela mesma mandou
@@ -3422,6 +3575,10 @@ def _payload():
         'evc': {k: int(v) for k, v in (_state.get('ev') or {}).items() if k in _EVC},   # (fase 3) contadores dos EVENTOS: o modulo relogio e som pisca
         'grid': [{k: g.get(k) for k in ('op', 'key', 'j', 'off', 'name', 'unit')} for g in list(_state.get('grid_q') or [])],
         'cue': _state.get('scene_cue') or '',                         # PROXIMA cena (preview/GO)
+        'pre_cena': pre if fora else '',   # (12-21) PRE: a mesa da PROXIMA, ao lado da do ar; a aba no PRE troca uma pela outra
+        'pre': {'overlays': fora['sources'], 'bindings': fora['bindings'], 'selected': fora['selected'],
+                'scene_grade': dict({'on': 1, 'fx': {}}, **(fora['grade'] or {}))} if fora else None,
+        'pre_mv': {k: round(v, 3) for k, v in list((_state.get('pre_mv') or {}).items())} if fora else {},   # os movimentos dela (o native desenha a previa)
         'limit': dict(_state.get('limit') or {}, cfg=_limits_cfg()),
         'escureceu': _state.get('escureceu'),   # (fase 0B) CAIXA-PRETA: o ultimo "a saida escureceu por: ..." (n sobe a cada novo)
         'silencio': {'cfg': {k: v for k, v in (getattr(_tuning, 'SILENCIO', None) or {}).items() if k in ('quando', 'amp', 'fonte')},
@@ -3520,6 +3677,26 @@ def _r_cue(raw, path, base):
     return {'cue': _state.get('scene_cue') or '', 'went': out if b.get('take') else ''}
 
 
+# as rotas que editam UMA cena: com X-Prisma-Cena vao pra ela | as que valem pra TODAS (mexeriam no ar): recusadas no PRE
+_PRE_ROTAS = {'/mesa', '/overlays', '/bindings', '/scene-grade', '/select', '/grid', '/btn'}
+_PRE_NAO = {'/macros', '/source-fit', '/vid', '/state-cmd', '/try'}
+
+
+@rota('/pre')   # {on: 1|0}: a aba vai trocar de mesa (a do ar <-> a da PROXIMA). Sem PROXIMA = marca a seguinte da lista. -> {cue}
+def _r_pre(raw, path, base):
+    if _j(raw).get('on') and not _state.get('scene_cue') and not set_cue(step=1):
+        raise ValueError('não há outra cena pra preparar: crie uma segunda')
+    if _vivo & {'OVERLAYS', 'BINDINGS'}:   # o gesto que ainda estava so' ao vivo (o fader do MIDI grava 0,3 s depois): o dash corta os envios na troca
+        with _trava_show():
+            _grava_mesa()
+            save_active_scene()
+    if _state.get('scene_cue'):
+        _grava_fora(_state['scene_cue'])
+    _state['pre_lv'] = {'btn': {}, 'btn_n': {}, 'ev_man': {}}   # nenhum botao apertado
+    _mesa['eco'] += 1
+    return {'cue': _state.get('scene_cue') or ''}
+
+
 @rota('/try')   # {key, variants: [{shaders}]} — previa fora do ar; variants [] para
 def _r_try(raw, path, base):
     b = _j(raw)
@@ -3549,15 +3726,15 @@ def _r_grid(raw, path, base):
 
 @rota('/btn')   # ENVELOPE DE BOTAO: {id, on: 1|0} = apertou/soltou (na hora, sem grade) -> state['btn'][id], state['btn_n'][id] (apertos)
 def _r_btn(raw, path, base):
-    b = _j(raw)
+    b, st = _j(raw), _state.setdefault('pre_lv', {}) if _fora() else _state   # (PRE: cenas duplicadas tem os mesmos ids; o aperto e' so' da previa)
     mid = str(b.get('id') or '')
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,24}', mid):
         raise ValueError('id do alterador invalido')
     on = 1 if b.get('on') else 0
     if on:
-        n = _state.setdefault('btn_n', {})
+        n = st.setdefault('btn_n', {})
         n[mid] = n.get(mid, 0) + 1
-    _state.setdefault('btn', {})[mid] = on
+    st.setdefault('btn', {})[mid] = on
     return b'{}'
 
 
@@ -3777,6 +3954,10 @@ def _mesa_post(pedido, save):
     trocadas JUNTAS num lote (fase 5). 409 = alguma base velha ou de antes da troca de cena: NADA aplicado. Mesclou -> os cabos que
     apontam pra no' que o outro apagou soltam (dash_data.solta_fios). -> (lido, {lista: o que ficou}, [listas mescladas])"""
     with lote_da_mesa('mesa'):
+        if _fora():
+            if _fora() == _active_scene_name():   # entrou no ar entre a chegada do pedido e a trava
+                return 409, {'conflito': 'cena', 'rev': rev_now()}, []
+            _fora_sync(_fora())
         cur = {'overlays': _current_layers('overlays', 'OVERLAYS'), 'bindings': _current_bindings()}
         novo, mescl = {}, []
         _req.bases = {}
@@ -4000,6 +4181,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split('?')[0]
+        _req.pre = ''
         if path in ('/', '/v5', '/dash5.html', '/v6'):   # o dash = dash5 (o canvas dos modulos como jogo); v1-v4 apagados (2026-11-26, plano fase 1)
             self._send(200, 'text/html; charset=utf-8', open(_HTML5, 'rb').read())
         elif path == '/receitas':   # classicos refeitos em atomos (dash v5)
@@ -4103,7 +4285,7 @@ class _Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, 'text/plain', b'nope')
 
-    _SSE_DIFF = ('overlays', 'bindings', 'source_fit')   # so' quando mudam (+ refresco a cada 1 s)
+    _SSE_DIFF = ('overlays', 'bindings', 'source_fit', 'pre')   # so' quando mudam (+ refresco a cada 1 s)
 
     def _sse(self):
         self.send_response(200)
@@ -4118,8 +4300,8 @@ class _Handler(BaseHTTPRequestHandler):
             last, tick, cena, ate = {}, 0, None, 0
             while _cfg['is_running']() and self.server is _cfg.get('srv'):
                 p, tick = _payload(), tick + 1
-                if p['scene'] != cena:   # trocou a cena: a mesa vai em TODA mensagem por 0,5 s (a aba le so' a ultima por quadro e podia perder
-                    cena, ate = p['scene'], tick + 15   # a unica que a trazia: ficava ate' 1 s com os modulos da cena velha)
+                if (p['scene'], p['pre_cena'], _mesa['eco']) != cena:   # trocou a cena: a mesa vai em TODA mensagem por 0,5 s (a aba le so' a ultima por quadro e podia perder
+                    cena, ate = (p['scene'], p['pre_cena'], _mesa['eco']), tick + 15   # a unica que a trazia: ficava ate' 1 s com os modulos da cena velha)
                 for k in self._SSE_DIFF:
                     if k in p:
                         sk = json.dumps(p[k], sort_keys=True)
@@ -4139,6 +4321,9 @@ class _Handler(BaseHTTPRequestHandler):
         _req.client = str(self.headers.get('X-Prisma-Client') or '')[:40]   # (fase 3) a aba que pediu (a mesa lembra quem mexeu)
         bs = str(self.headers.get('X-Prisma-Base') or '')
         base = int(bs) if bs.isdigit() else None
+        pre = urllib.parse.unquote(str(self.headers.get('X-Prisma-Cena') or ''))   # (PRE) a cena da mesa que a aba tem na mao; a do ar = o caminho de sempre
+        pre = '' if pre == _active_scene_name() else pre
+        _req.pre = pre if path in _PRE_ROTAS else ''
         if path == '/cenas-enviar':   # body = um .prisma; ?name=<orig>
             body = _Body(self.rfile, length)
             try:
@@ -4159,6 +4344,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send(400, 'text/plain', str(e).encode())
             return
         raw = self.rfile.read(length)
+        if pre and path in _PRE_NAO:
+            return self._send(400, 'text/plain', 'vale pra todas as cenas e mexeria no ar: saia do PRÉ'.encode())
         f = _POST.get(path)   # (4c) a TABELA de rotas: a funcao devolve a resposta; erro do pedido = 400 com a mensagem
         if f is None:
             return self._send(404, 'text/plain', b'nope')
@@ -5270,6 +5457,40 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     _state['go_t'] = -1e9
     set_cue('default'); assert take_cue() == 'default'
     _state.pop('go_t', None); set_cue('')
+    # PRE (12-21): editar a PROXIMA nao toca na mesa no ar; duas abas mesclam; grade, botao e imagem vao pra ela; o GO leva editada
+    foto_ar = lambda: json.dumps([_state['overlays'], _state['bindings'], getattr(_tuning, 'SCENE_GRADE', None), _state.get('btn'), _state.get('selected')], sort_keys=True)
+    salvo_ = lambda n: next(x for x in _tuning.SCENES if x['name'] == n)
+    ord_ = _scene_order(); seg_ = ord_[(ord_.index(_active_scene_name()) + 1) % len(ord_)]
+    assert _active_scene_name() == 'default' and _r_pre(b'{"on": 1}', '/pre', None)['cue'] == seg_, ('PRE sem PROXIMA: marca a seguinte da lista', ord_, _active_scene_name())
+    set_cue('B'); ar_ = foto_ar()
+    with _GRID_LOCK:
+        f0_ = _fora_sync('B')
+    b0_, v_ = rev_now(), {'file': 'default/pre.mp4', 'opacity': 0.5, 'id': 'zpre'}
+    try:
+        _req.pre, _req.client = 'B', 'A'
+        assert _mesa_post({'overlays': (f0_['sources'] + [v_], b0_)}, False)[0] == 200
+        assert foto_ar() == ar_, 'PRE: a mesa no ar mudou'
+        assert any(o.get('id') == 'zpre' for o in _state['scene_cue_sc']['overlays']), 'a previa ve na hora'
+        assert not any(o.get('id') == 'zpre' for o in salvo_('B')['sources']) and any(o.get('id') == 'zpre' for o in _find_scene('B')['sources']), 'so ao vivo: na foto, ainda nao no disco'
+        _req.client = 'C'   # a outra aba, da mesma base: mexeu na imagem dos shaders, nao apaga a fonte da A
+        code_, out_, mg_ = _mesa_post({'overlays': (f0_['sources'], b0_), 'bindings': (dict(f0_['bindings'], **{'default/pre.mp4': {'shaders': [], 'fx': {}}}), b0_)}, True)
+        assert code_ == 200 and 'overlays' in mg_ and any(o.get('id') == 'zpre' for o in out_['overlays']), ('PRE: duas abas mesclam', mg_)
+        assert any(o.get('id') == 'zpre' for o in salvo_('B')['sources']) and 'B' not in _persist['sai'], 'save grava a cena e solta a foto'
+        grid_request({'op': 'box_off', 'key': 'default/pre.mp4', 'off': 1}); set_scene_grade({'fx': {'sat': 0.9}}); select_source('default/pre.mp4')
+        save_active_scene(); _r_btn(b'{"id": "bx", "on": 1}', '/btn', None)
+        assert next(o for o in salvo_('B')['sources'] if o.get('id') == 'zpre')['off'] == 1 and salvo_('B')['grade']['fx'] and salvo_('B')['selected'] == 'default/pre.mp4', salvo_('B')
+        assert _state['pre_lv']['btn'] == {'bx': 1} and foto_ar() == ar_, 'PRE: /grid, imagem da cena, selecao e botao: nada no ar'
+        assert salvo_('default') == _find_scene('default'), 'a cena no ar nao foi regravada com a outra mesa'
+    finally:
+        _req.pre = _req.client = ''
+    _state.pop('go_t', None); assert take_cue() == 'B' and _active_scene_name() == 'B'
+    assert any(o.get('id') == 'zpre' and o.get('off') for o in _state['overlays']) and _current_scene_grade()['fx'], 'o GO leva editada'
+    try:
+        _req.pre, _req.client = 'B', 'A'
+        assert _mesa_post({'overlays': (f0_['sources'], b0_)}, True)[0] == 409 and any(o.get('id') == 'zpre' for o in _state['overlays']), 'pedido do PRE que chega com a cena ja no ar: 409'
+    finally:
+        _req.pre = _req.client = ''
+    apply_scene('default'); set_cue('')
     rename_scene('prn', 'Show 1', p2)
     assert _find_scene('Show 1')['key'] == 'x'
     assert _scene_order() == ['B', 'Show 1', 'default'], 'renomear fica no mesmo lugar'
@@ -5356,6 +5577,19 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     assert _current_overlays()[0]['file'] == 'default/b.mp4'
     grid_apply({'op': 'src_set', 'id': 's1', 'key': 'velha', 'file': 'default/c.png'})   # chave velha: acha pelo id
     assert _current_overlays()[0]['file'] == 'default/c.png'
+    # LISTA DA FONTE (12-20): a tecla ▶▶ / o evento 'proxima' = o proximo da lista (da' a volta; fora dela = o 1o); limpa e gravada na fonte
+    set_overlays([{'file': 'default/c.png', 'id': 's1', 'lista': ['default/a.mp4', '/default/b.mp4', 'default/a.mp4', '../x.png', 'webcam:/dev/video0'],
+                   'acao': {'proxima': 'kick'}}], save=True, tuning_path=p2)
+    assert _current_overlays()[0]['lista'] == ['default/a.mp4', 'default/b.mp4'] and _current_overlays()[0]['acao'] == {'proxima': 'kick'}, _current_overlays()
+    vistos_ = []
+    for _ in range(3):
+        grid_apply({'op': 'src_next', 'id': 's1', 'key': 'velha'})
+        vistos_.append(_current_overlays()[0]['file'])
+    assert vistos_ == ['default/a.mp4', 'default/b.mp4', 'default/a.mp4'], ('a proxima da lista, dando a volta', vistos_)
+    assert lista_proxima({'file': 'x', 'lista': ['x']}) is None and lista_proxima({'file': 'x'}) is None, 'lista de 1 (o de agora) ou vazia = nada'
+    assert grid_flush() or True
+    _ns = {}; exec(open(p2, encoding='utf-8').read(), _ns)
+    assert _ns['OVERLAYS'][0]['lista'] == ['default/a.mp4', 'default/b.mp4'] and _ns['OVERLAYS'][0]['file'] == 'default/a.mp4', ('a lista e o de agora no disco', _ns['OVERLAYS'])
     # FRONTEIRA DO QUADRO (fase 3, ARQUITETURA.md §6): o quadro desenha uma FOTOGRAFIA da mesa (o render_mix recebe overlays e bindings
     # UMA vez por quadro). Toda mudanca TROCA a lista por uma nova: nenhuma (grade, leitor, setters, mescla) mexe por DENTRO da que o
     # quadro esta' desenhando — senao ele ve a mesa mudar no meio. E, com o GL rodando, troca de cena e acao quantizada ESPERAM a fronteira.
