@@ -9,7 +9,8 @@ Cada regra aqui tem um teste que quebra se ela for desrespeitada (coluna "teste"
 |---|---|---|
 | O show (cenas, mesa salva, saída, proteção…) | `tuning.py` (atribuições `NOME = valor`) + o módulo `tuning` carregado | **só** `dash_server._tx` |
 | A MESA ao vivo: camadas (`overlays`) e pilhas (`bindings`) | `_state['overlays']`, `_state['bindings']` (dict compartilhado com o native) | **só** `_set_layers` / `set_bindings` (dash_server) |
-| Preferências desta tela (zoom, pele, MIDI, cabos) | `localStorage` do perfil do dash | o dash |
+| Preferências do painel (pele, MIDI, LEDs, cabos) | `src/tuning.painel.json` + `localStorage` (por chave, a mais nova) | o dash (`LS` → `/painel`) |
+| Vista (zoom, seleção) | `localStorage` do perfil do dash | o dash |
 | O que o motor mede (áudio, imagem, fps, caixa-preta) | `state[...]` do native | o native |
 
 O native **lê** a mesa; quem escreve é o servidor (pedidos do dash, a grade, a troca de cena — esta roda no laço do GL
@@ -61,7 +62,7 @@ SOBREVIVE (antes a revisão voltava a 0: as abas achavam todo SSE velho e uma de
 | `movimento_divergente` | o mesmo `mod.id` tem a mesma receita em todo lugar (só `lo`/`hi`/`mais` são de cada knob) |
 | `cena_repetida` | cenas com nome único (os bancos e as invariantes deles saíram em 2026-12-05) |
 
-Pilha de fonte que saiu **não** é erro ("fora do pool some mas fica lembrado"): os ids dela não contam. O mapa do MIDI
+Pilha de fonte que saiu **não** é erro (fica lembrada): os ids dela não contam. O mapa do MIDI
 mora só no dash e não entra.
 
 **Quem confere:** com `PRISMA_CHECK=1` (testes, depuração), o servidor roda as invariantes depois de **cada** mudança e, quando
@@ -80,7 +81,7 @@ marcam o que mudou e `mesaEnvia` manda `/mesa` `{overlays?, bindings?, save, bas
 entre eles, o servidor, o motor e as outras abas viam camadas novas com pilhas velhas). O servidor troca as duas num LOTE
 (`lote_da_mesa`: uma conferência das invariantes no fim). `/overlays` e `/bindings` continuam (scripts e testes). Todo POST passa por ali, exceto o upload de mídia e o `/quit`
 (teste de ARQUITETURA no self-check). Cada pedido leva o id da aba (`X-Prisma-Client`); os da mesa (`/overlays`,
-`/bindings`) levam também a revisão em que a aba se baseou (`X-Prisma-Base`).
+`/bindings`) levam também a revisão em que a aba se baseou (`X-Prisma-Base`). No PRÉ (12-21), a cena da mesa que a aba tem na mão vai em `X-Prisma-Cena`: a mescla e o disco são os DELA.
 
 **O SSE só troca a mesa da aba quando:**
 - a foto não é mais velha que a última mudança desta aba confirmada (`d.rev >= revMine`);

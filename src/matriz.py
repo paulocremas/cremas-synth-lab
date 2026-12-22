@@ -3,6 +3,7 @@ shaders/presets/atomos/ e' compilado COM o preludio (dash_data.atom_source) e re
   - sozinho: sem NaN/Inf, sem tela chapada (salvo mascara sem deteccao), mesma forma em 2 tamanhos;
   - NEUTRO: principal no neutro (0, ou 0.5 se // bipolar:) + todo bipolar em 0.5 = a entrada (quem desenha,
     alfa < 1, tem o "quanto" na opacidade da peca — fica de fora);
+  - VOLTA: knob // volta: da' a mesma imagem em 0 e em 1 (senao a ligacao sem fim pula a cada volta);
   - todo par A -> B (B le o resultado de A composto na corrente) e todo atomo como entrada B de todo leitor de B;
   - TRANSPARENCIA (o fio leva o alfa): filtro nao fura a corrente opaca; entrada com vazio -> sem NaN, cor nao mexe na
     cobertura; junta como o motor (dash_data.atom_replaces: filtro = TROCA, quem desenha = POR CIMA);
@@ -320,6 +321,8 @@ class Matriz:
         for n in flt:                                     # NEUTRO = identidade
             rel, src, meta, fx = self.at[n]
             if not fx or meta['cat'] == 'gerador' or not self.troca(n) or solo[n][..., 3].mean() < 0.98:
+                if dash_data.atom_quanto(rel, src):
+                    self.bad(n, 'o fader dele e\' a forca (atom_quanto), mas a forca 0 nao da\' pra conferir: declare // entra: cima')
                 continue                                  # sem knob / gerador / quem desenha (POR CIMA, mesmo opaco): o "quanto" e' a opacidade
             k = next(iter(fx))
             if k in (meta.get('escolha') or {}) or k in (meta.get('chave') or []):
@@ -331,6 +334,12 @@ class Matriz:
             d = np.abs(self.comp(n, A, o)[..., :3] - A[..., :3])
             if d.mean() > 2.0 / 255 or d.max() > 0.08:
                 self.bad(n, f'principal {k}={nfx[k]} nao e\' neutro (media {d.mean() * 255:.1f}/255)')
+        for n in flt:                                     # VOLTA: 0 e 1 sao o mesmo lugar (a tecla ∞ passa de um pro outro a cada volta)
+            for k in dash_data.parse_volta(self.at[n][1]):
+                st = 8 if self.at[n][2].get('estado') else 0
+                d = np.abs(self.render(n, A, B, fx={k: 0.0}, steps=st) - self.render(n, A, B, fx={k: 1.0}, steps=st)).mean()
+                if d > 2.0 / 255:
+                    self.bad(n, f'// volta: {k} nao fecha: 0 e 1 diferem (media {d * 255:.1f}/255)')
         TA = A.copy()                                     # TRANSPARENCIA (§1): o fio leva o alfa — 40% da direita vazio
         TA[:, int(W * 0.6):, 3] = 0.0
         for n in flt:

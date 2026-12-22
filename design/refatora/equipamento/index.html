@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PRISMA — Equipamento: antes e depois</title>
+<style>
+  :root { --bg: #121317; --s1: #1a1c21; --s2: #22252b; --line: #2e323a; --tx: #e9e7e3; --tx2: #b4b1ab; --tx3: #85827c;
+          --img: #5aa9ff; --cv: #f0a43a; --ev: #4cc38a; --perigo: #ff6b5e; --mono: ui-monospace, "DejaVu Sans Mono", monospace; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--tx); font: 15px/1.55 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 80px; }
+  header h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -.01em; }
+  header p { color: var(--tx2); margin: 0 0 4px; max-width: 80ch; }
+  nav { position: sticky; top: 0; z-index: 5; background: rgba(18, 19, 23, .94); backdrop-filter: blur(6px);
+        border-bottom: 1px solid var(--line); margin: 20px -24px 0; padding: 10px 24px; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  nav a { color: var(--tx2); text-decoration: none; font-size: 13.5px; } nav a:hover { color: var(--tx); }
+  h2 { font-size: 21px; margin: 48px 0 10px; padding-top: 8px; }
+  h3 { font-size: 16px; margin: 26px 0 8px; color: var(--tx); }
+  p, li { max-width: 92ch; } li { margin: 3px 0; }
+  .muted { color: var(--tx2); } .small { font-size: 13px; color: var(--tx3); }
+  code { font: 13px var(--mono); background: var(--s2); padding: 1px 5px; border-radius: 4px; color: #dcd6cc; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px;
+         border-radius: 4px; margin-right: 6px; vertical-align: 1px; }
+  .t-pend { background: #4a3413; color: #ffcf86; } .t-ok { background: #173a2a; color: #9be3bf; } .t-pad { background: #1b2c44; color: #a9cfff; }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; margin: 12px 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pair { margin: 18px 0 26px; }
+  .pair h4 { margin: 0 0 8px; font-size: 15px; }
+  .pair p { margin: 0 0 10px; color: var(--tx2); font-size: 14px; }
+  figure { margin: 0; }
+  figure a { display: block; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #000; }
+  figure img { display: block; width: 100%; height: auto; }
+  figcaption { font-size: 12px; color: var(--tx3); margin-top: 4px; letter-spacing: .04em; text-transform: uppercase; font-weight: 600; }
+  figure.vazio a { display: grid; place-items: center; aspect-ratio: 16 / 9; color: var(--tx3); font-size: 13px; background: var(--s1); }
+  details { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin: 12px 0; }
+  details > summary { cursor: pointer; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--tx2); font-weight: 600; font-size: 12.5px; letter-spacing: .03em; }
+  td.n { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+  ol.dec > li { margin: 10px 0; }
+  .rev { display: block; font-size: 13px; color: var(--tx3); margin-top: 2px; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+
+  .lado { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; align-items: start; }
+  .lado figure a { max-height: 720px; }
+  iframe { display: block; width: 660px; max-width: 100%; height: 740px; border: 1px solid var(--line); border-radius: 10px; background: #0b0c0f; }
+  .uso { display: grid; grid-template-columns: 660px 1fr; gap: 22px; align-items: start; }
+  .uso ol { margin: 0; padding-left: 20px; } .uso li { margin: 0 0 12px; }
+  a { color: #a9cfff; } nav a { color: var(--tx2); }
+  @media (max-width: 1080px) { .uso { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) { .lado { grid-template-columns: 1fr; } }
+</style>
+<main>
+<header>
+  <h1>Equipamento: antes e depois</h1>
+  <p>Proposta de 17 de dezembro de 2026. É só desenho: o app não mudou, e o código começa depois do seu sim.</p>
+</header>
+<nav><a href="#ideia">A ideia</a><a href="#clicar">Clicar no desenho</a><a href="#perguntas">O que decidir</a><a href="#arquivos">Arquivos</a><a href="#telao">Telão</a><a href="#som">Som</a>
+<a href="#midi">MIDI e Teclas</a><a href="#luzes">Luzes</a><a href="#camera">Câmera</a><a href="#sai">O que sai</a><a href="#numeros">Números</a></nav>
+
+<h2 id="ideia">A ideia</h2>
+<p>Abrir Equipamento passa a responder <b>o que falta para funcionar neste lugar</b>. As seis abas viram uma lista à esquerda, como a da roda de módulos, e cada linha tem uma luz e uma frase:</p>
+<ul>
+  <li><b>verde</b>: pronto · <b>amarela</b>: falta você fazer algo · <b>vermelha</b>: não funciona · <b>apagada</b>: você não usa</li>
+  <li>O que se mexe pouco fica fechado numa linha que já mostra o valor de agora.</li>
+  <li><b>Guardar lugar</b>, embaixo da lista, salva telão, som, câmera e luzes com um nome só. Hoje são duas listas separadas: a casa, no Telão, e o perfil, na Entrada.</li>
+</ul>
+
+<h2 id="clicar">Clicar no desenho</h2>
+<div class="uso">
+  <iframe src="prototipo.html#e=cheguei&amp;p=telao" title="Protótipo clicável do Equipamento novo"></iframe>
+  <ol>
+    <li>Em cima, troque entre <b>acabou de chegar</b> e <b>tudo certo</b> e veja as luzes da lista mudarem.</li>
+    <li>Abra <b>Arquivos</b>, clique numa família e depois numa peça.</li>
+    <li>Em <b>Telão</b>, abra as linhas fechadas: Vários painéis, Proteção.</li>
+    <li>Em <b>Som</b>, abra “As 8 faixas” e troque de faixa.</li>
+    <li class="muted">Os nomes e valores são de exemplo. Os botões que mexeriam no app não fazem nada aqui. <a href="prototipo.html#e=cheguei&amp;p=telao">Abrir sozinho</a>.</li>
+  </ol>
+</div>
+
+<h2 id="perguntas">O que decidir</h2>
+<p>Se você só disser “pode fazer”, vale a coluna da direita.</p>
+<table>
+<tr><th>Pergunta</th><th>Por que é sua</th><th>Se você não disser nada</th></tr>
+<tr><td><b>Canais por instrumento</b> podem sair da tela?</td><td>Funcionam: dá para mandar um canal da mesa só para o kick. Mas não há nenhum gravado nas 13 cópias dos seus ajustes.</td><td>Saem da tela. O que estiver gravado continua valendo.</td></tr>
+<tr><td>A <b>análise de imagem</b> pode sair inteira?</td><td>São mapas e leituras de luz, cor e forma, só para olhar.</td><td>Sai. “Luz” e “movimento”, que mexem knobs, continuam.</td></tr>
+<tr><td><b>Um “lugar”</b> no lugar de casa e perfil?</td><td>Trocar de lugar passa a trocar o som junto com o telão.</td><td>Junta. O que já estiver salvo continua abrindo.</td></tr>
+<tr><td>Entram as duas <b>novidades</b>?</td><td>A página Câmera e o botão “segurar acesa”, que impede a tela de apagar sozinha. Você pediu mais simples, e isto acrescenta.</td><td>Entram, por último.</td></tr>
+<tr><td>Os <b>39 efeitos antigos</b> continuam na lista?</td><td>15 deles aparecem em alguma cena ou pilha guardada, então os arquivos têm de ficar.</td><td>Ficam, fechados no fim.</td></tr>
+</table>
+
+<h2 id="fotos">Antes e depois, parte por parte</h2>
+<p class="muted">Clique numa foto de antes para ver a aba inteira.</p>
+<div class="pair" id="arquivos"><h3>Arquivos</h3><p>Os efeitos viram peças com o material e o desenho que você já conhece da roda, separados por família e com busca. Renomear e apagar só aparecem na peça clicada, que também diz em quantas cenas ela está. Os 39 antigos, que a roda não oferece, ficam fechados no fim.</p><div class="lado"><figure><a href="antes/arquivos-inteira.webp"><img src="antes/arquivos.webp" loading="lazy" alt="Tela atual: 88 efeitos numa lista, 6 telas de rolagem"></a><figcaption>Antes · 88 efeitos numa lista, 6 telas de rolagem</figcaption></figure><figure><a href="depois/efeitos.webp"><img src="depois/efeitos.webp" loading="lazy" alt="Desenho novo: efeitos por família"></a><figcaption>Depois · efeitos por família</figcaption></figure><figure><a href="depois/midia.webp"><img src="depois/midia.webp" loading="lazy" alt="Desenho novo: mídia"></a><figcaption>Depois · mídia</figcaption></figure><figure><a href="depois/transicoes.webp"><img src="depois/transicoes.webp" loading="lazy" alt="Desenho novo: transições: a peça mostra a passagem, o clique escolhe a padrão"></a><figcaption>Depois · transições: a peça mostra a passagem, o clique escolhe a padrão</figcaption></figure></div></div><div class="pair" id="telao"><h3>Telão</h3><p>Saída e Telão viram uma página só. Em cima, onde a imagem sai; embaixo, o que falta para ficar certo; depois a cor. O editor de vários painéis continua o mesmo, fechado enquanto você não usa painéis.</p><div class="lado"><figure><a href="antes/saida-inteira.webp"><img src="antes/saida.webp" loading="lazy" alt="Tela atual: aba Saída"></a><figcaption>Antes · aba Saída</figcaption></figure><figure><a href="depois/telao-cheguei.webp"><img src="depois/telao-cheguei.webp" loading="lazy" alt="Desenho novo: acabou de chegar"></a><figcaption>Depois · acabou de chegar</figcaption></figure><figure><a href="antes/telao-palco-inteira.webp"><img src="antes/telao-palco.webp" loading="lazy" alt="Tela atual: aba Telão"></a><figcaption>Antes · aba Telão</figcaption></figure><figure><a href="depois/telao-certo.webp"><img src="depois/telao-certo.webp" loading="lazy" alt="Desenho novo: tudo certo"></a><figcaption>Depois · tudo certo</figcaption></figure></div></div><div class="pair" id="som"><h3>Som</h3><p>As cinco colunas ficam: são a parte boa. Sai a análise de imagem, que ocupava quase dois terços da aba e não controla nada. O modo avançado, com 123 controles, vira uma faixa por vez.</p><div class="lado"><figure><a href="antes/entrada-simples-inteira.webp"><img src="antes/entrada-simples.webp" loading="lazy" alt="Tela atual: aba Entrada, simples"></a><figcaption>Antes · aba Entrada, simples</figcaption></figure><figure><a href="depois/som.webp"><img src="depois/som.webp" loading="lazy" alt="Desenho novo: Som"></a><figcaption>Depois · Som</figcaption></figure><figure><a href="antes/entrada-avancado-inteira.webp"><img src="antes/entrada-avancado.webp" loading="lazy" alt="Tela atual: aba Entrada, avançado"></a><figcaption>Antes · aba Entrada, avançado</figcaption></figure><figure><a href="depois/som-faixas.webp"><img src="depois/som-faixas.webp" loading="lazy" alt="Desenho novo: as 8 faixas abertas"></a><figcaption>Depois · as 8 faixas abertas</figcaption></figure></div></div><div class="pair" id="midi"><h3>MIDI e Teclas</h3><p>O desenho do MIDI Mix passa a ser clicável: clicar num knob mostra o que ele faz e deixa trocar ou tirar. Os seus ajustes de luz dos botões continuam todos, fechados numa linha. As teclas ganham página própria.</p><div class="lado"><figure><a href="antes/controle-inteira.webp"><img src="antes/controle.webp" loading="lazy" alt="Tela atual: aba Controle"></a><figcaption>Antes · aba Controle</figcaption></figure><figure><a href="depois/midi.webp"><img src="depois/midi.webp" loading="lazy" alt="Desenho novo: MIDI"></a><figcaption>Depois · MIDI</figcaption></figure><span></span><figure><a href="depois/teclas.webp"><img src="depois/teclas.webp" loading="lazy" alt="Desenho novo: Teclas"></a><figcaption>Depois · Teclas</figcaption></figure></div></div><div class="pair" id="luzes"><h3>Luzes</h3><p>Sem nenhuma luz cadastrada, só os três jeitos de achar uma. O mapa e a lista aparecem com a primeira luz.</p><div class="lado"><figure><a href="antes/luzes-inteira.webp"><img src="antes/luzes.webp" loading="lazy" alt="Tela atual: aba Luzes"></a><figcaption>Antes · aba Luzes</figcaption></figure><figure><a href="depois/luzes.webp"><img src="depois/luzes.webp" loading="lazy" alt="Desenho novo: Luzes"></a><figcaption>Depois · Luzes</figcaption></figure></div></div><div class="pair" id="camera"><h3>Câmera <span class="tag t-pad">novo</span></h3><p>Hoje escolher a câmera pelo nome exige editar o <code>tuning.py</code>. A página mostra a imagem e avisa quando a câmera some.</p><div class="lado"><figure class="vazio"><a>não existe no app de hoje</a><figcaption>Antes</figcaption></figure><figure><a href="depois/camera.webp"><img src="depois/camera.webp" loading="lazy" alt="Desenho novo: Câmera"></a><figcaption>Depois · Câmera</figcaption></figure></div></div>
+
+<h2 id="sai">O que sai da tela</h2>
+<p>Nada é apagado do disco, e os valores que você já gravou continuam valendo.</p>
+<table>
+<tr><th>Sai</th><th>Por quê</th></tr>
+<tr><td>Análise de imagem, na entrada e na saída</td><td>Não controla nada.</td></tr>
+<tr><td>Tempo e tom, na Entrada</td><td>É igual ao painel que abre no visor da música.</td></tr>
+<tr><td>Canais por instrumento</td><td>Nunca usados.</td></tr>
+<tr><td>Grave, médio e agudo “×”, os dois cortes, ataque, soltura e memória gerais</td><td>Só chegam à imagem base e a 7 efeitos antigos. Cada faixa já tem os seus.</td></tr>
+<tr><td>“Faixas ativas” e “sobreposição”</td><td>Sempre no padrão. Cada faixa já tem a sua chave.</td></tr>
+<tr><td>Decay fixo e aquecimento do kick</td><td>Só valem nos primeiros instantes depois de abrir.</td></tr>
+<tr><td>“Proteção ligada” e “a partir de N flashes”</td><td>A primeira repete a chave do anti-estrobo; a segunda nunca saiu de 3.</td></tr>
+<tr><td>Calibração repetida para cada tela</td><td>Vira uma escolha dentro da mesma caixa.</td></tr>
+<tr><td>Gráfico de fps e tabela técnica</td><td>O fps já está no PROGRAMA, e os problemas aparecem no Socorro.</td></tr>
+<tr><td>Um dos dois padrões de teste e os botões “recarregar”</td><td>Um padrão basta, e a página relê a lista ao abrir.</td></tr>
+</table>
+
+<h2 id="numeros">Números</h2>
+<p class="muted">Numa janela de 1366×768. O “depois” é medido no desenho e pode mudar um pouco no programa.</p>
+<table>
+<tr><th>Parte</th><th>Telas de rolagem</th><th>Controles à vista</th></tr>
+<tr><td>Saída + Telão → Telão</td><td class="n">1,8 + 1,9 → 1,4</td><td class="n">82 → 15</td></tr>
+<tr><td>Entrada simples → Som</td><td class="n">2,9 → 1,0</td><td class="n">23 → 12</td></tr>
+<tr><td>Entrada avançado → Som com as faixas abertas</td><td class="n">4,1 → 1,5</td><td class="n">123 → 28</td></tr>
+<tr><td>Arquivos → Efeitos</td><td class="n">6,2 → 2,7</td><td class="n">193 → 66</td></tr>
+<tr><td>Controle → MIDI</td><td class="n">3,1 → 1,1</td><td class="n">35 → 60</td></tr>
+<tr><td>Luzes</td><td class="n">1,4 → 1,0</td><td class="n">9 → 3</td></tr>
+</table>
+<p class="small">No MIDI o número sobe porque cada knob e botão do desenho passa a ser clicável. O inventário de cada controle, com a chave e a evidência, está em <a href="../EQUIPAMENTO.md">EQUIPAMENTO.md</a>.</p>
+</main>
+</html>

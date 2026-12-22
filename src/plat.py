@@ -17,6 +17,7 @@ Sem import de native_synth/dash_server (os dois importam este).
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -280,6 +281,157 @@ def outputs_text(probe=False):
     return '\n'.join(lines) + '\n'
 
 
+_nomes_mon = {'t': -1e9, 'txt': '', 'v': {}}
+
+
+def edid_nome(hexa):
+    """O nome que o monitor/telao DECLARA ('Grecko LED', 'DELL U2720Q'): o descritor 0xFC do EDID. '' = nao declara."""
+    try:
+        b = bytes.fromhex(hexa)
+    except ValueError:
+        return ''
+    if len(b) < 128 or b[:8] != bytes.fromhex('00ffffffffffff00'):
+        return ''
+    for i in (54, 72, 90, 108):
+        if b[i:i + 4] == b'\0\0\0\xfc':
+            return b[i + 5:i + 18].split(b'\n')[0].decode('ascii', 'replace').strip()
+    return ''
+
+
+def parse_nomes(text):
+    """`xrandr --props` -> {saida: nome do EDID}."""
+    out, cur, em = {}, None, None
+    for ln in (text or '').splitlines():
+        m = re.match(r'(\S+) (connected|disconnected)', ln)
+        if m:
+            cur, em = m.group(1), None
+        elif ln.strip() == 'EDID:':
+            em = ''
+        elif em is not None and re.fullmatch(r'\s+[0-9a-f]{32}', ln):
+            em += ln.strip()
+            n = edid_nome(em)
+            if n:
+                out[cur] = n
+        else:
+            em = None
+    return out
+
+
+def monitor_names():
+    """{saida: nome que ela declara}. Cache de 20 s (o painel pergunta a cada 2 s); `--current` nao sonda o cabo. Windows: {}."""
+    if IS_WIN:
+        return {}
+    if time.monotonic() - _nomes_mon['t'] > 20:
+        try:
+            txt = subprocess.run(['xrandr', '--current', '--props'], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            txt = ''
+        _nomes_mon.update(t=time.monotonic(), v=parse_nomes(txt))
+    return _nomes_mon['v']
+
+
+# ---------------------------------------------------------------- a tela vai apagar sozinha?
+# O protetor/bloqueio/economia do sistema apaga o TELAO no meio do show. Dois donos: a SESSAO (Cinnamon/GNOME: idle-delay e sleep-display-ac;
+# calam quando alguem INIBE — a janela do SDL costuma inibir sozinha, por isso vale o que se MEDE, e nao so' o tempo configurado) e o X
+# (xset: protetor e DPMS; nao obedece ao inibidor da sessao).
+_SESSAO = ('org.gnome.SessionManager', '/org/gnome/SessionManager')
+_IDLE = (('org.cinnamon.desktop.session', 'idle-delay'), ('org.cinnamon.settings-daemon.plugins.power', 'sleep-display-ac'),
+         ('org.gnome.desktop.session', 'idle-delay'))
+
+
+def _diz(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=3).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def apaga_em(xset, idles, inibida):
+    """(texto do `xset q`, [segundos da sessao], inibida?) -> segundos ate' a 1a coisa que apaga a tela; 0 = nada apaga."""
+    v = [int((re.search(r'timeout:\s+(\d+)', xset) or [0, 0])[1])]
+    if 'DPMS is Enabled' in xset:
+        v += [int(x) for x in (re.search(r'Standby: (\d+)\s+Suspend: (\d+)\s+Off: (\d+)', xset) or re.match('()()()', '')).groups() if x]
+    if not inibida:
+        v += idles
+    return min([x for x in v if x > 0], default=0)
+
+
+def tela_apaga():
+    """{'s': segundos ate' a tela apagar sozinha (0 = nao apaga), 'inibida': 1|0} | None = nao da' pra saber (Windows, outro ambiente)."""
+    if IS_WIN:
+        return None
+    nums = [re.findall(r'\d+', _diz('gsettings', 'get', *k).replace('uint32', '')) for k in _IDLE]
+    idles, xs = [int(n[-1]) for n in nums if n], _diz('xset', 'q')
+    if not idles and not xs:
+        return None
+    r = _diz('gdbus', 'call', '--session', '--dest', _SESSAO[0], '--object-path', _SESSAO[1], '--method', _SESSAO[0] + '.IsInhibited', '8')
+    return {'s': apaga_em(xs, idles, 'true' in r), 'inibida': int('true' in r)}
+
+
+def _dbus_msg(serial, dest, path, iface, member, sig='', body=b''):
+    """uma chamada de metodo do D-Bus (little endian), so' o que a inibicao precisa: campos 1 path, 2 interface, 3 member, 6 destino, 8 assinatura."""
+    f = b''
+    for code, t, v in ((1, 'o', path), (2, 's', iface), (3, 's', member), (6, 's', dest), (8, 'g', sig)):
+        if not v:
+            continue
+        f += b'\0' * (-len(f) % 8) + bytes([code, 1]) + t.encode() + b'\0'
+        f += (bytes([len(v)]) if t == 'g' else struct.pack('<I', len(v))) + v.encode() + b'\0'
+    h = b'l\1\0\1' + struct.pack('<III', len(body), serial, len(f)) + f
+    return h + b'\0' * (-len(h) % 8) + body
+
+
+def segura_acesa(motivo='o show esta no ar'):
+    """SEGURA A TELA ACESA enquanto o objeto devolvido existir (fechar/morrer solta sozinho: nada fica mudado no sistema). Sessao: o Inhibit do
+    SessionManager vale enquanto a CONEXAO com o D-Bus esta' aberta — por isso um cliente minimo aqui (o gdbus fecha a dele na hora). X: zera
+    o protetor e o DPMS desta sessao do X, se estiverem ligados. None = nao deu."""
+    if IS_WIN:
+        return None
+    xs = _diz('xset', 'q')
+    if apaga_em(xs, [], True):
+        _diz('xset', 's', 'off', '-dpms')
+    import socket
+    m = re.match(r'unix:(path|abstract)=([^,;]+)', os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path=/run/user/{os.getuid()}/bus')
+    if not m:
+        return None
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(3)
+
+    def le(n):
+        b = b''
+        while len(b) < n:
+            d = s.recv(n - len(b))
+            if not d:
+                raise OSError('o D-Bus fechou')
+            b += d
+        return b
+
+    def resposta():
+        while True:
+            c = le(16)
+            corpo, campos = struct.unpack('<I', c[4:8])[0], struct.unpack('<I', c[12:16])[0]
+            le(campos + (-campos % 8) + corpo)
+            if c[1] in (2, 3):      # 2 = resposta, 3 = erro (o resto = sinais)
+                return c[1] == 2
+    try:
+        s.connect(('\0' if m[1] == 'abstract' else '') + m[2])
+        s.sendall(b'\0AUTH EXTERNAL ' + str(os.getuid()).encode().hex().encode() + b'\r\n')
+        if not s.recv(200).startswith(b'OK'):
+            raise OSError('o D-Bus recusou')
+        s.sendall(b'BEGIN\r\n' + _dbus_msg(1, 'org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'Hello'))
+        txt = lambda v: struct.pack('<I', len(v.encode())) + v.encode() + b'\0'
+        a = txt('prisma')
+        a += b'\0' * (-len(a) % 4) + struct.pack('<I', 0)
+        a += txt(motivo)
+        a += b'\0' * (-len(a) % 4) + struct.pack('<I', 8)   # 8 = a sessao nao fica "parada"
+        s.sendall(_dbus_msg(2, _SESSAO[0], _SESSAO[1], _SESSAO[0], 'Inhibit', 'susu', a))
+        if resposta() and resposta():
+            return s
+    except OSError:
+        pass
+    s.close()
+    return None
+
+
 # ---------------------------------------------------------------- video (args do ffmpeg)
 
 _cams = {'t': 0.0, 'v': []}
@@ -339,15 +491,115 @@ def default_cam():
     return '/dev/video0'
 
 
-def cam_input_args(device, w, h):
-    """Args de ENTRADA do ffmpeg pra uma camera (antes do -vf). Linux: v4l2 pedindo w x h (o
-    aspecto dela); Windows: dshow no formato nativo (pedir um tamanho que ela nao tem = erro)."""
+_cam_fmt = {}   # device -> (hora, modos MJPEG): o probe custa ~0,2 s, a camera nao muda a cada abertura
+
+
+def parse_cam_modes(text):
+    """stderr do `ffmpeg -list_formats all` (v4l2) | `-list_options true` (dshow) -> [(w, h, fps)] do
+    MJPEG; fps 0 = o v4l2 nao diz (o driver cai no mais perto do pedido)."""
+    out = [(int(m[1]), int(m[2]), float(m[3])) for m in
+           re.finditer(r'vcodec=mjpeg\s+min s=\d+x\d+ fps=[\d.]+ max s=(\d+)x(\d+) fps=([\d.]+)', text or '')]
+    for m in re.finditer(r'mjpeg\s*:[^:\n]*:\s*([\dx ]+)', text or ''):
+        out += [(int(w), int(h), 0.0) for w, h in re.findall(r'(\d+)x(\d+)', m[1])]
+    return out
+
+
+def cam_modes(device):
+    """Tamanhos MJPEG que a camera entrega ([] = sem MJPEG: webcam virtual, camera so' crua)."""
+    t, v = _cam_fmt.get(device, (0.0, None))
+    if v is not None and time.monotonic() - t < 30:
+        return v
+    cmd = (['ffmpeg', '-hide_banner', '-f', 'dshow', '-list_options', 'true', '-i', f'video={device}'] if IS_WIN
+           else ['ffmpeg', '-hide_banner', '-f', 'v4l2', '-list_formats', 'all', '-i', device])
+    try:
+        err = subprocess.run(cmd, capture_output=True, text=True, timeout=10).stderr
+    except (OSError, subprocess.SubprocessError):
+        err = ''
+    v = parse_cam_modes(err)
+    if v:   # vazio NAO fica guardado: sonda que falhou (camera reconectando) parecia "sem MJPEG" por 30 s e a camera voltava crua, a ~10 fps
+        _cam_fmt[device] = (time.monotonic(), v)
+    return v
+
+
+def pick_cam_mode(modes, w, h):
+    """O menor tamanho que cobre w x h (mais fps de desempate); nenhum cobre = o maior."""
+    big = [m for m in modes if m[0] >= w and m[1] >= h]
+    return min(big, key=lambda m: (m[0] * m[1], -m[2])) if big else max(modes, key=lambda m: (m[0] * m[1], m[2]))
+
+
+def cam_input_args(device, w, h, fps=60):
+    """Args de ENTRADA do ffmpeg pra uma camera (antes do -vf). Com MJPEG (toda webcam USB de verdade):
+    pede MJPEG no menor tamanho que cobre a textura w x h, a `fps` (USB 2.0 so' leva 720p60 comprimido;
+    cru = 10 fps em 720p). Sem MJPEG (virtual/so' crua): como sempre foi — v4l2 w x h a 30, dshow nativo
+    (no dshow, pedir um tamanho que ela nao lista = erro)."""
+    modes = cam_modes(device)
     if IS_WIN:
-        return ['-f', 'dshow', '-rtbufsize', '64M', '-i', f'video={device}']
-    a = ['-f', 'v4l2', '-framerate', '30']
-    if device == '/dev/video0':   # so a webcam de verdade precisa forcar o formato
-        a += ['-input_format', 'yuyv422']
-    return a + ['-video_size', f'{w}x{h}', '-i', device]
+        a = ['-f', 'dshow', '-rtbufsize', '64M']
+        if modes:
+            mw, mh, mf = pick_cam_mode(modes, w, h)
+            a += ['-vcodec', 'mjpeg', '-video_size', f'{mw}x{mh}', '-framerate', f'{min(fps, mf) if mf else fps:g}']
+        return a + ['-i', f'video={device}']
+    if modes:
+        mw, mh, _ = pick_cam_mode(modes, w, h)
+        return ['-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', str(fps), '-video_size', f'{mw}x{mh}', '-i', device]
+    return ['-f', 'v4l2', '-framerate', '30', '-video_size', f'{w}x{h}', '-i', device]
+
+
+# controles: o kernel 5.17+ renomeou; o preset aceita os dois nomes
+_CTRL_ALIAS = {'auto_exposure': 'exposure_auto', 'exposure_time_absolute': 'exposure_absolute',
+               'exposure_dynamic_framerate': 'exposure_auto_priority',
+               'white_balance_automatic': 'white_balance_temperature_auto', 'focus_automatic_continuous': 'focus_auto'}
+_CTRL_ALIAS.update({v: k for k, v in list(_CTRL_ALIAS.items())})
+_CTRL_AUTO = set(_CTRL_ALIAS) - {'exposure_time_absolute', 'exposure_absolute'}   # vao PRIMEIRO: valor manual so' pega com o auto desligado
+
+
+def cam_name(device):
+    """Nome da camera ('C922 Pro Stream Webcam'); Windows = o proprio id (nome DirectShow)."""
+    if IS_WIN:
+        return device
+    import fcntl
+    try:
+        fd = os.open(device, os.O_RDWR | os.O_NONBLOCK)
+    except OSError:
+        return ''
+    try:
+        buf = bytearray(104)
+        fcntl.ioctl(fd, 0x80685600, buf)            # VIDIOC_QUERYCAP: card[32] no byte 16
+        return bytes(buf[16:48]).split(b'\0')[0].decode(errors='replace')
+    except OSError:
+        return ''
+    finally:
+        os.close(fd)
+
+
+def pick_cam(name, cams):
+    """cams = [(id, nome da camera)] -> o id da 1a cujo nome CONTEM `name` (sem diferenciar maiuscula) | None."""
+    name = (name or '').strip().lower()
+    return next((d for d, n in cams if name and name in (n or '').lower()), None)
+
+
+def find_cam(name):
+    """Onde a camera chamada `name` ('C922') esta' AGORA: /dev/videoN (o numero muda a cada plugada) | None."""
+    return pick_cam(name, [(d, cam_name(d)) for d in list_cams()])
+
+
+def cam_controls(device, ctrls):
+    """Trava controles da camera ({nome do `v4l2-ctl -l`: valor}); os automaticos primeiro.
+    -> nomes que NAO pegaram (sem v4l2-ctl/Windows = todos: la' o ajuste e' no driver da camera)."""
+    if IS_WIN or not ctrls:
+        return list(ctrls or ())
+    try:
+        out = subprocess.run(['v4l2-ctl', '-d', device, '-l'], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return list(ctrls)
+    have = set(re.findall(r'(?m)^\s*(\w+) 0x', out))
+    bad = []
+    for k, v in sorted(ctrls.items(), key=lambda kv: kv[0] not in _CTRL_AUTO):
+        n = k if k in have else _CTRL_ALIAS.get(k)
+        if n not in have or subprocess.run(['v4l2-ctl', '-d', device, '-c', f'{n}={int(v)}'],
+                                           capture_output=True, timeout=5).returncode:
+            bad.append(k)
+    return bad
 
 
 # ---------------------------------------------------------------- webcam virtual (a SAIDA como camera)
@@ -481,32 +733,46 @@ def screen_input_args(r):
 
 _VAAPI = ['-hwaccel', 'vaapi', '-hwaccel_output_format', 'vaapi']
 _HWAUTO = ['-hwaccel', 'auto']
-_hw_ok = {}   # (arquivo, modo) -> a GPU decodificou 1 frame dele (testa 1x por arquivo)
+_hw_ok = {}   # (formato ou arquivo, modo) -> a GPU decodificou de verdade (testa 1x)
 
 
-def _hw_probe(path, args, vf):
+def _hw_probe(path, args, vf, key=None, gpu=False):
+    """o ffmpeg decodifica 1 quadro de `path` com `args`? gpu=True exige que o quadro tenha VINDO DA PLACA: um modo pedido pelo nome que
+    nao sabe o codec cai calado na CPU (ou entrega quadro quebrado, h264 4:4:4 no vdpau) e mesmo assim sai com codigo 0."""
     k = (path, args[1])
+    if key and _hw_ok.get((key, args[1])):   # so' o SUCESSO vale pro formato: um arquivo estragado nao manda os outros pra CPU
+        return True
     if k not in _hw_ok:
         try:
-            _hw_ok[k] = subprocess.run(
-                ['ffmpeg', '-loglevel', 'error', *args, '-i', path, '-frames:v', '1', *(['-vf', vf] if vf else []),
-                 '-f', 'null', '-'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0
+            r = subprocess.run(
+                ['ffmpeg', '-hide_banner', '-nostdin', '-loglevel', 'verbose' if gpu else 'error', *args, '-i', path, '-frames:v', '3' if gpu else '1',
+                 *(['-vf', vf] if vf else []), '-an', '-f', 'null', '-'], stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE if gpu else subprocess.DEVNULL, timeout=5)
+            log = (r.stderr or b'').decode(errors='replace')
+            _hw_ok[k] = r.returncode == 0 and (not gpu or (('pixfmt:nv12' in log or 'pixfmt:p010' in log) and 'failed' not in log.lower()))
         except (OSError, subprocess.TimeoutExpired):
             _hw_ok[k] = False
+    if key and _hw_ok[k]:
+        _hw_ok[(key, args[1])] = True
     return _hw_ok[k]
 
 
-def hw_decode(path, vf):
+def hw_decode(path, vf, key=None):
     """(args de ENTRADA, -vf) pra decodificar um VIDEO na GPU. 1o: VAAPI (Linux Intel/AMD) = decode E escala
-    la, so' o frame ja pequeno volta. 2o: `-hwaccel auto` (NVIDIA = cuda/vdpau, Windows = d3d11va/dxva2,
-    Mac = videotoolbox) = so' o decode na GPU, a escala segue na CPU — 1080p60 h264 numa RTX 3060: ~4x menos
-    CPU que o software. Testa 1 frame do arquivo antes (codec que a GPU nao tem = erro); falhou = ([], vf)."""
+    la, so' o frame ja pequeno volta. 2o (Linux, 2026-12-16): vdpau e cuda PELO NOME = so' o decode na GPU. Medido numa RTX 3060, 1080p: o
+    `auto` escolhia o cuda (abre em ~305 ms; vdpau ~150) e no AV1 caia na CPU (108% contra 41%). 3o: `-hwaccel auto` (Windows =
+    d3d11va/dxva2, Mac = videotoolbox). Testa antes com o proprio arquivo; falhou = ([], vf).
+    key = o FORMATO do video (codec, perfil, pixels, tamanho): o teste de um vale pra todos do mesmo formato."""
     head, _, rest = vf.partition(',')
     if not IS_WIN and head.startswith('scale=') and os.path.exists('/dev/dri/renderD128'):
         gvf = f'scale_vaapi={head[6:]},hwdownload,format=nv12' + (',' + rest if rest else '')
-        if _hw_probe(path, _VAAPI, gvf):
+        if _hw_probe(path, _VAAPI, gvf, key):
             return _VAAPI, gvf
-    return (_HWAUTO, vf) if _hw_probe(path, _HWAUTO, None) else ([], vf)
+    if sys.platform.startswith('linux'):
+        for m in ('vdpau', 'cuda'):
+            if _hw_probe(path, ['-hwaccel', m], None, key, gpu=True):
+                return ['-hwaccel', m], vf
+    return (_HWAUTO, vf) if _hw_probe(path, _HWAUTO, None, key) else ([], vf)
 
 
 # ---------------------------------------------------------------- audio (Windows: WASAPI)
@@ -694,8 +960,10 @@ def spawn_audio(device):
     # stderr num ARQUIVO, nao num pipe: ninguem le o pipe enquanto o parec vive, e se ele enche
     # (64 KB de avisos) o parec trava pra sempre sem morrer — o audio "sumia" do nada.
     errf = tempfile.TemporaryFile()
+    # 20 ms (2026-12-16; era 50): com 50 o som chegava em blocos de 42 ms (ate' 85); com 20, um por quantum do PipeWire (21 ms, cravado).
+    # Menos que isso nao ganha (o quantum manda) e num notebook fraco pediria um quantum menor pra placa.
     p = subprocess.Popen(['parec', '--device=' + device, '--format=s16le', '--rate=44100',
-                          '--channels=1', '--latency-msec=50'], stdout=subprocess.PIPE, stderr=errf)
+                          '--channels=1', '--latency-msec=20'], stdout=subprocess.PIPE, stderr=errf)
     p.errf = errf
     return p
 
@@ -752,6 +1020,18 @@ def kill_by_arg(arg):
     return n
 
 
+def abre_pasta(p):
+    """Abre a pasta no gerenciador de arquivos do sistema. False = nao deu."""
+    try:
+        if IS_WIN:
+            os.startfile(p)
+        else:
+            subprocess.Popen(['xdg-open', p], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    except (OSError, AttributeError):
+        return False
+
+
 def pid_vivo(pid):
     """o processo `pid` existe? (fase 5: o temporario do tuning.py de um processo MORTO pode ser apagado) True/False; None = nao sei
     dizer (Windows: quem chama decide pela idade do arquivo)"""
@@ -773,6 +1053,61 @@ def quit_self():
         signal.raise_signal(signal.SIGTERM)          # os.kill no Windows = TerminateProcess (sem limpeza)
     else:
         os.kill(os.getpid(), signal.SIGTERM)
+
+
+def midi_porta(nome):
+    """(12-06) a porta MIDI CRUA do controlador `nome` (ex. 'MIDI Mix'): /dev/snd/midiC<n>D0 da placa cujo nome tem `nome`.
+    Linux; None no Windows / sem a placa."""
+    if IS_WIN or not os.path.exists('/proc/asound/cards'):
+        return None
+    import re
+    try:
+        txt = open('/proc/asound/cards').read()
+    except OSError:
+        return None
+    for ln in txt.splitlines():
+        m = re.match(r'\s*(\d+) \[[^\]]*\]: .* - (.*)$', ln)
+        if m and nome.lower() in m.group(2).lower():
+            dev = f'/dev/snd/midiC{m.group(1)}D0'
+            if os.path.exists(dev):
+                return dev
+    return None
+
+
+def _despedida_sh(dev, notas, quadros, espera=6.0):
+    """o script sh da despedida: espera a porta ABRIR (o navegador do dash a solta ao morrer), manda cada quadro (so' o que mudou:
+    nota on 127 / off 0, canal 1) e o tempo dele, e termina com tudo apagado. quadros = [[16 bools, ms], ...].
+    '>' e nunca '>>': o rawmidi recusa O_APPEND bloqueante (EINVAL — 12-06: por isso a despedida nunca tocava); abre UMA vez (fd 3)."""
+    oct_ = lambda bs: ''.join('\\%03o' % b for b in bs)
+    out = [f'd={dev}', 'i=0', f'until printf "" 2>/dev/null >"$d"; do i=$((i+1)); [ $i -gt {int(espera / 0.05)} ] && exit 0; sleep 0.05; done', 'exec 3>"$d"']
+    last = {}
+    for q, ms in list(quadros) + [[[False] * len(notas), 0]]:
+        bs = []
+        for n, on in zip(notas, q):
+            if last.get(n) != bool(on):
+                last[n] = bool(on)
+                bs += [0x90, int(n) & 127, 127 if on else 0]
+        if bs:
+            out.append(f"printf '{oct_(bs)}' >&3")
+        if ms:
+            out.append(f'sleep {ms / 1000:.3f}')
+    return '\n'.join(out) + '\n'
+
+
+def midi_despedida(nome, notas, quadros):
+    """(12-06, pedido: "faca o prisma fechar instantaneo e sem esperar a animacao, mas continue a animacao"): toca os quadros nas luzes
+    do controlador num processo SOLTO (sobrevive ao PRISMA; sem pdeathsig). Linux (porta crua); False no Windows / sem a placa."""
+    dev = midi_porta(nome)
+    if not dev:
+        return False
+    try:
+        dur = 8 + sum(ms for _, ms in quadros) / 1000   # a porta ocupada faz o open BLOQUEAR (nao EBUSY): o timeout poe um fim
+        pre = ['timeout', f'{dur:.0f}'] if shutil.which('timeout') else []
+        subprocess.Popen(pre + ['sh', '-c', _despedida_sh(dev, notas, quadros)], start_new_session=True, close_fds=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return True
+    except OSError:
+        return False
 
 
 def config_dir():
@@ -802,6 +1137,15 @@ def app_browser(names):
 
 if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
     assert pid_vivo(os.getpid()) in (True, None) and pid_vivo(2 ** 22 + 12345) in (False, None), 'pid_vivo'
+    # nome do monitor (EDID 0xFC) e "a tela vai apagar sozinha?"
+    ed = bytearray(128); ed[:8] = bytes.fromhex('00ffffffffffff00'); ed[72:90] = b'\0\0\0\xfc\0Grecko LED\n  '
+    props = 'DP-1 connected 1920x1080+0+0\n\tEDID: \n' + ''.join(f'\t\t{bytes(ed[i:i + 16]).hex()}\n' for i in range(0, 128, 16)) + '\tBorder: 0\nDP-2 disconnected\n'
+    assert parse_nomes(props) == {'DP-1': 'Grecko LED'} and edid_nome('zz') == '' and edid_nome('00' * 128) == '', parse_nomes(props)
+    xq = 'Screen Saver:\n  timeout:  %d    cycle:  0\nDPMS:\n  Standby: %d    Suspend: 0    Off: 0\n  DPMS is %s\n'
+    assert apaga_em(xq % (0, 0, 'Enabled'), [900, 1800], False) == 900 and apaga_em(xq % (0, 0, 'Enabled'), [900], True) == 0, 'a sessao inibida nao apaga'
+    assert apaga_em(xq % (600, 300, 'Enabled'), [900], True) == 300 and apaga_em(xq % (600, 300, 'Disabled'), [0], False) == 600 and apaga_em('', [], False) == 0, 'o X nao obedece ao inibidor'
+    q = _dbus_msg(7, 'a.b', '/a/b', 'a.b', 'M', 's', b'\1\0\0\0x\0')
+    assert q[:4] == b'l\1\0\1' and struct.unpack('<II', q[4:12]) == (6, 7) and (len(q) - 6) % 8 == 0 and q.endswith(b'\1\0\0\0x\0'), 'mensagem do D-Bus'
     rs = Resampler(48000, 44100)
     x = np.sin(np.arange(48000) * 2 * np.pi * 440 / 48000).astype(np.float32)
     y = np.concatenate([rs.process(x[i:i + 512]) for i in range(0, len(x), 512)])
@@ -813,7 +1157,33 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
     txt = ('[dshow @ 0x1] "Integrated Camera" (video)\n[dshow @ 0x1]   Alternative name "@device_pnp_\\\\?\\usb"\n'
            '[dshow @ 0x1] "OBS Virtual Camera" (video)\n[dshow @ 0x1] "Microfone (Realtek)" (audio)\n')
     assert parse_dshow_cams(txt) == ['Integrated Camera', 'OBS Virtual Camera']
-    assert cam_input_args('/dev/video0', 640, 480)[:2] == ['-f', 'v4l2'] or IS_WIN
+    v4l = ('[video4linux2,v4l2 @ 0x1] Compressed:       mjpeg :          Motion-JPEG : 1920x1080 1280x720 640x480\n'
+           '[video4linux2,v4l2 @ 0x1] Raw       :     yuyv422 :           YUYV 4:2:2 : 1280x720 640x480\n')
+    ds = ('[dshow @ 0x1]   vcodec=mjpeg  min s=1280x720 fps=5 max s=1280x720 fps=60\n'
+          '[dshow @ 0x1]   vcodec=mjpeg  min s=1920x1080 fps=5 max s=1920x1080 fps=30\n'
+          '[dshow @ 0x1]   pixel_format=yuyv422  min s=640x480 fps=5 max s=640x480 fps=30\n')
+    assert parse_cam_modes(v4l) == [(1920, 1080, 0), (1280, 720, 0), (640, 480, 0)], parse_cam_modes(v4l)
+    assert parse_cam_modes(ds) == [(1280, 720, 60), (1920, 1080, 30)], parse_cam_modes(ds)
+    assert parse_cam_modes('') == []
+    assert pick_cam_mode(parse_cam_modes(v4l), 1280, 720)[:2] == (1280, 720), 'textura 720p = MJPEG 720p'
+    assert pick_cam_mode(parse_cam_modes(v4l), 2560, 1440)[:2] == (1920, 1080), 'nada cobre = o maior'
+    assert pick_cam_mode(parse_cam_modes(ds), 640, 360) == (1280, 720, 60)
+    _cam_fmt['/dev/video77'] = (time.monotonic(), parse_cam_modes(v4l))
+    _cam_fmt['/dev/video78'] = (time.monotonic(), [])
+    if not IS_WIN:
+        assert cam_input_args('/dev/video77', 1280, 720) == ['-f', 'v4l2', '-input_format', 'mjpeg', '-framerate', '60',
+                                                             '-video_size', '1280x720', '-i', '/dev/video77']
+        assert '-input_format' not in cam_input_args('/dev/video78', 640, 480), 'sem MJPEG (virtual) = nao forca'
+        assert cam_name('/nao/existe') == '' and cam_controls('/nao/existe', {'gain': 1}) == ['gain']
+    assert cam_modes('/nao/existe') == [] and '/nao/existe' not in _cam_fmt, 'sonda que falhou nao fica no cache'
+    cams = [('/dev/video0', 'Integrated Camera: Integrated C'), ('/dev/video2', 'C922 Pro Stream Webcam'), ('/dev/video4', 'C922 Pro Stream Webcam')]
+    assert pick_cam('c922', cams) == '/dev/video2', 'pelo nome, sem maiuscula; duas iguais = a 1a'
+    assert pick_cam('C922', cams[:1]) is None and pick_cam('', cams) is None and pick_cam(None, cams) is None
+    assert pick_cam('integrated', cams) == '/dev/video0' and pick_cam('C922', [('/dev/video9', '')]) is None
+    _cam_fmt['Cam'] = (time.monotonic(), parse_cam_modes(ds))
+    if IS_WIN:
+        assert cam_input_args('Cam', 1280, 720)[-6:] == ['-video_size', '1280x720', '-framerate', '60', '-i', 'video=Cam']
+    assert sorted({'gain': 1, 'auto_exposure': 1, 'focus_auto': 0}, key=lambda k: k not in _CTRL_AUTO)[-1] == 'gain'
     vc = vcam_cmd('/dev/video9', 1280, 720, 30)
     assert vc[-1] == '/dev/video9' and '1280x720' in vc and not _is_source_ffmpeg(vc), 'webcam virtual nao e\' fonte orfa'
     assert isinstance(vcam_devices(), list)
@@ -826,6 +1196,14 @@ if __name__ == '__main__':  # self-check das partes puras (roda em qualquer SO)
         assert kill_by_arg(_tok) == 1, 'kill_by_arg: devia achar SO o processo com o argumento exato'
         assert _a.wait(5) is not None and _b.poll() is None, 'kill_by_arg matou o errado'
         _b.kill(); _b.wait()
+    assert '>>' not in _despedida_sh('/dev/null', [1], [[[True], 10]]), 'despedida: a porta crua SEM O_APPEND (o rawmidi da EINVAL)'
+    if not IS_WIN:   # despedida das luzes: o script manda so' o que muda e termina apagado (aqui num arquivo no lugar da porta)
+        import tempfile
+        _f = tempfile.NamedTemporaryFile(delete=False); _f.close()
+        _sh = _despedida_sh(_f.name, [1, 3], [[[True, True], 10], [[True, False], 10]], espera=0.2)
+        subprocess.run(['sh', '-c', _sh], timeout=5, check=True)
+        assert open(_f.name, 'rb').read() == bytes([0x90, 1, 127, 0x90, 3, 127, 0x90, 3, 0, 0x90, 1, 0]), open(_f.name, 'rb').read()
+        os.unlink(_f.name)
     if _SETPRIV:   # filho morre junto: pai morto com kill -9 -> o "ffmpeg" (sleep) recebe TERM
         _pai = subprocess.Popen([sys.executable, '-c', 'import subprocess,sys,time;'
                                  f'p=subprocess.Popen({child_cmd(["sleep", "30"])!r});print(p.pid,flush=True);time.sleep(30)'],

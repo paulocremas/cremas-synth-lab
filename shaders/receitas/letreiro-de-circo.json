@@ -1,0 +1,64 @@
+{
+ "nome": "Letreiro de circo",
+ "desc": "lâmpadas coloridas correndo no desenho, que roda como caça-níquel na virada do compasso",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Lampadas.frag",
+   "opacity": 1.0,
+   "fx": {
+    "quantos": 0.75,
+    "tamanho": 0.6,
+    "velocidade": 0.5,
+    "sentido": 0.25,
+    "onde": 0.75,
+    "pisca": 0.125,
+    "cor": 0.375,
+    "fundo": 0.25
+   },
+   "mod": {
+    "tamanho": {
+     "b": [],
+     "modo": "disparo",
+     "ev": {
+      "src": "kick"
+     },
+     "env": {
+      "a": 0,
+      "d": 0.5
+     },
+     "lo": 0.45,
+     "hi": 0.85,
+     "nome": "pulsa",
+     "id": "n16"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Roleta.frag",
+   "opacity": 1.0,
+   "fx": {
+    "giro": 0.0,
+    "quantos": 0.35,
+    "sentido": 0.125
+   },
+   "mod": {
+    "giro": {
+     "b": [],
+     "modo": "disparo",
+     "ev": {
+      "src": "compasso"
+     },
+     "env": {
+      "a": 0,
+      "d": 2.0
+     },
+     "lo": 1.0,
+     "hi": 0.0,
+     "nome": "gira",
+     "id": "n17"
+    }
+   }
+  }
+ ]
+}

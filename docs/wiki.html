@@ -200,9 +200,10 @@
   </table></div>
   <h2>Quem liga em quem</h2>
   <ul>
-    <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro.</li>
+    <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro. Puxar um OUT
+      que já tem cabo <b>pega esse cabo</b> (leve a ponta pra outro OUT; num IN, entra mais um cabo e o antigo fica); <b>Shift</b> ou <b>Ctrl</b> = um cabo <b>novo</b>.</li>
     <li><span class="t sig">sinal</span> entra no <b>centro de um knob</b> (o knob passa a andar sozinho).</li>
-    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶▶ de uma fonte, no gatilho de um envelope…</li>
+    <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶ de um vídeo, no gatilho de um envelope…</li>
   </ul>
   <div class="pq"><p>Um sinal muda as coisas <b>aos poucos</b>; um evento muda <b>de uma vez</b>. Se fosse tudo igual, um bumbo ligado
   num knob viraria um tremelique sem forma.</p></div>
@@ -221,17 +222,22 @@
   <b>nos cantos</b> a vista e o programa.</p>
   <h2>A barra de cima (o que se toca)</h2>
   <ul>
-    <li><b>Visor da música</b> — BPM, batida, seção, tom; <b>TAP</b> ao lado. → <a href="#tempo">Andamento</a></li>
+    <li><b>Visor da música</b> — BPM, batida, seção, tom; clique = acertar o tempo. → <a href="#tempo">Andamento</a></li>
     <li><b>◀ cena ▶ · PRÓXIMA · GO</b> — que cena está no ar e qual vem. → <a href="#cenas">Cenas</a></li>
-    <li><b>EQUIPAMENTO</b> — uma gaveta: Entrada, Saída, Telão, Luzes, Arquivos, Controle (MIDI, teclas).</li>
+    <li><b>EQUIPAMENTO</b> — uma gaveta com a lista do lugar à esquerda: Telão, Som, Câmera, MIDI e Luzes, cada um com uma <b>luz</b> e uma
+      frase (verde = pronto, amarela = falta você fazer algo, vermelha = não funciona, apagada = não usa). Embaixo, Arquivos e Teclas. No pé,
+      <b>guardar lugar</b>: um nome guarda telão, som, câmera e luzes.</li>
     <li><b>EFEITOS</b> e <b>MASTER</b> — quanto dos módulos aparece; o brilho final. → <a href="#saida">Saída</a></li>
     <li><b>Boia do SOCORRO</b> e <b>BLACKOUT</b>. → <a href="#seguranca">Segurança</a></li>
   </ul>
   <h2>O canvas (o meio)</h2>
   <ul>
     <li>Os <a href="#modulos">módulos</a> com telinha, knobs e jacks, ligados por <a href="#cabos">cabos</a>.</li>
-    <li><b>Criar algo</b> = abrir a <b>roda</b>: 2 cliques no vazio (ou <kbd>Enter</kbd>). Já abre com a busca; ★ favoritos e ↺ recentes no topo.
+    <li><b>Criar algo</b> = abrir a <b>roda</b>: 2 cliques no vazio (ou <kbd>Enter</kbd>). É um painel de duas colunas: à esquerda as
+      famílias (imagem em cima, sinal embaixo), à direita a busca — já com o cursor — e a lista; ★ favoritos e ↺ recentes no topo.
       Com um módulo escolhido, o novo entra <b>depois</b> dele.</li>
+    <li>Cena <b>sem saída</b> = aviso vermelho em cima do canvas, "nada vai pro ar · <b>+ saída</b>": o clique cria uma saída já lendo o
+      módulo escolhido (ou a ponta da corrente). Também: clique direito num módulo › <b>mandar pra uma saída</b>; na roda, família <b>saída</b>.</li>
     <li><b>2 cliques num módulo</b> = enquadrar ele (de novo = volta). <b>Clique direito</b> = o menu do módulo.</li>
     <li><b>Clique direito num knob</b> = o popover de movimento (pulsa, respira, segue…).</li>
   </ul>
@@ -252,36 +258,87 @@
 </article>
 
 <!-- ===================================================== IMAGEM -->
-<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto tela janela leitor bandeja ffmpeg captura media biblioteca">
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="lista da fonte próxima playlist câmera webcam vídeo foto gif tela janela leitor trocar a fonte ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som agulha lugar atual arrastar scrub">
   <div class="crumb">Imagem</div>
   <h1>Fontes</h1>
-  <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas é um
-  <b>leitor com bandeja</b> — guarda outras fontes para trocar num clique.</p>
+  <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas mostra
+  <b>um arquivo só</b>; a tecla <b>trocar a fonte ▾</b> põe outro no lugar.</p>
   <h2>Como funciona</h2>
   <ol class="passos">
     <li>Para cada fonte, o PRISMA abre um <b>ffmpeg</b> (um programa à parte) que lê a câmera/vídeo/tela e entrega quadros.</li>
     <li>Cada quadro novo vira uma textura na placa de vídeo — e só então os módulos trabalham nele.</li>
-    <li>Fontes da <b>bandeja</b> e da PRÓXIMA cena ficam "quentes" (já abertas), para a troca não engasgar.</li>
+    <li>Só o que a cena usa fica aberto. Ao trocar o arquivo, o último quadro do antigo fica na tela até o novo abrir (uns décimos de
+      segundo): a troca não passa pelo preto.</li>
   </ol>
   <h2>Na tela</h2>
   <ul>
-    <li>O módulo de fonte mostra a imagem crua. A bandeja embaixo guarda as outras; <b>▶▶</b> = a próxima.</li>
-    <li>Um <a href="#eventos">evento</a> ligado no ▶▶ troca a fonte sozinho ("a cada compasso, outro vídeo").</li>
-    <li>Arquivos novos: <b>Equipamento › Arquivos</b> (enviar, renomear, apagar; o que não roda aparece com o motivo).</li>
+    <li>O módulo de fonte mostra a imagem crua. Embaixo dela, <b>trocar a fonte ▾</b> abre a lista: o escolhido SUBSTITUI
+      o de agora, e os módulos ligados nele continuam ligados.</li>
+    <li><b>Lista da fonte</b>: clique direito na fonte › <b>lista da fonte</b> e marque os arquivos. A fonte ganha a tecla <b>▶▶</b>: cada toque passa para o
+      seguinte e, no fim, volta ao primeiro. O ▶▶ aceita MIDI e também um cabo de <a href="#eventos">evento</a> ("a cada refrão, outra imagem"). A lista é
+      daquela fonte, naquela cena. Continua aberto só o arquivo que está tocando.</li>
+    <li><b>Fundo</b> (só imagem: PNG, SVG…), ao lado do trocar: cada clique passa de <b>sem fundo</b> (o vazio deixa ver o que está atrás) para
+      <b>fundo claro</b> (branco) e <b>fundo escuro</b> (preto), que cobrem a tela inteira. Vale para aquela fonte, naquela cena, e aceita MIDI. O fundo que
+      já vem pintado dentro do desenho não sai.</li>
+    <li><b>Barra do vídeo</b> (só vídeo e GIF animado), embaixo da tela: a agulha mostra onde ele está; a <b>marca</b> âmbar é de onde
+      o <b>▶</b> toca — arraste ou clique na barra pra marcar; Ctrl+clique = do começo. <b>Pegar a agulha</b> (a risca branca) e arrastar
+      leva o vídeo pra outro lugar: ele segue tocando dali (pausado, mostra o quadro e segue pausado). <b>▶</b> (ao lado da tela) = recomeça na marca.
+      <b>⏸</b> = pausa (liga/desliga): congela no quadro de agora. <b>◀</b> = inverter (liga/desliga): o vídeo passa a andar de trás pra
+      frente dali mesmo. Todos aceitam MIDI: um knob move a marca, outro o lugar atual (no aprender MIDI, clique na agulha pro lugar e
+      no resto da barra pra marca). O <b>▶</b> apertado (mão ou MIDI) também tira a pausa.
+      Na 1ª vez que inverte um vídeo o PRISMA prepara a versão invertida em pedaços de 5 s, começando pelo lugar onde o vídeo está:
+      em uns 5 s já inverte dali, e o resto fica pronto sozinho (a barra mostra o %; vídeo de 27 min ≈ uns minutos). Se não der (disco
+      cheio, arquivo com defeito), aparece o motivo e o ◀ apaga. O vídeo do som (🔊) também tem
+      tudo isso: o som pula pra marca, pausa e inverte junto. Só o com "rebater" não tem.</li>
+    <li>Um <a href="#eventos">evento</a> ligado no <b>▶</b> recomeça o vídeo na marca a cada evento ("a cada kick, do refrão"). Pausado,
+      ele só leva pra marca e mostra aquele quadro: a pausa que você pôs manda.</li>
+    <li>Arquivos novos: <b>Equipamento › Arquivos</b>: mídia, efeitos (por família, com busca), transições (cada peça mostra a passagem) e <a href="#cenas">cenas</a>. Clique numa
+      peça para renomear, apagar e ver em quais cenas ela está; o que não roda vem primeiro, com o motivo.</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>A câmera diz que está ocupada.</summary><p>Câmera no Linux é exclusiva: só um programa por vez. O PRISMA mata os
   ffmpeg que ficaram órfãos ao abrir, e reabre um leitor travado sozinho. Se continuar, outro programa (OBS, Zoom, navegador) está com ela.</p></details>
+  <details><summary>Quero mais de um vídeo ao mesmo tempo. Onde escolho?</summary><p>Uma fonte é sempre um arquivo só. Ponha uma fonte para cada
+  vídeo e junte todas num <a href="#mixer">mixer</a>, antes dos efeitos.</p></details>
   <details><summary>Dá para usar a mesma fonte duas vezes?</summary><p>Sim: a segunda aparece como uma cópia (<code>file#2</code>) com
-  efeitos próprios, mas lendo a mesma fonte.</p></details>
+  efeitos próprios, mas lendo a mesma fonte. A <b>marca</b> e o <b>inverter</b> são do arquivo: as duas seguem a primeira.</p></details>
+  <details><summary>O GIF não mexia.</summary><p>Até 12/2026 o GIF entrava como foto (só o 1º quadro). Agora o GIF <b>animado</b> entra como
+  vídeo: toca em laço e tem a barra, o ▶ e o inverter. (Ele perde a transparência; o GIF parado continua foto, com transparência.)</p></details>
+  <details><summary>E desenho em SVG?</summary><p>Pode enviar em Equipamento › Arquivos › Mídia, como qualquer imagem. O painel o transforma em PNG grande
+  (2560 pixels no lado maior), com o fundo transparente, e ele entra encaixado, sem esticar. SVG animado fica parado no começo.</p></details>
+  <details><summary>Meu logo é preto e não aparece.</summary><p>Sem fundo, o que está vazio no desenho deixa ver o que vem atrás, e atrás costuma ser
+  preto. Aperte a tecla <b>fundo</b> embaixo da imagem até <b>fundo claro</b>.</p></details>
   <details><summary>Tirei uma fonte e os efeitos dela sumiram?</summary><p>Não: "fora some mas fica lembrado". Pondo a fonte de volta, a
   pilha dela volta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>ffmpeg nasce por <code>plat.child_cmd</code> (morre junto com o PRISMA); órfãos: <code>plat.reap_orphans</code>; leitor travado:
       <code>_pool_reader</code> reabre (<code>READER_STALL_S</code>).</li>
-    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>), <code>fps=30</code> antes do <code>scale</code>.</li>
+    <li>Vídeo: decodificação por hardware (<code>plat.hw_decode</code>: VAAPI, depois vdpau/cuda pelo nome, depois <code>auto</code>; testada uma
+      vez por formato, só vale com quadro vindo da placa; GIF na CPU), <code>fps=30</code> antes do <code>scale</code>.</li>
+    <li>O ffmpeg roda sem <code>-re</code> e o <code>_pool_reader</code> marca o ritmo (30 quadros/s; o pipe cheio segura o ffmpeg) e
+      CONTA os quadros: posição = <code>state['vpos']</code> (SSE <code>vpos</code>). GIF animado = <code>dash_server._gif_animado</code>.</li>
+    <li>Fundo: <code>OVERLAYS[].fundo</code> = <code>claro</code> | <code>escuro</code> (ausente = transparente); o motor guarda a imagem já pronta
+      sobre cada cor (<code>native._still_fundo</code>), então trocar ao vivo é só trocar de quadro.</li>
+    <li>Marca/▶/pausa/inverter: <code>OVERLAYS[].ini</code> (0..1), <code>.pausa</code> e <code>.rev</code>; ▶ = <code>POST /vid</code> →
+      <code>state['vgo']</code> (o evento: <code>acao.tocar</code>, o motor soma no mesmo contador); pausa = o leitor para de ler (com 🔊
+      o ffmpeg morre e renasce no ponto: parado no pipe, o <code>-re</code> correria pra alcançar);
+      <code>native._apply_play</code> pede ao leitor um ffmpeg novo (<code>e['req']</code>) com <code>-ss</code> SEM laço (no fim recomeça
+      do 0 em laço; com <code>-ss T</code> + <code>-stream_loop</code> o laço volta errado) ou o invertido em cache.</li>
+    <li>Invertido (12/2026): o <code>reverse</code> do ffmpeg segura na RAM tudo o que inverte, então cada pedaço de
+      <code>REV_PIECE_S</code> (5 s, ≤ 1280×720, som FLAC) vira um arquivo (<code>~/.cache/prisma/reverso/&lt;hash&gt;/p00012.mkv</code>),
+      <code>REV_JOBS</code> de cada vez, a partir do pedaço do lugar atual (<code>_rev_job</code>). O vídeo invertido é uma LISTA do concat
+      do ffmpeg com os pedaços de trás pra frente (<code>_rev_pick</code>): com o pedaço do ponto pronto já toca (lista parcial; no fim o
+      leitor pede a continuação), com todos = <code>todos.txt</code> em laço. Falha → <code>vpos[5]</code> = o motivo (o dash avisa e apaga o ◀);
+      preparando → <code>vpos[3]</code> = % pronto. Cache &gt; <code>REV_CACHE_GB</code> apaga os mais velhos. Medida: <code>tests/medir_inverso.py</code>.</li>
+    <li>▶ liso (12/2026): PRONTIDÃO = um 2º ffmpeg parado na marca com o 1º quadro na mão (<code>_play_prep</code>, nasce no leitor:
+      <code>--pdeathsig</code> mata o filho quando a thread que o criou termina); o ▶ só troca. Só sem 🔊. Medida: <code>tests/medir_play.py</code>.</li>
+    <li>Lugar atual (12/2026): agulha ou knob MIDI <code>vpos:</code> → <code>POST /vid {file, t}</code> → <code>state['vseek']</code> → o leitor
+      busca ali no sentido de agora; buscas seguidas esperam o 1º quadro da anterior (arrastando, senão nenhuma mostrava quadro).</li>
     <li>A textura só é refeita se o quadro é OUTRO objeto (<code>is</code>) — é isso que segura os 60 fps.</li>
-    <li>Bandeja: <code>o.tray</code>, <code>srcGo</code>/<code>srcStep</code>; servidor <code>/grid</code> <code>src_set|src_next</code> → <code>src_swap</code>.</li>
+    <li>Lista: <code>OVERLAYS[].lista</code>; ▶▶ = controle <code>vnext:&lt;id&gt;</code> → <code>/grid</code> <code>src_next</code> →
+      <code>lista_proxima</code>; evento: <code>acao.proxima</code>.</li>
+    <li>Trocar a fonte: <code>srcPick</code>/<code>srcGo</code>; servidor <code>/grid</code> <code>src_set</code> → <code>src_swap</code>; a ponte entre um arquivo e
+      outro = <code>native._ponte_frame</code> (até <code>PONTE_S</code> = 3 s). Cena antiga com bandeja (<code>o.tray</code>): fica o que tocava.</li>
   </ul></details>
   <div class="ver">Ver também: <a href="#modulos">Módulos</a><a href="#problemas">Deu problema</a></div>
 </article>
@@ -295,21 +352,117 @@
   <div class="tw"><table>
     <tr><th>família</th><th>o que faz</th><th>exemplos</th></tr>
     <tr><td><b>cor</b></td><td>muda as cores</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
-    <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Vinheta</td></tr>
-    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Fatias, Polar, Lente</td></tr>
-    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Gota, Separar</td></tr>
-    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão</td></tr>
-    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar</td></tr>
+    <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Raios, Vinheta</td></tr>
+    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Globo, Volume, Poeira, Cubo, Túnel, Placas, Explodir, Colagem, Reflexo, Infinito, Fractal, Vitral, Espelho quebrado, Escultura, Fila, Roda, Roleta, Lâminas, Sanfona, Lente</td></tr>
+    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Amassar, Chuva, Tremer, Engordar, Escorrer, Pingar, Lava, Gelatina, Lagoa, Falha, Separar</td></tr>
+    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Gravura, Letras, Pintura, Bordado, Xerox, Queimar, Cromar, Hipnose, Xadrez, Óleo e água, Fumaça, Camadas, Correnteza, Raízes, Holofote, Pelúcia, Escamas, TV de tubo</td></tr>
+    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas, Irradiar, Fogo, Neon, Choque, Constelação, Espinhos, Limalha, Lâmpadas, Rabisco</td></tr>
     <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
-    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback</td></tr>
+    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback, Varredura, Vulto, Eco, Arrastar</td></tr>
     <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
     <tr><td><b>máscara</b></td><td>decide onde o efeito vale</td><td>Assunto, Fundo, Rosto, Mãos, Brilho, Cor</td></tr>
   </table></div>
+  <details><summary>Espelhar ou Espelho duplo?</summary><p><b>Espelhar</b> dobra a imagem no meio: cada lado mostra metade dela. <b>Espelho duplo</b>
+  divide a tela em duas e repete a mesma imagem nos dois lados, um espelhado do outro: <b>onde</b> escolhe que parte aparece, <b>inteira</b> põe a
+  imagem toda em cada lado (apertada).</p></details>
+  <details><summary>Infinito</summary><p>Põe a imagem dentro dela mesma, sem fim. <b>tamanho</b> é a cópia de dentro; <b>fase</b> entra na imagem e, em 1,
+  chega na cópia seguinte, igual ao começo. Com um movimento que anda na <b>fase</b>, a viagem não acaba nem dá salto.</p></details>
+  <details><summary>Virar</summary><p>A imagem vira no espaço, como um cartão girando na sua frente. <b>giro</b> é quanto virou (0,5 = as costas, ao
+  contrário); <b>angulo</b> é pra onde; <b>fundo</b> é preto ou transparente. Com um alterador no <b>giro</b> e a tecla <b>∞</b> acesa, não para.</p></details>
+  <details><summary>Fractal</summary><p>Dobra a imagem, gira e dobra de novo. <b>quantos</b> vai de nenhuma a cinco dobras; <b>giro</b> muda o desenho
+  inteiro, e com a tecla <b>∞</b> ele se transforma sem parar.</p></details>
+  <details><summary>Volume</summary><p>O desenho ganha corpo, como letreiro de cartaz. <b>forca</b> é o comprimento do bloco; <b>angulo</b>, pra onde ele vai
+  (com a tecla <b>∞</b>, o bloco roda em volta); <b>limiar</b>, a partir de que brilho é desenho. Feito pra logo e recorte: num vídeo todo claro não sobra
+  fundo onde o bloco aparecer.</p></details>
+  <details><summary>Irradiar</summary><p>O contorno do desenho se repete em volta dele, como onda na água, na cor da beirada mais perto. <b>tamanho</b> é até onde
+  vai; <b>quantos</b>, o número de linhas; <b>velocidade</b> e <b>sentido</b>, o passo e o lado. O desenho é a parte clara: com câmera ou vídeo, recorte antes
+  (máscara Assunto).</p></details>
+  <details><summary>Fogo</summary><p>O claro da imagem pega fogo. <b>forca</b> é a altura das chamas; <b>velocidade</b>, o quanto tremem; <b>angulo</b>, pra onde vão;
+  <b>cor</b>, de fogo ou da própria imagem. Na frente do desenho a chama é fraca, e ele continua legível.</p></details>
+  <details><summary>Globo</summary><p>A imagem embrulha uma <b>bola</b> ou um <b>anel</b> de três cópias. Onde ela é transparente, se vê o lado de trás. <b>forca</b> vai da
+  imagem plana à embrulhada; <b>giro</b> com a tecla <b>∞</b> não para; <b>angulo</b> inclina.</p></details>
+  <details><summary>Poeira</summary><p>A imagem se desfaz em grãos que o vento leva, e se refaz quando a <b>forca</b> volta a zero. Com um ADSR ou um botão na força, o
+  logo entra e sai em pó.</p></details>
+  <details><summary>Gravura</summary><p>A imagem feita de um risco que engorda no claro e some no escuro, como retrato de dinheiro. <b>forma</b> = retas, anéis ou uma
+  espiral só; <b>giro</b> com a tecla <b>∞</b> faz a espiral caminhar sem fim.</p></details>
+  <details><summary>Varredura</summary><p>Uma linha atravessa a tela e congela a imagem por onde passa: quem se mexe sai torto ou repetido. É pra câmera e vídeo; numa
+  imagem parada nada muda.</p></details>
+  <details><summary>Neon</summary><p>O contorno do desenho vira tubo de luz, com clarão em volta. <b>forca</b> é quanto está aceso (no zero fica só o vidro
+  apagado: ligue o bumbo ou um botão nela); <b>espessura</b>, a do tubo; <b>limiar</b>, a partir de que brilho é desenho; <b>cor</b>, rosa virando azul ou a da
+  imagem; <b>fundo</b>, preto ou a própria imagem.</p></details>
+  <details><summary>Choque</summary><p>Raios elétricos correm em volta do desenho. <b>forca</b> é até onde saltam; <b>quantos</b>, de um fio a uma tempestade;
+  <b>cor</b>, azul de faísca ou a da imagem. Por cima do desenho eles são fracos, e ele continua legível.</p></details>
+  <details><summary>Cromar</summary><p>O desenho vira metal polido em relevo. <b>tamanho</b> vai da quina fina à letra toda chanfrada; <b>giro</b> é de onde vem a luz (com
+  a tecla <b>∞</b> o brilho não para de correr); <b>cor</b> é prata, ouro ou a da imagem. Feito pra logo: em câmera e vídeo, recorte antes (máscara Assunto).</p></details>
+  <details><summary>Bordado</summary><p>A imagem costurada em linha, como remendo de jaqueta. <b>tamanho</b> vai de ponto miúdo a lã grossa.</p></details>
+  <details><summary>Xerox</summary><p>Cartaz de show tirado em máquina ruim: só tinta e papel. <b>sujeira</b> vai da cópia limpa à cópia da cópia; <b>papel</b> é branco,
+  amarelo, rosa ou verde.</p></details>
+  <details><summary>Túnel</summary><p>A imagem forra as paredes e a câmera voa por dentro. <b>forca</b> afasta o fundo (no zero ele enche a tela, e é a imagem de antes);
+  <b>velocidade</b> e <b>sentido</b>, o voo; <b>forma</b> é corredor, tubo, ou só chão e teto.</p></details>
+  <details><summary>Placas</summary><p>Um painel de placas que giram em onda e mostram o verso, como placar de aeroporto. <b>forca</b> é quanto já viraram; <b>angulo</b>, de
+  que lado a onda vem. O verso é a entrada <b>B</b>: ligue outra imagem nela, e a força leva de uma pra outra.</p></details>
+  <details><summary>Tremer</summary><p>O desenho treme como animação feita à mão. <b>tamanho</b> vai do traço tremido à tela toda sacudindo; <b>velocidade</b>, de 4 a 24 desenhos por
+  segundo.</p></details>
+  <details><summary>Vulto</summary><p>Quem se mexe deixa um rastro que muda de cor até sumir. É pra câmera e vídeo; o que está parado não muda. <b>rastro</b> é quanto dura; suba o
+  <b>limiar</b> se a imagem chia; <b>cor</b> é arco-íris, fogo ou gelo.</p></details>
+  <details><summary>Fumaça</summary><p>O desenho solta fumaça que se enrola sozinha. <b>forca</b> é quanto ela dura; <b>tamanho</b>, o dos redemoinhos; <b>velocidade</b> e <b>angulo</b>, o vento; <b>cor</b>, a da imagem ou chapada em poucos tons (brasa, ácido, gelo, tinta no papel); <b>desenho</b>, por cima, escondido ou só a beirada.</p></details>
+  <details><summary>Óleo e água</summary><p>Tintas que não se misturam boiam em volta do desenho, dentro dele ou em tudo (<b>onde</b>), como os projetores de óleo dos anos 60. <b>tamanho</b> vai de manchas miúdas a enormes; <b>tinta</b>, chapada ou macia; <b>cor</b>, a família.</p></details>
+  <details><summary>Lava</summary><p>O desenho amolece e solta bolhas que grudam nele. <b>forca</b> é quanto amoleceu (fica bom no grave); <b>tamanho</b>, o das bolhas; <b>sentido</b>, sobem ou descem; <b>cor</b>, a do desenho, lava ou slime.</p></details>
+  <details><summary>Pingar</summary><p>Pingos grossos descem da beirada e se soltam. <b>forca</b> é o comprimento; <b>quantos</b>, de poucos e grossos a muitos e finos; <b>velocidade</b>, a das gotas que caem; <b>cor</b>, a da beirada, sangue, slime ou preto; <b>brilho</b>, chapado ou molhado.</p></details>
+  <details><summary>Raízes</summary><p>Raiz, mofo, cristal ou rachadura (<b>forma</b>) cresce pra fora do desenho. A <b>forca</b> é até onde já cresceu: subindo avança, descendo recolhe. Ligada no grave, a praga respira com a música.</p></details>
+  <details><summary>Espinhos</summary><p>Pontas nascem da beirada e correm em volta: espinho, pelo, chama ou onda (<b>forma</b>). <b>forca</b> é o comprimento, pra saltar no bumbo; <b>quantos</b>, de poucas e largas a muitas e finas.</p></details>
+  <details><summary>Camadas</summary><p>Papéis coloridos empilhados em volta do desenho, com sombra entre eles. <b>forca</b> é até onde a pilha vai; <b>onde</b>, em volta, por dentro da letra ou os dois; <b>velocidade</b> faz as cores correrem.</p></details>
+  <details><summary>Fila</summary><p>Trinta cópias saem de trás do desenho. <b>forma</b> = reta, cobra que se mexe ou leque; <b>tamanho</b>, as de trás menores ou maiores; <b>cor</b>, a do desenho, arco-íris, brasa ou listrado; <b>angulo</b> com a tecla <b>∞</b> roda a fila.</p></details>
+  <details><summary>Escultura</summary><p>O desenho em chapa grossa, girando no espaço. <b>giro</b> e <b>angulo</b> com a tecla <b>∞</b> não param; <b>espessura</b>, de chapa a bloco; <b>cor</b> é a dos lados: da imagem, metal, brasa, fatias ou raio-x.</p></details>
+  <details><summary>Xadrez</summary><p>Só a estampa mostra o desenho: ela estufa onde ele está. <b>forca</b> é o relevo (pulsando no bumbo, a letra salta); <b>forma</b>, xadrez, listras, bolas ou anéis.</p></details>
+  <details><summary>Correnteza</summary><p>Pinceladas correm em volta do desenho, no jeito do céu do Van Gogh. <b>forca</b> é até onde; <b>tamanho</b>, o risco; <b>rumo</b>, contornando ou saindo dele.</p></details>
+  <details><summary>Lagoa</summary><p>O desenho manda ondas de verdade, que se cruzam e batem. <b>quantos</b> vai de largas a apertadas; <b>rastro</b>, quanto viajam; <b>cor</b>, água que entorta a imagem, linhas, brasa, ácido, ou só a onda em cinza, boa na entrada <b>B</b> do Deslocar.</p></details>
+  <details><summary>Gelatina</summary><p>A imagem leva um empurrão e balança até parar. Só treme quando a <b>forca</b> <i>muda</i>: ligue nela um botão, o bumbo ou a caixa. <b>rastro</b> é quanto tempo balança; <b>modo</b>, incha, balança, torce ou amassa.</p></details>
+  <details><summary>Limalha</summary><p>Agulhas apontam pro desenho, como limalha de ferro no ímã. <b>giro</b> vira todas juntas (fecha a volta); <b>forca</b> é até onde ele puxa.</p></details>
+  <details><summary>Lâmpadas</summary><p>Letreiro de circo: lâmpadas na beirada ou no desenho todo (<b>onde</b>), correndo, alternando, em onda ou ao acaso (<b>pisca</b>).</p></details>
+  <details><summary>Holofote</summary><p>O desenho na frente de uma parede, com uma luz que anda em volta e joga a sombra dele. <b>giro</b> é onde está a luz (fecha a volta); <b>parede</b>, lisa, tijolo, madeira ou cortina; <b>cor</b> tem a opção de duas luzes.</p></details>
+  <details><summary>Pelúcia</summary><p>O desenho cria pelo, penteado pelo <b>angulo</b> (fecha a volta). <b>fio</b> = liso, crespo ou arame; <b>cor</b> = da imagem, onça ou neon.</p></details>
+  <details><summary>Escamas</summary><p>A imagem coberta de escamas, hexágonos, losangos ou tijolos em relevo. <b>giro</b> é de onde vem a luz: com a tecla <b>∞</b>, o brilho corre.</p></details>
+  <details><summary>Rabisco</summary><p>O contorno refeito à mão várias vezes, e redesenhado 4 vezes por batida. <b>forca</b> vai do capricho à mão solta; <b>dentro</b>, vazio, riscado ou cheio.</p></details>
+  <details><summary>Arrastar</summary><p>O vídeo quebrado de propósito (datamosh). O que se mexe na entrada <b>B</b> arrasta a imagem: com o vídeo da banda na B e o logo na corrente, a banda borra o logo. <b>rastro</b> é quanto demora pra imagem se refazer; o botão <b>limpar</b> refaz na hora.</p></details>
+  <details><summary>Roda</summary><p>De 1 a 16 cópias em círculo. <b>giro</b> fecha a volta; <b>junta</b> empilha, soma a luz ou recorta onde duas se cruzam.</p></details>
+  <details><summary>Roleta</summary><p>A imagem em tiras que rolam como caça-níquel. O <b>giro</b> fecha a volta: um disparo de 1 até 0 dá uma volta e todas param no lugar.</p></details>
+  <details><summary>Lâminas</summary><p>Cortes retos, e os pedaços escorregam. <b>modo</b> = um pra cada lado, leque, sorteio (troca sozinho) ou abrindo do meio.</p></details>
+  <details><summary>Sanfona</summary><p>A imagem dobra como leque de papel. <b>forca</b> é quanto fechou; <b>modo</b>, dobra viva, onda ou degraus.</p></details>
+  <details><summary>Eco</summary><p>Quem se mexe deixa poses congeladas no caminho. É pra câmera e vídeo; o que está parado não muda. <b>tempo</b> é de uma pose a outra;
+  <b>quantos</b>, de 1 a 9 poses; <b>modo</b>, se fica o claro (gente na luz, fundo escuro) ou o escuro; <b>cor</b>, a da imagem ou uma por pose.</p></details>
+  <details><summary>Explodir</summary><p>A imagem estoura em cacos que voam do centro, rodando. <b>forca</b> é o instante da explosão: no zero ela está inteira, no um já sumiu, e voltando
+  ela se monta de novo. Um botão ou o drop na força faz a explosão. <b>quantos</b> são os cacos; <b>giro</b>, o quanto rodam.</p></details>
+  <details><summary>Queimar</summary><p>A imagem queima como papel, com a beirada em brasa. <b>forca</b> é quanto já queimou; <b>tamanho</b>, dos furinhos aos buracos grandes;
+  <b>fundo</b> é o que se vê pelo buraco: com outra imagem na entrada <b>B</b>, uma queima e a outra aparece.</p></details>
+  <details><summary>Colagem</summary><p>A imagem rasgada e colada torta, como capa de zine. <b>sorteio</b> dá outra arrumação a cada valor: ligue nele a batida; <b>cor</b> é a da imagem,
+  ou pedaços em xerox, rosa e amarelo.</p></details>
+  <details><summary>Chuva</summary><p>A imagem vista por uma janela molhada. <b>forca</b> vai de seco a temporal; <b>embaca</b> é quanto o vidro está embaçado entre as gotas.</p></details>
+  <details><summary>Reflexo</summary><p>A imagem fica de pé na beira da água, que a devolve tremendo. <b>altura</b> é onde a água começa; <b>ondas</b>, de espelho parado a mar mexido
+  (fica bom no grave).</p></details>
+  <details><summary>Cubo</summary><p>A imagem em todas as faces de uma caixa que gira; onde ela é transparente, se vê o lado de trás. No zero da <b>forca</b> a face da frente enche a
+  tela. <b>giro</b> e <b>angulo</b> com a tecla <b>∞</b> não param. <b>forma</b>: caixa mostra a imagem inteira, cubo corta os lados.</p></details>
+  <details><summary>Hipnose</summary><p>Listras pretas e brancas correm atrás do desenho. <b>forma</b> = anéis, espiral ou raios; <b>desenho</b> = por cima, com uma folga preta em volta, ou
+  feito nas próprias listras. O desenho é a parte clara da imagem.</p></details>
+  <details><summary>Engordar</summary><p>O traço engrossa (acima do meio) ou afina (abaixo), como letra que incha no grave. <b>cor</b> em branco ou preto faz borda de adesivo. PNG
+  recortado usa o recorte; imagem sem recorte, a parte clara.</p></details>
+  <details><summary>Constelação</summary><p>A imagem vira estrelas ligadas por fios, na cor de cada ponto. <b>quantos</b>, <b>espessura</b> e <b>limiar</b> (a partir de que brilho nasce uma
+  estrela).</p></details>
+  <details><summary>Falha</summary><p>Sinal com defeito. <b>forca</b> é quantas faixas falham e quão longe pulam; <b>tamanho</b> vai de faixas finas a
+  blocos grandes. Os defeitos são sorteados 10 vezes por segundo: pra falhar só na batida, ligue o bumbo na <b>forca</b>.</p></details>
+  <details><summary>Letras</summary><p>A imagem escrita em letrinhas. Em <b>sinais</b>, o claro vira @ e #, e o escuro, ponto; em <b>letras</b>, são
+  sorteadas e vão trocando. Letra pequena mostra melhor a imagem; grande, o texto.</p></details>
+  <details><summary>Linhas</summary><p>A imagem vira linhas deitadas que sobem onde ela é clara, como montanhas. <b>forca</b> é a altura do relevo;
+  <b>fundo</b> escolhe preto ou transparente, com as linhas por cima do que estiver embaixo.</p></details>
+  <details><summary>Multiplicar</summary><p>Repete a imagem numa grade: <b>quantos</b> vai de 1 a 12 cópias por lado. <b>distancia</b> abre um
+  vão transparente entre elas (0 = coladas). Com <b>velocidade</b> acima de
+  zero elas andam sem parar para onde o <b>angulo</b> aponta (0 = direita, 0,25 = para cima). Mudar o ângulo no meio não dá salto.</p></details>
   <h2>Regras que valem para todos</h2>
   <ul>
-    <li><b>No máximo 3 knobs</b>, todos de 0 a 1. O 1º é o principal ("o quanto").</li>
+    <li><b>No máximo 3 knobs</b>, todos de 0 a 1 (velocidade e ângulo de quem anda contam como um). O 1º é o principal ("o quanto").</li>
     <li><b>Knob principal em 0 = não faz nada</b>: a imagem passa intacta. Knob de dois lados tem o "nada" no meio (0,5).</li>
-    <li>Cada módulo tem a luz <b>LIGA</b> e um fader de opacidade.</li>
+    <li>Cada módulo tem a luz <b>LIGA</b> e um fader. Onde a <b>força</b> entorta ou move a imagem (Bandeira, Onda, Polar…), o fader é
+      ela: baixar acalma o efeito até parar. Nos outros (Brilhar, Paleta, Vinheta…), é a <b>opacidade</b>: baixar deixa o efeito transparente.</li>
     <li><b>Filtro</b> (Desfocar, Matiz) <b>troca</b> a imagem que entra; <b>desenho</b> (Listras, Contornar) desenha <b>por cima</b>.</li>
     <li>Alguns têm <b>memória</b> (Fluido, Reação, Feedback): lembram do quadro anterior. Um evento pode limpar ou semear essa memória.</li>
   </ul>
@@ -317,7 +470,7 @@
   <b>aparece e some</b> na batida. Se 0 não fosse "nada", o efeito nunca sumiria e o pulso viraria tremedeira.</p></div>
   <h2>Dúvidas</h2>
   <details><summary>O que é uma "receita"?</summary><p>Uma corrente pronta de módulos, às vezes já com movimento (ex.: <b>Pulso</b> = Luz
-  com o brilho pulsando no kick). Fica na roda, grupo "receitas". Ao entrar, vira módulos comuns — dá pra mexer em tudo.</p></details>
+  com o brilho pulsando no kick). Fica na roda, grupo "receitas". As feitas pra logo: <b>Fumaça em brasa</b>, <b>Luminária de lava</b>, <b>Letreiro de terror</b>, <b>Cartaz dos anos 70</b>, <b>Praga</b>, <b>Troféu</b>, <b>Ilusão de ótica</b>, <b>Noite estrelada</b> e <b>Letreiro de circo</b>. Ao entrar, vira módulos comuns — dá pra mexer em tudo.</p></details>
   <details><summary>O que significam o ♪ e o olho num módulo?</summary><p>♪ = o módulo lê o som direto; olho = ele usa o que a câmera
   "enxerga" (rosto, corpo, assunto). É declarado para você saber de onde vem o movimento.</p></details>
   <details><summary>Um módulo aparece com "!" na biblioteca.</summary><p>Ele roda, mas está fora do padrão (ex.: mais de 3 knobs). Se
@@ -373,6 +526,15 @@
   <h1>Mixer</h1>
   <p class="um">Junta 2, 4 ou 8 imagens em <b>camadas</b>. Cada entrada tem um fader de opacidade e um olho (entra/sai); a de cima
   fica na frente.</p>
+  <h2>Duas fontes ou mais: um mixer antes dos efeitos</h2>
+  <p>Uma <a href="#fontes">fonte</a> é um arquivo só. Para usar mais de uma, ligue cada uma num jack do mixer; a corrente de efeitos sai do
+  mixer e vale para todas: <b>fonte + fonte → mixer → efeitos → saída</b>.</p>
+  <ol class="passos">
+    <li>2 cliques no vazio › <b>mistura</b> › mixer 2, 4 ou 8.</li>
+    <li>Puxe um jack <b>vazio</b> do mixer e solte no vazio: a lista abre nas Fontes, e a escolhida já nasce ligada ali. Também vale
+      arrastar uma fonte da lista e soltar em cima do mixer (entra no 1º jack livre).</li>
+    <li>Ligue o OUT do mixer no primeiro efeito. Efeito só de uma fonte? Ponha entre ela e o mixer.</li>
+  </ol>
   <h2>Os modos de mistura</h2>
   <div class="tw"><table>
     <tr><th>modo</th><th>o que faz</th><th>quando usar</th></tr>
@@ -409,12 +571,12 @@
   se um problema é de um módulo (puxe para 0: se melhorou, é módulo). <b>MASTER</b> fica por último porque manda em tudo antes dele.</p></div>
   <h2>Dúvidas</h2>
   <details><summary>Mexi no MASTER e ele foi suave/seco?</summary><p>Seco, de propósito: MASTER e BLACKOUT obedecem na hora. Knobs,
-  opacidades e EFEITOS deslizam um pouquinho (80 ms) para não dar degrau.</p></details>
-  <details><summary>Onde escolho monitor, tela cheia e fps?</summary><p><b>Equipamento › Saída</b>. Mudar o lugar da janela não
-  reabre a imagem.</p></details>
+  opacidades e EFEITOS deslizam até o valor novo em 80 ms, para não dar degrau.</p></details>
+  <details><summary>Onde escolho monitor, tela cheia e fps?</summary><p><b>Equipamento › Telão</b>: clique no cartão do monitor e a imagem
+  ocupa ele em tela cheia. O fps está em “Quadros por segundo”, na mesma página.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>Passes no <code>render_mix</code>: mistura → <code>SCENE_GRADE</code> →
   transição → <code>OUTPUT_GRADE</code> (o EFEITOS é <code>OUTPUT_GRADE.fxamt</code>) → com telão, <code>OUTPUT_MAP_SRC</code>. As grades usam
-  <code>shaders/calibrar.frag</code>. Suavização: <code>_smooth</code> com <code>PARAM_SMOOTH_MS</code>. Proteção: <code>Limiter</code>.</p></details>
+  <code>shaders/calibrar.frag</code>. Suavização: <code>_smooth</code> com <code>PARAM_SMOOTH_MS</code> (o tempo até chegar = 3 constantes; até 12/2026 era a constante, e levava 3×). Proteção: <code>Limiter</code>.</p></details>
   <div class="ver">Ver também: <a href="#quadro">Um quadro do começo ao fim</a><a href="#seguranca">Segurança</a></div>
 </article>
 
@@ -448,7 +610,7 @@
 </article>
 
 <!-- ===================================================== MOVIMENTO -->
-<article id="alteradores" data-g="Movimento" data-t="Alteradores: knob que anda sozinho" data-k="alterador lfo loop envelope segue faixa de até inverter comparador pulsa respira movimento modulação osciloscópio">
+<article id="alteradores" data-g="Movimento" data-t="Alteradores: knob que anda sozinho" data-k="alterador lfo loop envelope segue faixa de até inverter comparador pulsa respira movimento modulação osciloscópio botão segurar disparar gate adsr no fio sustain release">
   <div class="crumb">Movimento</div>
   <h1>Alteradores: knob que anda sozinho</h1>
   <p class="um">Um alterador é um módulo prateado com um osciloscópio que <b>produz um <span class="t sig">sinal</span> de 0 a 1</b>.
@@ -456,9 +618,12 @@
   <h2>Os três jeitos de andar</h2>
   <div class="tw"><table>
     <tr><th>jeito</th><th>como anda</th><th>exemplo</th></tr>
-    <tr><td><b>loop</b></td><td>repete uma forma (onda, serra, degraus, acaso) no tempo da música</td><td><i>respira</i>: sobe e desce a cada 4 batidas</td></tr>
+    <tr><td><b>loop</b></td><td>repete uma forma (onda, serra, degraus, acaso) no tempo da música</td><td><i>respira</i>: sobe e desce a cada 4 batidas;
+      <i>gatilho ao acaso</i>: a cada batida sorteia se dá um pulso inteiro (0 → 1 → 0) ou nada</td></tr>
     <tr><td><b>envelope</b></td><td>um evento dispara um "soco": sobe rápido, cai devagar</td><td><i>pulsa</i>: a cada bumbo, salta e volta</td></tr>
     <tr><td><b>segue</b></td><td>acompanha um sinal, suavizado</td><td><i>segue o grave</i>: o zoom acompanha o baixo</td></tr>
+    <tr><td><b>botão</b></td><td>você aperta (na tela, no MIDI ou segurando <kbd>B</kbd>), com a forma no próprio módulo</td><td><i>segurar</i>: sobe, fica no nível até soltar, cai</td></tr>
+    <tr><td><b>ADSR</b></td><td>vai no fio e dá forma ao sinal de outro alterador</td><td>botão → ADSR → knob: sobe, assenta, fica, cai</td></tr>
   </table></div>
   <div class="som"><p>LFO (loop), envelope disparado (envelope) e seguidor de envoltória (segue).</p></div>
   <h2>Como ligar</h2>
@@ -475,9 +640,49 @@
   cinco lugares, cada um na medida, e trocar a forma de todos de uma vez.</p></div>
   <h2>O envelope de perto</h2>
   <ul>
-    <li><b>Gatilho</b> (jack quadrado à esquerda): o <a href="#eventos">evento</a> que dispara.</li>
-    <li><b>OUT ∿</b> = o sinal para os knobs. <b>OUT ½</b> = o <b>comparador</b>: um evento toda vez que o sinal passa da metade.</li>
+    <li><b>Gatilho</b> (jack quadrado à esquerda) = <b>QUANDO</b> o envelope dispara. Ligue nele um cabo <span class="t ev">verde</span> de
+      evento: do relógio (batida, compasso), do som (kick, caixa), de um pad da MÃO… Cada vez que o evento acontece, o envelope dá um
+      "soco": sobe e cai. Sem nada ligado, a plaqueta mostra o evento escolhido no menu (ex.: "drop").</li>
+    <li><b>OUT ∿</b> (redondo) = o <span class="t sig">sinal</span> que vai pros knobs.</li>
+    <li><b>OUT ½</b> (quadrado) = um <span class="t ev">evento</span> que sai toda vez que o sinal deste envelope <b>passa da metade</b>.
+      Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶ de um vídeo. Ex.: o "pulsa" no kick, com o ½ no
+      ▶ de um vídeo = o vídeo volta pra marca junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
+    <li><b>∞ sem fim</b> (a teclinha ao lado da ↗/↘, só em knob que fecha a volta: o <b>giro</b> do Polar, do Virar, do Fractal, do Globo, do Cubo, da Escultura, da Gravura, do Cromar, da Roda, da Roleta, da Limalha, das Escamas e do Holofote; o <b>angulo</b> do Volume, do Cubo, da Escultura, da Fila, da Pelúcia, da Poeira e das Placas). Apagada, o knob vai e volta dentro da
+      faixa. Acesa, o <span class="t sig">sinal</span> vira <b>velocidade</b> e o giro não para no fim: segue dando voltas. A largura da faixa é a
+      velocidade (a faixa inteira = 1 volta por segundo) e a ↗/↘ escolhe o lado. Com um som, gira enquanto ele toca e para onde estiver.</li>
+    <li><b>Frequência</b> (o knob embaixo da tela, nos alteradores de <b>relógio</b>: envelope de batida/compasso e os LFOs — respira,
+      anda, passos, acaso, gatilho ao acaso). Gira em paradas do compasso: de "1 ciclo a cada 8 compassos" (esquerda, lento) até "⅛ de batida"
+      (direita, rápido); ao lado, o mesmo em Hz pelo BPM de agora. No <b>envelope</b>, mexer nele faz o soco <b>repetir sozinho</b> nesse
+      ritmo, preso ao relógio, como um LFO — e a forma encolhe/estica junto (o mesmo soco, mais curto ou mais longo). 2 cliques = volta a
+      seguir o evento (o jack do gatilho). Aceita MIDI. A tecla <b>bat | Hz</b> ao lado escolhe o relógio: <b>bat</b> segue a música;
+      <b>Hz</b> são ciclos por segundo de verdade (0,05 a 15), e o BPM não mexe. Trocar não muda a velocidade nem faz a onda pular.</li>
+    <li><b>Segura</b> (todo envelope de evento: kick, batida, caixa…): quanto tempo o soco <b>fica no topo</b> antes de cair — de nada
+      até 1 compasso. Bom pra um flash que dura (ex.: ¼ de batida aceso em cada kick). 2 cliques = nada.</li>
+  </ul>
+  <h2>Botão</h2>
+  <p>Na roda, família <b>Mão</b> › <b>botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho, e a <b>forma</b> mora nele
+  (desde 20/12; antes era preciso ligar um ADSR no fio). Cinco knobs: <b>quanto</b> (até onde vai), <b>sobe</b>, <b>assenta</b>, <b>nível</b>
+  e <b>cai</b> (tempos de 10 ms a 4 s). A saída vai direto num knob.</p>
+  <ul>
+    <li>Tecla <b>segurar</b>: apertou = sobe até o topo, assenta até o nível e <b>fica</b> enquanto você segura; soltou = cai do nível.
+      <b>disparar</b>: cada aperto toca a forma inteira (sobe, assenta, cai sozinho), segurando ou não.</li>
+    <li>Pra um liga/desliga seco: sobe e cai no zero, nível 100%.</li>
+    <li>MIDI: clique direito no botão (ou learn) e aperte um botão do controlador; soltar o físico solta aqui. Os knobs também aprendem.</li>
+    <li>Teclado: com o botão <b>escolhido</b>, segure <kbd>B</kbd> (a cena que tiver a letra B vem antes). O botão mostra "· B" quando
+      está escolhido.</li>
+    <li>Botão de cena antiga sem forma (só o "quanto") segue igual, e o ADSR no fio também.</li>
+  </ul>
+  <h2>ADSR no fio</h2>
+  <p>Na roda, família <b>Mão</b> › <b>ADSR</b>. Ele entra <b>no fio</b>, entre um alterador e o knob: puxe o <b>∿</b> do alterador até a
+  <b>entrada</b> do ADSR (redonda, à esquerda) e a saída do ADSR até o knob.</p>
+  <ul>
+    <li>O sinal da entrada <b>passando da metade</b> abre o ADSR (o mesmo ponto do OUT ½). Aberto: <b>sobe</b> até o topo, <b>assenta</b>
+      até o <b>nível</b> e fica ali; quando o sinal cai abaixo da metade, <b>cai</b>.</li>
+    <li>Serve pra qualquer sinal: o botão (segurar = sustain de verdade), um LFO quadrado, o grave, outro envelope.</li>
+    <li>Knobs: <b>sobe</b>, <b>assenta</b>, <b>nível</b> (100% = sem assentar) e <b>cai</b> (tempos de 10 ms a 4 s). Arraste pra cima =
+      mais. Valem em todo knob ligado nele. Aceitam MIDI.</li>
+    <li>Tirar a entrada: puxe o cabo pela ponta da entrada e solte no vazio. Pra um botão, não precisa mais: o botão já tem a forma.</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>O knob não gira mais com o mouse!</summary><p>Knob ligado a um alterador obedece a ele. Mexer à mão faz o
@@ -487,7 +692,14 @@
   <details><summary>Os movimentos enlouqueceram no show.</summary><p>Boia do <b>SOCORRO › CONGELAR MOVIMENTOS</b>: todo knob para onde
   está. De novo, solta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
-    <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue, lfo, ev, env, lo, hi, id, …}</code>.</li>
+    <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue|botao, lfo, ev, env, btn, lo, hi, id, …}</code>.</li>
+    <li>Botão: <code>btn = {g: segurar 1 | disparar 0, q, a, d, s, r, adsr: 1}</code> (<code>adsr</code> = a marca do botão com forma; sem
+      ela e sem forma = o gate de antes); o aperto vai pelo <code>POST /btn</code> →
+      <code>state['btn']</code>/<code>btn_n</code>; a conta é <code>dash_data.btn_step</code> (o dash tem o espelho <code>btnStepJs</code>).</li>
+    <li>Frequência: LFO = <code>lfo.r</code>; envelope de relógio = <code>env.r</code> (batidas por ciclo) → <code>dash_data.env_ciclo</code>
+      (espelho <code>envCiclo</code>); paradas em <code>FRQ</code>; MIDI <code>frq:&lt;id&gt;</code>.</li>
+    <li>Segura: <code>env.h</code> (batidas; <code>dash_data.env</code> h; MIDI <code>hold:&lt;id&gt;</code>). Botão ADSR: <code>btn.d</code>/<code>btn.s</code>.
+      Pausa do REC ARM: <code>mod.pausa</code> na LIGAÇÃO (como lo/hi: <code>_MOV_FAIXA</code>/<code>INV_FAIXA</code>); o motor usa o valor do knob.</li>
     <li><b>Mesmo <code>id</code> = o mesmo movimento</b>: o alterador é só o lugar no canvas (pilha <code>~ctl</code>, receita em
       <code>mod.sinal</code>); cada knob guarda a receita + a própria faixa.</li>
     <li>Motor: <code>_mod_value</code>/<code>_mod_total</code>, estado por id em <code>_MV</code>; o sinal vai pro dash em <code>MV_OUT</code>
@@ -507,7 +719,7 @@
     <tr><th>destino</th><th>acontece</th></tr>
     <tr><td>a luz <b>LIGA</b> de um módulo</td><td>liga/desliga a cada evento</td></tr>
     <tr><td>um <b>seletor</b> (tecla, régua, giratório)</td><td>passa para a próxima opção</td></tr>
-    <tr><td>o <b>▶▶</b> de uma fonte</td><td>troca para a próxima da bandeja</td></tr>
+    <tr><td>o <b>▶</b> de um vídeo</td><td>recomeça na marca (pausado: só vai pra marca)</td></tr>
     <tr><td>o <b>olho</b> de uma camada do mixer</td><td>a camada entra e sai</td></tr>
     <tr><td>o <b>gatilho</b> de um envelope</td><td>dispara o envelope</td></tr>
     <tr><td>um <b>knob</b> livre</td><td>nasce um envelope "pulsa" ligado nele</td></tr>
@@ -522,10 +734,12 @@
   <h2>Dúvidas</h2>
   <details><summary>Quero que o envelope continue mesmo sem som.</summary><p>Marque nele <b>"sem som: ⏱ relógio"</b>: depois de 2
   compassos sem som, cada batida do relógio conta como um bumbo.</p></details>
+  <details><summary>Um bumbo conta quantas vezes?</summary><p>Uma, por mais longo que ele soe. Dois bumbos colados (menos de um décimo
+  de segundo) contam como um só.</p></details>
   <details><summary>Dá para disparar só às vezes?</summary><p>Sim: <b>condições</b> no evento, como "só no 1º bumbo de cada 4" ou "50% das
   vezes". Quebra a repetição sem perder o ritmo.</p></details>
   <details><summary>A caixa dispara quando toca o chimbal.</summary><p>Cada ataque é medido na sua faixa (caixa no médio, chimbal no agudo).
-  Se a entrada tem chiado, faça <a href="#ouvir">calibrar silêncio</a>.</p></details>
+  Se a entrada tem chiado, faça <a href="#ouvir">medir silêncio</a>.</p></details>
   <details><summary>E o "drop"?</summary><p>Seções (intro, sobe, drop, pausa) também são eventos; o nome aparece no próprio gatilho do envelope.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>Eventos são <b>contadores</b> que sobem: <code>_music_events</code> → <code>state['ev']</code>; o movimento dispara quando o seu contador muda.</li>
@@ -547,40 +761,73 @@
     <li>Você aperta (ou o MIDI manda) a ação.</li>
     <li>Ela entra numa fila.</li>
     <li>Quando o <a href="#tempo">relógio</a> cruza a próxima fronteira, a ação é aplicada — no fim do quadro, de uma vez.</li>
+    <li><b>Sem tempo firme</b> (o relógio está chutando), ela vai no <b>próximo bumbo</b>; se não vier nenhum em 1 segundo, vai assim mesmo.</li>
   </ol>
   <div class="pq"><p>Uma troca no meio do compasso parece erro; na cabeça do compasso, parece intenção. É o "launch quantization" do Ableton.</p></div>
   <details><summary>Cliquei e demorou para acontecer.</summary><p>É a grade esperando. Segure <kbd>Shift</kbd> para ser na hora,
   ou mude a grade da transição da cena (lista de cenas › TRANSIÇÃO).</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>POST <code>/grid</code> → <code>grid_q</code> → <code>grid_apply</code> na
-  fronteira (<code>ritmo.next_boundary</code>). Troca de cena: <code>SCENE_QUANT</code>, duração <code>TRANS_BEATS</code>.</p></details>
+  fronteira (<code>ritmo.next_boundary</code>; sem <code>Tempo.tem</code>, o bumbo: <code>_espera_a_batida</code>). Troca de cena: <code>SCENE_QUANT</code>, duração <code>TRANS_BEATS</code>.</p></details>
   <div class="ver">Ver também: <a href="#cenas">Cenas</a><a href="#tempo">Andamento</a></div>
 </article>
 
-<article id="mao" data-g="Movimento" data-t="MÃO e MIDI" data-k="mão macro m1 m2 m3 m4 pad midi controlador akai midi mix learn rec arm cc soft takeover encoder">
+<article id="mao" data-g="Movimento" data-t="MÃO e MIDI" data-k="mapear mapeando sessão solo pré mão macro m1 m2 m3 m4 pad midi controlador akai midi mix learn rec arm cc soft takeover encoder">
   <div class="crumb">Movimento</div>
   <h1>MÃO e MIDI</h1>
   <p class="um">A <b>MÃO</b> é o módulo da sua mão: <b>4 faders</b> (M1–M4) que mexem em vários knobs ao mesmo tempo e <b>4 pads</b>
   que são eventos. Um controlador MIDI físico pode tocar tudo isso.</p>
   <h2>Como funciona</h2>
   <ol class="passos">
-    <li>Crie a MÃO pela roda (anel de dentro, família Mão). Uma por cena.</li>
+    <li>Crie a MÃO pela roda (grupo "sinal", família Mão). Uma por cena.</li>
     <li>Ligue o jack <span class="t sig">âmbar</span> de um fader em vários knobs; cada ligação tem a sua faixa.</li>
-    <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou ▶▶.</li>
-    <li>Em <b>Equipamento › Controle</b>, faça o "learn": clique no alvo e mexa no controle físico.</li>
+    <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou no ▶ de um vídeo.</li>
+    <li>Passe o mouse num controle da tela, toque <kbd>M</kbd> e mexa no controle físico: ligou. Com o MIDI Mix, clicar numa peça do desenho
+      (<b>Equipamento › MIDI</b>) diz o que ela faz e deixa trocar, somar ou tirar.</li>
   </ol>
   <div class="pq"><p>A macro é o gesto do VJ: uma mão, vários parâmetros, cada um na medida certa.</p></div>
   <h2>MIDI: o que é bom saber</h2>
   <ul>
-    <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
-    <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (a cena vence). Botão de uma cena = global.</li>
-    <li>MIDI Mix: os <b>REC ARM 1–8</b> = as cenas 1–8 da página (apertar = PRÓXIMA); <b>SEND ALL</b> = GO; <b>BANK ◀ ▶</b> = página (mais de 8 cenas). <b>SOLO</b> fica livre.</li>
-    <li>LED do REC ARM: aceso = tem cena · pisca lento = no ar · pisca rápido = PRÓXIMA.</li>
+    <li><b>Mapear um só</b>: <kbd>M</kbd> com o mouse no controle (ou logo depois de mexer nele), ou clique direito › <b>aprender MIDI</b>. Mexeu no
+      controlador, um aviso diz o que ligou (“fader 3 → força do Neon”) e acabou. <kbd>M</kbd> de novo desiste.</li>
+    <li><b>Mapear vários</b>: <kbd>Shift</kbd>+<kbd>M</kbd>, ou o <b>SOLO</b> do MIDI Mix. Aparece a faixa azul <b>MAPEANDO MIDI</b>: clique num controle da tela, mexa no
+      aparelho, vá para o próximo. Cada controle mostra a tecla que já tem. Sai no <b>SAIR</b>, no SOLO ou com <kbd>Esc</kbd>.</li>
+    <li>Outro controlador? <b>Equipamento › MIDI › ligar por um botão</b> escolhe qual botão abre e fecha o mapeamento. Se você já usava o SOLO para outra
+      coisa, ele continua com ela.</li>
+    <li><b>Um botão, vários alvos</b>: aprender um botão que já manda em algo SOMA (os dois andam juntos); cada alvo tem um botão só.
+      Tirar um: clique direito no controle › <b>tirar o MIDI</b>, ou o × na lista de mapas.</li>
+    <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (as duas valem juntas). Botão de uma cena = global. Apagar um módulo tira os
+      atalhos dele; Ctrl+Z traz de volta (se a tecla não foi usada pra outra coisa no meio).</li>
+    <li><b>REC ARM = quem manda no fader</b> (MIDI Mix, com o "REC ARM = cenas" desligado): se o alvo do fader da mesma coluna tem um
+      alterador ligado, o REC ARM alterna quem manda. <b>Aceso fixo</b> = o fader tem alvo e manda (com ou sem alterador); <b>piscando</b> = o
+      alterador manda, e a luz <b>pisca junto com o sinal dele</b> (LFO mais rápido = pisca mais rápido; envelope = pisca a cada disparo;
+      sinal apagado há 3 s = uma piscada curtinha a cada 3 s, só pra mostrar que está ativo; LFO acima de ~6 Hz = pisca rápido fixo). Enquanto o alterador manda, o
+      <b>fader ajusta o teto da variação</b> (o “até” da faixa, no alcance do próprio controle) — <b>segurar o REC ARM
+      um pouco e soltar</b> troca entre o teto e o piso (o “de”) — passou do tempo, o REC ARM <b>pisca rápido</b>: já pode soltar; <b>apagado</b> = o fader sem alvo.
+      Trocar quem manda (ou o teto/piso) arma a <b>pegada</b>: o fader só volta a mexer quando passa pelo valor de agora (a chave "soft takeover"). <b>Trocar de cena</b> arma a pegada em todos os knobs e faders: cada um só volta a mexer quando passa pelo valor da cena nova (se já está nele, segue direto). O REC ARM vale só naquela ligação; o alterador continua andando (e desenhando a onda) enquanto o fader manda.
+      O REC ARM é <b>sempre</b> esse mutador. O mapa do fader é <b>por cena</b>: se o fader não tem alvo nesta
+      cena, apertar o REC ARM abre "escolha o alvo" — clique no knob/fader da tela que o fader vai controlar (Esc ou clique no vazio cancela).
+      No <b>MIDI learn</b> o REC ARM é o fader da coluna: ligado = aceso, livre = pisca; com um knob escolhido na tela, apertar o REC ARM
+      liga o fader nele; sem nada escolhido, abre o "escolha o alvo" (também pra trocar). Alvo botão escolhido = os REC ARM acesos sem piscar.</li>
+    <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
+      PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
+      PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). O <b>MUTE da última coluna</b> liga e desliga o <a href="#cenas">PRÉ</a>: aceso = os knobs e faders mexem na PRÓXIMA, e nada do que eles fazem chega no telão.
+      Opcional (Equipamento › MIDI › Cenas nos botões): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
+    <li><b>Luzes dos botões</b> (Equipamento › MIDI): botão <b>mapeado = aceso</b>, sem nada = apagado. Cada estado escolhe o
+      jeito do LED — cena no ar, PRÓXIMA, na lista, chave ligada, desligada, botão de ação, <b>mapeando</b>, <b>GO com PRÓXIMA</b> — entre
+      aceso, apagado, pisca lento, pisca rápido, pisca suave e pisca duplo; as velocidades em ms; piscar ao apertar. Botão de cena = aceso.
+      <b>Animação ao ligar e ao fechar</b> (MIDI Mix): ao conectar, MUTE e REC ARM fazem uma de 8 animações espelhadas (um par varre do
+      centro às bordas, depois as luzes enchem até todas acesas), piscam todas 2 vezes (mais devagar) e na 3ª mostram o PRISMA (~5,6 s); mexer no controlador interrompe. Ao fechar
+      (Esc segurado), o PRISMA fecha na hora e as luzes seguem sozinhas: a mesma animação de trás pra frente, e apagam TODAS, BANK ◀ ▶ inclusive (Linux; no Windows só apagam; com a animação desligada, só apagam). "ver" toca uma agora.
+      Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶, SEND ALL e o MUTE 8 (PRÉ) são
+      <b>fixos</b> (o learn recusa). Clicar no vazio desfaz a escolha; o alvo sob o mouse acende (anel branco).</li>
+    <li><b>Testar luzes</b> (Controle › LEDs): acende as notas 0–47 uma por vez e diz qual. Se um botão sem nota própria (ex.: o SEND
+      ALL) acender em alguma, ponha essa nota em "luz do GO" e ela pisca enquanto há PRÓXIMA.</li>
     <li>Fader físico longe do valor do app = anel laranja "↻ pegar": passe pelo valor para ele "pegar" (sem salto).</li>
   </ul>
   <details><summary>O navegador não vê meu controlador.</summary><p>O painel abre com a permissão de MIDI já dada. Se abriu num navegador
   comum (sem o perfil do PRISMA), ele pode recusar calado.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>MÃO = <code>MAO_KEY '~mao'</code>; faders = controladores <code>MAO_IDS</code>
-  (macros <code>m1..m4</code>); pads = eventos <code>pad:N</code>. O mapa MIDI mora no <code>localStorage</code> do dash. Encoder =
+  (macros <code>m1..m4</code>); pads = eventos <code>pad:N</code>. O mapa MIDI mora no <code>localStorage</code> do dash e no <code>tuning.painel.json</code>. Encoder =
   <code>kind: 'rel'</code>. Mexer por MIDI conta como toque (<code>io.touch</code>).</p></details>
   <div class="ver">Ver também: <a href="#alteradores">Alteradores</a><a href="#cenas">Cenas</a><a href="#teclas">Teclas</a></div>
 </article>
@@ -604,14 +851,15 @@
   <p>Com a música <b>parada</b>, o botão mede o chiado da sua entrada por alguns segundos. Depois disso o chiado não acende nada
   (kick, ataques e faixas descontam ele).</p>
   <h2>Dúvidas</h2>
-  <details><summary>Nada reage ao som.</summary><p>Confira em <b>Equipamento › Entrada</b> qual entrada está escolhida e se os
-  medidores mexem. O modo SIMPLES mostra volume, kick, grave, médio e agudo — o que entra e o que o alterador recebe.</p></details>
+  <details><summary>Nada reage ao som.</summary><p>Confira em <b>Equipamento › Som</b> qual entrada está escolhida e se os
+  medidores mexem: volume, kick, grave, médio e agudo (claro = o que entra, cheio = o que o efeito recebe). As 8 faixas ficam dobradas embaixo.</p></details>
   <details><summary>Calibrei e parou de funcionar quando troquei de entrada.</summary><p>A calibragem vale só para a entrada medida.
   Calibre de novo na nova.</p></details>
   <details><summary>Por que o grave tem uma FFT própria?</summary><p>Com a FFT curta, o Sub-bass era quase uma fatia só e o baixo vazava
   nele. O grave usa uma FFT longa (mais precisa); kick e ataques continuam na curta porque precisam do instante.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
-    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec | WASAPI loopback).</li>
+    <li><code>audio_thread</code> no native; captura por <code>plat</code> (parec em blocos de ~21 ms | WASAPI loopback). A conta é por bloco de
+      1024 amostras; entre dois blocos, a <code>espiada</code> olha o som mais novo e só adianta o kick, a caixa, o chimbal, o golpe e os níveis que sobem.</li>
     <li>Faixas: <code>named_band_levels</code>, teto ≥ <code>BAND_FLOOR</code> × pico longo; limiar por faixa <code>BAND_GATE</code>. Grave: <code>GraveLongo</code> (<code>GRAVE_N</code>, abaixo de <code>GRAVE_HZ</code>).</li>
     <li>Calibrar: <code>POST /silencio</code> → <code>state['cal_req']</code> → mede <code>SIL_SEGUNDOS</code> → <code>tuning.SILENCIO</code> (× <code>SIL_MARGEM</code>).</li>
     <li>Hz de cada faixa: <code>FREQ_BAND_HZ</code> no <code>tuning.py</code>.</li>
@@ -626,22 +874,30 @@
   compasso e da frase estamos.</p>
   <h2>Como funciona</h2>
   <ol class="passos">
-    <li>Procura de quanto em quanto tempo os ataques se repetem → o BPM.</li>
-    <li>Um relógio que <b>se corrige sozinho</b> (como um metrônomo que escuta a banda) acompanha esse BPM.</li>
+    <li>Procura de quanto em quanto tempo os ataques dos últimos 10 segundos se repetem (o grave pesa mais) → o BPM.</li>
+    <li>Um relógio que <b>se corrige sozinho</b> (como um metrônomo que escuta a banda) acompanha esse BPM. Ele acerta o passo aos
+      poucos e nunca anda para trás.</li>
+    <li>Para saber onde cai o <b>"1"</b>, compara a música com um molde de compasso: onde bumbo, caixa, pratos e trocas de acorde costumam cair.</li>
+    <li>Numa música nova, leva de 7 a 10 segundos para trocar de BPM. No silêncio, segue no que estava.</li>
+    <li>A <b>confiança</b> é a chance de a batida estar certa: perto de 100% pode confiar; abaixo de 60%, ele está chutando.</li>
+    <li>Chutando, o visor <b>apaga o BPM</b>, os pontos da batida e a frase, e o que espera a <a href="#grade">grade</a> passa a ir no bumbo. Uma
+      pausa curta (uns 10 segundos) não apaga.</li>
     <li>Todo movimento em loop e todo evento de relógio seguem esse relógio, não os picos crus.</li>
   </ol>
   <div class="pq"><p>Seguindo o relógio, "respira a cada 4 batidas" continua no tempo num trecho sem bumbo — como um baterista que não
   para quando a banda faz uma pausa.</p></div>
-  <h2>Corrigir na mão (visor da música)</h2>
+  <p>Onde ele ainda erra: às vezes acha o <b>dobro ou a metade</b>; num trecho só de bateria erra o "1" mais da metade das vezes; e em rock
+  ao vivo e rap muitas vezes não acha a batida (a confiança fica baixa).</p>
+  <h2>Corrigir na mão (clique no visor da música)</h2>
   <ul>
-    <li><b>TAP</b>: bata no ritmo para ensinar o andamento.</li>
+    <li><b>TAP</b>: bata no ritmo para ensinar o andamento. Dá para pôr numa tecla do <a href="#mao">MIDI</a>.</li>
     <li><b>Dobrar / dividir</b>: quando ele achou o dobro ou a metade.</li>
     <li><b>Marcar o "1"</b>: quando o compasso está deslocado.</li>
   </ul>
   <h2>Seções e tom</h2>
   <p>Comparando a energia recente com a do último minuto, classifica o momento em <b>intro, sobe, drop ou pausa</b> (sempre no começo
   de uma frase — 8 compassos por padrão). Também estima o <b>tom</b> da música, que pode virar cor.</p>
-  <details class="dentro"><summary>Por dentro</summary><p><code>src/ritmo.py</code>: <code>Tempo</code> (BPM, PLL, TAP), <code>Key</code>,
+  <details class="dentro"><summary>Por dentro</summary><p><code>src/ritmo.py</code>: <code>Tempo</code> (BPM, fase, TAP; medir: <code>tests/medir_tempo.py</code>), <code>Key</code>,
   <code>Secao</code>, <code>Ataque</code>. O <code>audio_thread</code> alimenta o <code>Tempo</code> com <b>todo</b> pedaço (pular distorce o BPM);
   a fase (<code>u_beat</code>/<code>u_bar</code>/<code>u_phrase</code>) é calculada no render. Comandos: <code>/tempo-cmd</code>.
   Frase: <code>PHRASE_BARS</code>.</p></details>
@@ -649,29 +905,70 @@
 </article>
 
 <!-- ===================================================== SHOW -->
-<article id="cenas" data-g="Show" data-t="Cenas" data-k="cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist">
+<article id="cenas" data-g="Show" data-t="Cenas" data-k="pré preview pré-seleção preparar editar fora do ar cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist arquivo prisma exportar importar cópia backup pendrive outro computador">
   <div class="crumb">Show</div>
   <h1>Cenas</h1>
   <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). As cenas ficam numa <b>lista só</b>, na ordem da noite.
-  A cena no ar <b>se salva sozinha</b> a cada mudança.</p>
+  A cena no ar <b>se salva sozinha</b> a cada mudança, e também ao fechar no meio de um gesto. Se o disco recusar, o painel avisa
+  <b>NÃO SALVOU</b> e tenta de novo até conseguir.</p>
+  <p>A cada abertura o PRISMA guarda uma <b>cópia de segurança</b> das cenas, dos ajustes e do mapa MIDI na pasta <code>copias</code>, dentro da pasta
+  de dados. Se um arquivo se estragar, ele volta sozinho da cópia mais nova.</p>
   <h2>Escolher ≠ disparar</h2>
   <ol class="passos">
     <li><b>Clique</b> numa cena da lista = ela vira a <b>PRÓXIMA</b> (nada corta ainda).</li>
-    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e a seguinte da lista vira a nova PRÓXIMA.</li>
+    <li><b>GO</b> (ou <kbd>Espaço</kbd>) = a PRÓXIMA vai ao ar, e fica sem PRÓXIMA até você escolher outra. Os vídeos dela já ficam
+      abertos e parados no 1º quadro enquanto ela espera: entram sem demora.</li>
     <li><b>2 cliques</b> numa cena = no ar direto. <b>◀ ▶</b> na barra = anterior/seguinte.</li>
   </ol>
   <div class="pq"><p>No meio do show, um clique errado não pode cortar a imagem. Por isso o clique só "deixa engatilhado" e o GO é o
   gesto de propósito (como no QLab e no Ableton). Dois GO em menos de meio segundo contam como um.</p></div>
+  <h2>PRÉ: preparar a próxima sem ninguém ver</h2>
+  <p>Toque <kbd>P</kbd> (ou o botão <b>PRÉ</b>, ao lado do GO; no MIDI Mix, o <b>MUTE da última coluna</b>). O painel inteiro passa a mostrar e editar a
+  <b>PRÓXIMA</b>, e o telão segue na cena de agora.</p>
+  <ul>
+    <li><b>Violeta = PRÉ</b>: moldura em volta do painel, uma faixa que diz qual cena você está editando e qual está no telão, e o monitor do canto
+      mostrando a PRÓXIMA, com o NO AR pequeno, em verde.</li>
+    <li>O <b>GO</b> leva a cena já editada, e o PRÉ desliga sozinho. <b>SAIR</b> (ou <kbd>P</kbd>) volta para a cena no ar; a PRÓXIMA fica guardada como você deixou.</li>
+    <li>Sem PRÓXIMA marcada, o PRÉ pega a seguinte da lista.</li>
+    <li>O controlador MIDI mexe <b>só na PRÓXIMA</b>. MASTER, EFEITOS, TAP e M1–M4 esperam você sair; o <b>BLACKOUT funciona sempre</b>. Botão de cena marca a
+      PRÓXIMA em vez de cortar.</li>
+    <li>Ao entrar e ao sair, cada fader só volta a mexer quando passa pelo valor da cena: nada pula no telão.</li>
+    <li>Os vídeos da PRÓXIMA ficam parados no primeiro quadro até o GO.</li>
+  </ul>
   <h2>Transição viva</h2>
-  <p>Na troca, <b>as duas cenas continuam rodando</b> com a música enquanto uma dá lugar à outra. A troca pode esperar a
-  <a href="#grade">grade</a> e durar um número de batidas. Tipos: crossfade, dip_black, wipe.</p>
+  <p>Na troca, <b>as duas cenas continuam rodando</b> com a música enquanto uma dá lugar à outra. A que sai segue
+  inteira até o fim, e a que entra já chega pronta: se a mídia dela ainda está abrindo, a passagem espera (até 1,5 s). A troca pode esperar a
+  <a href="#grade">grade</a> e durar um número de batidas.</p>
+  <div class="tw"><table>
+    <tr><th>família</th><th>transições</th></tr>
+    <tr><td><b>Simples</b></td><td>corte seco, crossfade, dip_black (pelo preto), luz (as partes claras entram antes), contorno (sobra só o traço, que vira o da nova)</td></tr>
+    <tr><td><b>Cortina</b></td><td>wipe (um véu da esquerda), íris (um círculo macio abre), persiana, relógio, pano (abre como cortina de palco), pontos (foto de jornal), scanner (a beira estica em riscos)</td></tr>
+    <tr><td><b>Movimento</b></td><td>empurrar, mergulho, redemoinho, cubo, caleidoscópio, gota (ondas na água)</td></tr>
+    <tr><td><b>Desmanchar</b></td><td>blocos, tinta, falha, derreter, estilhaço (vidro quebrando), queimar (papel em brasa)</td></tr>
+  </table></div>
+  <p>Para ver cada uma passando: <b>Equipamento › Arquivos › Transições</b>. O clique ali escolhe a de sempre; para uma cena só, clique direito nela ›
+  transição de entrada.</p>
   <h2>Na lista de cenas</h2>
   <ul>
-    <li>O <b>número</b> da cena = a posição na lista = o REC ARM do MIDI (de 8 em 8: as páginas). LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
+    <li>O <b>número</b> da cena = a posição na lista (com a opção "REC ARM = cenas", o REC ARM dela, de 8 em 8). LED: cinza = tem · verde = no ar · laranja = PRÓXIMA.</li>
     <li><b>Clique direito</b> numa cena: no ar agora, renomear, tecla, transição dela, apagar.</li>
     <li><b>Arrastar</b> = mudar a ordem.</li>
   </ul>
+  <h2>Todas as cenas num arquivo</h2>
+  <p>Em <b>Equipamento › Arquivos › Cenas</b> (ou no botão <b>arquivo</b>, embaixo da lista de cenas) você salva todas as cenas num arquivo
+  <code>.prisma</code>, para guardar ou levar a outro computador. Vão as cenas na ordem, os efeitos e transições que elas usam, os mapas
+  <a href="#mao">MIDI</a> e, se você quiser, os vídeos e imagens. O que é deste lugar não vai: a câmera, o telão, a medida do silêncio.</p>
+  <ul>
+    <li><b>Somar às de agora</b>: as cenas entram no fim da lista. A imagem no ar não muda. Nome repetido ganha número.</li>
+    <li><b>Trocar as de agora</b>: ficam só as do arquivo, e a imagem no ar muda. Pede confirmação.</li>
+    <li>Antes de abrir, o PRISMA guarda sozinho as cenas de agora em <b>Cópias automáticas</b>, que abrem do mesmo jeito.</li>
+    <li>Nenhum arquivo seu é sobrescrito: se já existe outro vídeo com o mesmo nome, o que chega entra com um número no nome.</li>
+  </ul>
   <h2>Dúvidas</h2>
+  <details><summary>O arquivo acompanha o que eu mudo depois?</summary><p>Não, ele é uma cópia do momento em que você salvou. Para atualizar, salve de
+  novo com o mesmo nome.</p></details>
+  <details><summary>Abri as cenas e falta um vídeo.</summary><p>O arquivo foi salvo sem os vídeos. Envie o vídeo em <b>Equipamento › Arquivos › Mídia</b>,
+  com o mesmo nome: a cena volta a mostrá-lo.</p></details>
   <details><summary>Preciso salvar?</summary><p>Não. A cena no ar <b>é</b> o estado vivo e se grava sozinha (em segundo plano, para não
   perder quadro).</p></details>
   <details><summary>Desfazer volta o quê?</summary><p>O canvas <b>desta cena</b>: o desfazer é guardado por cena. <kbd>Ctrl+Z</kbd>;
@@ -684,7 +981,15 @@
     <li>Cenas = <code>SCENES</code> no <code>tuning.py</code>, na ordem; arrastar = <code>/scene-move</code>.</li>
     <li>Auto-save: <code>save_active_scene</code>. Troca: <code>request_scene</code> → <code>apply_scene(defer=True)</code> no fim do quadro GL;
       disco numa thread (<code>_persist_scene</code>); transição viva em <code>render_mix</code> (<code>lt['old']</code>).</li>
-    <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Transições: <code>transitions/*.glsl</code>.</li>
+    <li>Arquivo de cenas: <code>src/arquivo_cenas.py</code> (o zip: <code>salvar</code>, <code>ler</code>, <code>instalar</code>) e, no servidor,
+      <code>salva_cenas</code>/<code>abre_cenas</code>. Os arquivos ficam em <code>cenas/</code> na pasta de dados; as cópias, em
+      <code>cenas/copias/</code> (as 20 últimas, cada uma com o <code>tuning.py</code> inteiro ao lado).</li>
+    <li>PRÉ: a aba manda <code>X-Prisma-Cena</code> em cada pedido e o servidor grava na mesa DAQUELA cena (<code>_persist['sai']</code>), sem tocar na do ar;
+      <code>POST /pre</code>; no painel, <code>PRE</code>, <code>preMesa</code> e <code>noAr</code> (a cena do telão) × <code>activeScene</code> (a da mesa); no motor,
+      <code>_cena_do_pre</code> e as prévias <code>pre~</code>.</li>
+    <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Vídeos prontos antes do GO: <code>_cena_chegando</code> e
+      <code>_sync_overlays</code> no native (<code>PROX_S</code>, <code>SOLTA_S</code>). Transições: <code>transitions/*.glsl</code>
+      (cabeçalho <code>// ms:</code>, <code>// cat:</code>, <code>// nome:</code> e uma frase), compiladas na abertura (<code>trans_prontas</code>).</li>
   </ul></details>
   <div class="ver">Ver também: <a href="#grade">Grade</a><a href="#mao">MIDI</a><a href="#salvar">Onde fica salvo</a></div>
 </article>
@@ -708,7 +1013,12 @@
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>Apareceu "PROTEÇÃO" na barra.</summary><p>A proteção está agindo: anti-estrobo (a imagem piscou demais e virou um
-  pulso lento) ou teto (brilho alto, master baixou). Ajustes em <b>Equipamento › Saída › Proteção</b>.</p></details>
+  pulso lento) ou teto (brilho alto, master baixou). Ajustes em <b>Equipamento › Telão › Proteção</b>.</p></details>
+  <details><summary>A imagem ficou lenta, com rastro ou embaçada, sem nada na cena.</summary><p>Quase sempre é o <b>anti-estrobo</b>:
+  com mais de 3 piscadas por segundo (luz de palco no vídeo, "pulsa" forte no kick) ele mistura cada quadro com os anteriores — tudo que
+  se mexe deixa rastro — e segura 1 s depois que as piscadas param. A barra mostra "ANTI-ESTROBO suavizando". Em
+  <b>Equipamento › Telão › Proteção</b>: menos <b>força</b> = menos rastro; desmarcar = desliga
+  (cuidado: ele existe por causa de quem tem epilepsia fotossensível).</p></details>
   <details><summary>A tela escureceu "do nada".</summary><p>Veja a boia: a caixa-preta lista o motivo. Depois veja <a href="#problemas">Deu problema</a>.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p>Proteção: <code>Limiter</code> (<code>LIMITS</code>; flash medido em luminância
   linear, como no WCAG; suavização <code>ANTIFLASH_SRC</code>). Caixa-preta: <code>src/caixa_preta.py</code> (<code>DURA_S</code>,
@@ -729,11 +1039,19 @@
     <li>O PRISMA copia cada pedaço do palco para o bloco dele no sinal. Mudou o palco? O sinal se ajusta.</li>
   </ol>
   <h2>Na tela</h2>
-  <p><b>Equipamento › Telão</b>, em 3 passos: 1 palco · 2 raster · 3 saídas no palco. Tem teste por bloco na saída real, identificar,
-  exportar PNG, setas de 1 px e <b>⚡ detectar telão</b> (relê os monitores).</p>
+  <p><b>Equipamento › Telão</b>: um cartão por monitor (o telão recém-ligado diz “novo: usar”), o que foi <b>conferido</b> (tela cheia,
+  fps, se a tela vai apagar sozinha, com “segurar acesa”), a cor do telão e o <b>padrão de teste</b>. Mais de um painel: abra <b>Vários
+  painéis</b>, em 3 passos: 1 palco · 2 no sinal · 3 saídas; tem identificar, exportar mapa e setas de 1 px. Em "3 · saídas", <b>⧉</b> copia uma saída: outra
+  com a mesma imagem, numa tela livre (também no clique direito da saída › copiar saída).</p>
+  <p>Ao <b>reabrir</b>, a imagem volta no mesmo monitor, em tela cheia se estava, e o som na mesma entrada. Monitor fora do cabo: abre numa
+  janela, e volta a ele na próxima abertura com o cabo no lugar.</p>
   <details><summary>Como testo sem telão de verdade?</summary><p><code>src/telao_sim.py</code> é uma processadora de mentira (Linux): monta
   um telão, anuncia uma saída <code>SIM-1</code> e mostra se o mapa do PRISMA bate com o dela. Com o módulo de teste, uma linha com degrau =
-  mapeamento errado.</p></details>
+  mapeamento errado.</p>
+  <p>Roteiro do teste: (1) <code>.venv/bin/python src/telao_sim.py --prisma</code> e monte nele o telão igual ao de verdade (formato,
+  blocos); (2) no PRISMA, clique no cartão do <code>SIM-1</code> e copie o mapa (Tab no simulador = raster com x, y e tamanho de cada bloco); (3) ligue
+  o <b>padrão de teste</b>: cada painel com borda de 1 px, número e uma diagonal andando — borda cortada, número no bloco errado ou degrau na
+  diagonal = mapa errado. No dia, o mesmo <b>padrão de teste</b> na processadora de verdade, antes do público, e <b>identificar</b> pra achar cada tela.</p></details>
   <details><summary>Redimensionei a tela no palco e o bloco não mudou.</summary><p>De propósito: o tamanho no palco e o tamanho no sinal são
   coisas diferentes (um telão pode ser esticado no palco sem mudar os pixels dele).</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>PIXEL_MAP</code> e <code>SCREENS</code> no <code>tuning.py</code>; mistura no
@@ -792,11 +1110,13 @@
     <tr><td>pinça · roda do mouse · <kbd>+</kbd> <kbd>−</kbd></td><td>zoom</td></tr>
     <tr><td>dois dedos · botão do meio</td><td>anda pela mesa</td></tr>
     <tr><td><kbd>Alt</kbd> + roda num knob</td><td>gira o knob (sem Alt, a roda nunca mexe no show)</td></tr>
-    <tr><td><kbd>H</kbd></td><td>caber tudo</td></tr>
+    <tr><td><kbd>H</kbd></td><td>caber tudo, no centro (já é assim ao abrir e ao trocar de cena); de novo, volta</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>ir até um módulo</td></tr>
     <tr><td>soltar módulo num cabo · sacudir</td><td>entra no cabo · sai da corrente</td></tr>
     <tr><td><kbd>Espaço</kbd></td><td>GO</td></tr>
-    <tr><td>segurar a letra da cena</td><td>vai para ela</td></tr>
+    <tr><td><kbd>P</kbd></td><td><a href="#cenas">PRÉ</a>: editar a PRÓXIMA sem tocar no telão (de novo = sai)</td></tr>
+    <tr><td><kbd>M</kbd> · <kbd>Shift</kbd>+<kbd>M</kbd></td><td>mapear no MIDI o controle embaixo do mouse · mapear vários</td></tr>
+    <tr><td>segurar a letra da cena</td><td>vai para ela (cena com P ou M: tocar faz o da tecla)</td></tr>
     <tr><td><kbd>.</kbd></td><td>blackout</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>desfazer · refazer (desta cena)</td></tr>
     <tr><td><kbd>Delete</kbd></td><td>tira o escolhido</td></tr>
@@ -865,8 +1185,9 @@
   <details><summary>As prévias do painel custam?</summary><p>Só enquanto alguém pede. A análise completa da imagem só roda com o painel
   Imagem aberto; senão, uma versão leve.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>render_mix</code>: <code>graph_pull</code>/<code>graph_order</code> →
-  <code>run_row</code> → <code>mix_node</code>; texturas de cima para baixo (<code>copy_flip</code>). Ritmo por prazo absoluto
-  (<code>pace_t</code>). Fim do quadro: <code>scene_pending</code>, <code>grid_q</code>. Análise: <code>out_analysis_thread</code>,
+  <code>run_row</code> → <code>mix_node</code>; texturas de cima para baixo (<code>copy_flip</code>). Ritmo: o quadro começa o mais tarde possível antes
+  do vblank (<code>late_start</code>/<code>late_margin</code>, vsync + <code>glFinish</code>: nada na fila do driver; sem vsync, prazo
+  absoluto <code>pace_t</code>; <code>tuning.QUADRO_TARDE = 0</code> desliga). Fim do quadro: <code>scene_pending</code>, <code>grid_q</code>. Análise: <code>out_analysis_thread</code>,
   <code>comp_want</code>/<code>out_want</code>. Prévias: <code>/frame?which=out|cv|sel|…</code>.</p></details>
   <div class="ver">Ver também: <a href="#programas">Os 3 programas</a><a href="#saida">Saída</a></div>
 </article>
@@ -879,9 +1200,12 @@
   <div class="tw"><table>
     <tr><th>o quê</th><th>onde</th></tr>
     <tr><td>cenas, mesa, saída, telão, proteção, luzes, calibrações</td><td><code>tuning.py</code></td></tr>
-    <tr><td>zoom, pele, mapa MIDI, favoritos, LEDs</td><td><code>localStorage</code> do perfil do painel</td></tr>
+    <tr><td>pele, mapa MIDI, favoritos, LEDs</td><td><code>src/tuning.painel.json</code> e o <code>localStorage</code> do perfil do painel (vale o mais novo)</td></tr>
+    <tr><td>zoom, módulo escolhido</td><td><code>localStorage</code> do perfil do painel</td></tr>
+    <tr><td>cópias de segurança com data</td><td><code>copias/</code> (uma a cada abertura, se algo mudou)</td></tr>
     <tr><td>vídeos e fotos</td><td><code>media/</code></td></tr>
     <tr><td>módulos e transições</td><td><code>shaders/</code>, <code>transitions/</code></td></tr>
+    <tr><td>arquivos com todas as cenas (<code>.prisma</code>) e as cópias automáticas</td><td><code>cenas/</code></td></tr>
     <tr><td>o telão de mentira</td><td><code>~/.config/prisma/telao_sim.json</code></td></tr>
   </table></div>
   <p>No <b>app instalado</b>, tudo isso fica na pasta de dados: <code>~/.local/share/prisma/</code> (Linux),
@@ -909,14 +1233,15 @@
   <ol class="passos">
     <li>Todo pedido leva a <b>revisão</b> em que a aba se baseou (um número que só sobe).</li>
     <li>Se alguém mudou depois, o servidor aplica <b>só a diferença</b> desta aba por cima do que está lá agora.</li>
-    <li>Depois conserta o que nenhuma das duas tinha (ex.: um cabo para um módulo que a outra apagou some).</li>
+    <li>Depois conserta o que nenhuma das duas tinha (ex.: um cabo para um módulo que a outra apagou some; o mesmo movimento fica com UMA
+      receita em todo knob que o usa; um knob que trocou de movimento fica com o novo inteiro).</li>
   </ol>
   <h2>Uma exceção: troca de cena</h2>
   <p>Um gesto feito na cena <b>anterior</b> não vaza para a nova: o servidor recusa e a aba avisa "a mesa mudou em outro lugar".</p>
   <details><summary>Mexi num knob e ele "voltou" sozinho.</summary><p>O painel não aceita o valor do servidor no meio do seu gesto. Se
   voltou, outra aba, o MIDI ou um alterador ligado nele mudou depois.</p></details>
   <details class="dentro"><summary>Por dentro</summary><p><code>dash_data.merge3</code>, histórico de 256 revisões + a foto da base de cada aba
-  (<code>_mesa['fotos']</code>); depois <code>solta_fios</code>/<code>chaves_unicas</code>. Um gesto = um pedido <code>/mesa</code>
+  (<code>_mesa['fotos']</code>); depois <code>solta_fios</code>/<code>chaves_unicas</code>/<code>um_movimento</code>. Um gesto = um pedido <code>/mesa</code>
   (<code>mesaEnvia</code>). O SSE só troca a mesa da aba sem pedido pendente (<code>inflight</code>, <code>revMine</code>) e fora de gesto
   (<code>TOUCH_MS</code>). <code>ARQUITETURA.md</code> §4.</p></details>
   <div class="ver">Ver também: <a href="#salvar">Onde fica salvo</a><a href="#programas">Os 3 programas</a></div>
@@ -1008,11 +1333,11 @@ void main() {
   <details><summary>Ficou lento / engasgando.</summary><ol>
     <li>EFEITOS a 0: se melhorou, o peso é dos módulos.</li>
     <li>Máscaras de rosto/corpo/assunto pesam; tire as que não precisa.</li>
-    <li>Veja o fps em Equipamento › Saída; telão muito grande também pesa.</li>
+    <li>Veja o fps em Equipamento › Telão; telão muito grande também pesa.</li>
   </ol></details>
-  <details><summary>Câmera ocupada / sem imagem.</summary><p>Feche OBS/Zoom/navegador que possa estar com ela. Reabrir o PRISMA mata os ffmpeg
-  órfãos. → <a href="#fontes">Fontes</a></p></details>
-  <details><summary>Nada reage à música.</summary><p>Equipamento › Entrada: a entrada certa? Medidores andam? Calibrou o silêncio em outra entrada?
+  <details><summary>Câmera ocupada / sem imagem.</summary><p>Feche OBS/Zoom/navegador que possa estar com ela. Equipamento › Câmera diz se ela sumiu e troca
+  a câmera pelo nome. Reabrir o PRISMA mata os ffmpeg órfãos. → <a href="#fontes">Fontes</a></p></details>
+  <details><summary>Nada reage à música.</summary><p>Equipamento › Som: a entrada certa? Medidores andam? Mediu o silêncio em outra entrada?
   → <a href="#ouvir">Como ouve</a></p></details>
   <details><summary>O BPM está errado.</summary><p>TAP, dobrar/dividir, marcar o "1" no visor da música. → <a href="#tempo">Andamento</a></p></details>
   <details><summary>Os movimentos estão malucos.</summary><p>SOCORRO › CONGELAR MOVIMENTOS. Depois ache o alterador culpado com calma.</p></details>
@@ -1029,7 +1354,7 @@ void main() {
   <p class="um">As palavras do PRISMA, e o nome que cada uma tem no código.</p>
   <dl class="gl">
     <dt>módulo</dt><dd>peça que faz uma coisa só com a imagem. No código: <b>átomo</b>. → <a href="#modulos">Módulos</a></dd>
-    <dt>fonte</dt><dd>de onde vem a imagem. No motor, item de <code>OVERLAYS</code>/<code>pool</code>. → <a href="#fontes">Fontes</a></dd>
+    <dt>fonte</dt><dd>de onde vem a imagem. No motor, item de <code>OVERLAYS</code>. → <a href="#fontes">Fontes</a></dd>
     <dt>cabo</dt><dd>ligação entre duas peças; a cor diz o que passa.</dd>
     <dt>jack</dt><dd>onde o cabo encaixa. Redondo = imagem ou sinal; quadrado = evento.</dd>
     <dt>sinal</dt><dd>número de 0 a 1 que muda com o tempo. No código: <b>cv</b>.</dd>
@@ -1051,7 +1376,7 @@ void main() {
     <dt>feedback</dt><dd>a imagem que volta para a entrada: rastros, espirais.</dd>
     <dt>receita</dt><dd>corrente pronta de módulos com movimento (<code>shaders/receitas/</code>).</dd>
     <dt>palco</dt><dd>o desenho de todas as telas na posição real (<code>SCREENS</code>).</dd>
-    <dt>raster / pixel map</dt><dd>onde cada bloco do telão está no cabo de vídeo (<code>PIXEL_MAP</code>).</dd>
+    <dt>raster / pixel map</dt><dd>“no sinal”: onde cada painel do telão está no cabo de vídeo (<code>PIXEL_MAP</code>).</dd>
     <dt>BPM</dt><dd>batidas por minuto.</dd>
     <dt>FFT</dt><dd>a conta que separa o som em frequências.</dd>
     <dt>SSE</dt><dd>o fluxo contínuo que o servidor manda ao painel.</dd>

@@ -1,0 +1,113 @@
+{
+ "telao-cheguei": {
+  "alt": 860,
+  "ve": 645,
+  "ctl": 16,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 88
+ },
+ "telao-certo": {
+  "alt": 894,
+  "ve": 645,
+  "ctl": 15,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 89
+ },
+ "telao-aberto": {
+  "alt": 1471,
+  "ve": 1389,
+  "ctl": 35,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 149
+ },
+ "som": {
+  "alt": 645,
+  "ve": 645,
+  "ctl": 12,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 61
+ },
+ "som-faixas": {
+  "alt": 969,
+  "ve": 969,
+  "ctl": 28,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 79
+ },
+ "camera": {
+  "alt": 645,
+  "ve": 645,
+  "ctl": 2,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 43
+ },
+ "midi": {
+  "alt": 698,
+  "ve": 645,
+  "ctl": 60,
+  "largo": 0,
+  "cortado": [
+   "on:M1",
+   "BUTTON:",
+   "BUTTON:",
+   "BUTTON:",
+   "BUTTON:",
+   "BUTTON:"
+  ],
+  "palavras": 59
+ },
+ "luzes": {
+  "alt": 645,
+  "ve": 645,
+  "ctl": 3,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 28
+ },
+ "teclas": {
+  "alt": 690,
+  "ve": 645,
+  "ctl": 1,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 101
+ },
+ "efeitos": {
+  "alt": 1713,
+  "ve": 645,
+  "ctl": 66,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 113
+ },
+ "midia": {
+  "alt": 645,
+  "ve": 645,
+  "ctl": 11,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 22
+ },
+ "transicoes": {
+  "alt": 645,
+  "ve": 645,
+  "ctl": 7,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 25
+ },
+ "estreito": {
+  "alt": 1154,
+  "ve": 649,
+  "ctl": 16,
+  "largo": 0,
+  "cortado": [],
+  "palavras": 88
+ }
+}

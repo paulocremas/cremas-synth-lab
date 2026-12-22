@@ -1,0 +1,96 @@
+/* PRISMA · rodada 3 · peças comuns às três fusões. Flat: linha fina, sem sombra, degradê ou canto redondo. */
+:root{--bg:#0a0a0a;--px:#0e0e0e;--ln:#3c3c3c;--ln2:#262626;--tx:#d6d6d6;--dim:#8b8b8b;--fio:#e8e8e8;
+--midi:#4d8dff;--alt:#ffd23f;--som:#ff5fc8;--tec:#3ee0e0;--mao:#9a9a9a;--ar:#39d353;--sel:#ff8a00;--mal:#ff4545;--prox:#b48cff}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+body{color:var(--tx);font:12px/1.25 "DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace}
+#z{position:absolute;left:0;top:0;transform-origin:0 0;padding:0 8px;display:flex;flex-direction:column;background:var(--bg)}
+b{color:#fff}.dim{color:var(--dim)}.ar{color:var(--ar)}.sel{color:var(--sel)}
+.midi{--c:var(--midi)}.alt{--c:var(--alt)}.som{--c:var(--som)}.tec{--c:var(--tec)}.mao{--c:var(--mao)}
+/* linha de cima, visor e teclas */
+.top,.vis,.tk{flex:none;display:flex;align-items:center;gap:14px;white-space:nowrap;overflow:hidden}
+.top{height:26px;border-bottom:1px solid var(--ln)}.top .f{margin-left:auto;display:flex;gap:14px;align-items:center}
+.top .na{background:var(--ar);color:#000;font-weight:bold;padding:1px 7px}
+.flag{background:var(--sel);color:#000;font-weight:bold;padding:1px 7px}
+.bpm i{display:inline-block;width:9px;height:9px;border:1px solid #777;margin-left:3px;vertical-align:-1px}.bpm i.on{background:#fff;border-color:#fff}
+.vis{height:25px;border-top:1px solid var(--ln);font-size:13px}
+.tk{height:21px;font-size:11px;color:var(--dim);gap:13px}
+kbd{font:inherit;color:#fff;border:1px solid #666;padding:0 4px;margin-right:4px}
+.main{flex:1;min-height:0;position:relative;margin:4px 0}
+/* quem mexe */
+.tg{display:inline-block;background:var(--c);color:#000;font-weight:bold;padding:0 4px;font-size:11px;line-height:15px;white-space:nowrap}
+.tg.oco{background:none;color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tg.mao{background:none;color:var(--mao);font-weight:normal;padding:0}
+/* etapa */
+.bx{border:1px solid var(--ln);background:var(--px);display:flex;flex-direction:column;min-width:0;min-height:0;position:relative}
+.bx>h3{font-weight:normal;font-size:12px;height:20px;flex:none;display:flex;align-items:center;gap:6px;padding:0 5px;background:#191919;white-space:nowrap}
+.bx>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
+.bx.foco{border-color:var(--sel);box-shadow:0 0 0 1px var(--sel)}.bx.foco>h3{background:var(--sel);color:#000}.bx.foco>h3 b,.bx.foco>h3 .lg{color:#000}
+.bx.noar{border-color:var(--ar)}.bx.noar>h3{color:var(--ar)}
+.th{position:relative;flex:none;width:100%;aspect-ratio:16/9;background:#000;overflow:hidden}.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cs{padding:3px 6px 4px;display:flex;flex-direction:column}
+/* controle: normal (2 linhas), mini (1 linha), grande (lente) */
+.r{height:var(--r,34px);display:grid;grid-template-columns:1fr auto auto;column-gap:7px;align-content:center;align-items:center;row-gap:3px;white-space:nowrap}
+.r .v{color:#fff;text-align:right}
+.r .n{grid-column:1;grid-row:1}.r .v{grid-column:2;grid-row:1}.r .q{grid-column:3;grid-row:1}
+.bar{grid-column:1/-1;grid-row:2;height:8px;border:1px solid #444;position:relative;display:block}
+.bar .fx{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+.bar .fa{position:absolute;top:0;bottom:0;border:1px solid var(--c);border-width:0 2px;background:#3a3a3a}
+.bar .vv{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#fff}
+.bar .fi{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:var(--midi)}
+.r.wt .bar .fx{background:none;border-right:3px solid #fff;border-left:0}.r.wt .bar{border-color:var(--midi)}
+.r.cf,.r.ac{margin:0 -4px;padding:0 4px}.r.cf{outline:2px solid var(--sel);outline-offset:-1px;background:#1d1204}
+.seg{grid-column:1/-1;grid-row:2;display:flex;gap:2px;height:8px}.seg i{flex:1;border:1px solid #444}.seg i.on{background:var(--c)}
+.mini .r{height:var(--rm,16px);grid-template-columns:1fr auto auto;column-gap:5px;font-size:11px}.mini .r .bar,.mini .r .seg{display:none}.mini .r .tg{font-size:10px;line-height:13px;padding:0 3px}.mini .r .tg.mao{padding:0}
+.mini .cs{padding:2px 4px}
+.big .r{height:var(--rb,44px);grid-template-columns:86px 1fr auto 122px;column-gap:10px;font-size:15px;row-gap:1px}.big .r .n{grid-row:1}.big .r .bar,.big .r .seg{grid-column:2;grid-row:1;height:16px}.big .r .v{grid-column:3;grid-row:1;font-size:17px}
+.big .r .q{grid-column:4;grid-row:1}.big .r .tg{font-size:13px;line-height:20px;padding:0 6px}.big .r .tg.mao{padding:0}
+.os{grid-column:2/4;grid-row:1;display:flex;gap:4px;font-size:12px}.os span{flex:1;border:1px solid #555;color:var(--dim);text-align:center;line-height:18px;padding:0 6px}.os .on{background:var(--c);color:#000;border-color:var(--c)}
+/* estreito: tudo o que a normal mostra, em coluna de 110 px (vizinhas da lente) */
+.est .r{--r:29px;column-gap:4px;font-size:11px;row-gap:2px}.est .r .tg{font-size:10px;line-height:13px;padding:0 3px}.est .r .tg.mao{padding:0}.est .cs{padding:3px 5px}.est .bar,.est .seg{height:6px}
+.big .r .sb{grid-column:2/-1;font-size:11px;color:var(--dim);line-height:12px}.sb{display:none}.big .sb{display:block}.big .bar .vv{width:4px}
+.info{height:var(--ri,20px);font-size:11px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:6px}.info b{font-weight:normal;color:var(--tx)}
+.bt{border:1px solid #666;color:#fff;padding:0 5px;font-size:11px;line-height:15px}.bt.on{background:#fff;color:#000}
+/* entrada do mix */
+.en{border-top:1px solid var(--ln2);padding:4px 6px;position:relative}.en .l1{display:flex;gap:6px;white-space:nowrap;align-items:center;height:17px}.en .l1 .md{margin-left:auto;color:var(--dim);font-size:11px}
+/* níveis e faixas */
+.nv{font-size:12px;letter-spacing:.5px;color:var(--dim);display:flex;align-items:center;gap:7px;border-bottom:2px solid #555;white-space:nowrap;min-width:0}.nv kbd{font-size:11px;margin:0}
+.fxa{border:1px solid var(--ln);background:#151515;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:4px;font-size:15px}.fxa span{writing-mode:vertical-rl;font-size:11px;color:var(--dim)}.fxa.on{border-color:var(--sel);color:var(--sel)}.fxa.on b{color:var(--sel)}
+svg.w{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:4}
+.vz{color:#777;font-size:11px;display:flex;align-items:center;justify-content:center;border:1px dashed #333}
+/* BOTÃO com ADSR */
+.ad{border:1px solid var(--tec);background:var(--px);display:flex;flex-direction:column;min-width:0}
+.ad>h3{font-weight:normal;font-size:12px;height:20px;display:flex;gap:6px;align-items:center;padding:0 5px;background:#0d2626;color:var(--tec);white-space:nowrap}.ad>h3 .lg{margin-left:auto;font-size:11px}
+.ad.tocando>h3{background:var(--tec);color:#000}.ad.tocando>h3 b{color:#000}
+.ad svg{display:block;width:100%}
+.ad .vals{display:grid;grid-template-columns:1fr auto;padding:2px 6px 4px;font-size:11px;line-height:15px}.ad .vals span:nth-child(even){color:#fff;text-align:right}
+.ad .pra{font-size:11px;padding:3px 6px;border-top:1px solid #1d4a4a;color:var(--dim);white-space:nowrap}
+/* trilho de quem mexe */
+.tr{border:1px solid var(--ln);background:#0c0c0c;display:flex;min-width:0;font-size:12px}
+.gp{padding:5px 8px;border-right:1px solid var(--ln);min-width:0;white-space:nowrap}.gp:last-child{border:0;flex:1}
+.gp h4{font-size:11px;font-weight:normal;color:var(--c);letter-spacing:.5px;margin-bottom:4px}
+.it{display:flex;gap:7px;align-items:center;height:20px;padding:0 3px}.it.pk{outline:2px solid var(--sel);background:#1d1204}
+.it .pr{color:var(--dim)}.it .pr b{font-weight:normal;color:var(--tx)}
+.esc .bx:not(.alvo):not(.foco) .th img{opacity:.45}.esc .bx:not(.foco) .r:not(.ac),.esc .en .r:not(.ac){opacity:.55}
+.r.ac{outline:2px solid var(--alt);outline-offset:-1px}
+
+/* fusão 2 · mapa: quem mexe é um PLUGUE do lado de fora da caixa */
+.mapa .bx,.mapa .ad{position:absolute}
+.mapa .bx:not(.mini):not(.big):not(.est) .r .q{position:absolute;right:calc(100% + 8px);grid-column:auto}.mapa .bx:not(.mini):not(.big):not(.est) .r{position:relative}.mapa .bx:not(.mini):not(.big):not(.est) .r:is(.cf,.ac) .q{right:calc(100% + 4px)}
+.mapa .bx:not(.mini):not(.big):not(.est) .r .tg{font-size:11px;line-height:16px}
+.mapa .bx:not(.mini):not(.big):not(.est) .r:not(.mao) .q:after{content:"";position:absolute;left:100%;top:50%;width:9px;height:2px;margin-top:-1px;background:var(--c)}
+.mapa .bx:not(.est) .tg.mao{display:none}
+.zona{position:absolute;top:0;bottom:0;border-left:1px dashed #333}
+.nq{position:absolute;border:1px solid var(--c);background:var(--px);padding:3px 5px;font-size:11px;white-space:nowrap}.nq .d{color:var(--dim)}
+/* fusão 3 · o fio de imagem corre DENTRO da linha do título; painéis colados, sem vão */
+.cola .bx,.cola .ad,.cola .oca{margin:0 -1px -1px 0}
+.cola .bx>h3,.cola .oca>h3{padding:0;height:22px}.fio{flex:1;height:4px;background:var(--fio);min-width:8px}.pt{width:0;height:0;border:6px solid transparent;border-left:9px solid var(--fio);border-right:0;margin-left:-1px}
+.cola .foco .fio{background:#000}.cola .foco .pt{border-left-color:#000}
+.cola .bx>h3 .lg{margin-left:0}.oca{border:1px solid var(--ln);background:var(--px);position:relative;min-width:0}.oca>h3{font-weight:normal;display:flex;align-items:center;background:#191919;font-size:12px;gap:6px}
+.cola .en{border-top:0;padding-top:2px}
+.bus{position:absolute;width:5px;background:var(--fio);z-index:5}
+/* faixa DOBRADA (cena grande): imagem pequena, quem mexe e quanto */
+.dob{overflow:visible}.dob>h3{height:18px;font-size:11px;gap:5px}.dl{display:flex;gap:5px;padding:3px 4px;flex:1;min-height:0}.dl .th{flex:1;min-width:0;width:auto;aspect-ratio:auto;height:100%}.dq{flex:none;min-width:38px;font-size:11px;line-height:14px;color:#fff;white-space:nowrap}.dq .tg{font-size:10px;line-height:13px;padding:0 3px}.dq span{display:block}.dq .tg{display:inline-block}
+.dob.foco>h3{height:18px}.cola .dob>h3{height:20px}
+/* cena grande: nome e valor em cima, barra e quem mexe embaixo (a etiqueta nunca disputa espaço com o nome) */
+.gr .est .r{grid-template-columns:1fr auto}.gr .est .r .v{grid-column:2}.gr .est .bar,.gr .est .seg{grid-column:1;grid-row:2}.gr .est .r .q{grid-column:2;grid-row:2;line-height:0}.gr .est .r .q:empty{display:none}.gr .est .r:has(.q:empty) .bar,.gr .est .r:has(.q:empty) .seg{grid-column:1/-1}

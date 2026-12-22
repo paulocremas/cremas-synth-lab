@@ -2,10 +2,12 @@
 // opcoes: sentido=enrolar|desenrolar
 // cat: geometria
 // bipolar: giro
+// volta: giro
 // mod: giro=anda
 // ATOMOS · Polar. Reto vira circular: enrolar faz as linhas horizontais virarem ANÉIS e as verticais, RAIOS (o
 // topo da imagem vai pro centro); desenrolar faz o contrário (anéis viram listras). forca = quanto (0 = nada; no
-// meio, a imagem se curva); giro = gira os anéis (0.5 = parado).
+// meio, a imagem se curva); giro = gira os anéis (0.5 = parado; a volta fecha: um
+// alterador com a tecla ∞ gira sem fim).
 
 uniform float u_fx_forca, u_fx_sentido, u_fx_giro;
 

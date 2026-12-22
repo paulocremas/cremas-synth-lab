@@ -1,5 +1,6 @@
 // fx: forca=0.5, tamanho=0.5, borda=0.5
 // cat: luz
+// fader: opacidade
 // mod: forca=pulsa
 // ATOMOS · Vinheta. Escurece as bordas e deixa o miolo. forca = quanto fecha (0 = nada); tamanho = miolo pequeno (0)
 // a grande (1); borda = dura (0) ou macia (1). Só escurece: a cor da borda é um Tingir depois.

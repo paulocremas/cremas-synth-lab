@@ -32,10 +32,10 @@ def inject_esc(tmp):
     """so' na COPIA: segura o Esc (KEYDOWN + repeticoes a cada 50 ms, sem KEYUP) a partir de ESC_AT s, se T_ESC=1"""
     p = os.path.join(tmp, 'src', 'native_synth.py')
     s = open(p, encoding='utf-8').read()
-    old = "        for event in pygame.event.get():\n            if event.type == pygame.QUIT:"
+    old = "            for event in pygame.event.get():\n                if event.type == pygame.QUIT:"
     assert s.count(old) == 1, 'o loop de eventos do native mudou: ajustar o teste'
-    inj = ("        if os.environ.get('T_ESC') and time.monotonic() - _t0_esc > %s and time.monotonic() - _t_rep[0] > 0.05:\n"
-           "            _t_rep[0] = time.monotonic(); pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode='\\x1b', scancode=41))\n") % ESC_AT
+    inj = ("            if os.environ.get('T_ESC') and time.monotonic() - _t0_esc > %s and time.monotonic() - _t_rep[0] > 0.05:\n"
+           "                _t_rep[0] = time.monotonic(); pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE, mod=0, unicode='\\x1b', scancode=41))\n") % ESC_AT
     s = s.replace(old, inj + old)
     old2 = "    esc_down = None   #"
     assert s.count(old2) == 1

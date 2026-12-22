@@ -1,6 +1,7 @@
 // fx: forca=0.5, limiar=0.6, tamanho=0.4
 // cat: luz
 // mod: forca=grave
+// fader: opacidade
 // ATOMOS · Brilhar. O claro vaza e acende em volta (bloom), como luz forte na lente. forca = quanto (0 = nada);
 // limiar = a partir de que brilho vaza; tamanho = halo curto (0) a longo (1).
 

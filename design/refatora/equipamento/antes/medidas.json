@@ -1,0 +1,101 @@
+{
+ "entrada-simples": {
+  "alt": 1838,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 23,
+  "botoes": 15,
+  "campos": 3,
+  "frases": 6,
+  "palavras": 209,
+  "caixas": 4
+ },
+ "entrada-avancado": {
+  "alt": 2533,
+  "ve": 621,
+  "larg": 638,
+  "ctl": 123,
+  "botoes": 32,
+  "campos": 24,
+  "frases": 7,
+  "palavras": 399,
+  "caixas": 6
+ },
+ "saida": {
+  "alt": 1123,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 37,
+  "botoes": 8,
+  "campos": 11,
+  "frases": 4,
+  "palavras": 150,
+  "caixas": 3
+ },
+ "telao-palco": {
+  "alt": 1224,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 45,
+  "botoes": 16,
+  "campos": 13,
+  "frases": 5,
+  "palavras": 204,
+  "caixas": 2
+ },
+ "telao-raster": {
+  "alt": 1247,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 40,
+  "botoes": 13,
+  "campos": 11,
+  "frases": 7,
+  "palavras": 199,
+  "caixas": 2
+ },
+ "telao-saidas": {
+  "alt": 1155,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 42,
+  "botoes": 19,
+  "campos": 7,
+  "frases": 5,
+  "palavras": 247,
+  "caixas": 2
+ },
+ "luzes": {
+  "alt": 884,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 9,
+  "botoes": 3,
+  "campos": 6,
+  "frases": 6,
+  "palavras": 113,
+  "caixas": 4
+ },
+ "arquivos": {
+  "alt": 3925,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 193,
+  "botoes": 190,
+  "campos": 3,
+  "frases": 0,
+  "palavras": 305,
+  "caixas": 3
+ },
+ "controle": {
+  "alt": 1958,
+  "ve": 631,
+  "larg": 638,
+  "ctl": 35,
+  "botoes": 19,
+  "campos": 16,
+  "frases": 19,
+  "palavras": 540,
+  "caixas": 3
+ }
+}

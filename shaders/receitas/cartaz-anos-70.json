@@ -1,0 +1,46 @@
+{
+ "nome": "Cartaz dos anos 70",
+ "desc": "fila de cópias em cobra atrás do desenho e papéis coloridos empilhados em volta de tudo",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Fila.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.35,
+    "angulo": 0.75,
+    "tamanho": 0.5,
+    "forma": 0.5,
+    "cor": 0.3
+   },
+   "mod": {
+    "forca": {
+     "b": [
+      "grave"
+     ],
+     "modo": "segue",
+     "seg": {
+      "a": 10,
+      "r": 200
+     },
+     "lo": 0.2,
+     "hi": 0.45,
+     "nome": "grave",
+     "id": "n7"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Camadas.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.9,
+    "quantos": 0.3,
+    "velocidade": 0.25,
+    "sentido": 0.25,
+    "onde": 0.17,
+    "cor": 0.3
+   }
+  }
+ ]
+}

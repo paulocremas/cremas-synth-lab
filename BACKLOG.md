@@ -2,6 +2,53 @@
 
 Ideias combinadas e ainda não feitas. Ao começar uma, mover pro código/commit e tirar daqui.
 
+## HANDOFF (2026-12-09, fim da rodada) — vídeo: inverter longo, ▶ liso, lugar atual (feitos) + conferir no app
+**Estado** (branch `roda-painel`): itens 1–3 do handoff anterior FEITOS (ver `DECISOES.md` 12-09): inverter em PEDAÇOS de 5 s com a
+falha visível (`vpos[5]`) e o % (`vpos[3]`); PRONTIDÃO no ▶ (sem 🔊); LUGAR ATUAL arrastando a agulha / knob MIDI `vpos:` (segue tocando).
+Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1 GB), `tests/medir_play.py` (sem som: imagem parada no
+▶ 0,4–0,75 s → 35 ms = 1 quadro). Testes: `t6_video_inverter_falha`, `t6_video_lugar_atual`, `video_motor.py` (+ `/vid {t}`),
+`medir_video.py` (invertido quadro a quadro em binário). Os 3 vídeos da galeria JÁ ESTÃO invertidos no cache (`~/.cache/prisma/reverso`).
+**Falta:**
+1. **▶ liso COM 🔊**: segue com ~0,2–0,5 s parado (a prontidão não serve: o `-re` corre pra alcançar o tempo parado no pipe, e o som
+   salta). Ideia: o com 🔊 sem `-re`, no ritmo do leitor (como o sem som), e o `audio_thread` tomando o som desse ritmo — mexe no
+   alinhamento do som; medir com `tests/medir_play.py`.
+2. **Conferir no app REABERTO**: ◀ nos 3 vídeos (os da galeria já em cache: deve inverter na hora); arrastar a agulha (touchpad); MIDI
+   learn na agulha × na barra; ▶ sem travada; um botão do MIDI Mix em 2 alvos; ⏸; cabo do kick no ▶; LEDs apagando tudo ao fechar.
+3. Arrastando a agulha num vídeo 1080p a imagem só troca a cada busca (~0,1–0,4 s): se incomodar, busca só no keyframe durante o
+   arrasto (`-noaccurate_seek`) e a exata ao soltar.
+4. Stress `escala` "fps arrastando um módulo, o pior segundo" ≥ 30 oscila 17–32 (no `23d237e` também) — investigar, sem afrouxar.
+
+## Ruído do prelúdio com costura rara (achado em 2026-12-18)
+- `hash`/`noise` do `ATOM_PRELUDE`: de vez em quando o arredondamento da placa troca um valor perto de 0 por um perto de 1 entre duas casas vizinhas, e aparece um corte reto no ruído
+  (visto no Óleo, `tamanho` 0,7). Os 24 efeitos novos usam um ruído dobrado próprio (`liso`). Conserto geral: o mesmo `abs(h * 2 - 1)` no `noise` do prelúdio; muda o desenho do Ruído e de quem
+  usa `noise`/`fbm` nas cenas prontas, então é ele quem decide.
+
+## Pedidos do show, 2026-12-20/21 (feitos: botão com ADSR, lista da fonte, MIDI learn, PRÉ — ver `DECISOES.md`) — o que ficou
+- PRÉ: os vídeos da PRÓXIMA ficam parados no 1º quadro. Tocar na prévia pede um 2º leitor do mesmo arquivo (o GO tem que começar do começo).
+- PRÉ: "quando um movimento passa da metade" (evento `cmp:`) na prévia ainda segue os movimentos da cena no ar; no GO fica certo.
+- PRÉ: M1–M4, tocar vídeo (▶, agulha) e enquadrar câmera são de todas as cenas, então ficam bloqueados. Se fizer falta: valor por cena.
+- Tecla de TECLADO por controle (hoje o B aperta o botão escolhido): pedir se um botão só não bastar.
+- Falham também sem as mudanças destas rodadas: `tests/gira_motor.py` ("sem fim": −1,13 volta seguida), `t6_video_marca_inverter` (arrastar na barra não
+  leva a marca) e `transicoes.py` (o custo na placa da luz e do mergulho vai de 0,7 a 3,7 ms entre rodadas, no código velho também: o limite de 2 ms pega ruído). Investigar.
+
+## Pedidos de 2026-12-17 (ainda não feitos)
+- FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). No app desde 17/12.
+- FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. No app desde 17/12.
+- FEITO em 18/12: mais 10 (23 ao todo). Pendente: em `tests/transicoes_motor.py`, "a cena que ENTRA nasce pronta" falha 1 em 8 com a máquina carregada (já era assim com as
+  antigas): ver se é a janela de 0,15 s do teste ou atraso de verdade na troca.
+
+- **Síntese visual** (pesquisa em `design/refatora/PESQUISA.md`; ele escolhe): 1. FEITO em 18/12 (átomo Linhas); 2. FEITO em 18/12 (átomos Varredura e Eco; memória nova no motor só se
+  um dia o atraso tiver de ser liso, quadro a quadro); 3. cabo de imagem entrando num knob (o `modulate*` do Hydra como regra; pede desenho antes).
+- **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
+  1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
+  2. FEITO em 17/12: o "1", a metade/dobro e o contratempo pelo `Tempo.MOLDE`. Ficou: só com bateria o "1" acerta 45%; a seção (drop, pausa) ainda
+     não usa a confiança do "1"; falta medir com gravação anotada de verdade.
+  3. FEITO em 17/12: sem tempo firme (`Tempo.tem`) a grade e a troca de cena vão no bumbo, ou em 1 s; o visor apaga o BPM.
+  4. FEITO em 17/12: o TAP saiu da barra (painel do visor e MIDI).
+  5. Se 1–3 não bastarem em rock ao vivo e rap: rede neural causal (BeatNet, beat_this), em ONNX pra não exigir torch.
+- FEITO em 17/12: um arquivo com todas as cenas (`src/arquivo_cenas.py`). Ficou: ele dizer se quer o arquivo como o documento vivo do show; a fonte de câmera
+  vai pelo endereço (`/dev/video0`), não pelo nome.
+
 ## Sync com a música — o que ficou (feito: movimento loop/disparo/segue, presets, grade, frase, seção, rastreio como fonte)
 - Pads de EVENTO (`pad:1..4`) no MIDI learn / teclado: o motor já dispara (`/grid {op: 'ev'}`), falta o controle na tela.
 - Calibrar a SEÇÃO com 2–3 faixas reais (heurística: falha sem bumbo e em drop sem pausa); teclas/pads pra forçar seção.
@@ -94,8 +141,8 @@ Ainda não:
   as travas `boxDrag`/`TOUCH_MS`/`swallowClick` continuam. Mexe no formato da cena — fazer com calma, com teste de cada gesto.
 - **Executável**: o `launcher.py` novo copia só `dash5.html` + `favicon.png`; o binário de agora ainda copia os 4 dashes antigos (por isso
   eles continuam só dentro de `dist/prisma/`). Refazer o build (`packaging/build.sh`) e aí apagar `dist/prisma/dash{,2,3,4}.html`.
-- **Leitor de cartuchos**: controles do VÍDEO (pausa, velocidade, voltar ao início) — o motor não tem; arrastar um cartucho PRA FORA da
-  bandeja (hoje: Ctrl+clique tira).
+- **Vídeo na fonte**: marca, ▶, pausa, inverter, evento no ▶ e 🔊 feitos (12-08); falta marca/inverter com REBATER. (A bandeja de
+  cartuchos saiu em 12-16: uma fonte = um arquivo.)
 - **Evento vira cabo**: gate de verdade com duração (hoje os eventos são instantes: o LIGA ALTERNA a cada evento); pads MIDI e seção
   (`secao:*`, `pad:N`) como jacks no módulo (hoje só pelo cabo que já exista); o evento que dispara ação grava o `tuning.py` a cada vez
   (`grid_apply` com `save=True`) — se pesar, aplicar só ao vivo.
@@ -105,7 +152,7 @@ Ainda não:
 ## Acabamento 2026-11-26 (topo do `dash5.html`, "ACABAMENTO"; fotos e patch em `design/acabamento/`) — o que ficou
 - **Popover do movimento e menus** (o painel do módulo saiu na revisão de design, fase 1): as fichas continuam web — fazer com as peças
   do canvas (tecla, seletor de entalhes) se ficar estranho ao lado dos módulos.
-- **Cartucho, fader e seletor**: ainda sem a luz única (sombra/brilho do acabamento); o osciloscópio do alterador podia ter o
+- **Fader e seletor**: ainda sem a luz única (sombra/brilho do acabamento); o osciloscópio do alterador podia ter o
   traço com brilho de fósforo (halo do `led()`).
 - **Modo leve**: liga pelo custo do JS (`G6.stats.ms`), que não vê rasterização — medir também o fps real antes de ligar.
 
@@ -146,19 +193,16 @@ poda (≈460 regras CSS, grupos v4, código Python sem uso), `historico/`, `test
 
 
 ## Câmera do palco (pesquisa: `pesquisa/camera-palco.md`; decisão 2026-11-28: webcam USB C920/C922, palco pequeno, 30 fps bastam)
-- **MJPEG em alta**: `plat.cam_input_args` pede `yuyv422` 640×480 e SÓ força o formato em `/dev/video0` (a C922 ao lado da webcam
-  do notebook vira `/dev/video2` = formato que a câmera quiser). Pedir MJPEG 720p/1080p em qualquer câmera; a textura
-  (`WIDTH/HEIGHT` 640×480) também precisa subir, senão a resolução extra some.
 - **Zoom da câmera** (zoom falso, no lugar da lente varifocal): recorte por câmera, `zoom` + posição (x, y), feito NA ENTRADA
   (ffmpeg `crop` antes do `scale`) pra usar todos os pixels do sensor. O átomo Rodar já tem `zoom`, mas só no centro e amplia
-  a imagem já reduzida. Depende do MJPEG em alta.
+  a imagem já reduzida. (MJPEG em alta FEITO 2026-12-14: câmera em 720p60, textura `CONTENT_RES`.)
 - **Aperfeiçoar o rastreio** (`src/rastreio.py`, `track_thread`/`_track_smooth` no native) — SINCRONIA, DETALHE, DETECÇÃO:
   - Sincronia: o resultado é de um quadro VELHO (tempo do detector + `sleep(0.03)`) desenhado sobre o quadro NOVO — a máscara
     anda atrás do corpo. Medir ms por detector; carimbar o resultado com a hora do quadro e PREVER até a hora do render
     (velocidade). Trocar a média fixa (`TRACK_SMOOTH` 0.5 por detecção = atraso) por filtro One Euro (liso parado, rápido
     em movimento). Suavização e o sumir (`on -= 0.15` por volta) são por VOLTA do laço, não por tempo: mudam com o PC e o detector.
   - Detalhe: os detectores leem o quadro inteiro em 640×480; rosto/olho/corpo pequenos e longe perdem pontos. Recortar a
-    região (rosto, caixa do corpo) do quadro em ALTA (depende do MJPEG em alta) antes do detector fino.
+    região (rosto, caixa do corpo) do quadro em ALTA antes do detector fino.
   - Detecção: luz de show (escuro, contraluz, gelatina) derruba; corpo = UMA pessoa (BlazePose), palco tem vários. Futuro:
     câmera de profundidade/infravermelha só pro rastreio (enxerga sem depender da luz; silhueta pronta pro Assunto).
 
@@ -200,3 +244,39 @@ Feito: fases 0–6 (book local `design/revisao-design/index.html`; decisões em 
   da falha que eu via (a causa era o 409 da base parada). Fazer só com um teste que prove a corrida.
 - **Arquitetura**: `TOUCH_MS` pode encolher (com `inflight`/`rev`; medir os gestos); comandos menores que a lista inteira (`layer_set`);
   o menu e a roda DERIVADOS do contrato `MODULES` (hoje só conferidos contra ele) — `ARQUITETURA.md` › "O que ficou depois da fase 4".
+
+## Caminho da imagem — depois do show de 18/12/2026 (revisão de 2026-12-15; feito antes do show: `tests/leitor.py`, `tests/quadros.py`, rede no laço GL, câmera pelo nome, vigia do leitor, "↻ reabrir")
+Nada daqui entra na `dashboard-channels-output` antes do show. Cada item = uma mudança, com teste, provada pelo `tests/quadros.py`.
+- **Bugs pequenos que ficaram**
+  - `_sync_overlays`/`_sync_pool` reabrem a fonte quando o canvas muda (`e['win'] != win`), mesmo em `fill` (que não depende do
+    canvas), e o ffmpeg novo nasce antes de o leitor velho terminar o `_kill` (v4l2 é exclusivo: pode nascer com "busy").
+    Correção: reabrir só se a fonte é `fit`, e `join` no leitor velho antes de abrir.
+  - HDMI que cai e volta: hoje é o botão "↻ reabrir" (Equipamento › Telão). Falta recolocar a janela SOZINHA — vigiar o
+    `xrandr` (via `plat`, fora do laço GL) e reabrir quando o monitor pedido reaparece.
+  - `subject_thread` sem `try` por volta: uma exceção mata a thread e o Assunto fica parado até reabrir (mesma rede do `video_thread`).
+  - `READER_STALL_S = 8`: baixar só cronometrando com a C922 de verdade (quanto ela demora pra entregar o 1º frame depois de
+    replugada no cabo ativo de 10 m) — abaixo disso o vigia mata câmera que só está acordando.
+  - `_watch_readers` não cobre a leitura DIRETA da fonte selecionada dentro do `video_thread` (o `read_exact` sem leitor
+    próprio): ffmpeg que trava no meio de um frame ali prende o `video_thread`. Fora do caminho da saída quando a câmera é camada viva.
+  - Reabrir a janela deixa `own`/`node_tex`/`lay_tex` com nomes de textura do contexto MORTO; o `layer_targets()` apaga depois
+    com `glDeleteTextures` de nome velho. Hoje inofensivo pela ordem (apaga antes de criar), mas frágil — sai no passo 4 da refatoração.
+- **Refatorar o `main()`** (branch separada; cada passo = um commit provado por `tests/quadros.py` igual ao commit anterior,
+  + AST/`git diff -w` quando for só mover):
+  1. a simulação de fluido vira função;
+  2. `read_async`, `pv_grab` e as prévias do fim do quadro;
+  3. `layer_program`, `trans_program`, `use_program` saem de `main()`;
+  4. os dicionários de textura num objeto só, recriado ao reabrir a janela;
+  5. `blend_into`, `stack_into`, `own_tex`, `copy_flip`, `src_texture`, `set_uniforms` saem do `while`;
+  6. `render_mix` e depois `run_state`, `run_row`, `mix_node`, um por commit;
+  7. o corpo do `while` vira `quadro()`.
+- **Desempenho** (uma mudança por vez; medir com `PRISMA_LAT` e o fps da saída, antes e depois NA MESMA sessão, várias amostras — a
+  máquina carregada mexe mais no número do que a mudança):
+  - textura por FONTE no lugar de por canal (`file#N` sobe a mesma imagem 2×);
+  - `_composite` sem as fontes a 0% e sem a cópia do `prev_frame_buf` quando a simulação está parada;
+  - `OUT_ANALYSIS_ENABLED` e as leituras do `Limiter` (ler o canvas de volta custa; só quando alguém usa);
+  - `audio_dash_data` só com cliente do dash conectado.
+  - Já descartado (não refazer): ler a câmera pelo cv2 (v4l2 direto, sem ffmpeg) = ~2 ms a menos (medido 12-15, DECISOES);
+  - Atraso que ainda dá pra tirar (fora do código): `unredirect-fullscreen-windows` do Cinnamon (~1 quadro), modo jogo da TV/telão,
+    câmera de 120 fps. Medir luz a luz (`PRISMA_LAT` com a câmera vendo a saída) no telão do show.
+  - Já descartado (não refazer): a análise do grafo por quadro (`_graph_wants`, `_overlay_items`, `_source_frames`, `graph_order`)
+    custa 0,15 ms no total; cabeçalho de shader malformado não levanta nos parsers do `dash_data`.
