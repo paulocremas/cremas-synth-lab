@@ -2447,8 +2447,8 @@ def _preview_ids(overlays, pre=''):
     """Nos cuja PREVIA o dash esta' pedindo agora (/frame?which=fx, ~1.5 s): rodam mesmo sem chegar numa saida — como o
     viewer do TouchDesigner, que cozinha o no' que mostra (a corrente sendo montada aparece antes de ir pro ar).
     pre = 'pre~': os da PROXIMA, no PRE (cenas duplicadas tem as mesmas chaves)."""
-    fw, t = state.get('fx_want') or {}, time.time()
-    keys = {k for k, v in list(fw.items()) if t - v < 1.5}
+    fw, t, aw = state.get('fx_want') or {}, time.time(), state.get('atlas_want')
+    keys = {k for k, v in list(fw.items()) if t - v < 1.5} | (set(aw[0]) if aw and t - aw[1] < 1.5 else set())   # + o atlas do mapa
     return [o['id'] for o in overlays or () if o.get('id') and pre + _chkey(o) in keys]
 
 
@@ -2752,6 +2752,11 @@ def _preview_frame(which, key='', max_w=320):
     so' enquanto alguem pede — ver state['out_want']), 'sel' = a fonte selecionada (state['frame']),
     'src' = um canal da mesa (key: fonte viva ou arquivo de midia, '#N' ignorado).
     Devolve (bytes rgb24, w, h) | None."""
+    if which == 'atlas':                       # (PROMPT 3) o MAPA NOVO: as caixas key = 'k1|k2|...' (ate' 25, 'pre~' = da PROXIMA) numa
+        ks = tuple(k for k in (key or '').split('|') if k)[:25]   # imagem so': celulas de 192x108, 5 por linha, na ordem pedida
+        state['atlas_want'] = (ks, time.time())
+        a = state.get('atlas_small')
+        return a[1:] if a and a[0] == ks else None   # outra lista = nada ate' o atlas dela chegar (~2 ciclos)
     if which == 'steps':                       # dash v4: o sinal DEPOIS de cada modulo do canal key (empilhadas)
         state['steps_want'] = (key, time.time())
         st = state.get('steps_small') or {}
@@ -5344,6 +5349,11 @@ def main():
     # da fonte depois da pilha (lt['src']) reduzida por blit, so' das pedidas (state['fx_want'])
     FX_PV_HZ, FX_PV_W = 10, 360   # 360 (era 240): a tela da mini TV do dash5 aparece grande no zoom
     fx_pv = {'fbo': None, 'tex': None, 'wh': None, 't': {}}
+    # (PROMPT 3, rodada 3, 2026-12-22) ATLAS do MAPA NOVO (/frame?which=atlas): a imagem de ATE' 25 caixas numa leitura so'. No quadro da vez
+    # (ATLAS_HZ) cada caixa pedida e' reduzida por blit pra celula dela (so' GPU) e o atlas e' lido UMA vez — uma leitura e um pedido HTTP por
+    # ciclo, nao um por caixa (25 previas x 8/s = 200 leituras e 200 pedidos por segundo: o fx_pv por caixa custava 5-13 ms por quadro com 9).
+    ATLAS_HZ, ATLAS_C, ATLAS_CW, ATLAS_CH, ATLAS_N = 8, 5, 192, 108, 25
+    atlas = {'fbo': None, 'tex': None, 't': 0.0, 'due': False, 'cel': {}, 'ks': (), 'lido': None, 'R': 1}
     # leitura ASSINCRONA das previas: glReadPixels pra um PBO (volta na hora, a copia corre na GPU) e
     # o resultado e' pego na PROXIMA leitura do mesmo key (~1/HZ depois, ja pronto). O glReadPixels
     # direto parava a CPU ate a GPU acabar o frame inteiro, a cada previa (CPU e GPU em fila, nao juntas).
@@ -5391,6 +5401,39 @@ def main():
         glBlitFramebuffer(*sr, 0, 0, pw, ph, GL_COLOR_BUFFER_BIT, GL_LINEAR)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, pv['fbo'])
         return read_async(key, pw, ph)
+
+    def atlas_tick():
+        """o MAPA pede o atlas (~1.5 s) e deu a hora: neste quadro cada caixa pedida vai pra celula dela (fx_preview)"""
+        aw = state.get('atlas_want')
+        atlas['due'] = bool(aw and aw[0]) and time.time() - aw[1] < 1.5 and time.perf_counter() - atlas['t'] >= 1.0 / ATLAS_HZ
+        if not atlas['due']:
+            return
+        atlas['t'] = time.perf_counter()
+        if aw[0] != atlas['ks']:
+            atlas.update(ks=aw[0], cel={k: i for i, k in enumerate(aw[0])}, R=-(-len(aw[0]) // ATLAS_C))
+        if atlas['fbo'] is None:
+            atlas['fbo'], atlas['tex'] = glGenFramebuffers(1), glGenTextures(1)
+            glBindTexture(GL_TEXTURE_2D, atlas['tex'])
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, ATLAS_C * ATLAS_CW, -(-ATLAS_N // ATLAS_C) * ATLAS_CH, 0, GL_RGB, GL_UNSIGNED_BYTE, None)
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, atlas['fbo'])
+            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, atlas['tex'], 0)
+
+    def atlas_blit(i):
+        """o READ framebuffer (ja' ligado na textura da caixa) -> a celula i. O atlas e' lido virado: a linha 0 das celulas fica em cima."""
+        x0, y0 = (i % ATLAS_C) * ATLAS_CW, (atlas['R'] - 1 - i // ATLAS_C) * ATLAS_CH
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, atlas['fbo'])
+        glBlitFramebuffer(0, 0, CMP_W, CMP_H, x0, y0, x0 + ATLAS_CW, y0 + ATLAS_CH, GL_COLOR_BUFFER_BIT, GL_LINEAR)
+
+    def atlas_read():
+        """depois da mistura do ar: le o atlas (a leitura volta no ciclo seguinte, com as chaves DAQUELA leitura)"""
+        if not atlas['due']:
+            return
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, atlas['fbo'])
+        a = read_async('atlas', ATLAS_C * ATLAS_CW, atlas['R'] * ATLAS_CH)
+        if a is not None and atlas['lido'] is not None:
+            state['atlas_small'] = (atlas['lido'], a.tobytes(), a.shape[1], a.shape[0])
+        atlas['lido'] = atlas['ks']
+        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
     # textura POR FONTE: so' sobe (glTexSubImage2D) quando o frame da fonte e' OUTRO objeto —
     # camera/video chegam a ~30 fps, a saida roda a 60: sem isso metade dos uploads e' repetida.
     # Guarda o proprio frame (nao id()) pra o endereco nao ser reusado por outro array.
@@ -6051,14 +6094,29 @@ def main():
                 def fx_preview(key, tex, straight=False):
                     """miniatura do no' DEPOIS da pilha (/frame?which=fx), so' enquanto o dash pede. straight = tex tem alfa
                     DIRETO (corrente): a miniatura e' ela sobre preto (o transparente aparece vazio, como na saida)."""
-                    fx_want = state.get('fx_want') or {}
-                    key = (pv or '') + key
-                    if pv is not None and time.time() - fx_want.get(key, 0) < 1.5 and time.perf_counter() - fx_pv['t'].get(key, 0) >= 1.0 / FX_PV_HZ:
+                    if pv is None:
+                        return
+                    key = pv + key
+                    quer = time.time() - (state.get('fx_want') or {}).get(key, 0) < 1.5 and time.perf_counter() - fx_pv['t'].get(key, 0) >= 1.0 / FX_PV_HZ
+                    cel = atlas['cel'].get(key) if atlas['due'] else None   # o MAPA NOVO: a celula desta caixa no atlas
+                    if not quer and cel is None:
+                        return
+                    if straight:
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                        blend_into(own_tex('pv', rgba=True), tex, tex, 1.0, 0, aout=4)
+                        tex = own['pv']
+                    if cel is not None:
+                        try:
+                            glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
+                            atlas_blit(cel)
+                        except Exception as e:
+                            if not atlas.get('warned'):
+                                print('atlas das previas indisponivel ->', e)
+                                atlas['warned'] = True
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    if quer:
                         fx_pv['t'][key] = time.perf_counter()
-                        if straight:
-                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                            blend_into(own_tex('pv', rgba=True), tex, tex, 1.0, 0, aout=4)
-                            tex = own['pv']
                         try:
                             pw = min(FX_PV_W, CMP_W)
                             ph = max(2, int(round(pw * CMP_H / max(1, CMP_W))))
@@ -6437,7 +6495,8 @@ def main():
                         sr = (R[0] + r[0] * R[2], R[1] + r[1] * R[3], r[2] * R[2], r[3] * R[3])
                         blend_into(pair[1 - oi], pair[oi], q[0], q[1], q[2], flip=q[3], rect=_rect_uv(sr, cbox), clip=clip, scr=scr_uv, pre=q[4], snap=q[5])
                         oi = 1 - oi
-                    if pv is not None and time.time() - (state.get('fx_want') or {}).get(pv + _chkey(o), 0) < 1.5:
+                    if pv is not None and (time.time() - (state.get('fx_want') or {}).get(pv + _chkey(o), 0) < 1.5 or
+                                           (atlas['due'] and pv + _chkey(o) in atlas['cel'])):   # (o atlas do mapa: so' no quadro da vez)
                         mix_node(o, _chkey(o))              # previa do no' SAIDA = a imagem DELA sozinha (antes: o palco ate' aqui); so' enquanto o dash pede
                 # IMAGEM DA CENA (campo 'grade' do set; knobs no Palco do v2): o mesmo calibrar.frag na MISTURA
                 # da cena -> antes da transicao (cada cena cruza com a sua) e da calibracao do telao. Neutro = sem passe.
@@ -6483,9 +6542,11 @@ def main():
 
             bb_lay.clear()
             bb_acao.clear()
+            atlas_tick()   # o MAPA NOVO: este quadro poe as caixas pedidas no atlas? (a PROXIMA, no PRE, entra no mesmo; lida no ciclo seguinte)
             mixed = render_mix(lt['out'], {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
                                            'grade': getattr(tuning, 'SCENE_GRADE', None)},
                                src_frames, _alpha_now, True)
+            atlas_read()
             # PROTECAO DA SAIDA (Limiter; tuning.LIMITS; fase 0B 2026-12-03): mede a MISTURA a 16 px (leitura async, quase de
             # graca; ANTES de transicao/master/protecao — o ganho nao entra na conta) e, com estrobo, SUAVIZA NO TEMPO
             # (ANTIFLASH_SRC) em vez de escurecer tudo. O teto de brilho (bright < 1) continua no master (lim_g -> g_dim).
@@ -7417,6 +7478,12 @@ def _selfcheck():
     state['try'], state['try_small'] = {'key': 'cam', 'v': [{}, {}], 't': 0.0}, {1: (b'xyz', 1, 1)}
     assert _preview_frame('try', '1') == (b'xyz', 1, 1) and state['try']['t'] > 0 and _preview_frame('try', '0') is None
     state.pop('try'), state.pop('try_small'), state.pop('steps_small'), state.pop('steps_want')
+    # ATLAS do mapa novo: so' devolve o atlas da MESMA lista pedida; pedir faz as caixas cozinharem (como o fx)
+    state['atlas_small'] = (('a', '+o1'), b'\x05' * 6, 2, 1)
+    assert _preview_frame('atlas', 'a|+o1') == (b'\x05' * 6, 2, 1) and state['atlas_want'][0] == ('a', '+o1')
+    assert _preview_frame('atlas', 'a') is None and state['atlas_want'][0] == ('a',)
+    assert _preview_ids([{'file': 'a', 'id': 'i1'}, {'file': 'b', 'id': 'i2'}]) == ['i1']
+    state.pop('atlas_small'), state.pop('atlas_want')
     assert _ins_tex('@m1', 'cam', {'cam': 1}, {'m1': 7}, 0) == 7 and _ins_tex('@x', 'cam', {}, {}, 0) == 0
     assert _ins_tex('fb', 'cam', {'cam': 1}, {}, 0) == 1 and _ins_tex('vid', 'cam', {'vid': 2}, {}, 0) == 2 and _ins_tex(None, 'cam', {}, {}, 9) == 9
     pb = {dash_server.POST_KEY: {'shaders': [{'file': 'M.frag', 'id': 'm1'}, {'file': 'N.frag', 'id': 'm2', 'off': 1}]}}

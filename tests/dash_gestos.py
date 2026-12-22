@@ -1403,6 +1403,103 @@ def t6_contrato_dos_modulos(c):
     assert not r['bad'], f'{len(r["bad"])} coisa(s) do canvas fora do CONTRATO (dash_data.MODULES):\n  ' + '\n  '.join(r['bad'][:30])
 
 
+
+@v6
+def t6_mapa_topo(c):
+    """(painel novo, PROMPT 3 rodada 2, 2026-12-22) o MAPA.topo sobre a mesa VIVA do dash: todo módulo de imagem que o canvas de hoje
+    desenha (fonte, átomo, mistura, saída) vira uma caixa do mapa ou um solto, com a mesma chave; os alteradores, eventos e a MÃO NÃO
+    (moram no Q, DECISOES 12-22); e o LY.monta monta a mesa na medida do clicável. O layout por dentro: tests/mapa_layout.py (node)."""
+    c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src); let i = 0;
+      for (const f of ['Misturar', 'Paleta', 'Contornar'].map(n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'))).filter(Boolean))
+        newNode(ref, [40 + 700 * i++, 1400], newModule(f));
+      newCtl({ kind: 'lfo' }, [40, 2000]); newEvm([800, 2000]); newMao([1600, 2000]); cvSig = ''; renderBoxes(); return 1""")
+    time.sleep(1)
+    r = c.js("""const T = MAPA.topo(lastOverlays, lastBindings, catOf), chaves = new Set(Object.values(T.un).map(u => u.key));
+      const desenha = G6.scene.nodes.map(n => n.key), falta = desenha.filter(k => !chaves.has(k));
+      const G = MAPA.veste(T, (u, r) => ({ nm: r, cs: [] }), (u, x, de) => ({ nm: de, md: 'normal', c: { n: 'opac.', v: 100, q: 'mao', r: '' } }));
+      const L = MAPA.LY.monta(G, { foco: Object.keys(G.nos)[0], Wm: 1406, Hm: 687 });
+      return { falta, caixas: Object.keys(G.nos).length, soltos: G.soltos.length, monta: !!L, ctl: [...chaves].filter(k => /^~|^ctl/.test(k)),
+        nos: desenha.length }""")
+    assert not r['falta'], f"o canvas desenha módulos que o mapa perdeu: {r['falta']}"
+    assert not r['ctl'], f"alterador no mapa (devia morar no Q): {r['ctl']}"
+    assert r['monta'], 'o LY.monta não montou a mesa viva'
+    assert r['caixas'] + r['soltos'] >= r['nos'], r
+
+@v6
+def t6_mapa_desenho(c):
+    """(painel novo, PROMPT 3 rodada 3, 2026-12-22) o MAPA NOVO desenhado no dash: o botão "mapa novo" troca as colunas pelo mapa (e volta)
+    e fica guardado (reabrir = como estava); toda caixa do grafo aparece (ou dobrada), nenhuma em cima de outra nem fora do mapa, cada
+    uma com a tela da prévia; o controle ligado num alterador mostra a etiqueta dele; 2 cliques numa caixa abre a LENTE e a barra dela
+    arrasta o valor de verdade (o mesmo dado do canvas); a escolha troca no clique; "quem mexe" lista os movimentos; com o canvas
+    escondido, um módulo novo segue virando alvo do MIDI (o G6 monta a cena mesmo escondido)."""
+    sh = "MAPAV.sh"
+    try:
+        c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src);
+          const f = n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'));
+          const antes = new Set(lastOverlays.map(chKey)), novo = m => { newNode(ref, [40 + 700 * Object.keys(window.__mk || {}).length, 1400], newModule(f(m)));
+            (window.__mk = window.__mk || {})[m] = lastOverlays.map(chKey).find(k => !antes.has(k) && !Object.values(window.__mk).includes(k)); };
+          window.__mk = {}; novo('Paleta'); novo('Contornar'); newCtl({ kind: 'lfo' }, [40, 2000]); cvSig = ''; renderBoxes(); return 1""")
+        time.sleep(0.6)
+        c.js("linkMv(__mk.Paleta, 0, 'matiz', ctlStore()[ctlStore().length - 1].id); return 1")
+        time.sleep(0.4)
+        c.click(*c.js("const r = document.getElementById('mapa-btn').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
+        time.sleep(0.8)
+        r = c.js(f"""const d = MAPAV.dados(), sh = {sh}, cx = [...sh.querySelectorAll('.bx')], m = sh.getElementById('main').getBoundingClientRect();
+          const R = e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }}, cai = cx.map(R), ruim = [];
+          for (let i = 0; i < cai.length; i++){{ const a = cai[i]; if (a[0] < m.left - 1 || a[2] > m.right + 1 || a[1] < m.top - 1 || a[3] > m.bottom + 1) ruim.push('fora ' + cx[i].dataset.id);
+            for (let j = i + 1; j < cai.length; j++){{ const b = cai[j]; if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) ruim.push(cx[i].dataset.id + ' x ' + cx[j].dataset.id); }} }}
+          return {{ mapa: document.body.classList.contains('mapa'), grid: getComputedStyle(document.getElementById('grid')).display, ls: LS.get('mapaNovo'),
+            faltam: Object.keys(d.G.nos).filter(r => !d.L.caixas[r] && !(d.L.rep || {{}})[r]), ruim, nos: Object.keys(d.G.nos).length,
+            telas: sh.querySelectorAll('.bx:not(.dobra) .th canvas').length, cheias: sh.querySelectorAll('.bx:not(.dobra)').length,
+            lfo: [...sh.querySelectorAll('.tg.alt')].map(e => e.textContent) }}""")
+        assert r['mapa'] and r['grid'] == 'none' and r['ls'] is True, f'o botão devia trocar as colunas pelo mapa e guardar: {r}'
+        assert r['nos'] >= 4 and not r['faltam'], f"caixa do grafo sem lugar no mapa: {r['faltam']}"
+        assert not r['ruim'], f"caixa em cima de caixa / fora do mapa: {r['ruim'][:4]}"
+        assert r['telas'] == r['cheias'], f"toda caixa tem a tela da prévia: {r['telas']} de {r['cheias']}"
+        assert any(t.startswith('LFO') for t in r['lfo']), f"o matiz ligado no LFO devia mostrar a etiqueta dele: {r['lfo']}"
+        def dois(m):   # 2 cliques no título da caixa do módulo novo m (o rótulo dela pela chave)
+            x, y = c.js(f"""const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk['{m}']);
+              const b = {sh}.querySelector(`.bx[data-id="${{r}}"] h3`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
+            c.click(x, y)
+            c.click(x, y, clicks=2)
+        dois('Contornar')
+        time.sleep(0.5)
+        bar = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'limiar');
+          const b = r.querySelector('.bar').getBoundingClientRect(); return [b.x, b.y + b.height / 2, b.width]""")
+        assert bar, 'a lente da caixa devia abrir com 2 cliques'
+        c.drag([(bar[0] + bar[2] * 0.2, bar[1]), (bar[0] + bar[2] * 0.75, bar[1])])
+        time.sleep(0.4)
+        v = c.js("return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], 'limiar')")
+        assert abs(v - 0.75) < 0.03, f'arrastar a barra da lente devia levar o limiar a 0,75: {v}'
+        dois('Paleta')
+        time.sleep(0.5)
+        op = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'paleta');
+          const o = r && r.querySelector('[data-op="2"]'); if (!o) return null; const b = o.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
+        assert op, 'a escolha da paleta devia aparecer na lente com as opções'
+        c.click(*op)
+        time.sleep(0.4)
+        v = c.js("return knobV(__mk.Paleta, stackOf(__mk.Paleta)[0], 'paleta')")
+        assert abs(v - 0.625) < 0.01, f'clicar na 3ª opção devia escolher "mar" (0,625): {v}'
+        c.click(*c.js(f"const r = {sh}.querySelector('[data-a=qm]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
+        time.sleep(0.5)
+        q = c.js(f"return [...{sh}.querySelectorAll('.nq .tg')].map(e => e.textContent)")
+        assert any(t.startswith('LFO') for t in q), f'"quem mexe" devia listar o LFO: {q}'
+        c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src), antes = new Set(lastOverlays.map(chKey));
+          newNode(ref, [2100, 1400], newModule(lastShaderList.find(x => x.endsWith('/Grao.frag')))); window.__gk = lastOverlays.map(chKey).find(k => !antes.has(k)); return 1""")
+        time.sleep(0.6)
+        ok = c.js("return !!__gk && Object.keys(CTRL).some(id => id.startsWith('bar:' + __gk + ':'))")
+        assert ok, 'com o canvas escondido, o módulo novo devia virar alvo do MIDI (CTRL bar:…)'
+        v6_open(c)   # REABRIR = como estava
+        time.sleep(0.6)
+        assert c.js("return document.body.classList.contains('mapa') && MAPAV.on"), 'reabrir o dash devia voltar no mapa novo'
+        c.click(*c.js("const r = document.getElementById('mapa-btn').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
+        time.sleep(0.6)
+        r = c.js("return { grid: getComputedStyle(document.getElementById('grid')).display, mapa: getComputedStyle(document.getElementById('mapa')).display, ls: LS.get('mapaNovo') }")
+        assert r['grid'] != 'none' and r['mapa'] == 'none' and r['ls'] is False, f'o botão de novo devia voltar ao canvas: {r}'
+    finally:
+        c.js("MAPAV.liga(false); return 1")
+
+
 def outra_aba(path, body, base):
     """um POST como se fosse OUTRA aba (id proprio + a base dela), direto no servidor dos gestos"""
     req = urllib.request.Request(f'http://127.0.0.1:{PORT}{path}', data=json.dumps(body).encode(), method='POST',

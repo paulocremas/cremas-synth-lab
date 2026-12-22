@@ -19,7 +19,7 @@ juntos(){ local d i=0 pids=(); d=$(mktemp -d)
   for c in "$@"; do echo "== $c"; $PY $c > "$d/$i" 2>&1 & pids+=($!); i=$((i+1)); done
   i=0; for c in "$@"; do wait "${pids[$i]}" || { echo "-- $c"; grep -E "^FALHA|^ +->|ok, [0-9]+ falha" "$d/$i" || tail -15 "$d/$i"; falhou+=("$c"); }; i=$((i+1)); done; rm -rf "$d"; }
 juntos src/dash_data.py src/ritmo.py src/arquivo_cenas.py src/copias.py src/caixa_preta.py src/plat.py src/dash_server.py \
-  "src/telao_sim.py --selfcheck" packaging/updater.py packaging/check_imports.py
+  "src/telao_sim.py --selfcheck" packaging/updater.py packaging/check_imports.py tests/mapa_layout.py   # mapa_layout = o layout do painel novo no node
 roda tests/stress.py
 roda tests/leitor.py
 lento=0; stress=0

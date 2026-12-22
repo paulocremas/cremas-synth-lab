@@ -130,6 +130,8 @@
 
   /* ---------- GRID ---------- */
   #grid { display: grid; grid-template-columns: var(--colL) 10px minmax(0, 1fr) 10px var(--colR); padding: 10px; min-height: 0; }
+  #mapa { display: none; grid-row: 2; grid-column: 1; min-height: 0; flex-direction: column; padding: 0 8px; background: var(--k-mesa, var(--bg)); }   /* o MAPA NOVO (MAPAV): no lugar das colunas */
+  body.mapa #mapa { display: flex; } body.mapa #grid { display: none; }
   /* DIVISORIAS: arrastar muda a largura da coluna (fica guardada por modo, travado/montando); 2 cliques = volta ao padrao */
   .split { cursor: col-resize; position: relative; touch-action: none; }
   .split::after { content: ''; position: absolute; left: 4px; top: 30%; bottom: 30%; width: 2px; border-radius: 1px; background: var(--line2); opacity: 0; transition: opacity .15s; }
@@ -1495,6 +1497,7 @@
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
+  <button class="btn" id="mapa-btn" title="MAPA NOVO (painel novo, em teste até a rodada 5): a imagem fluindo da fonte até a saída, uma caixa por etapa com a prévia dela e quem mexe em cada controle — clique de novo volta ao canvas de antes" onclick="MAPAV.liga(!MAPAV.on)">mapa novo</button>
   <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Telão › Proteção"></button>
   <button class="btn" id="eq-btn" title="EQUIPAMENTO: o que falta pra funcionar neste lugar (telão, som, MIDI, luzes) · arquivos · teclas"><svg class="ico"><use href="#i-gear"/></svg><span>Equipamento</span></button>
   <span id="faders"></span>
@@ -8775,10 +8778,904 @@ function loop(t){
   requestAnimationFrame(loop);   // (fase 5) o PROXIMO quadro antes de tudo: um erro num quadro (que o console mostra) nao congela o dash pra sempre
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0.016; lastT = t;
   process(false);
-  animMeters(dt); pumpPreviews(); if (G6) G6.frame(t);
+  animMeters(dt); pumpPreviews(); if (G6) G6.frame(t); if (MAPAV.on) MAPAV.frame(t);
   if (eqOn('audio')) drawSpec(dt);
   if (modLive.length && t - (loop.modT || 0) > 40){ loop.modT = t; syncCtl(lastAudio); }   // o marcador do LFO anda liso
 }
+
+// =====================================================================================
+// MAPA (painel novo, PROMPT 3 · 2026-12-22): o layout PURO da fusão 2, "mapa com caixas" (DECISOES 12-21/12-22). Os dados da mesa →
+// caixas, plugues e o caminho de cada fio. Sem DOM e sem estado global: o tests/mapa_layout.py corta daqui até "MAPA:fim" e roda no node.
+// LY = o design/prototipos-painel/clicavel/layout.js aprovado (daqui pra frente a versão que vale é esta); topo/veste = os dados reais → o
+// grafo que o LY lê. O desenho (DOM) e os gestos vêm depois (rodadas 3 e 4).
+// MAPA:início
+const MAPA = (() => {
+const LY = (() => {
+const K = {HEAD: 20, HD: 18, ZH: 26, GAPL: 10, CAP: 4, RM: 16, RE: 29, REN: 31, INFO: 22, INFOM: 16, L1: 17, STUB: 5, WG: 24, SLOT: 6, TIRA: 24, SHELF: 28,
+  SAT_J: 168, SAT_JM: 68, SAT_C: 136, WMAX: 320};
+const cw = px => px * 0.602;   // DejaVu Sans Mono: avanço = 0,602 em
+
+/* ── texto que o layout precisa medir (o desenho usa as mesmas funções) ── */
+const sinal = k => k.off ? '‖' : k.fis != null && !k.p ? (k.fis < k.v ? '↑' : '↓') : k.p ? '●' : k.g || '';
+const tagTxt = (k, big) => k.q == 'mao' ? '' : big ? ({midi: 'MIDI ', tec: 'TECLA ', som: 'SOM ', alt: ''}[k.q] + k.r + ' ' + sinal(k) + (k.mais ? ' +1' : ''))
+  : k.r + sinal(k) + (k.mais ? '+1' : '');
+const tagW = (k, px = 10) => k.q == 'mao' ? 0 : Math.ceil(cw(px) * [...tagTxt(k)].length + 6);
+const valW = k => k.os ? 0 : [...String(k.tx || (k.lista ? `${k.li + 1}/${k.lista} ▶▶` : '100'))].length;
+
+/* ── geometria de uma caixa num modo e numa largura: alturas, linhas e plugues ── */
+function geo(no, modo, w, R){
+  const g = {rows: [], ens: [], inf: [], plugs: []};
+  const ext = modo == 'cheia';
+  let y = modo == 'dob' ? K.HD : K.HEAD;
+  if (modo == 'dob'){
+    const th = Math.round((w - 8) * 9 / 16 * .6); g.th = {y: y + 4, h: th}; y += 4 + th + 2;
+    const its = dobItens(no); let lin = 0, x = 1e9;
+    for (const t of its){ const tw = cw(11) * [...t.txt].length + (t.k ? 9 : 0); if (x + tw > w - 10){ lin++; x = 0; } x += tw + 6; }
+    g.lin = Math.max(1, lin); g.itens = its; y += g.lin * 15 + 4; g.h = y; return g;
+  }
+  const th = Math.round(w * (modo == 'mini' ? 5.6 : 9) / 16); g.th = {y, h: th}; y += th;
+  const cs = no.cs || [], ens = no.en || [];
+  if (cs.length || ens.length || no.inf) y += 3;
+  const rh = modo == 'cheia' ? R : modo == 'mini' ? K.RM : K.RE;
+  cs.forEach((k, i) => { g.rows.push({y, h: rh, i}); if (ext && k.q != 'mao'){ const pw = tagW(k) + K.STUB; g.plugs.push({y, h: rh, w: pw, i}); } y += rh; });
+  ens.forEach((e, i) => {
+    const h = modo == 'cheia' ? K.L1 + R : modo == 'mini' ? K.RM : K.REN;
+    g.ens.push({y, h, l1: y + (modo == 'cheia' ? K.L1 / 2 : modo == 'mini' ? K.RM / 2 : 8), i});
+    if (ext && e.c.q != 'mao') g.plugs.push({y: y + K.L1, h: R, w: tagW(e.c) + K.STUB, i, en: 1});
+    y += h; });
+  if (no.inf){ if (modo == 'cheia') no.inf.forEach(() => { g.inf.push({y, h: K.INFO}); y += K.INFO; }); else { g.inf.push({y, h: K.INFOM}); y += K.INFOM; } }
+  if (cs.length || ens.length || no.inf) y += 4;
+  g.h = y; return g;
+}
+/* o que uma caixa DOBRADA ainda mostra: cada controle com quem mexe e o valor, o laço/marca, e quantos são só da mão */
+function dobItens(no){
+  const its = [], cs = no.cs || [];
+  for (const k of cs) if (k.q != 'mao') its.push({k, txt: tagTxt(k) + ' ' + (k.lista ? `${k.li + 1}/${k.lista}` : '100')});
+  const m = cs.filter(k => k.q == 'mao').length;
+  if (no.ref) its.push({txt: no.ref});
+  if (m) its.push({txt: `mão ${m}`, mao: 1});
+  if (!its.length && no.infm) its.push({txt: no.infm, mao: 1});
+  return its;
+}
+/* largura mínima de uma caixa num modo (nenhum texto pode cortar) */
+function minW(id, no, modo, nb = 0){
+  const t12 = s => cw(12) * [...s].length, t11 = s => cw(11) * [...s].length;
+  let m = (modo == 'dob' ? t11(id + ' ' + no.nm) + 12 : t12(id + ' ' + no.nm) + 34);
+  if (no.nv == 5) m = Math.max(m, t12(no.nm + ' ● NO AR') + 18);
+  if (modo == 'dob'){ for (const t of dobItens(no)) m = Math.max(m, t11(t.txt) + (t.k ? 9 : 0) + 10); return Math.ceil(m); }
+  const mini = modo != 'cheia';
+  for (const k of no.cs || []){
+    const nv = [...k.n].length + 1 + (k.os ? Math.max(...k.os.map(o => [...o].length)) : valW(k));
+    m = Math.max(m, cw(mini ? 11 : 12) * nv + 16 + (mini ? tagW(k) + 4 : 0) + nb);
+  }
+  const sem = x => x.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ');
+  if (modo == 'cheia') for (const x of no.inf || []) m = Math.max(m, cw(11) * [...sem(x)].length + 16 + (x.includes('class=bt') ? 4 * 10 : 0));
+  else if (no.infm) m = Math.max(m, cw(11) * [...no.infm].length + 16);
+  for (const e of no.en || []) m = Math.max(m, cw(12) * ([...e.nm].length + [...e.md].length + 2) + 18, cw(11) * ([...e.nm].length + [...e.md].length + 5) + (modo != 'cheia' ? tagW(e.c) + 30 : 0) + nb);
+  return Math.ceil(m);
+}
+
+/* ── colunas: fonte = 0; efeitos da faixa = 1..CAP; depois os nós depois do mix pela profundidade; saídas sempre na última ── */
+function colunas(G, cap){
+  let maxE = 0;
+  for (const f of G.faixas){ const n = f.etapas.filter(id => G.nos[id].nv == 2).length; maxE = Math.max(maxE, desloc(G, f) + Math.min(cap, n)); }
+  const Kc = 1 + maxE, col = {}, prof = {};
+  const pos = Object.keys(G.nos).filter(id => G.nos[id].nv >= 3);
+  const entradas = id => { const n = G.nos[id]; return [n.de, ...(n.en || []).map(e => e.de)].filter(Boolean); };
+  const d = id => { if (prof[id] != null) return prof[id]; prof[id] = 0; const ps = entradas(id).filter(x => G.nos[x].nv >= 3);
+    return prof[id] = ps.length ? 1 + Math.max(...ps.map(d)) : 0; };
+  let ult = Kc;
+  for (const id of pos) if (G.nos[id].nv < 5){ col[id] = Kc + d(id); ult = Math.max(ult, col[id] + 1); }
+  for (const id of pos) if (G.nos[id].nv == 5) col[id] = ult;
+  return {Kc, n: ult + 1, col, entradas};
+}
+
+/* faixa que sai do meio de outra (ramo) começa na coluna seguinte à de onde sai */
+function desloc(G, f){
+  if (!f.de) return 0;
+  const g = G.faixas.find(x => x.etapas.includes(f.de)); if (!g) return 0;
+  const fx = g.etapas.filter(id => G.nos[id].nv == 2), i = fx.indexOf(f.de);
+  return i < 0 ? 0 : desloc(G, g) + i + 1;
+}
+/* janela de uma faixa com mais de CAP efeitos: o foco fica à vista, o resto vira uma caixa "+N dobradas" */
+function janela(ids, fi, cap){
+  const n = ids.length; if (n <= cap) return ids.map(id => ({id}));
+  const v1 = cap - 1, out = [], mostra = (a, b) => { for (let i = a; i < b; i++) out.push({id: ids[i]}); };
+  if (fi < v1){ mostra(0, v1); out.push({dobra: ids.slice(v1)}); return out; }                       // o foco no começo: dobra o fim
+  if (fi >= n - v1){ out.push({dobra: ids.slice(0, n - v1)}); mostra(n - v1, n); return out; }      // no fim: dobra o começo
+  const v = Math.max(1, cap - 2), s = Math.max(1, Math.min(n - v - 1, fi - Math.floor((v - 1) / 2)));   // no meio: dobra os dois lados
+  out.push({dobra: ids.slice(0, s)}); mostra(s, s + v); out.push({dobra: ids.slice(s + v)}); return out;
+}
+
+/* ── a vista inteira ── V = {foco, Wm, Hm, painel} ── */
+function monta(G, V){
+  const {Wm, Hm} = V;
+  const focoNo = G.nos[V.foco] ? V.foco : null;
+  const fLane = G.faixas.findIndex(f => f.etapas.includes(V.foco) || (G.nos[V.foco]?.nv >= 3 && false));
+  const shelf = G.soltos && G.soltos.length ? K.SHELF : 0;
+  const ehMix = id => !!G.nos[id].en;
+  const NIV = [
+    {foco: 'cheia', mix: 'cheia', resto: 'cheia'}, {foco: 'cheia', mix: 'cheia', resto: 'mini'}, {foco: 'mini', mix: 'mini', resto: 'mini'},
+    {foco: 'est', mix: 'est', resto: 'dob'}, {foco: 'mini', mix: 'est', resto: 'dob'}];
+  const nFaixas = G.faixas.length;
+  // ordem de tentativa: nível × R; depois a janela de faixas encolhe
+  const NIV2 = [{foco: 'mini', mix: 'mini', resto: 'dob'}, {foco: 'dob', mix: 'mini', resto: 'dob'}];
+  for (const NV of [NIV, NIV2]) for (const cap of [K.CAP, 3, 2]) for (let nf = nFaixas; nf >= Math.min(1, nFaixas); nf--){   // (dash) sem faixa nenhuma: tenta uma vez
+    const C = colunas(G, cap);
+    const ini = Math.max(0, Math.min(nFaixas - nf, (fLane < 0 ? 0 : fLane - Math.floor((nf - 1) / 2))));
+    const visF = G.faixas.slice(ini, ini + nf), escF = G.faixas.filter(f => !visF.includes(f));
+    for (let ni = 0; ni < NV.length; ni++) for (const R of (NV[ni].resto == 'cheia' || NV[ni].foco == 'cheia' ? [36, 34, 32, 30] : [0])){
+      const r = tenta(G, V, C, NV[ni], R, visF, escF, ini, shelf, cap);
+      if (r){ r.nivel = ni; r.R = R; if (escF.length) r.avisos.push(`${escF.length} faixa${escF.length > 1 ? 's' : ''} dobrada${escF.length > 1 ? 's' : ''} numa tira: ↑ ↓ abre`); return rota(G, r); }
+    }
+  }
+  return null;
+}
+
+function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
+  const {Wm, Hm} = V;
+  const acima = G.faixas.slice(0, ini), abaixo = G.faixas.slice(ini + visF.length);
+  const modo = id => G.nos[id].en ? (id == V.foco && niv.foco != 'dob' ? niv.foco : niv.mix) : id == V.foco ? niv.foco : niv.resto;   // MIX nunca dobra
+  // itens de cada faixa visível (com dobra horizontal)
+  const linhas = visF.map(f => {
+    const src = G.nos[f.etapas[0]].nv == 1 ? f.etapas[0] : null, fx = f.etapas.filter(id => G.nos[id].nv == 2);
+    const d0 = desloc(G, f), its = janela(fx, fx.indexOf(V.foco), cap).map((it, i) => ({...it, col: 1 + d0 + i}));
+    if (src) its.unshift({id: src, col: 0});
+    return {f, its};
+  });
+  // caixas pós-mix e saídas
+  const pos = Object.keys(C.col);
+  // larguras: mínimo por coluna, gutter por coluna (plugues de fora + vagas de fio)
+  const minC = Array(C.n).fill(40), wt = Array(C.n).fill(1), plugC = Array(C.n).fill(0), entC = Array(C.n).fill(0);
+  const conta = (id, col) => {
+    const no = G.nos[id], m = modo(id);
+    minC[col] = Math.max(minC[col], minW(id, no, m, V.qm ? 18 : 0));
+    if (m == 'cheia') for (const k of [...(no.cs || []), ...(no.en || []).map(e => e.c)]) if (k.q != 'mao') plugC[col] = Math.max(plugC[col], tagW(k) + K.STUB + 4);
+    const dob = niv.resto == 'dob';   // só quando o resto dobra a caixa em foco e o MIX ganham largura
+    if (dob && id == V.foco && m != 'mini') wt[col] = Math.max(wt[col], 1.45);
+    if (no.en){ if (dob) wt[col] = Math.max(wt[col], 1.2); entC[col] += no.en.length; }
+    if (dob && no.nv == 5) wt[col] = Math.max(wt[col], 1.12);
+  };
+  for (const L of linhas) for (const it of L.its){ if (it.id) conta(it.id, it.col); else minC[it.col] = Math.max(minC[it.col], 100); }
+  for (const id of pos) conta(id, C.col[id]);
+  const gut = minC.map((_, c) => c == 0 ? plugC[0] : Math.max(K.WG + (entC[c] > 1 ? (entC[c] - 1) * K.SLOT - 4 : 0), plugC[c] + (entC[c] && plugC[c] ? 12 : 0)));
+  if (V.pre) gut[C.n - 1] += 8;   // a moldura da PRÉ passa no vão antes da SAÍDA, sem pisar no plugue
+  const livre = Wm - gut.reduce((a, b) => a + b, 0);
+  if (livre < minC.reduce((a, b) => a + b, 0)) return null;
+  // reparte: quem pede menos que o mínimo fica no mínimo
+  let w = Array(C.n).fill(0), fixo = new Set();
+  for (let k = 0; k < C.n; k++){
+    const sw = wt.reduce((a, b, i) => a + (fixo.has(i) ? 0 : b), 0), resto = livre - [...fixo].reduce((a, i) => a + minC[i], 0), u = resto / sw;
+    let mudou = false;
+    for (let i = 0; i < C.n; i++) if (!fixo.has(i) && u * wt[i] < minC[i]){ fixo.add(i); mudou = true; }
+    if (!mudou){ for (let i = 0; i < C.n; i++) w[i] = fixo.has(i) ? minC[i] : Math.floor(u * wt[i]); break; }
+  }
+  for (let i = 0; i < C.n; i++) w[i] = Math.min(w[i], Math.max(minC[i], Math.round(K.WMAX * wt[i])));   // (dash) mesa com poucas caixas: coluna até WMAX, o mapa no meio
+  const X = []; let x = Math.max(0, Math.floor((livre - w.reduce((a, b) => a + b, 0)) / 2)); for (let i = 0; i < C.n; i++){ x += gut[i]; X.push(x); x += w[i]; }
+  // alturas das faixas
+  const cx = {};
+  const tiraH = (acima.length ? K.TIRA + 6 : 0) + (abaixo.length ? K.TIRA + 6 : 0);
+  let hL = 0;
+  for (const L of linhas){
+    L.h = 0;
+    for (const it of L.its){
+      const ww = w[it.col];
+      if (it.id){ const m = modo(it.id), g = geo(G.nos[it.id], m, ww, R); it.m = m; it.g = g; L.h = Math.max(L.h, g.h); }
+      else { it.g = {h: K.HD + 6 + 15 * Math.min(3, 1 + dobraTags(G, it.dobra).length) }; it.m = 'dobra'; L.h = Math.max(L.h, it.g.h); }
+    }
+    hL += L.h;
+  }
+  const util = Hm - K.ZH - shelf - tiraH;
+  const gaps = Math.max(0, linhas.length - 1);
+  if (hL + gaps * K.GAPL > util) return null;
+  // nós pós-mix: cada coluna tem de caber em pé
+  const porCol = {};
+  for (const id of pos){ const m = modo(id), g = geo(G.nos[id], m, w[C.col[id]], R); porCol[C.col[id]] = (porCol[C.col[id]] || 0) + g.h + 10; cx[id] = {m, g}; }
+  for (const c in porCol) if (porCol[c] > Hm - K.ZH - shelf) return null;
+  // reparte o espaço que sobra entre as faixas (vão de até 48)
+  const sobra = util - hL - gaps * K.GAPL, vao = K.GAPL + (gaps ? Math.min(48, sobra / gaps) : 0);
+  let y = K.ZH + (acima.length ? K.TIRA + 6 : 0);
+  const out = {W: Wm, H: Hm, X, w, gut, Kc: C.Kc, caixas: {}, sats: {}, tiras: [], avisos: [], faixas: [], shelf: shelf ? {y: Hm - shelf, h: shelf} : null};
+  const tira = (fs, yy, lado) => out.tiras.push({lado, x: 0, y: yy, w: X[C.Kc - 1] + w[C.Kc - 1], h: K.TIRA, faixas: fs.map(f => f.l),
+    resumo: fs.map(f => ({l: f.l, n: f.etapas.length, tags: dobraTags(G, f.etapas)}))});
+  if (acima.length) tira(acima, K.ZH, 'cima');
+  for (const L of linhas){
+    let lo = 0, hi = 1e9;
+    for (const it of L.its){ const g = it.g; lo = Math.max(lo, g.th ? g.th.y : K.HD + 4); hi = Math.min(hi, g.th ? g.th.y + g.th.h : g.h - 4); }
+    out.faixas.push({l: L.f.l, y, h: L.h, fy: hi - lo >= 8 ? y + Math.round((lo + hi) / 2) : null});
+    for (const it of L.its){
+      const b = {x: X[it.col], y, w: w[it.col], h: it.g.h, modo: it.m, geo: it.g, col: it.col, lane: L.f.l};
+      if (it.id) out.caixas[it.id] = b;
+      else { const did = 'dobra:' + it.dobra[0]; b.dobra = it.dobra; b.tags = dobraTags(G, it.dobra); out.caixas[did] = b; }
+    }
+    y += L.h + vao;
+  }
+  if (abaixo.length) tira(abaixo, Math.min(y - vao + 6, Hm - shelf - K.TIRA), 'baixo');
+  // ids escondidos (dobra horizontal ou tira) → quem os representa
+  out.rep = {};
+  for (const [id, b] of Object.entries(out.caixas)) if (b.dobra) for (const d of b.dobra) out.rep[d] = id;
+  for (const t of out.tiras) for (const l of t.faixas) for (const id of G.faixas.find(f => f.l == l).etapas) out.rep[id] = 'tira:' + t.lado;
+  // pós-mix na ordem das colunas, alinhados com o que entra
+  const fyDe = b => b.lane != null ? out.faixas.find(f => f.l == b.lane)?.fy : null;
+  const portaOut = id => { const r = out.rep[id] ? null : out.caixas[id]; if (r) return fyDe(r) ?? r.y + (r.geo.th ? r.geo.th.y + r.geo.th.h / 2 : r.h / 2);
+    const rp = out.rep[id]; if (rp?.startsWith('tira:')){ const t = out.tiras.find(t => 'tira:' + t.lado == rp); return t.y + t.h / 2; }
+    const d = out.caixas[rp]; return d ? fyDe(d) ?? d.y + d.h / 2 : null; };   // (dash) null = quem ela lê ainda não tem lugar (coluna à direita, laço)
+  for (const id of pos.sort((a, b) => C.col[a] - C.col[b])){
+    const no = G.nos[id], {m, g} = cx[id], c = C.col[id];
+    let top, alvo;
+    const ys = (no.en || []).map(e => portaOut(e.de)).filter(y => y != null), yd = no.de ? portaOut(no.de) : null;
+    if (ys.length){ alvo = (Math.min(...ys) + Math.max(...ys)) / 2; top = alvo - (g.ens[0].l1 + g.ens[g.ens.length - 1].l1) / 2; }
+    else if (yd != null){ alvo = yd; top = alvo - (g.th.y + g.th.h / 2); }
+    else { top = K.ZH + 10; alvo = top + g.h / 2; }   // (dash) sem entrada: saída sem camada, mix vazio = em cima, sem fio
+    top = Math.max(K.ZH + 10, Math.min(Hm - shelf - g.h, Math.round(top)));   // 10 de folga no topo: um desvio passa por cima
+    out.caixas[id] = {x: X[c], y: top, w: w[c], h: g.h, modo: m, geo: g, col: c, alvo};
+  }
+  // mesma coluna: empurra pra não encavalar
+  const cols = {}; for (const id of pos) (cols[C.col[id]] ||= []).push(id);
+  for (const ids of Object.values(cols)){
+    // pela altura do fio que chega (a caixa em foco, mais alta, não pula a vizinha); empate: em cima a que recebe de mais longe (o fio dela passa por cima)
+    const deCol = id => { const no = G.nos[id], ds = no.en ? no.en.map(e => e.de) : [no.de]; return Math.min(...ds.map(d => out.caixas[d]?.col ?? C.col[d] ?? 0)); };
+    ids.sort((a, b) => Math.abs(out.caixas[a].alvo - out.caixas[b].alvo) < 12 ? deCol(a) - deCol(b) : out.caixas[a].alvo - out.caixas[b].alvo);
+    for (let i = 1; i < ids.length; i++){ const p = out.caixas[ids[i - 1]], q = out.caixas[ids[i]]; if (q.y < p.y + p.h + 12) q.y = p.y + p.h + 12; }
+    const u = out.caixas[ids[ids.length - 1]], exc = u.y + u.h - (Hm - shelf);
+    if (exc > 0) for (const id of ids) out.caixas[id].y = Math.max(K.ZH, out.caixas[id].y - exc);
+  }
+  // satélites: o botão com ADSR embaixo da caixa que ele move; as cenas embaixo das saídas
+  const fundo = c => Math.max(K.ZH, ...Object.values(out.caixas).filter(b => b.col == c).map(b => b.y + b.h));
+  for (const [bid, bt] of Object.entries(G.botoes || {})){
+    const c = out.caixas[bt.alvo[0]]?.col; if (c == null) continue;
+    const y0 = fundo(c) + 12, cabe = Hm - shelf - y0;
+    const h = cabe >= K.SAT_J && w[c] >= 140 ? K.SAT_J : cabe >= K.SAT_JM ? K.SAT_JM : 0;
+    if (h) out.sats[bid] = {x: X[c], y: y0, w: w[c], h, modo: h == K.SAT_J ? 'cheia' : 'mini', col: c};
+    else out.avisos.push(`botão ${bid} sem lugar no mapa: Ctrl+K acha`);
+  }
+  { const c = C.n - 1, y0 = fundo(c) + 10, cabe = Hm - shelf - y0; if (cabe >= K.SAT_C) out.sats.CENAS = {x: X[c], y: y0, w: w[c], h: Math.min(cabe, 170), col: c}; }
+  // zonas (níveis)
+  const nivCol = Array(C.n).fill(0).map((_, c) => c == 0 ? 1 : c < C.Kc ? 2 : Math.max(3, ...pos.filter(id => C.col[id] == c).map(id => G.nos[id].nv)));
+  out.zonas = []; const NOME = {1: 'FONTE', 2: 'EFEITOS DA FAIXA', 3: 'MIX', 4: 'EFEITOS GERAIS', 5: 'SAÍDA'};
+  for (let c = 0; c < C.n; c++){
+    const n = nivCol[c], l = c == 0 ? 0 : X[c] - gut[c] / 2 - (c == 0 ? 0 : 0);
+    const z = out.zonas[out.zonas.length - 1];
+    if (z && z.n == n) z.r = c + 1 < C.n ? X[c + 1] - gut[c + 1] / 2 : Wm; else out.zonas.push({n, t: NOME[n], x: c == 0 ? 0 : l, r: c + 1 < C.n ? X[c + 1] - gut[c + 1] / 2 : Wm});
+  }
+  out.col = C.col; out.entradas = C.entradas;
+  return out;
+}
+function dobraTags(G, ids){ const t = []; for (const id of ids) for (const k of G.nos[id].cs || []) if (k.q != 'mao') t.push(k); return t; }
+
+function cruzes(fios){
+  const out = [], segs = f => f.pts.slice(1).map((p, i) => [f.pts[i], p]);
+  for (let i = 0; i < fios.length; i++) for (let j = i + 1; j < fios.length; j++){ const f = fios[i], g = fios[j]; if (f.A == g.A) continue;
+    let bate = false;
+    for (const [a, b] of segs(f)) for (const [c, d] of segs(g)){
+      const fh = a[1] == b[1], gh = c[1] == d[1];
+      if (fh != gh){ const [h1, h2, v1, v2] = fh ? [a, b, c, d] : [c, d, a, b], x = v1[0], y = h1[1];
+        if (x > Math.min(h1[0], h2[0]) + 1 && x < Math.max(h1[0], h2[0]) - 1 && y > Math.min(v1[1], v2[1]) + 1 && y < Math.max(v1[1], v2[1]) - 1) bate = true; }
+      else { const k = fh ? 1 : 0, o = 1 - k;
+        if (Math.abs(a[k] - c[k]) < 3 && Math.min(Math.max(a[o], b[o]), Math.max(c[o], d[o])) - Math.max(Math.min(a[o], b[o]), Math.min(c[o], d[o])) > 2) bate = true; }
+    }
+    if (bate) out.push([f, g]);
+  }
+  return out;
+}
+
+/* ── fios de imagem: cada um com até duas dobras, nos vãos; nunca por dentro de caixa nem por cima de plugue ── */
+function rota(G, L){
+  const obs = [];
+  const add = (r, dono) => obs.push({...r, dono});
+  for (const [id, b] of Object.entries(L.caixas)){
+    add({x: b.x, y: b.y, w: b.w, h: b.h}, id);
+    for (const p of b.geo.plugs || []) add({x: b.x - p.w, y: b.y + p.y + 1, w: p.w, h: p.h - 2}, id);
+  }
+  for (const [id, s] of Object.entries(L.sats)) add({x: s.x, y: s.y, w: s.w, h: s.h}, id);
+  for (const t of L.tiras) add({x: t.x, y: t.y, w: t.w, h: t.h}, 'tira:' + t.lado);
+  const pega = id => L.caixas[id] ? id : L.rep[id];
+  const porta = (id, lado) => {
+    const k = pega(id); if (!k) return null;
+    if (k.startsWith('tira:')){ const t = L.tiras.find(t => 'tira:' + t.lado == k); return {x: t.x + t.w, y: t.y + t.h / 2, id: k, col: L.Kc - 1}; }
+    const b = L.caixas[k], fy = b.lane != null ? L.faixas.find(f => f.l == b.lane)?.fy : null;
+    const yy = fy ?? (b.geo.th ? b.y + b.geo.th.y + b.geo.th.h / 2 : b.y + b.h / 2);
+    return {x: lado == 'out' ? b.x + b.w : b.x, y: Math.round(yy), id: k, col: b.col};
+  };
+  const arestas = [];
+  // dentro das faixas: em sequência; ramo = de onde a faixa sai
+  for (const f of G.faixas){
+    let ant = f.de ? f.de : null;
+    for (const id of f.etapas){ const a = ant && pega(ant), b = pega(id); if (a && b && a != b) arestas.push({de: ant, para: id}); ant = id; }
+  }
+  for (const [id, no] of Object.entries(G.nos)){
+    if (no.de && L.caixas[id]) arestas.push({de: no.de, para: id});
+    (no.en || []).forEach((e, i) => arestas.push({de: e.de, para: id, en: i}));
+  }
+  /* Os fios. Reto e ramo da tira = fixo. Quem desce num vão tem a lista dos vãos possíveis (o mais perto do destino primeiro); quem
+     precisa de desvio tem a lista de alturas. Monta com a primeira opção de cada um; se sobrar cruzamento, troca a opção só dos fios
+     que cruzam e fica com a de menos cruzamentos (busca local: só gasta quando há o que melhorar). */
+  const visto = new Set(), nos = [], fixos = [], pend = [], desvios = [], av0 = [];
+  let fios = [], usados = [], avisos = [];
+  const livre = (x1, y1, x2, y2, A, B) => {
+    const lx = Math.min(x1, x2), hx = Math.max(x1, x2), ly = Math.min(y1, y2), hy = Math.max(y1, y2);
+    for (const o of obs){
+      if (o.dono == A && lx >= o.x + o.w - 1) continue;   // a própria caixa de onde sai
+      if (o.dono == B && hx <= o.x + 1) continue;         // a caixa onde chega (o plugue dela, no vão, conta)
+      if (hx > o.x + .5 && lx < o.x + o.w - .5 && hy > o.y + .5 && ly < o.y + o.h - .5) return false; }
+    return true;
+  };
+  const caminhoOk = (s, t, x, A, B) => livre(s.x, s.y, x, s.y, A, B) && livre(x, s.y, x, t.y, A, B) && livre(x, t.y, t.x, t.y, A, B);
+  // onde cabe um trilho no vão da coluna c: depois do toco que sai da origem, antes do pedaço reto da seta
+  const faixaX = (c, s, t) => [Math.round(Math.max(L.X[c] - L.gut[c] + 6, s.x + 8)), Math.round(Math.min(L.X[c] - 6, t.x - 14))];
+  /* Trilhos de um vão. O que sai da mesma origem divide UM trilho (abre no quadradinho). Ordem que não cruza: quem desce, o destino mais alto
+     mais perto da caixa; quem sobe, o destino mais baixo mais perto; dois trilhos nunca na mesma reta (pareceriam um fio só). */
+  const trilhos = () => {
+    const porVao = {}; for (const p of [...pend, ...partes]) ((porVao[p.c] ||= {})[p.A] ||= []).push(p);
+    for (const [c, grupos] of Object.entries(porVao)){
+      const gs = Object.values(grupos).map(ms => { const ys = ms.map(m => m.t.y), s0 = ms[0].s.y;
+        return {ms, a: Math.min(s0, ...ys), b: Math.max(s0, ...ys), sobe: ys.every(y => y < s0), top: Math.min(...ys), pe: Math.max(...ys)}; });
+      gs.sort((g, h) => (g.sobe - h.sobe) || (g.sobe ? h.pe - g.pe : g.top - h.top));
+      const [lo, hi] = gs.reduce(([l, r], g) => g.ms.reduce(([l2, r2], m) => { const [a, b] = faixaX(+c, m.s, m.t); return [Math.max(l2, a), Math.min(r2, b)]; }, [l, r]), [-1e9, 1e9]);
+      const ini = Math.round(Math.min(hi, (lo + hi) / 2 + (gs.length - 1) * K.SLOT / 2));
+      const xs = []; for (let x = ini; x >= lo; x -= K.SLOT) xs.push(x); for (let x = ini + K.SLOT; x <= hi; x += K.SLOT) xs.push(x);
+      for (let x = Math.min(lo, ini) - 3; x >= L.X[c] - L.gut[c] + 3; x -= 3) xs.push(x);
+      const postos = [];
+      for (const g of gs){
+        const serve = (x, emOrdem) => g.ms.every(m => caminhoOk(m.s, m.t, x, m.A, m.B)) && postos.every(p => Math.abs(p.x - x) >= 4 &&
+          !(emOrdem && x > p.x && g.a < p.b && g.b > p.a)) && !usados.some(u => u.de != g.ms[0].A && Math.abs(u.x - x) < 4 && g.a < Math.max(u.a, u.b) && g.b > Math.min(u.a, u.b));
+        let x = xs.find(x => serve(x, 1)) ?? xs.find(x => serve(x, 0));
+        if (x == null){ x = hi; for (const m of g.ms) avisos.push(`fio ${m.a.de} → ${m.a.para} sem caminho livre`); }
+        postos.push({x, a: g.a, b: g.b}); usados.push({x, a: g.a, b: g.b, de: g.ms[0].A});
+        for (const m of g.ms){ const f = m.fio([[m.s.x, m.s.y], [x, m.s.y], [x, m.t.y], [m.t.x, m.t.y]]); if (f) fios.push(f); }
+      }
+    }
+  };
+  const corredores = () => { const ys = []; const fs = L.faixas; for (let i = 0; i + 1 < fs.length; i++) ys.push(Math.round((fs[i].y + fs[i].h + fs[i + 1].y) / 2)); return ys; };
+  for (const a of arestas){
+    const s = porta(a.de, 'out'); if (!s) continue;
+    let t;
+    if (a.en != null){ const b = L.caixas[a.para]; if (!b) continue; t = {x: b.x, y: Math.round(b.y + b.geo.ens[a.en].l1), id: a.para, col: b.col}; }
+    else { t = porta(a.para, 'in'); if (!t || t.id.startsWith('tira:')) continue; }
+    if (s.id == t.id) continue;
+    const chave = s.id + '>' + t.id + '>' + (a.en ?? ''); if (visto.has(chave)) continue; visto.add(chave);
+    const A = s.id, B = t.id, fio = pts => ({de: a.de, para: a.para, en: a.en, A, B, pts, a});
+    if (A.startsWith('tira:') && t.col < L.Kc){   // a faixa escondida é de onde sai um ramo: o fio desce (ou sobe) da tira até a caixa
+      const tr = L.tiras.find(x => 'tira:' + x.lado == A), xg = Math.round(L.X[t.col] - L.gut[t.col] / 2), y0 = tr.lado == 'cima' ? tr.y + tr.h : tr.y;
+      fixos.push({f: fio([[xg, y0], [xg, t.y], [t.x, t.y]]), u: [{x: xg, a: y0, b: t.y, de: A}]}); continue;
+    }
+    if (Math.abs(s.y - t.y) < 3 && livre(s.x, s.y, t.x, s.y, A, B)){ t.y = s.y; fixos.push({f: fio([[s.x, s.y], [t.x, t.y]]), u: []}); continue; }
+    // os vãos onde dá pra descer, do destino pra trás
+    const cs = []; for (let c = t.col; c > s.col && c >= 0; c--){ const [lo, hi] = faixaX(c, s, t); for (let x = hi; x >= lo; x -= 2) if (caminhoOk(s, t, x, A, B)){ cs.push(c); break; } }
+    if (cs.length){ pend.push({a, s, t, A, B, fio, cs, c: cs[0]}); continue; }
+    // desvio com duas dobras: logo acima ou abaixo de cada caixa no caminho, os corredores entre faixas, o topo e o pé; o mais curto primeiro
+    const pe = L.H - (L.shelf ? L.shelf.h : 0) - 6, ys = new Set([...corredores(), pe, K.ZH + 2]);
+    for (const o of obs) if (o.x < t.x && o.x + o.w > s.x){ ys.add(Math.round(o.y - 7)); ys.add(Math.round(o.y + o.h + 7)); }
+    const custo = y => Math.abs(y - s.y) + Math.abs(y - t.y), ops = [];
+    for (const cy of [...ys].filter(y => y >= K.ZH + 2 && y <= pe).sort((a, b) => custo(a) - custo(b))){
+      busca: for (let ca = s.col + 1; ca <= t.col; ca++) for (let cb = t.col; cb >= ca; cb--){
+        const xa = Math.round(L.X[ca] - L.gut[ca] / 2), xb = Math.round(L.X[cb] - L.gut[cb] / 2);
+        if (xa <= s.x || xb >= t.x || xb < xa) continue;
+        for (const dx of [0, 6, -6, 12]){
+          const xa2 = xa + dx, xb2 = xb + dx;
+          if (livre(s.x, s.y, xa2, s.y, A, B) && livre(xa2, s.y, xa2, cy, A, B) && livre(xa2, cy, xb2, cy, A, B) && livre(xb2, cy, xb2, t.y, A, B) && livre(xb2, t.y, t.x, t.y, A, B)){
+            ops.push({ca, cb, cy, xa: xa2, xb: xb2});   // e a mesma altura 6 acima e abaixo: dois desvios no mesmo corredor não deitam um no outro
+            for (const v of [cy + 6, cy - 6]) if (v >= K.ZH + 2 && v <= pe && livre(xa2, s.y, xa2, v, A, B) && livre(xa2, v, xb2, v, A, B) && livre(xb2, v, xb2, t.y, A, B)) ops.push({ca, cb, cy: v, xa: xa2, xb: xb2});
+            break busca; }
+        }
+      }
+      if (ops.length >= 12) break;
+    }
+    if (ops.length){ desvios.push({a, A, B, s, t, fio, ops, k: 0}); continue; }
+    av0.push(`fio ${a.de} → ${a.para} sem caminho livre`); const x = Math.round((s.x + t.x) / 2);
+    fixos.push({f: fio([[s.x, s.y], [x, s.y], [x, t.y], [t.x, t.y]]), u: []});
+  }
+  // as duas descidas de cada desvio viram trilhos dos vãos delas (a de volta conta como uma origem à parte): entram na mesma ordem dos outros
+  let partes = [];
+  const arma = () => {
+    fios = fixos.map(x => x.f); usados = fixos.flatMap(x => x.u); avisos = [...av0]; partes = [];
+    for (const d of desvios){ const o = d.ops[d.k], ini = o.ca == o.cb ? o.xa : L.X[o.cb] - L.gut[o.cb] - 2;
+      partes.push({a: d.a, A: d.A, B: d.B, s: d.s, t: {x: o.xb, y: o.cy}, c: o.ca, fio: pts => (d.x1 = pts[1][0], null)},
+                  {a: d.a, A: d.A + '~', B: d.B, s: {x: ini, y: o.cy}, t: d.t, c: o.cb, fio: pts => (d.x2 = pts[1][0], null)}); }
+    trilhos();
+    for (const d of desvios){ const {s, t} = d, cy = d.ops[d.k].cy; fios.push(d.fio([[s.x, s.y], [d.x1, s.y], [d.x1, cy], [d.x2, cy], [d.x2, t.y], [t.x, t.y]])); }
+  };
+  const nota = () => { arma(); return cruzes(fios).length * 1000 + avisos.length * 5000 + pend.reduce((n, p) => n + p.cs.indexOf(p.c), 0) + desvios.reduce((n, d) => n + d.k, 0); };
+  let melhor = nota();
+  for (let volta = 0; volta < 3 && melhor >= 1000; volta++){
+    const ruins = new Set(cruzes(fios).flatMap(([f, g]) => [f.a, g.a])); let mudou = false;
+    const tenta1 = (o, campo, vals) => { for (const v of vals){ if (v == o[campo]) continue; const old = o[campo]; o[campo] = v; const n = nota(); if (n < melhor){ melhor = n; mudou = true; } else o[campo] = old; } };
+    for (const p of pend) if (ruins.has(p.a)) tenta1(p, 'c', p.cs);
+    for (const d of desvios) if (ruins.has(d.a)) tenta1(d, 'k', d.ops.map((_, i) => i));
+    if (!mudou) break;
+  }
+  arma();
+  // ramo: onde dois fios da mesma origem se separam (depois de andarem juntos) → quadradinho branco
+  const dir = (p, q) => [Math.sign(q[0] - p[0]), Math.sign(q[1] - p[1])] + '';
+  const separa = (P, Q) => { let i = 1, j = 1, cur = P[0];
+    while (i < P.length && j < Q.length){
+      if (dir(cur, P[i]) != dir(cur, Q[j])) return cur;
+      const lp = Math.abs(P[i][0] - cur[0]) + Math.abs(P[i][1] - cur[1]), lq = Math.abs(Q[j][0] - cur[0]) + Math.abs(Q[j][1] - cur[1]);
+      if (lp < lq){ cur = P[i]; i++; } else if (lq < lp){ cur = Q[j]; j++; } else { cur = P[i]; i++; j++; } }
+    return null; };
+  const visto2 = new Set();
+  for (const f of fios) for (const g of fios) if (f != g && f.A == g.A && f.pts[0] + '' == g.pts[0] + ''){
+    const p = separa(f.pts, g.pts); if (p && p + '' != f.pts[0] + '' && !visto2.has(p + '')){ visto2.add(p + ''); nos.push(p); } }
+  L.fios = fios; L.nos = nos; L.avisos.push(...avisos);
+  return L;
+}
+
+return {monta, cruzes, geo, tagTxt, tagW, sinal, dobItens, K, cw};
+})();
+
+/* ── TOPO: as fileiras (OVERLAYS) e as pilhas (BINDINGS) → o grafo que o LY.monta desenha. PURO (sem lastOverlays, sem DOM): roda no node.
+   Caixa = a FONTE (o arquivo), cada ÁTOMO da pilha, cada MIX e cada SAÍDA. '@<id>' = lê o FIM do que tem aquele id (a fileira inteira; um
+   átomo do meio = ramo; um mix ou saída); '@-' = não lê nada: gerador (família gerador, ou alguém lê ele) ou SOLTO (ninguém lê).
+   Níveis: 1 fonte/gerador · 2 efeito da faixa · 3 mix (e o efeito entre dois mix) · 4 efeito geral (depois do último mix) · 5 saída.
+   Faixa = da fonte, seguindo o 1º leitor que é efeito da faixa (os outros leitores abrem um RAMO, que começa na coluna seguinte).
+   Rótulo = a letra da faixa + a coluna (A1 fonte, A2…; ramo de A2 = B3…), M/M1… mix, R1… efeito entre mix, G1… geral, S1… saída, ◌1… solto.
+   Devolve {G: {faixas, nos (só a forma: nv, de, en, ref), soltos}, un: rótulo → a unidade (key, j, kind, row, it, file)}. cat(file) = família. */
+function topo(overlays, bindings, cat = () => ''){
+  const ov = (overlays || []).filter(o => o && (o.kind || o.file)), bd = bindings || {};
+  const chave = o => o.kind ? '+' + o.id : o.dup ? `${o.file}#${o.dup}` : o.file;   // = chKey / dash_data.node_key
+  const pilha = k => (bd[k] && bd[k].shaders) || [];
+  const tap = r => typeof r === 'string' && r.startsWith('@') && r !== '@-';
+  const U = new Map(), fim = {}, ultimo = {};
+  let n = 0;
+  const nova = o => { const u = 'u' + n++; U.set(u, o); return u; };
+  for (const o of ov){
+    const k = chave(o);
+    if (o.kind === 'mix' || o.kind === 'out'){ const u = nova({key: k, j: -1, kind: o.kind, row: o}); if (o.id) fim[o.id] = u; continue; }
+    let ant = null, ref = null;
+    if (!String(o.file).startsWith('@')) ant = nova({key: k, j: -1, kind: 'src', row: o, file: o.file});
+    else ref = o.file;
+    pilha(k).forEach((s, j) => { const u = nova({key: k, j, kind: 'atom', row: o, file: s.file, it: s, ant, ref}); if (s.id) fim[s.id] = u; ant = u; ref = null; });
+    ultimo[k] = ant;
+    if (o.id) fim[o.id] = ant || '=' + o.file;   // fileira '@x' sem átomo = passa a imagem de x adiante
+  }
+  const res = (r, n = 0) => { if (!tap(r) || n > 50) return null; const f = fim[r.slice(1)]; return f == null ? null : f[0] === '=' ? res(f.slice(1), n + 1) : f; };
+  const lê = new Map(), liga = (de, para) => { if (de) (lê.get(de) || lê.set(de, []).get(de)).push(para); };
+  for (const [id, u] of U){
+    if (u.kind === 'atom'){ u.a = u.ant || res(u.ref); const b = (u.it.ins || [])[0]; u.b = tap(b) ? res(b) : null; liga(u.a, id); }
+    else if (u.kind !== 'src'){ u.L = (u.row.layers || []).map((L, i) => ({a: res(L.from), i, L})).filter(x => x.a); for (const x of u.L) liga(x.a, id); }
+  }
+  for (const o of ov) if (!o.kind){ const k = chave(o), m = ((bd[k] || {}).matte || {}).items || [], u = ultimo[k];
+    if (u) U.get(u).masc = m.map(s => res((s.ins || [])[0])).filter(Boolean); }
+  // quem é raiz, quem é solto, quem vem depois de um mix
+  const lido = id => (lê.get(id) || []).length > 0;
+  for (const [id, u] of U) u.raiz = u.kind === 'src' || (u.kind === 'atom' && !u.a && (cat(u.file) === 'gerador' || lido(id)));
+  const posMix = id => { for (let i = 0, u = U.get(id); u && i < 500; i++, u = U.get(u.a)){ if (u.kind === 'mix') return true; if (u.kind !== 'atom' || !u.a) return false; } return false; };
+  const alcança = new Set(), fila = [...U].filter(([, u]) => u.raiz || u.kind === 'mix' || u.kind === 'out').map(([id]) => id);
+  while (fila.length){ const id = fila.pop(); if (alcança.has(id)) continue; alcança.add(id); for (const r of lê.get(id) || []) fila.push(r); }
+  for (const [id, u] of U) if (u.kind === 'atom' && !alcança.has(id) && lido(id)){   // LAÇO SEM FONTE (x lê y, y lê x) que alguém usa: abre faixa
+    u.laco = true; const f = [id]; while (f.length){ const x = f.pop(); if (alcança.has(x)) continue; alcança.add(x); f.push(...(lê.get(x) || [])); } }
+  for (const [id, u] of U) u.nv = u.kind === 'out' ? 5 : u.kind === 'mix' ? 3 : u.raiz ? 1 : !alcança.has(id) ? 0 : posMix(u.a) ? 4 : 2;
+  const vaiMix = (id, seen = new Set()) => { if (seen.has(id)) return false; seen.add(id);
+    return (lê.get(id) || []).some(r => U.get(r).kind === 'mix' || (U.get(r).kind === 'atom' && vaiMix(r, seen))); };
+  for (const [id, u] of U) if (u.nv === 4 && vaiMix(id)) u.nv = 3;
+  // as faixas
+  const faixas = [], posto = new Set();
+  const anda = (ini, de) => {
+    const et = [], ramos = []; let cur = ini;
+    while (cur && !posto.has(cur)){ posto.add(cur); et.push(cur);
+      const nx = (lê.get(cur) || []).filter(r => U.get(r).nv === 2 && U.get(r).a === cur && !posto.has(r));
+      for (const r of nx.slice(1)) ramos.push([cur, r]);
+      cur = nx[0]; }
+    faixas.push({de, et});
+    for (const [d, r] of ramos) if (!posto.has(r)) anda(r, d);
+  };
+  for (const [id, u] of U) if ((u.raiz || u.laco) && !posto.has(id)) anda(id, null);
+  for (const [id, u] of U) if (u.nv === 2 && !posto.has(id)) u.nv = 4;   // lê algo que não é faixa (uma saída, um laço): vai pra depois do mix
+  // rótulos
+  const LET = 'ABCDEFHIJKLNOPQTUVWXYZ', letra = i => (i >= LET.length ? letra(Math.floor(i / LET.length) - 1) : '') + LET[i % LET.length];   // sem G M R S: são de geral, mix, entre mix e saída
+  const rot = new Map(), col = new Map();
+  faixas.forEach((f, i) => { f.l = letra(i); let c = f.de ? col.get(f.de) + 1 : 0;
+    f.et.forEach((u, j) => { if (j === 0 && !f.de) c = U.get(u).nv === 1 ? 0 : 1; col.set(u, c); rot.set(u, f.l + (c + 1)); c++; }); });
+  const conta = {}, pre = {3: 'R', 4: 'G', 5: 'S'}, mixes = [...U].filter(([, u]) => u.kind === 'mix');
+  for (const [id, u] of U){
+    if (u.kind === 'mix') rot.set(id, mixes.length === 1 ? 'M' : 'M' + (conta.M = (conta.M || 0) + 1));
+    else if (u.nv >= 3 && !rot.has(id)){ const p = pre[u.nv]; rot.set(id, p + (conta[p] = (conta[p] || 0) + 1)); }
+    else if (u.nv === 0) rot.set(id, '◌' + (conta.s = (conta.s || 0) + 1));
+  }
+  // o grafo do layout
+  const nos = {}, un = {}, R = id => rot.get(id);
+  const desce = (a, b) => { const v = new Set(), f = [a]; while (f.length){ const x = f.pop(); if (x === b) return true; if (v.has(x)) continue; v.add(x); f.push(...(lê.get(x) || [])); } return false; };
+  for (const [id, u] of U){
+    const r = R(id); un[r] = Object.assign({uid: id}, u); if (u.nv === 0) continue;
+    const no = nos[r] = {nv: u.nv};
+    const refs = [];
+    if (u.b) refs.push((desce(id, u.b) ? '↺ ' : '▒ ') + (R(u.b) || '?'));
+    for (const m of u.masc || []) refs.push('máscara ▒ ' + (R(m) || '?'));
+    if (refs.length) no.ref = refs.join(' · ');
+    if (u.kind === 'mix' || (u.kind === 'out' && u.L.length > 1)) no.en = u.L.map(x => ({de: R(x.a), i: x.i}));
+    else if (u.kind === 'out' && u.L.length) no.de = R(u.L[0].a);
+    else if (u.nv >= 3 && u.a){ if (U.get(u.a).kind === 'out') no.ref = ['↺ ' + R(u.a), no.ref].filter(Boolean).join(' · '); else no.de = R(u.a); }   // lê uma SAÍDA = laço (o fio voltaria)
+  }
+  return {G: {faixas: faixas.map(f => ({l: f.l, ...(f.de ? {de: R(f.de)} : {}), etapas: f.et.map(R)})), nos, soltos: [...U].filter(([, u]) => u.nv === 0).map(([id]) => R(id))}, un};
+}
+/* veste o grafo: roupa(u, rótulo) = {nm, im, cs, inf, infm} de cada caixa; ent(u, x, rótuloDaOrigem) = {nm, md, c} de cada entrada do MIX/SAÍDA. */
+function veste(T, roupa, ent){
+  const {G, un} = T;
+  for (const [r, no] of Object.entries(G.nos)){ const u = un[r]; Object.assign(no, roupa(u, r));
+    if (no.en) no.en = no.en.map(e => Object.assign({de: e.de}, ent(u, u.L.find(x => x.i === e.i), e.de))); }
+  G.soltosNm = G.soltos.map(r => roupa(un[r], r).nm);
+  return G;
+}
+
+return {LY, topo, veste};
+})();
+// MAPA:fim
+
+// =====================================================================================
+// MAPA NOVO · O DESENHO (PROMPT 3, rodada 3, 2026-12-22): o MAPA de cima desenhado no lugar das colunas, atrás do botão "mapa novo" da barra
+// (LS mapaNovo, que também vai pro painel.json) até a rodada 5. SHADOW DOM: o CSS do clicável aprovado entra quase igual e não colide com o do
+// dash (.bar, .r, .seg…). ESTADO → DESENHO: a mesa (lastOverlays/lastBindings) vira o grafo (topo + veste) a cada 100 ms; mudou a FORMA (não
+// os valores) = refaz o HTML; os valores (MIDI, movimento, outra aba) andam NO LUGAR a cada quadro. Prévias = UM atlas do motor
+// (/frame?which=atlas: todas as caixas numa imagem, 8/s) recortado pra cada caixa. O G6 fica escondido e vivo (registra os alvos do MIDI).
+// Mouse: clique = foco, 2 cliques = lente, arrastar a barra = o valor (com movimento: a faixa), clique na escolha = a próxima opção (Shift = volta).
+// Teclado, paleta e os gestos de montar = rodada 4.
+// =====================================================================================
+const MAPAV = (() => {
+  const {LY, topo, veste} = MAPA;
+  const NIVEL = {1: 'fonte', 2: 'efeitos da faixa', 3: 'mix', 4: 'efeitos gerais', 5: 'saída'};
+  const CSS = `
+:host{--px:var(--s1);--hd:var(--s3);--ln:var(--line2);--ln2:var(--line);--dim:var(--tx3);--fio:var(--tx);--alt:var(--warn);--som:#ff5fc8;--tec:#3ee0e0;
+  --mao:var(--tx3);--ar:var(--live);--mal:var(--bad);--prox:var(--pre,#b18cff);color:var(--tx);font:12px/1.25 "DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;padding:0}b{color:#fff}.dim{color:var(--dim)}
+.midi{--c:var(--midi)}.alt{--c:var(--alt)}.som{--c:var(--som)}.tec{--c:var(--tec)}.mao{--c:var(--mao)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:0}button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+#vis{flex:none;height:26px;display:flex;align-items:center;gap:12px;white-space:nowrap;overflow:hidden;border-bottom:1px solid var(--ln);font-size:13px}
+#vis .cam{flex:1;min-width:0;overflow:hidden}#vis .f{display:flex;gap:6px;align-items:center;font-size:12px}
+#vis button{height:22px;padding:0 8px;border:1px solid var(--ln);color:var(--tx)}#vis button.on{background:var(--sel);border-color:var(--sel);color:#000}
+#main{flex:1;min-height:0;position:relative;margin:4px 0}
+.msg{padding:20px;color:var(--dim)}
+.tg{display:inline-block;background:var(--c);color:#000;font-weight:bold;padding:0 3px;font-size:10px;line-height:14px;white-space:nowrap}
+.tg.oco{background:none;color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}.tg.mao{background:none;color:var(--mao);font-weight:normal;padding:0}
+.rola{position:absolute;left:0;right:0;top:0;overflow-x:hidden}.mapa{position:relative}
+.bx{position:absolute;border:1px solid var(--ln);background:var(--px);cursor:pointer}
+.bx>h3{position:absolute;left:0;right:0;top:0;font-weight:normal;font-size:12px;height:20px;display:flex;align-items:center;gap:6px;padding:0 5px;background:var(--hd);white-space:nowrap;overflow:hidden}
+.bx>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
+.bx.foco{border-color:var(--sel);outline:1px solid var(--sel)}.bx.foco>h3{background:var(--sel);color:#000}.bx.foco>h3 b,.bx.foco>h3 .lg{color:#000}
+.bx.sai{border-color:var(--ar)}.bx.sai>h3{color:var(--ar)}.bx.sai.foco>h3{color:#000}.bx.off .th{opacity:.35}
+.th{position:absolute;left:0;right:0;background:#000;overflow:hidden}.th canvas{width:100%;height:100%;display:block}
+.r{position:absolute;left:6px;right:6px;display:grid;grid-template-columns:1fr auto;column-gap:7px;align-content:center;align-items:center;row-gap:3px;white-space:nowrap}
+.r .v{color:#fff;text-align:right}.r .n{grid-column:1;grid-row:1;overflow:hidden}.r .v{grid-column:2;grid-row:1}
+.bar{grid-column:1/-1;grid-row:2;height:8px;border:1px solid #444;position:relative;display:block;cursor:ew-resize;touch-action:none}
+.bar .fx{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+.bar .fa{position:absolute;top:0;bottom:0;border:1px solid var(--c);border-width:0 2px;background:#3a3a3a}
+.bar .vv{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#fff}
+.r.cf{outline:2px solid var(--sel);outline-offset:1px;background:#1d1204}
+.seg{grid-column:1/-1;grid-row:2;display:flex;gap:2px;height:8px;cursor:pointer}.seg i{flex:1;border:1px solid #444}.seg i.on{background:var(--c)}
+.pl{position:absolute;right:calc(100% + 7px);top:0;bottom:0;display:flex;align-items:center}
+.pl .tg{font-size:10px;line-height:15px}.pl:after{content:"";width:5px;height:2px;background:var(--c)}.r.cf .pl{right:calc(100% + 8px)}
+.mini .r,.est .r{grid-template-columns:1fr auto auto;column-gap:5px;font-size:11px}
+.mini .r .bar,.mini .r .seg{display:none}.mini .r .q{grid-column:3;grid-row:1}
+.est .r{grid-template-columns:1fr auto}.est .r .q{grid-column:2;grid-row:2;line-height:0}.est .r .bar,.est .r .seg{grid-column:1;grid-row:2;height:6px}
+.est .r:has(.q:empty) .bar,.est .r:has(.q:empty) .seg{grid-column:1/-1}
+.info{position:absolute;left:6px;right:6px;font-size:11px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:6px}.info b{font-weight:normal;color:var(--tx)}
+.en1{position:absolute;left:6px;right:6px;display:flex;gap:6px;white-space:nowrap;align-items:center;height:17px;border-top:1px solid var(--ln2)}
+.en1 .md{margin-left:auto;color:var(--dim);font-size:11px}
+.dob>h3{height:18px;font-size:11px;gap:5px}
+.dl{position:absolute;left:4px;right:4px;display:flex;flex-wrap:wrap;gap:0 6px;font-size:11px;line-height:15px;white-space:nowrap;color:#fff}
+.dl .tg{font-size:10px;line-height:13px;margin-right:3px}.dl .m{color:var(--dim)}.dl .x{display:inline-flex;align-items:center}
+.dobra{border-style:dashed;border-color:#777}.dobra .dl{color:var(--dim)}
+.nb{display:inline-block;min-width:14px;text-align:center;background:var(--c);color:#000;font-weight:bold;font-size:10px;line-height:14px;margin-right:4px}
+.r.alvo{outline:2px solid var(--c);outline-offset:1px}.esc .bx:not(.temalvo) .th{opacity:.45}
+.zona{position:absolute;top:0;bottom:0;border-left:1px dashed #333}
+.nv{font-size:12px;letter-spacing:.5px;color:var(--dim);display:flex;align-items:center;gap:7px;border-bottom:2px solid #555;white-space:nowrap;height:22px;padding-left:6px}
+.zona:first-child .nv{padding-left:0}
+svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:4}
+.tira{position:absolute;border:1px dashed #777;background:var(--px);display:flex;align-items:center;gap:10px;padding:0 6px;font-size:11px;white-space:nowrap;cursor:pointer;color:var(--dim)}
+.tira b{color:#fff}
+.shelf{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;border-top:1px solid var(--ln);font-size:12px;white-space:nowrap;overflow:hidden}
+.shelf span.s{border:1px dashed #666;padding:0 6px;line-height:20px;color:var(--tx)}
+.cenas{position:absolute;border:1px solid var(--ln);background:var(--px);overflow:hidden}
+.cenas>h3{font-weight:normal;font-size:12px;height:20px;display:flex;align-items:center;gap:6px;padding:0 5px;background:var(--hd)}.cenas>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
+.cenas div{font-size:12px;white-space:nowrap;height:18px;padding:0 6px;cursor:pointer;overflow:hidden}
+.painel{position:absolute;left:0;right:0;bottom:0;border:1px solid var(--sel);background:var(--px)}
+.painel>h3{font-weight:normal;font-size:12px;height:22px;display:flex;align-items:center;gap:8px;padding:0 6px;background:var(--sel);color:#000;white-space:nowrap}.painel>h3 b{color:#000}
+.painel>h3 .lg{margin-left:auto}
+.entalhe{position:absolute;top:-9px;width:0;height:0;border:8px solid transparent;border-bottom:9px solid var(--sel);border-top:0;margin-left:-8px}
+.big .r{position:relative;left:auto;right:auto;grid-template-columns:120px 1fr auto 130px;column-gap:10px;font-size:15px;row-gap:1px}
+.big .r .n{grid-row:1}.big .r .bar,.big .r .seg{grid-column:2;grid-row:1;height:16px}.big .r .v{grid-column:3;grid-row:1;font-size:16px;min-width:44px}
+.big .r .q{grid-column:4;grid-row:1}.big .r .tg{font-size:12px;line-height:19px;padding:0 6px}
+.big .r .sb{grid-column:2/-1;grid-row:2;font-size:11px;color:var(--dim);line-height:12px;overflow:hidden}
+.os{grid-column:2/4;grid-row:1;display:flex;gap:4px;font-size:12px}.os span{flex:1;border:1px solid #555;color:var(--dim);text-align:center;line-height:20px;padding:0 6px;cursor:pointer}.os .on{background:var(--c);color:#000;border-color:var(--c)}
+.qm{border-color:var(--alt)}.qm>h3{background:var(--alt)}
+.nq{position:absolute;border:1px solid var(--c);background:var(--px);padding:3px 5px;font-size:11px;white-space:nowrap;cursor:pointer;overflow:hidden}.nq .d{color:var(--dim)}
+.nq.pk{outline:2px solid var(--sel);outline-offset:1px}.nq.pausa{border-style:dashed}
+.preq{position:absolute;pointer-events:none;z-index:5;border:4px solid var(--prox);outline:1px solid #000}
+.preq .rot{position:absolute;right:6px;bottom:4px;background:var(--prox);color:#000;font-weight:bold;padding:1px 7px;font-size:12px}`;
+  const host = h('div', {id: 'mapa'}), sh = host.attachShadow({mode: 'open'});
+  document.getElementById('grid').after(host);
+  sh.innerHTML = `<style>${CSS}</style><div id="vis"></div><div id="main"></div>`;
+  const VIS = sh.getElementById('vis'), MAIN = sh.getElementById('main');
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  let on = false, T = null, G = null, L = null, sigD = '', tD = 0, segura = null, painel = null, qmSel = 0, midiRev = {}, VIVOS = [];
+  let foco = null;   // {key, j, ci, id}: a caixa pela IDENTIDADE (chave + átomo); id = o rótulo de agora (A2…), que muda quando o mapa muda
+  const PV = new Map();   // chave pedida ('pre~…' no PRÉ) -> o canvas da prévia (sobrevive ao refazer: nada pisca)
+  const atlas = {t: 0, busy: false, keys: [], cv: document.createElement('canvas')};
+
+  // ── os dados da mesa → o grafo do layout, com quem mexe em cada controle ──
+  const todos = no => [...(no.cs || []), ...(no.en || []).map(e => e.c)];
+  function quem(m){   // a etiqueta: q = a cor (alt | som | tec), r = o nome curto (o número = a ordem do alterador na cena)
+    const i = ctlStore().findIndex(c => c.id === m.id), n = i < 0 ? '' : String(i + 1), b = (m.b || [])[0] || '';
+    if (m.modo === 'botao') return {q: 'tec', r: 'BOT' + n};
+    if (m.modo === 'adsr') return {q: 'alt', r: 'ADSR' + n};
+    if (m.modo === 'disparo') return {q: 'alt', r: 'ENV' + n};
+    if ((m.b || []).includes('lfo')) return {q: 'alt', r: 'LFO' + n};
+    if (/^m\d$/.test(b)) return {q: 'alt', r: 'M' + b.slice(1)};
+    return {q: 'som', r: String(srcName(b)).split(/[\s(·:]/)[0].toUpperCase().slice(0, 7) || 'SOM'};
+  }
+  function acerta(k){   // os valores e quem mexe AGORA (a cada quadro)
+    const o = k._o, md = o.md(), x = o.get(), mk = midiRev[o.id];
+    k.v = o.os ? Math.min(o.os.length - 1, Math.floor(x * o.os.length)) : Math.round(x * 100);
+    delete k.lo; delete k.hi; delete k.off; delete k.g;
+    if (md && !(md.pausa && mk)){ Object.assign(k, quem(md)); if (md.pausa) k.off = 1; if (md.gira) k.g = '∞';
+      if (!o.os){ k.lo = Math.round((md.lo ?? x) * 100); k.hi = Math.round((md.hi ?? 1) * 100); } }
+    else if (mk) Object.assign(k, {q: 'midi', r: hwName(mk)});
+    else Object.assign(k, {q: 'mao', r: ''});
+    return k;
+  }
+  const ctl = o => acerta(Object.assign({n: o.n, _o: o}, o.os ? {os: o.os} : {}));
+  function ctlsAtomo(u){
+    const {key, j} = u, s = u.it, file = s.file, sid = s.id || 0, Lk = nodeKnobList(s), fd = faderDe(file), op = opVelha(key, s);
+    const cur = () => { const x = stackOf(key)[j]; return x && x.file === file ? x : null; };
+    return [...new Set([fd, ...Lk.knobs.filter(n => n !== fd && (n !== 'opacity' || op)), ...Lk.wide])].map(n => ctl({
+      id: `bar:${key}:${sid}:${n}`, n: knobLabel(n), io: KNOB_BIND,   // o MESMO id do canvas: o MIDI aprendido segue
+      os: isChoice(file, n) ? metaOf(file).escolha[n] : isSwitch(file, n) ? ['não', 'sim'] : null,
+      md: () => ((cur() || {}).mod || {})[n],
+      get: () => { const x = cur(); return x ? knobV(key, x, n) : fxDefault(file, n); },
+      set: v => { const x = cur(); if (!x) return; if (n === 'opacity') x.opacity = r3(v); else setFxVal(key, x, n, v); }}));
+  }
+  function ctlCamada(u, L0){   // a entrada de um MIX/SAÍDA: a opacidade da camada (id = o do canvas)
+    const key = u.key, from = L0.from, src = nodeKeyOfRef(from), cur = () => ((rowOf(key) || {}).layers || []).find(L => L.from === from);
+    return ctl({id: u.row.id === 'o1' && src ? 'row:' + src : `lay:${key}:${from}`, n: 'entrada', io: IO_OVL,
+      md: () => ((cur() || {}).mod || {}).opacity, get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = r3(v); }});
+  }
+  function roupa(u){
+    if (!u) return {nm: '?'};
+    if (u.kind === 'src'){ const si = srcInfo(u.key), n = (u.row.lista || []).length, t = [si.kind || 'fonte', n ? `lista de ${n}` : ''].filter(Boolean).join(' · ');
+      return {nm: si.name, cs: [], inf: [esc(t)], infm: t}; }
+    if (u.kind === 'atom') return {nm: fxName(u.file), cs: ctlsAtomo(u), ...(u.it.off ? {off: 1} : {})};
+    return {nm: mixShow(u.row), cs: u.kind === 'out' && u.L.length === 1 ? [ctlCamada(u, u.L[0].L)] : []};
+  }
+  const ent = (u, x, de) => ({nm: de, md: x.L.off ? 'desligada' : (x.L.blend || 'normal'), c: ctlCamada(u, x.L)});
+  function dados(){
+    midiRev = {}; const M = midiMapAll(); for (const k in M) for (const id of M[k]) if (!(id in midiRev)) midiRev[id] = k;
+    T = topo(lastOverlays, lastBindings, catOf); G = veste(T, roupa, ent); G.botoes = {};
+    const achar = f => Object.keys(G.nos).find(r => T.un[r].key === f.key && T.un[r].j === f.j);
+    if (foco) foco.id = achar(foco) || null;
+    if (!foco || !foco.id){ const r = (G.faixas[0] || {}).etapas?.[0] || Object.keys(G.nos)[0]; foco = r ? {key: T.un[r].key, j: T.un[r].j, ci: 0, id: r} : null; }
+    if (foco) foco.ci = Math.max(0, Math.min(foco.ci, todos(G.nos[foco.id]).length - 1));
+  }
+  const pvKey = id => { const u = T.un[id]; return (PRE.cena && !(G.nos[id] && G.nos[id].nv === 5) ? 'pre~' : '') + u.key; };   // no PRÉ a SAÍDA é a do ar
+
+  // ── o desenho (as mesmas peças do clicável) ──
+  const tagH = (k, big) => k.q == 'mao' ? (big ? '<span class="tg mao">só a mão</span>' : '') : `<span class="tg ${k.q} ${k.off ? 'oco' : ''}">${esc(LY.tagTxt(k, big))}</span>`;
+  const valTxt = (k, v) => k.os ? k.os[v] ?? '?' : v;
+  function vivo(k){
+    const o = k._o, md = o.md(); if (!md || md.pausa) return k.v;
+    if (o.os){ const N = o.os.length, x = o.get(), lo = md.lo ?? x, hi = md.hi ?? 1; return Math.min(N - 1, Math.floor(clamp01(lo + (hi - lo) * modLevel(md, lastAudio)) * N)); }
+    return k.lo == null ? k.v : Math.round(k.lo + (k.hi - k.lo) * modLevel(md, lastAudio));
+  }
+  function barH(k, v){
+    if (k.os) return `<span class="seg">${k.os.map((_, i) => `<i class="${i == v ? 'on' : ''}"></i>`).join('')}</span>`;
+    if (k.lo != null){ const a = Math.min(k.lo, k.hi), b = Math.max(k.lo, k.hi);
+      return `<span class="bar"><i class="fa" style="left:${a}%;width:${b - a}%"></i><i class="fx" style="left:${a}%;width:${Math.max(0, v - a)}%"></i><i class="vv" style="left:${v}%"></i></span>`; }
+    return `<span class="bar"><i class="fx" style="width:${v}%"></i></span>`;
+  }
+  function sub(k){
+    if (k.off) return `${k.r} pausado: o valor fica em ${k.v}`;
+    if (k.q == 'midi') return `MIDI ${k.r} manda direto`;
+    if (k.lo != null) return `anda de ${k.lo} a ${k.hi}` + (k.g == '∞' ? ' · gira sem fim' : '') + ' · arrastar move a faixa';
+    if (k.os) return 'clique: a próxima · Shift: a anterior';
+    return 'só a mão · arraste';
+  }
+  function rowH(id, ci, k, modo, o = {}){
+    const v = vivo(k), pl = modo == 'cheia' && k.q != 'mao' ? `<span class="pl ${k.q}">${tagH(k)}</span>` : '', q = modo == 'cheia' ? '' : `<span class="q">${tagH(k)}</span>`;
+    return `<div class="r ${k.q} ${o.cf ? 'cf' : ''} ${o.nb ? 'alvo' : ''}" data-k="${id}|${ci}" style="top:${o.y}px;height:${o.h}px">${pl}<span class="n">${o.nb ? `<i class="nb">${o.nb}</i>` : ''}${esc(o.nome || k.n)}</span><span class="v">${esc(valTxt(k, v))}</span>${modo == 'mini' ? '' : barH(k, v)}${q}</div>`;
+  }
+  const focoCaixa = () => !foco || !L ? null : L.caixas[foco.id] ? foco.id : (L.rep || {})[foco.id] || null;
+  function movers(){
+    const m = new Map();
+    for (const id of Object.keys(G.nos)) todos(G.nos[id]).forEach((k, ci) => { if (k.q == 'mao') return; const key = k.q + ':' + k.r;
+      if (!m.has(key)) m.set(key, {q: k.q, r: k.r, alvos: [], k}); m.get(key).alvos.push({id, ci, k}); });
+    const ord = {midi: 0, alt: 1, som: 2, tec: 3};
+    return [...m.values()].sort((a, b) => ord[a.q] - ord[b.q]);
+  }
+  const alvosQm = () => painel == 'qm' ? (movers()[qmSel] || {alvos: []}).alvos : [];
+  function caixaH(id, b){
+    const fc = focoCaixa() == id, sty = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
+    if (b.dobra){
+      const linhas = [`<span>${b.dobra.join(' ')}</span>`, ...(b.tags || []).slice(0, 2).map(k => `<span class="x">${tagH(k)}</span>`)];
+      return `<section class="bx dob dobra ${fc ? 'foco' : ''}" data-id="${b.dobra[0]}" style="${sty}"><h3><b>⋯</b><span>+${b.dobra.length} dobradas</span></h3><div class="dl" style="top:${LY.K.HD + 3}px;flex-direction:column">${linhas.join('')}</div></section>`;
+    }
+    const no = G.nos[id], g = b.geo, m = b.modo, sai = no.nv == 5, al = alvosQm(), cs = no.cs || [];
+    const nbDe = ci => { const i = al.findIndex(a => a.id == id && a.ci == ci); return i < 0 ? 0 : i + 1; };
+    let s = `<section class="bx ${m} ${fc ? 'foco' : ''} ${sai ? 'sai' : ''} ${no.off ? 'off' : ''} ${al.some(a => a.id == id) ? 'temalvo' : ''}" data-id="${id}" style="${sty}">`;
+    s += `<h3>${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : '● NO AR') : no.off ? '‖' : no.ref ? esc(no.ref) : '■'}</span>`}</h3>`;
+    s += `<div class="th" data-pv="${esc(pvKey(id))}" style="top:${g.th.y}px;height:${g.th.h}px;${m == 'dob' ? 'left:4px;right:4px' : ''}"></div>`;
+    if (m == 'dob'){
+      s += `<div class="dl" style="top:${g.th.y + g.th.h + 2}px">${g.itens.map(t => t.k ? `<span class="x">${tagH(t.k)}<span class="dv">${esc(valTxt(t.k, vivo(t.k)))}</span></span>` : `<span class="${t.mao ? 'm' : ''}">${esc(t.txt)}</span>`).join('')}</div>`;
+      return s + '</section>';
+    }
+    const fci = fc && foco.id == id ? foco.ci : -1;
+    g.rows.forEach(r => { s += rowH(id, r.i, cs[r.i], m, {y: r.y, h: r.h, cf: fci == r.i, nb: nbDe(r.i)}); });
+    g.ens.forEach(e => {
+      const en = no.en[e.i], ci = cs.length + e.i;
+      if (m == 'cheia'){ s += `<div class="en1" style="top:${e.y}px"><b>${esc(en.nm)}</b><span class="md">${esc(en.md)}</span></div>`;
+        s += rowH(id, ci, en.c, m, {y: e.y + LY.K.L1, h: e.h - LY.K.L1, cf: fci == ci, nb: nbDe(ci)}); }
+      else s += rowH(id, ci, en.c, m, {y: e.y, h: e.h, cf: fci == ci, nb: nbDe(ci), nome: `${en.nm} ${en.md}`});
+    });
+    g.inf.forEach((r, i) => { s += `<div class="info" style="top:${r.y}px;height:${r.h}px">${m == 'cheia' ? no.inf[i] : esc(no.infm || '')}</div>`; });
+    return s + '</section>';
+  }
+  function cenasH(b){
+    const n = Math.min(lastScenes.length, Math.floor((b.h - 24) / 18));
+    return `<section class="cenas" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px"><h3><b>CENAS</b><span class="lg">clique = próxima</span></h3><div style="height:3px"></div>${lastScenes.slice(0, n).map(c => {
+      const ar = c.name == noAr, px = c.name == lastCue;
+      return `<div data-cena="${esc(c.name)}" style="color:${ar ? 'var(--ar)' : px ? 'var(--prox)' : 'var(--tx)'}">${esc(c.name)}${ar ? ' ●' : px ? ' ◆' : ''}</div>`; }).join('')}</section>`;
+  }
+  function fiosSVG(){
+    let s = '';
+    for (const f of L.fios){ const p = f.pts, d = 'M' + p.map(([x, y], i) => (i == p.length - 1 ? [x - 7, y] : [x, y]).join(' ')).join('L'), [x, y] = p[p.length - 1];
+      s += `<path d="${d}" fill="none" stroke="var(--fio)" stroke-width="2.5"/><path d="M${x - 8} ${y - 5}L${x} ${y}L${x - 8} ${y + 5}Z" fill="var(--fio)"/>`; }
+    for (const [x, y] of L.nos) s += `<rect x="${x - 4}" y="${y - 4}" width="8" height="8" fill="var(--fio)"/>`;
+    return `<svg class="w">${s}</svg>`;
+  }
+  function mapaH(){
+    let s = L.zonas.map(z => `<div class="zona" style="left:${z.x}px;width:${z.r - z.x}px;${z.x ? '' : 'border:0'}"><div class="nv"><b>${z.t}</b></div></div>`).join('');
+    for (const [id, b] of Object.entries(L.caixas)) s += caixaH(id, b);
+    if (L.sats.CENAS) s += cenasH(L.sats.CENAS);
+    for (const t of L.tiras) s += `<div class="tira" data-tira="${t.lado}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"><b>${t.lado == 'cima' ? '▲' : '▼'} +${t.faixas.length} faixa${t.faixas.length > 1 ? 's' : ''} dobrada${t.faixas.length > 1 ? 's' : ''}</b><span>${t.resumo.slice(0, 6).map(r => `<b>${r.l}</b>·${r.n}`).join(' ')}</span></div>`;
+    if (L.shelf) s += `<div class="shelf" style="top:${L.shelf.y}px;height:${L.shelf.h}px"><b>SOLTOS ${G.soltos.length}</b><span class="dim">sem ligação, não vão pro ar</span>${(G.soltosNm || []).map(x => `<span class="s">${esc(x)}</span>`).join('')}</div>`;
+    s += fiosSVG();
+    if (PRE.cena){ const u = L.X.length - 1; s += `<div class="preq" style="left:-4px;top:-2px;width:${L.X[u] - L.gut[u] + 11}px;height:${L.H + 4}px"><span class="rot">PRÉ · ${esc(PRE.cena)}</span></div>`; }
+    return s;
+  }
+  function lenteH(hh){
+    const id = foco && foco.id, no = id && G.nos[id]; if (!no) return '';
+    const fc = focoCaixa(), b = fc && L.caixas[fc], ent_ = b ? `<i class="entalhe" style="left:${b.x + b.w / 2}px"></i>` : '';
+    const cs = todos(no), rb = Math.max(36, Math.min(50, Math.floor((hh - 34) / Math.max(1, cs.length))));
+    const linha = (k, ci, nome) => { const v = vivo(k);
+      return `<div class="r ${k.q} ${foco.ci == ci ? 'cf' : ''}" data-k="${id}|${ci}" style="height:${rb}px"><span class="n">${esc(nome || k.n)}</span>${k.os ? `<span class="os">${k.os.map((o, i) => `<span class="${i == v ? 'on' : ''}" data-op="${i}">${esc(o)}</span>`).join('')}</span>` : `${barH(k, v)}<span class="v">${esc(valTxt(k, v))}</span>`}<span class="q">${tagH(k, 1)}</span><span class="sb">${esc(sub(k))}</span></div>`; };
+    const f = G.faixas.find(f => f.etapas.includes(id)), i = f ? f.etapas.indexOf(id) : -1;
+    const recebe = no.de || (no.en || []).map(e => e.de).join(', ') || (f && i > 0 ? f.etapas[i - 1] : f && f.de) || '—';
+    const manda = Object.entries(G.nos).filter(([, n]) => n.de == id || (n.en || []).some(e => e.de == id)).map(([k]) => k).join(', ') || (f && f.etapas[i + 1]) || '—';
+    const info = `<div style="font-size:12px;line-height:1.5;white-space:nowrap;width:150px;flex:none"><span class="dim">nível</span><br><b>${no.nv} ${NIVEL[no.nv]}</b><br><span class="dim">recebe</span><br><b>${esc(recebe)}</b><br><span class="dim">manda pro</span><br><b>${esc(manda)}</b>${no.ref ? `<br><span class="dim">lê</span><br><b>${esc(no.ref)}</b>` : ''}</div>`;
+    const lin = no.en ? [...(no.cs || []).map((k, ci) => linha(k, ci)), ...no.en.map((e, j) => linha(e.c, (no.cs || []).length + j, `${e.nm} ${e.md}`))].join('') : (no.cs || []).map((k, ci) => linha(k, ci)).join('');
+    const iw = Math.round((hh - 34) * 16 / 9);
+    return `<div class="painel" style="height:${hh}px">${ent_}<h3><b>${id}</b><span>${esc(no.nm)}</span><span>· ${no.nv} ${NIVEL[no.nv]}</span><span class="lg">arraste a barra · 2 cliques numa caixa abre a dela</span></h3>
+      <div style="display:flex;gap:16px;padding:6px 9px"><div class="th" data-pv="${esc(pvKey(id))}" style="position:relative;width:${iw}px;height:${hh - 34}px;flex:none"></div>
+      <div class="big" style="flex:1;min-width:0;max-height:${hh - 34}px;overflow-y:auto">${lin || (no.inf || []).map(x => `<div style="height:30px;font-size:14px;display:flex;align-items:center">${x}</div>`).join('')}</div>${info}</div></div>`;
+  }
+  function qmH(hh){
+    const ms = movers(), w = MAIN.clientWidth, n = Math.max(1, ms.length), bw = Math.max(110, Math.floor((w - (n - 1) * 6) / n));
+    if (!ms.length) return `<div class="painel qm" style="height:${hh}px"><h3><b>QUEM MEXE</b><span>· nada mexe nesta cena além da mão</span></h3></div>`;
+    return `<div class="painel qm" style="height:${hh}px"><h3><b>QUEM MEXE</b><span>· ${ms.length} movimento${ms.length > 1 ? 's' : ''} nesta cena</span><span class="lg">clique escolhe: os alvos acendem com o número</span></h3>
+    ${ms.map((m, i) => { const pa = m.alvos.every(a => a.k.off);
+      return `<div class="nq ${m.q} ${i == qmSel ? 'pk' : ''} ${pa ? 'pausa' : ''}" data-mv="${i}" style="left:${i * (bw + 6)}px;top:28px;width:${bw}px;height:${hh - 32}px">
+      <span class="tg ${m.q} ${pa ? 'oco' : ''}">${esc(LY.tagTxt(pa ? {...m.k, off: 1} : m.k))}</span><div style="height:16px;margin:5px 0 3px"><span class="bar" style="cursor:default" data-mvb="${i}"><i class="fx" style="width:0%"></i></span></div>
+      <div class="d">move <b>${m.alvos.length}</b></div><div class="d">${pa ? 'pausado' : m.q == 'midi' ? 'aparelho' : m.q == 'som' ? 'som' : m.q == 'tec' ? 'botão' : 'alterador'}</div></div>`; }).join('')}</div>`;
+  }
+  function visH(){
+    let t = '<span class="dim">clique numa caixa</span>';
+    const no = G && foco && G.nos[foco.id];
+    if (no){ const f = G.faixas.find(f => f.etapas.includes(foco.id)), k = todos(no)[foco.ci];
+      t = `<span class="dim">${f ? `faixa ${f.l} › ` : ''}${no.nv} ${NIVEL[no.nv]} ›</span> <b>${esc(no.nm)}${k ? ` › ${esc(k.n)} <span class="vf">${esc(valTxt(k, vivo(k)))}</span>` : ''}</b>`;
+      if (k) t += ` <span class="dim">←</span> ${tagH(k, 1)} <span style="color:var(--${k.q})">${esc(k.q == 'mao' ? '' : sub(k))}</span>`; }
+    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' ? 'on' : ''}">lente</button><button data-a="qm" class="${painel == 'qm' ? 'on' : ''}">quem mexe</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
+  }
+
+  // ── refaz (forma mudou) e o que anda (cada quadro) ──
+  function refaz(force){
+    if (!on || segura) return;
+    dados();
+    const Wm = MAIN.clientWidth, hm = MAIN.clientHeight; if (!Wm || !hm) return;
+    const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
+    if (sig === sigD && !force) return;
+    sigD = sig;
+    // cabe? o painel na altura dele; senão o painel mais baixo; senão o mapa ganha a altura que precisa e ROLA (o painel fica embaixo, parado)
+    let hp = 0, ha = 0; L = null;
+    if (Object.keys(G.nos).length) for (const [p, k] of [[painel == 'lente' ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, 1],
+      [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 1], [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 1.4], [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 2],
+      [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 3]]){
+      hp = p; ha = hm - hp - (hp ? 10 : 0);
+      L = LY.monta(G, {foco: foco && foco.id, Wm: Wm - (k > 1 ? 12 : 0), Hm: Math.round(ha * k), qm: painel == 'qm', pre: !!PRE.cena});
+      if (L) break;
+    }
+    if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'a janela é pequena demais pra este mapa: aumente a janela' : 'mesa vazia: monte pelo mapa de antes (botão “mapa novo” na barra)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
+    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}"><div class="mapa ${painel == 'qm' ? 'esc' : ''}" style="height:${L.H}px">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : ''}`;
+    VIS.innerHTML = visH();
+    for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, big = !!th.closest('.painel');
+      let c = PV.get(k + (big ? '|L' : '')); if (!c){ c = document.createElement('canvas'); PV.set(k + (big ? '|L' : ''), c); }
+      c.width = Math.max(2, th.clientWidth); c.height = Math.max(2, th.clientHeight); c.dataset.k = k; th.append(c); }
+    VIVOS = [...MAIN.querySelectorAll('[data-k]')].map(e => { const [id, ci] = e.dataset.k.split('|'); return [e, id, +ci]; });
+    const rola = MAIN.querySelector('.rola'), fb = focoCaixa() && (L.caixas[focoCaixa()] || L.sats[focoCaixa()]);   // o mapa ROLA: a caixa em foco à vista
+    if (rola && fb && (fb.y < rola.scrollTop || fb.y + fb.h > rola.scrollTop + rola.clientHeight)) rola.scrollTop = Math.max(0, fb.y + fb.h - rola.clientHeight + 8);
+    const lc = MAIN.querySelector('.painel .r.cf'); if (lc) lc.scrollIntoView({block: 'nearest'});
+  }
+  function anda(){
+    for (const [e, id, ci] of VIVOS){
+      const no = G.nos[id]; if (!no) continue; const k = todos(no)[ci]; if (!k) continue;
+      acerta(k); const v = vivo(k), vt = String(valTxt(k, v));
+      const ve = e.querySelector('.v'); if (ve && ve.textContent != vt) ve.textContent = vt;
+      if (k.os){ e.querySelectorAll('.seg i, .os span').forEach((s, i) => s.classList.toggle('on', i == v)); continue; }
+      const fx = e.querySelector('.bar .fx'), vv = e.querySelector('.bar .vv'); if (!fx) continue;
+      if (k.lo != null){ const a = Math.min(k.lo, k.hi); fx.style.left = a + '%'; fx.style.width = Math.max(0, v - a) + '%'; if (vv) vv.style.left = v + '%'; }
+      else fx.style.width = v + '%';
+    }
+    const vf = VIS.querySelector('.vf'); if (vf && foco && G.nos[foco.id]){ const k = todos(G.nos[foco.id])[foco.ci]; if (k){ const t = String(valTxt(k, vivo(k))); if (vf.textContent != t) vf.textContent = t; } }
+    if (painel == 'qm'){ const ms = movers(); MAIN.querySelectorAll('[data-mvb]').forEach(e => { const m = ms[+e.dataset.mvb]; if (!m) return;
+      const md = m.k._o.md(); e.firstChild.style.width = Math.round(100 * (md && !md.pausa ? modLevel(md, lastAudio) : m.k.v / 100)) + '%'; }); }
+  }
+  // as PRÉVIAS: um pedido só (o atlas do motor), recortado pra cada caixa ("cover": a célula é 16:9, a caixa mini é mais larga)
+  function pedeAtlas(t){
+    if (atlas.busy || t - atlas.t < 125) return;
+    const ks = [...new Set([...MAIN.querySelectorAll('.th canvas')].map(c => c.dataset.k))].slice(0, 25);
+    if (!ks.length) return;
+    atlas.busy = true; atlas.t = t;
+    fetch('/frame?which=atlas&fmt=rgba&src=' + encodeURIComponent(ks.join('|')), {cache: 'no-store'}).then(async r => {
+      if (r.status !== 200) return;
+      const w = +r.headers.get('X-W'), hh = +r.headers.get('X-H'), ab = await r.arrayBuffer(); if (!w || !hh || ab.byteLength < w * hh * 4) return;
+      const A = atlas.cv; if (A.width !== w || A.height !== hh){ A.width = w; A.height = hh; }
+      A.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(ab, 0, w * hh * 4), w, hh), 0, 0);
+      const CW = 192, CH = 108;
+      for (const c of MAIN.querySelectorAll('.th canvas')){ const i = ks.indexOf(c.dataset.k); if (i < 0) continue;
+        const x0 = (i % 5) * CW, y0 = Math.floor(i / 5) * CH, ar = c.width / c.height, sw = ar > CW / CH ? CW : CH * ar, sh_ = ar > CW / CH ? CW / ar : CH;
+        c.getContext('2d').drawImage(A, x0 + (CW - sw) / 2, y0 + (CH - sh_) / 2, sw, sh_, 0, 0, c.width, c.height); }
+    }).catch(() => {}).finally(() => { atlas.busy = false; });
+  }
+  function frame(t){
+    if (!on) return;
+    if (t - tD > 100){ tD = t; refaz(false); }
+    if (G && L) anda();
+    pedeAtlas(t);
+  }
+
+  // ── o mouse ──
+  const alvoK = e => { const r = e.target.closest('[data-k]'); if (!r) return null; const [id, ci] = r.dataset.k.split('|'), no = G.nos[id]; return no ? {id, ci: +ci, k: todos(no)[+ci], r} : null; };
+  function focaEm(id, ci = 0){ const u = T.un[id]; if (!u) return; foco = {key: u.key, j: u.j, ci, id}; refaz(true); }
+  sh.addEventListener('click', e => {
+    if (segura && segura.moveu) return;
+    const a = e.target.closest('[data-a]'); if (a){ const p = a.dataset.a; painel = painel == p ? null : p; return refaz(true); }
+    const c = e.target.closest('[data-cena]'); if (c) return cueScene(c.dataset.cena);
+    const mv = e.target.closest('[data-mv]'); if (mv){ qmSel = +mv.dataset.mv; return refaz(true); }
+    const op = e.target.closest('[data-op]'), x = alvoK(e);
+    if (x){ if (MIDI.learn && x.k._o.id) return learnArm(x.k._o.id);   // learn aberto: o clique escolhe o alvo (= o canvas)
+      if (op) muda(x.k, +op.dataset.op); else if (x.k.os) muda(x.k, (x.k.v + (e.shiftKey ? -1 : 1) + x.k.os.length) % x.k.os.length);
+      foco = Object.assign({}, foco, {key: T.un[x.id].key, j: T.un[x.id].j, ci: x.ci, id: x.id}); return refaz(true); }
+    const bx = e.target.closest('[data-id]'); if (!bx) return;
+    if (e.detail >= 2){ painel = 'lente'; return refaz(true); }   // 2 cliques = a lente da caixa do 1º (pelo contador do clique: o 1º refaz o HTML e o foco pode
+    focaEm(bx.dataset.id);                                          // mudar o layout, então o 2º cai noutra caixa — e o dblclick nem chega)
+  });
+  function muda(k, i){   // a ESCOLHA: a opção i (com movimento: o movimento é quem escolhe)
+    if (k._o.md() && !k._o.md().pausa) return toast(`“${k.n}” segue ${k.r}: a opção muda por ele`);
+    k._o.set((i + 0.5) / k.os.length); k._o.io.touch(); k._o.io.commit();
+  }
+  sh.addEventListener('pointerdown', e => {
+    const bar = e.target.closest('.bar'); if (!bar || e.button !== 0) return;
+    const x = alvoK(e); if (!x || x.k.os || MIDI.learn) return;
+    e.preventDefault(); bar.setPointerCapture(e.pointerId);
+    const o = x.k._o, md = o.md(), rc = bar.getBoundingClientRect(), w0 = md && !md.pausa ? (md.hi ?? 1) - (md.lo ?? o.get()) : 0;
+    segura = {moveu: false};
+    const em = ev => { const v = clamp01((ev.clientX - rc.left) / rc.width); segura.moveu = true;
+      if (md && !md.pausa){ const lo = Math.max(-Math.min(0, w0), Math.min(1 - Math.max(0, w0), v - w0 / 2)); md.lo = r3(lo); md.hi = r3(lo + w0); }   // com movimento: a FAIXA anda (a largura fica)
+      else o.set(v);
+      o.io.touch(); o.io.live(); anda(); };
+    em(e);
+    const up = () => { bar.removeEventListener('pointermove', em); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+      o.io.commit(); setTimeout(() => { segura = null; refaz(true); }, 0); };
+    bar.addEventListener('pointermove', em); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+    foco = {key: T.un[x.id].key, j: T.un[x.id].j, ci: x.ci, id: x.id};
+  });
+  new ResizeObserver(() => { if (on) refaz(true); }).observe(MAIN);
+
+  function liga(v){
+    on = !!v; LS.set('mapaNovo', on); document.body.classList.toggle('mapa', on);
+    const b = document.getElementById('mapa-btn'); if (b) b.classList.toggle('on', on);
+    if (G6 && G6.dirty) G6.dirty();   // o canvas volta com tudo refeito
+    sigD = ''; if (on) requestAnimationFrame(() => refaz(true));
+  }
+  return {liga, frame, get on(){ return on; }, refaz, focaEm, dados: () => (dados(), {T, G, L, foco, painel}), sh};
+})();
+
 
 // =====================================================================================
 // /v6 = PROVA "A INTERFACE COMO UM JOGO" (2026-11-18). O MESMO app (dados, barra, inspetor, cenas, testes) — so' o CANVAS DOS MODULOS
@@ -9676,7 +10573,7 @@ G6 = (() => {
     return e;
   }
   function frame(t){
-    if (!W || !H) return;
+    if (!W || !H){ if (dirty || !scene){ dirty = false; build(); } return; }   // ESCONDIDO (mapa novo): segue montando a cena — o build registra os alvos do MIDI (CTRL)
     const t0 = performance.now(); budget = 3;   // no maximo 3 sprites refeitos por quadro (o resto no proximo: nada trava)
     if (dirty || !scene){ dirty = false; build(); if (!fitted && scene.nodes.length){ fitted = true; if (!LS.get('v6cam', null)) fit(true); } }   // abrir sem camera guardada = caber tudo (1x, com os nos ja' chegados)
     slideStep();   // quem abriu espaco desliza
@@ -10631,6 +11528,7 @@ G6 = (() => {
 
 // ---- boot ----
 setMode(mode);
+MAPAV.liga(LS.get('mapaNovo', false));
 setEqTab(eqTab);
 renderUndo(); renderNext();
 loadInputs(); loadShaders(); loadMedia(); loadTransitions(); loadScenes();

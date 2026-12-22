@@ -1448,3 +1448,44 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
   - o `foto.py` faz 15 estados × 2 tamanhos;
   - o `gestos.py` tem 73 conferências pelo teclado e pelo mouse, incluindo os caminhos do show (GO, PRÉ, learn de um tiro, lista, botão com ADSR).
 - Próximo passo: `PROMPT_DESIGN_3_IMPLEMENTA.md`, num chat novo.
+
+### 2026-12-22 — painel novo: o inventário do canvas e o que cada gesto vira (pedido: "ok, siga as suas recomendações")
+
+**OK do usuário** na tabela `design/painel-novo/INVENTARIO.md` (rodada 1 do `PROMPT_DESIGN_3_IMPLEMENTA.md`), com as 5 recomendações:
+1. Alteradores, ADSR no fio, eventos do som e MÃO **saem do mapa** e moram no **Q** (um bloco por fonte de movimento); a lente (`Z`) num bloco
+   abre os controles dele.
+2. **Ligar um movimento** = `L` no controle em foco abre "quem mexe aqui" (os movimentos que existem e os novos: LFO, ADSR, som, MIDI, eventos
+   com a ação). `Del` solta, `X` pausa. Letra de cena = tocar faz a função, segurar põe a cena (a regra do clicável).
+3. **MÃO** = um bloco no Q, com os faders e os pads como linhas.
+4. Teclas novas: `Shift+Del` apaga a etapa em foco, `Ctrl+D` duplica, `0` liga e desliga o efeito em foco.
+5. **Na troca**, o mapa novo entra atrás do botão "mapa novo" na barra (gravado: reabrir = como estava); o canvas G6 só sai na rodada 5,
+   quando o novo cobrir o inventário.
+- Saem com o canvas: a câmera (andar, zoom, `H`, `G`, enquadrar), arrastar caixa, a seleção por retângulo, o desenho de metal e a cor dos cabos.
+  Os fios de imagem saem da estrutura: o que entra numa etapa se escolhe na lente ("recebe de"); `Enter` liga um efeito depois, `Shift+Enter`
+  em paralelo (cru); duplicar, soltar da corrente e máscara vão pro menu da caixa e pra paleta.
+- Testes: dos 143 do `dash_gestos.py`, 70 seguem (com as consultas lendo os dados), 33 são portados, 24 trocam de gesto, 4 viram conferência
+  (`confere()` e fps) e 12 saem com o gesto (a lista está no inventário).
+
+### 2026-12-22 — painel novo, rodadas 2 e 3: o layout puro no dash e o mapa desenhado (pedido: "siga pra rodada 3")
+
+- **Rodada 2 (layout puro):** o `layout.js` aprovado entrou no `dash5.html` (bloco `MAPA:início`…`MAPA:fim`, `MAPA.topo` lê a mesa viva);
+  `tests/mapa_layout.py` roda em node as mesas de teste e trava os cruzamentos; `t6_mapa_topo` confere a mesa viva do dash.
+- **Rodada 3 (desenho):** bloco `MAPAV` logo abaixo, num **Shadow DOM** (`#mapa`): o CSS do clicável entra inteiro sem colidir com as classes do
+  dash5 (`.sw`, `.on`…) e usa as variáveis da pele (`--s1`, `--line2`, `--warn`, `--live`, `--pre`). Botão **"mapa novo"** na barra
+  (`LS.mapaNovo`: reabrir = como estava). O canvas G6 continua montando escondido (os atalhos MIDI `bar:` dependem dele) até a rodada 5.
+- **Redesenho**: a estrutura muda (assinatura sem valores) = refaz o HTML, no máximo a cada 100 ms; os valores andam NO LUGAR a cada quadro.
+  Segurando uma barra, não refaz.
+- **Gestos do mouse nesta rodada:** clique numa linha = foco nela; **2 cliques numa caixa = abre a lente DA CAIXA EM FOCO** (o 1º clique muda o foco
+  e o mapa se rearruma: o 2º pode cair noutra caixa). Arrastar a barra muda o valor; com um movimento ligado, arrastar leva a FAIXA dele
+  inteira (mantém a largura). Escolha = clicar a opção na lente, ou a linha alterna (Shift volta). No learn, clicar a linha arma o alvo.
+- **Não coube:** primeiro a lente fica mais baixa (180 px); se ainda não couber, o mapa ganha altura e **rola** (a caixa em foco fica à vista); só
+  sobra a mensagem "janela pequena" se nem o triplo da altura der.
+- **Imagem em toda etapa = ATLAS no motor** (`which=atlas`): as caixas pedidas (até 25) vão numa imagem só, células de 192×108 em 5 colunas,
+  8 vezes por segundo, UMA leitura (PBO) e UM pedido HTTP por ciclo (antes: uma leitura e um pedido por prévia). O dash recorta cada célula
+  na sua caixa ("cobrir").
+- **Medidas** (Intel RPL-U, máquina quente, 77 °C):
+  - dash com a cena grande (38 caixas, `tests/medir_dash.py --mapa`, 1920×1080): **60 fps** parado e com a lente; refazer o desenho = 18 ms.
+  - motor (`tests/medir_previas.py`): com 9 caixas, sem prévia 34,5 fps, uma prévia por caixa 32,2, atlas 28,7. O ruído da máquina
+    (janelas "sem prévia" de 11,7 a 41 fps) é maior que a diferença.
+  - O motor já não segura 60 fps com ~9 caixas mesmo SEM prévia: são ~5 passes de tela cheia por fileira na iGPU. Isso vem de antes do painel
+    novo e precisa ser medido no notebook do show, frio.
