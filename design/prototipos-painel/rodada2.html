@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>PRISMA · painel novo · rodada 2</title>
+<meta name="claude:search" content="Rascunhos em imagem do painel novo do PRISMA, em estilo terminal: cinco versões (A a E) com painéis tmux, patchbay e lente de zoom, mais as sete direções da primeira rodada e três jeitos de mostrar a próxima cena. Fundo escuro, letra monoespaçada, cor por quem mexe em cada controle.">
+<meta name="viewport" content="width=1330">
+<style>
+:root{--bg:#0a0a0a;--fg:#d8d8d8;--dim:#6b6b6b;--ln:#333;--midi:#4d8dff;--alt:#ffd23f;--som:#ff5fc8;--tec:#3ee0e0;--mao:#8a8a8a;--ar:#39d353;--sel:#ff8a00;--red:#ff4545;--pre:#b48cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#141414;color:var(--fg);font:14px/1.35 "DejaVu Sans Mono",ui-monospace,monospace;padding:24px}
+h1{font-size:18px;margin-bottom:6px}.lead{color:#999;margin-bottom:24px;width:1280px}
+.fr{margin-bottom:40px}.fr h2{font-size:16px;margin-bottom:8px}.fr h2 b{color:var(--sel)}
+.scr{width:1280px;height:720px;background:var(--bg);border:1px solid #444;position:relative;overflow:hidden;padding:12px 14px}
+.pc{color:#9a9a9a;margin-top:6px;width:1280px}
+.th{position:relative;overflow:hidden;background:#000;aspect-ratio:16/9;width:100%}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.th .noise{position:absolute;inset:0;mix-blend-mode:overlay;opacity:.85;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+@keyframes bl{50%{opacity:.25}}.wait{animation:bl 1s steps(2) infinite}
+.dim{color:var(--dim)}
+.k{border:1px solid #555;padding:0 4px;color:#aaa;font-size:11px;margin-left:4px}
+/* quem mexe */
+.midi{--c:var(--midi)}.alt{--c:var(--alt)}.som{--c:var(--som)}.tec{--c:var(--tec)}.mao{--c:var(--mao)}
+.tg{display:inline-block;background:var(--c);color:#000;padding:0 5px;font-size:12px;font-weight:bold;white-space:nowrap}
+.tg.oco{background:none;color:var(--c);outline:1px solid var(--c);outline-offset:-1px}
+.cl{display:grid;grid-template-columns:78px 1fr 30px auto;gap:6px;align-items:center;padding:2px 0;font-size:13px}
+.cl .bar{height:10px;border:1px solid #444;position:relative}
+.cl .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+.cl .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--midi)}
+.cl .v{text-align:right}
+.c2{padding:3px 2px;font-size:13px}.c2 .r1{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}
+.c2 .bar{display:block;height:7px;border:1px solid #3a3a3a;position:relative;margin-top:2px}.c2 .bar i{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+.c2 .bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--midi)}.c2.f{outline:2px solid var(--sel);outline-offset:0}
+.big .cl{grid-template-columns:120px 1fr 44px auto;font-size:18px;padding:6px 0}.big .cl .bar{height:20px}.big .tg{font-size:15px;padding:1px 8px}
+.cl.f{outline:2px solid var(--sel);outline-offset:1px}
+/* moldura comum */
+.crumb{font-size:14px;height:22px}.crumb .s{color:var(--dim)}.crumb .f{color:var(--sel)}
+.prog{position:absolute;right:14px;top:8px;text-align:right;font-size:11px;color:var(--ar)}
+.prog .th{width:150px;border:1px solid var(--ar);margin-top:2px}
+.leg{position:absolute;left:14px;right:14px;bottom:8px;font-size:12px;color:#aaa;border-top:1px solid var(--ln);padding-top:6px;display:flex;gap:14px;align-items:center}
+.zh{font-size:12px;letter-spacing:1px;color:#bbb;border-bottom:1px solid #555;padding:2px 6px;background:#151515}
+.zh b{color:#fff}
+.lane{writing-mode:vertical-rl;transform:rotate(180deg);font-size:12px;color:#bbb;text-align:center;border:1px solid #444;background:#151515}
+.lane b{color:#fff;font-size:14px}
+/* tmux */
+.g{display:grid;border:1px solid #555;position:absolute;left:14px;right:14px;top:108px;bottom:38px}
+.p{border:1px solid #555;margin:-1px 0 0 -1px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#0c0c0c}
+.p .t{font-size:13px;padding:1px 6px;background:#1c1c1c;color:#ddd;display:flex;justify-content:space-between}
+.p .t i{font-style:normal;color:#777;font-size:11px}
+.p.f{outline:2px solid var(--sel);outline-offset:-2px;z-index:2}.p.f .t{background:var(--sel);color:#000}.p.f .t i{color:#000}
+.p .c{padding:4px 6px}.p.vz{color:#555;padding:10px;justify-content:center;align-items:center}
+.p .nota{font-size:12px;color:#aaa;padding:0 6px}
+.p.dimd{opacity:.35}
+/* patchbay */
+.pb{position:absolute;left:14px;right:14px;top:40px;bottom:38px}
+.zone{position:absolute;top:0;bottom:0;border-left:1px dashed #2c2c2c}
+.zone .zh{position:absolute;top:0;left:0;right:0;text-align:center}
+.nd{position:absolute;width:150px}.nd .th{border:1px solid #555}.nd .nm{font-size:14px;margin-top:2px}
+.nd.f .th{outline:2px solid var(--sel)}.nd.f .nm{color:var(--sel)}
+.hang{position:absolute;font-size:12px;width:200px}
+.hang .h{display:flex;gap:6px;align-items:center;white-space:nowrap;padding:1px 0}
+.hang .h .w{color:var(--c)}
+svg.wires{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+/* trilho */
+.rail{position:absolute;left:14px;right:14px;bottom:38px;height:178px;border:1px solid #555;display:flex}
+.rail .gp{border-right:1px solid #333;padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+.rail .gp h4{font-size:11px;color:#aaa;font-weight:normal;letter-spacing:1px}
+.mx{display:flex;gap:6px}.mx .col{width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px}
+.knob{width:22px;height:22px;border:1px solid #555;text-align:center;line-height:20px;font-size:10px}
+.fad{width:16px;height:62px;border:1px solid #555;position:relative}.fad i{position:absolute;left:-4px;right:-4px;height:5px;background:#777}
+.on{border-color:var(--c)!important;color:var(--c)}.on i{background:var(--c)!important}
+.pick{outline:2px solid var(--sel);outline-offset:2px}
+.mute{width:22px;height:12px;border:1px solid #555}
+.r1 summary{cursor:pointer;font-size:16px;color:var(--sel);padding:10px 0}.r1 iframe{width:1330px;height:5950px;border:0;margin-left:-24px}
+</style></head><body>
+<h1>PRISMA · painel novo · rodada 2 · tmux, patchbay e lente</h1>
+<p class="lead">Mudou em todas: (1) os NÍVEIS estão escritos na tela — FONTE → EFEITOS DA FAIXA (só aquela imagem) → MIX → EFEITOS GERAIS (tudo) → SAÍDA, e o mix diz quem fica em cima; (2) COR = QUEM MEXE: <span class="tg midi">MIDI</span> <span class="tg alt">alterador</span> <span class="tg som">som</span> <span class="tg tec">tecla</span> <span class="tg mao">só a mão</span> — a barra do controle tem a cor de quem mexe nele. Laranja = em foco, verde = no ar. Quadros reais, efeito imitado.</p>
+<div id="all"></div>
+<details class="r1"><summary>Ver a rodada 1 (7 direções + 3 jeitos da PRÓXIMA)</summary><iframe src="rodada1.html" title="Rodada 1" loading="lazy"></iframe></details>
+<script>
+const NZ='<i class="noise"></i>',L=(s,f='',x='')=>`<img src="img/${s}.jpg" style="filter:${f};${x}">`;
+const NEON='grayscale(1) contrast(9) sepia(1) saturate(12) hue-rotate(150deg) brightness(1.1)';
+function T(st,css=''){let h='';
+ if(st=='cam')h=L('cam');if(st=='lim')h=L('cam','grayscale(1) contrast(9)');if(st=='neon')h=L('cam',NEON);
+ if(st=='vid')h=L('vid');if(st=='virar')h=L('vid','','transform:scaleX(-1)');
+ if(['mix','grao','out'].includes(st))h=L('cam',NEON)+L('vid','','transform:scaleX(-1);mix-blend-mode:screen;opacity:.8');
+ if(st=='grao'||st=='out')h+=NZ;return `<div class="th" style="${css}">${h}</div>`}
+/* controles: [nome, valor, quem, rótulo, extra] */
+const C={cam:[['exposição',50,'mao'],['saturação',80,'mao']],vid:[['velocidade',100,'mao']],virar:[['ângulo',50,'mao']],
+ lim:[['limiar',44,'midi','K5','ok'],['suave',10,'som','kick']],
+ neon:[['brilho',62,'midi','F3','ok'],['tamanho',80,'midi','F7','wait'],['cor',30,'alt','LFO1']],
+ mix:[['A ↔ B',50,'alt','GRAVES']],grao:[['quantidade',30,'alt','LFO1'],['flash',0,'tec','J','adsr']],out:[['master',99,'mao']]};
+const TIPO={midi:'~',alt:'~',som:'!',tec:'⌒',mao:''};
+function tag(q,r,x,big){if(q=='mao')return '<span class="tg mao oco">mão</span>';
+ const pg=x=='ok'?' ●':x=='wait'?' <span class="wait">↑</span>':'';
+ if(!big){const nm={midi:r,alt:r,som:r+' !',tec:r+(x=='adsr'?' ⌒':'')}[q];return `<span class="tg ${q} ${x=='wait'?'oco':''}">${nm}${pg}</span>`}
+ const nm={midi:'MIDI '+r,alt:r,som:'SOM '+r,tec:'TECLA '+r}[q];
+ let t=`<span class="tg ${q} ${x=='wait'?'oco':''}">${nm} ${TIPO[q]}${x=='adsr'?' ADSR':''}</span>`;
+ if(x=='ok')t+=' <span style="color:var(--midi)">● pegou</span>';if(x=='wait')t+=' <span class="wait" style="color:var(--midi)">↑ suba</span>';return t}
+function ctl([n,v,q,r,x],f,big){const bar=`<span class="bar"><i style="width:${v}%"></i>${x=='wait'?'<b style="left:31%"></b>':''}</span>`,val=x=='adsr'?'—':v;
+ if(big)return `<div class="cl ${q} ${f?'f':''}"><span>${n}</span>${bar}<span class="v">${val}</span><span>${tag(q,r,x,1)}</span></div>`;
+ return `<div class="c2 ${q} ${f?'f':''}"><div class="r1"><span>${n}</span><span>${val}</span>${tag(q,r,x)}</div>${bar}</div>`}
+const CL=(st,fi=-1,big)=>C[st].map((c,i)=>ctl(c,i==fi,big)).join('');
+const PROG=`<div class="prog">PROGRAMA ● no ar · cena 3${T('out')}</div>`;
+const CRUMB=`<div class="crumb"><span class="s">cena 3 ›</span> A câmera <span class="s">›</span> EFEITO DA FAIXA <span class="s">›</span> <span class="f">neon › tamanho</span> <span class="s">←</span> <span class="tg midi oco">MIDI F7 ~</span> <span class="wait" style="color:var(--midi)">↑ suba de 31 até 80 pra pegar</span></div>`;
+const LEG=`<div class="leg">quem mexe: <span class="tg midi">MIDI</span><span class="tg alt">alterador (LFO, Graves)</span><span class="tg som">som (kick)</span><span class="tg tec">tecla</span><span class="tg mao oco">só a mão</span><span class="dim">│</span> ~ contínuo · ! gatilho · ⌒ ADSR <span class="dim">│</span> <span style="color:var(--midi)">● pegou · ↑ esperando</span> <span class="dim">│</span> <span style="color:var(--sel)">■ foco</span> <span style="color:var(--ar)">■ no ar</span></div>`;
+const fr=(n,t,body,pc,ps='')=>`<section class="fr"><h2>${n} · <b>${t}</b></h2><div class="scr">${CRUMB}${PROG.replace('class="prog"','class="prog" style="'+ps+'"')}${body}${LEG}</div><p class="pc">${pc}</p></section>`;
+const NM={cam:'câmera',vid:'vídeo',lim:'limiar',neon:'neon',virar:'virar',mix:'MIX',grao:'grão',out:'SAÍDA'};
+const P=(st,o={})=>`<div class="p ${o.f?'f':''} ${o.d?'dimd':''}" style="${o.s||''}"><div class="t"><span>${NM[st]}<span class="k">${o.k||''}</span></span><i>${o.lv||''}</i></div>${T(st)}${o.nota?`<div class="nota">${o.nota}</div>`:''}<div class="c">${CL(st,o.fi)}</div></div>`;
+let H='';
+
+/* A · tmux em níveis */
+H+=fr('A','tmux em níveis',`<div class="g" style="grid-template-columns:30px repeat(6,1fr);grid-template-rows:24px 1fr 1fr">
+<div></div><div class="zh"><b>1 FONTE</b></div><div class="zh" style="grid-column:span 2"><b>2 EFEITOS DA FAIXA</b> · só a imagem da faixa</div><div class="zh"><b>3 MIX</b></div><div class="zh"><b>4 EFEITOS GERAIS</b> · tudo</div><div class="zh"><b>5 SAÍDA</b></div>
+<div class="lane"><b>A</b> câmera</div>${P('cam',{k:'1'})}${P('lim',{k:'2'})}${P('neon',{k:'3',f:1,fi:1})}
+${P('mix',{k:'4',s:'grid-row:span 2',nota:'<b style="color:#fff">A em cima</b> · B embaixo · soma'})}${P('grao',{k:'5',s:'grid-row:span 2'})}${P('out',{k:'6',s:'grid-row:span 2',nota:'<span style="color:var(--ar)">● no ar</span> · telão 1'})}
+<div class="lane"><b>B</b> vídeo</div>${P('vid',{k:'7'})}${P('virar',{k:'8'})}<div class="p vz">┄ + efeito na faixa B ┄</div>
+</div>`,'Os níveis são colunas com nome; as faixas são linhas com letra. O efeito na coluna 2 mexe só na faixa dele; o da coluna 4 mexe em tudo. Custo M.')
+
+/* B · tmux + lente */
+H+=fr('B','tmux com lente (Z = zoom no foco)',`<div class="g" style="grid-template-columns:30px 120px 140px 1fr 140px 140px 140px;grid-template-rows:24px 1fr 1fr">
+<div></div><div class="zh"><b>1 FONTE</b></div><div class="zh" style="grid-column:span 2"><b>2 EFEITOS DA FAIXA</b></div><div class="zh"><b>3 MIX</b></div><div class="zh"><b>4 GERAIS</b></div><div class="zh"><b>5 SAÍDA</b></div>
+<div class="lane"><b>A</b> câmera</div>${P('cam',{k:'1'})}${P('lim',{k:'2'})}
+<div class="p f big" style="grid-row:span 2"><div class="t"><span>neon<span class="k">3</span></span><i>ZOOM · Z volta · ← → anda</i></div><div style="display:flex;gap:12px;padding:8px"><div style="width:62%">${T('neon')}</div><div style="flex:1;font-size:13px;color:#aaa;line-height:1.6">recebe: <b style="color:#fff">limiar</b> (faixa A)<br>manda pra: <b style="color:#fff">MIX</b>, em cima<br>nível: efeito da faixa A<br>mexe só na câmera</div></div><div class="c" style="padding:4px 12px">${CL('neon',1,1)}</div></div>
+${P('mix',{k:'4',s:'grid-row:span 2',nota:'A em cima · B embaixo'})}${P('grao',{k:'5',s:'grid-row:span 2'})}${P('out',{k:'6',s:'grid-row:span 2',nota:'<span style="color:var(--ar)">● no ar</span>'})}
+<div class="lane"><b>B</b> vídeo</div>${P('vid',{k:'7'})}${P('virar',{k:'8'})}
+</div>`,'Igual à A, mas a etapa em foco abre grande (Z liga/desliga) e as outras encolhem sem sair do lugar. Dá pra ler de longe sem perder o resto. Custo M.')
+
+/* C · patchbay em níveis */
+{const z=[['1 FONTE',0,170],['2 EFEITOS DA FAIXA',170,560],['3 MIX',560,760],['4 GERAIS',760,960],['5 SAÍDA',960,1252]];
+const N=(st,x,y,f='')=>`<div class="nd ${f}" style="left:${x}px;top:${y}px">${T(st)}<div class="nm">${NM[st]}</div></div>`;
+const Hg=(st,x,y,fi=-1)=>`<div class="hang" style="left:${x}px;top:${y}px">${C[st].map(([n,v,q,r,xx],i)=>`<div class="h ${q}" style="${i==fi?'outline:2px solid var(--sel)':''}"><span class="w">${i<C[st].length-1?'├':'╰'}──</span>${tag(q,r,xx)}<span class="w">─▶</span> ${n} ${xx=='adsr'?'':v}</div>`).join('')}</div>`;
+H+=fr('C','patchbay em níveis',`<div class="pb">${z.map(([t,a,b])=>`<div class="zone" style="left:${a}px;width:${b-a}px"><div class="zh"><b>${t}</b></div></div>`).join('')}
+<svg class="wires"><g stroke="#cfcfcf" stroke-width="3" fill="none">
+<path d="M160 102 H190"/><path d="M340 102 H370"/><path d="M520 102 H540 V262 H585"/>
+<path d="M160 392 H190"/><path d="M340 392 H540 V292 H585"/>
+<path d="M735 277 H780"/><path d="M930 277 H990"/></g>
+<g fill="#cfcfcf"><path d="M190 96 l8 6 -8 6z"/><path d="M370 96 l8 6 -8 6z"/><path d="M585 256 l8 6 -8 6z"/><path d="M190 386 l8 6 -8 6z"/><path d="M585 286 l8 6 -8 6z"/><path d="M780 271 l8 6 -8 6z"/><path d="M990 271 l8 6 -8 6z"/></g>
+<text x="458" y="252" fill="#fff" font-size="12">A em cima</text><text x="458" y="312" fill="#aaa" font-size="12">B embaixo</text></svg>
+${N('cam',10,60)}${N('lim',200,60)}${N('neon',380,60,'f')}${N('vid',10,350)}${N('virar',200,350)}${N('mix',595,236)}${N('grao',790,236)}${N('out',1000,236)}
+<div style="position:absolute;left:1000px;top:340px;color:var(--ar);font-size:12px">● no ar · telão 1</div>
+${Hg('cam',10,170)}${Hg('lim',200,170)}${Hg('neon',380,170,1)}${Hg('vid',10,460)}${Hg('virar',200,460)}${Hg('mix',590,345)}${Hg('grao',780,345)}${Hg('out',1000,365)}
+</div>`,'Fio de IMAGEM = branco grosso, só da esquerda pra direita, nunca cruza. Quem MEXE entra por um fio curto na cor dele, pendurado embaixo da etapa. As zonas de nível ficam atrás, com nome. Custo G.','top:auto;bottom:44px')}
+
+/* D · patchbay + lente */
+{const n=(st,x,y,f)=>`<div class="nd ${f||''}" style="left:${x}px;top:${y}px;width:92px">${T(st)}<div class="nm" style="font-size:12px">${NM[st]}</div></div>`;
+const z=[['1 FONTE',0,150],['2 EFEITOS DA FAIXA',150,450],['3 MIX',450,610],['4 GERAIS',610,770],['5 SAÍDA',770,1000]];
+H+=fr('D','patchbay pequeno + lente embaixo',`<div class="pb" style="bottom:auto;height:250px;right:270px">${z.map(([t,a,b])=>`<div class="zone" style="left:${a}px;width:${b-a}px"><div class="zh"><b>${t}</b></div></div>`).join('')}
+<svg class="wires"><g stroke="#cfcfcf" stroke-width="2" fill="none"><path d="M110 60 H180"/><path d="M290 60 H315"/><path d="M425 60 H440 V125 H470"/><path d="M110 185 H180"/><path d="M290 185 H440 V145 H470"/><path d="M580 135 H630"/><path d="M740 135 H790"/></g>
+<g font-size="10"><text x="200" y="80" fill="var(--midi)">■</text><text x="210" y="80" fill="var(--som)">■</text><text x="335" y="80" fill="var(--midi)">■■</text><text x="350" y="80" fill="var(--alt)">■</text><text x="490" y="190" fill="var(--alt)">■</text><text x="650" y="190" fill="var(--alt)">■</text><text x="660" y="190" fill="var(--tec)">■</text></g></svg>
+${n('cam',14,34)}${n('lim',190,34)}${n('neon',326,34,'f')}${n('vid',14,160)}${n('virar',190,160)}${n('mix',478,108)}${n('grao',640,108)}${n('out',800,108)}</div>
+<div class="big" style="position:absolute;left:14px;right:14px;top:300px;bottom:38px;border-top:2px solid var(--sel);display:flex;gap:18px;padding-top:12px">
+<div style="width:470px">${T('neon')}<div style="color:var(--sel);font-size:18px;margin-top:4px">NEON <span class="k">3</span> <span class="dim" style="font-size:13px">· efeito da faixa A · mexe só na câmera</span></div></div>
+<div style="flex:1">${CL('neon',1,1)}<div style="font-size:13px;color:#aaa;margin-top:10px">recebe <b style="color:#fff">limiar</b> → manda pro <b style="color:#fff">MIX (em cima)</b> · ← → anda pelo fluxo · Enter liga um controle</div></div></div>`,
+'O mapa inteiro fica sempre pequeno em cima (os quadradinhos coloridos mostram quem mexe em cada etapa); a etapa em foco abre grande embaixo, de longe. Custo M.')}
+
+/* E · tmux + trilho do MIDI Mix */
+{const col=(i,k,f,m)=>`<div class="col"><span class="dim">${i}</span><div class="knob ${k?'midi on':''}">${k?'K'+i:''}</div><div class="mute ${m||''}"></div><div class="fad ${f?'midi on':''} ${f=='w'?'pick':''}"><i style="bottom:${f=='w'?28:f?55:10}%"></i></div><span style="color:${f||k?'var(--midi)':'#555'};font-size:10px;text-align:center">${f=='w'?'tamanho':f?'brilho':k?'limiar':'—'}</span></div>`;
+H+=fr('E','tmux + trilho de quem mexe (escolher um acende o que ele move)',`<div class="g" style="bottom:226px;grid-template-columns:30px repeat(6,1fr);grid-template-rows:22px 1fr 1fr">
+<div></div><div class="zh"><b>1 FONTE</b></div><div class="zh" style="grid-column:span 2"><b>2 EFEITOS DA FAIXA</b></div><div class="zh"><b>3 MIX</b></div><div class="zh"><b>4 GERAIS</b></div><div class="zh"><b>5 SAÍDA</b></div>
+<div class="lane"><b>A</b></div>${P('cam',{d:1})}${P('lim',{d:1})}${P('neon',{f:1,fi:1})}${P('mix',{s:'grid-row:span 2',d:1})}${P('grao',{s:'grid-row:span 2',d:1})}${P('out',{s:'grid-row:span 2',d:1})}
+<div class="lane"><b>B</b></div>${P('vid',{d:1})}${P('virar',{d:1})}<div class="p vz dimd">┄</div></div>
+<div class="rail"><div class="gp midi"><h4>MIDI MIX <span style="color:var(--midi)">■</span> · escolhido: F7 → neon.tamanho <span class="wait" style="color:var(--midi)">↑ suba</span></h4><div class="mx">${col(1)}${col(2)}${col(3,0,1)}${col(4)}${col(5,1)}${col(6)}${col(7,0,'w')}${col(8,0,0,'')}</div></div>
+<div class="gp alt" style="width:190px"><h4>ALTERADORES <span style="color:var(--alt)">■</span></h4><div style="color:var(--alt)">LFO1 ∿∿∿ → neon.cor, grão.qtd</div><div style="color:var(--alt)">GRAVES ▂▅▇▃ → mix A↔B</div></div>
+<div class="gp som" style="width:150px"><h4>SOM <span style="color:var(--som)">■</span></h4><div style="color:var(--som)">KICK ● → limiar.suave</div></div>
+<div class="gp tec" style="flex:1"><h4>TECLAS <span style="color:var(--tec)">■</span></h4><div style="color:var(--tec)">[J] ⌒ ADSR → grão.flash</div><div class="dim" style="margin-top:8px">MUTE 8 = PRÓXIMA</div></div></div>`,
+'Embaixo, o MIDI Mix desenhado igual ao de verdade, mais os alteradores, o som e as teclas, cada um na sua cor. Escolher um (aqui o F7) acende o que ele move e apaga o resto. Custo M/G.')}
+
+document.getElementById('all').innerHTML=H;
+const q=new URLSearchParams(location.search).get('s');
+if(q!==null){document.querySelector('h1').remove();document.querySelector('.lead').remove();document.body.style.padding='12px';
+ [...document.querySelectorAll('.fr')].forEach((e,i)=>{if(i!=+q)e.remove()})}
+</script></body></html>

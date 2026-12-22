@@ -1412,3 +1412,39 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - **Ainda em aberto:** o jeito de mostrar a PRÉ (moldura roxa, negativo ou borda listrada). As tabelas de cores e de teclas da rodada 3 valem
   como proposta até ele ver no clicável.
 - Próximo passo: o clicável (`PROMPT_DESIGN_1D_CLICAVEL.md`), depois `PROMPT_DESIGN_3_IMPLEMENTA.md`.
+
+### 2026-12-21 — painel novo: o clicável aprovado e a PRÉ = moldura (pedido: "moldura, clicável ok" e "faça o caminho das setas mais limpo")
+
+**OK do usuário** no clicável da fusão 2: `design/prototipos-painel/clicavel/`. No artefato <https://claude.ai/artifact/BWKuTvyunKwChdQu87vkMU>, o
+`index.html` é o clicável e a `rodada3.html` é a página de antes.
+- **PRÉ = moldura:** uma borda roxa de 4 px em volta do que a PRÉ vai mudar (fontes, efeitos, MIX, efeitos gerais). A SAÍDA fica de fora, porque
+  segue no ar. No alto, a etiqueta "◆ PRÉ · editando <cena>"; embaixo, o aviso "a SAÍDA segue em <cena>". O negativo e a listra ficaram de fora.
+- **O que o clicável resolveu da rodada 3:**
+  - a miniatura passou de 128 para 156 px em 1280×720;
+  - a etapa em foco e o MIX mostram todos os controles;
+  - em Q, um número no alvo no lugar do fio amarelo;
+  - na lente, um entalhe em cima da caixa em foco no lugar da linha;
+  - o que não cabe vira a caixa "+N dobradas" (mais de 4 etapas) ou a tira "▲/▼ +N faixas dobradas", com aviso;
+  - nenhuma tecla com dois donos (a tabela `TECLAS` do `app.js`).
+  - As cores e as teclas valem como estão no clicável.
+- **Os fios** (pedido junto com o OK):
+  - uma altura de fio por faixa (o meio da parte que todas as miniaturas dela têm em comum): dentro da faixa, o fio é reto;
+  - em cada vão, um trilho por origem: o que sai do mesmo lugar desce junto e abre num quadradinho branco;
+  - a ordem que não cruza: quem desce leva o destino mais alto mais perto da caixa; quem sobe, o mais baixo mais perto;
+  - dois trilhos nunca na mesma reta (pareceriam um fio só);
+  - 14 px retos antes da seta; o vão do MIX cresce 6 px por entrada;
+  - caixa no caminho = desvio logo acima ou logo abaixo dela, e as duas descidas do desvio entram na mesma ordem dos trilhos;
+  - as caixas depois do MIX deixam 10 px de folga no topo, pra um desvio passar por cima;
+  - a coluna empilha pela altura do fio que chega;
+  - se sobrar cruzamento, uma busca local troca o vão ou a altura só dos fios que cruzam.
+  - Resultado, nas 198 vistas (3 mesas × sem painel, com lente e com Q × cada etapa em foco): em 1920×1080, nenhuma vista com fio cruzando fio
+    (antes eram 151); em 1280×720, 5 (antes 136: a lotada com a lente, com mapa de ~280 px). O `gestos.py` trava esses números.
+    O layout leva de 5 a 8 ms (pior caso: 57 ms).
+  - De quebra: a lotada com a lente, em 1280, não montava em foco nenhum. O último recurso agora é o MIX compacto.
+- **Pro PROMPT 3:**
+  - o `layout.js` já é o layout puro (grafo → caixas e o caminho de cada fio) e roda em node;
+  - o `confere()` do `app.js` é o teste: acusa texto fora da caixa, cortado ou encavalado; fio sobre texto, por dentro de caixa ou cruzando fio;
+    plugue sobre caixa; tecla com dois donos;
+  - o `foto.py` faz 15 estados × 2 tamanhos;
+  - o `gestos.py` tem 73 conferências pelo teclado e pelo mouse, incluindo os caminhos do show (GO, PRÉ, learn de um tiro, lista, botão com ADSR).
+- Próximo passo: `PROMPT_DESIGN_3_IMPLEMENTA.md`, num chat novo.

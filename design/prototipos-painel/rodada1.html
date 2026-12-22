@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>PRISMA · painel · 7 direções (rascunho)</title>
+<style>
+:root{--bg:#0a0a0a;--fg:#d6d6d6;--dim:#6b6b6b;--ln:#2e2e2e;--ar:#39d353;--sel:#ff9500;--red:#ff4545;--midi:#4da3ff;--pre:#b48cff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#141414;color:var(--fg);font:14px/1.35 "DejaVu Sans Mono",ui-monospace,monospace;padding:24px}
+h1{font-size:18px;margin-bottom:6px}.lead{color:var(--dim);margin-bottom:24px}
+.fr{margin-bottom:40px}.fr h2{font-size:16px;margin-bottom:8px}.fr h2 b{color:var(--sel)}
+.scr{width:1280px;height:600px;background:var(--bg);border:1px solid #444;position:relative;overflow:hidden;padding:14px}
+.pc{color:#9a9a9a;margin-top:6px;width:1280px}
+.th{position:relative;overflow:hidden;background:#000}
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.th .noise{position:absolute;inset:0;mix-blend-mode:overlay;opacity:.85;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.2' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+.m{color:var(--midi)}.ok{color:var(--midi)}.wait{color:var(--midi);animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.25}}
+.dim{color:var(--dim)}.sel{color:var(--sel)}.ar{color:var(--ar)}
+.k{border:1px solid var(--ln);padding:0 4px;color:var(--dim);font-size:12px}
+.prog{position:absolute;right:14px;top:10px;text-align:right;font-size:12px;color:var(--ar)}
+.prog .th{width:160px;height:90px;border:1px solid var(--ar);margin-top:3px}
+.bar{display:inline-block;width:150px;height:14px;border:1px solid #555;vertical-align:-2px;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:#bbb}
+
+/* 1 REPL */
+.d1 .row{display:flex;align-items:flex-end;gap:0}
+.d1 .st{width:150px;text-align:left}.d1 .st .th{width:132px;height:74px;border:1px solid var(--ln)}
+.d1 .st .w{font-size:20px;margin-top:4px}.d1 .ar2{width:30px;font-size:20px;color:var(--dim)}
+.d1 .st.f .th{border:2px solid var(--sel)}.d1 .st.f .w{color:var(--sel)}
+.d1 hr{border:0;border-top:1px solid var(--ln);margin:18px 0 14px}
+.d1 .rep{font-size:22px;line-height:1.6}.d1 .rep .p{color:var(--sel)}
+.d1 .rep td{padding-right:28px}
+/* 2 tracker */
+.d2 table{border-collapse:collapse;font-size:15px}
+.d2 td,.d2 th{border-left:1px solid var(--ln);padding:3px 8px;white-space:nowrap;text-align:left}
+.d2 th{font-weight:normal;color:var(--dim)} .d2 th b{color:var(--fg)}
+.d2 .th{width:122px;height:69px}.d2 .ln{color:#444;border-left:0}
+.d2 tr.hl td{background:#1b1b1b}.d2 td.f{outline:2px solid var(--sel);outline-offset:-2px;color:var(--sel)}
+/* 3 tmux */
+.d3 .g{display:grid;grid-template-columns:repeat(6,1fr);grid-template-rows:1fr 1fr;height:452px;border:1px solid #555;margin-top:108px}
+.d3 .p{border:1px solid #555;margin:-1px 0 0 -1px;display:flex;flex-direction:column;min-height:0}
+.d3 .p .t{font-size:13px;padding:1px 6px;background:#1a1a1a;color:#aaa}.d3 .p.f{border-color:var(--sel);z-index:1}.d3 .p.f .t{background:var(--sel);color:#000}
+.d3 .p .th{flex:1}.d3 .p .c{flex:1;padding:6px;font-size:14px;line-height:1.7}
+.d3 .span{grid-row:span 2}
+/* 4 film */
+.d4 .strip{background:#000;border-top:1px solid #333;border-bottom:1px solid #333;padding:12px 0;display:flex;gap:6px;position:relative}
+.d4 .strip:before,.d4 .strip:after{content:"";position:absolute;left:0;right:0;height:6px;background:repeating-linear-gradient(90deg,#3a3a3a 0 10px,transparent 10px 22px)}
+.d4 .strip:before{top:3px}.d4 .strip:after{bottom:3px}
+.d4 .fq{width:194px}.d4 .fq .th{width:194px;height:109px}.d4 .fq.f .th{outline:2px solid var(--sel)}
+.d4 .nm{display:flex;gap:6px;margin:4px 0 0}.d4 .nm div{width:194px;font-size:16px}
+.d4 .sB{width:400px;margin-top:10px}.d4 .sB .fq{width:120px}.d4 .sB .th{width:120px;height:68px}
+.d4 table{margin-top:14px;border-collapse:collapse;font-size:15px}.d4 td{width:200px;padding:4px 0;border-top:1px solid var(--ln)}
+/* 5 patch */
+.d5 .ln{display:flex;align-items:center;font-size:16px;white-space:pre}
+.d5 .nd{display:inline-flex;flex-direction:column}.d5 .nd .th{width:120px;height:68px;border:1px solid var(--ln)}
+.d5 .w{color:var(--dim)}.d5 .an{font-size:14px;white-space:pre;line-height:1.6}
+.d5 .f .th{border:2px solid var(--sel)}
+/* 6 matrix */
+.d6 .ch{display:flex;gap:8px;align-items:flex-end}.d6 .ch .th{width:112px;height:63px}
+.d6 table{border-collapse:collapse;margin-top:16px;font-size:15px}
+.d6 td,.d6 th{width:64px;text-align:center;padding:5px 0;border:1px solid #1e1e1e;font-weight:normal}
+.d6 th.l,.d6 td.l{width:170px;text-align:left;padding-left:6px}
+.d6 .pin{color:var(--fg);font-size:18px}.d6 .g{border-left:2px solid #444}
+.d6 tr.f td{background:#1a1a1a}.d6 td.fc{outline:2px solid var(--sel);outline-offset:-2px}
+/* 7 lens */
+.d7 .ln{display:flex;align-items:center;gap:14px;justify-content:center;margin-top:20px}
+.d7 .s .th{border:1px solid var(--ln)}.d7 .s{text-align:center;color:var(--dim)}
+.d7 .big .th{width:540px;height:304px;border:2px solid var(--sel)}.d7 .big{color:var(--sel);font-size:18px}
+.d7 .ctl{margin:18px auto 0;width:760px;font-size:20px;line-height:1.75}
+/* pre */
+.pres{display:flex;gap:20px}.pres .scr{width:620px;height:330px}
+.mini{display:flex;gap:8px;margin-top:40px}.mini .th{width:110px;height:62px}
+.preA{outline:4px double var(--pre);outline-offset:-10px}
+.preA .faixa{position:absolute;top:10px;left:10px;right:10px;background:var(--pre);color:#000;padding:4px 10px;font-weight:bold}
+.preB{background:#e9e6df!important;color:#111}.preB .faixa{position:absolute;top:14px;left:14px;color:#5b2bbf;font-weight:bold}
+.preC{border:14px solid transparent!important;border-image:repeating-linear-gradient(45deg,var(--pre) 0 12px,#0a0a0a 12px 24px) 14!important}
+.preC .faixa{position:absolute;top:8px;left:12px;color:var(--pre);font-weight:bold}
+</style></head><body>
+<h1>PRISMA · painel novo · 7 direções em imagem (rascunho, sem clique)</h1>
+<p class="lead">Mesma cena em todas: câmera e vídeo → limiar, neon, virar → mix → grão → OUT. Azul = MIDI (● pegou, ↑ pisca = mexa pra cima até pegar). Laranja = em foco. Verde = no ar. Os quadros são reais, com o efeito imitado.</p>
+<div id="all"></div>
+<script>
+const NZ='<i class="noise"></i>';
+const L=(src,f='',x='')=>`<img src="img/${src}.jpg" style="filter:${f};${x}">`;
+const NEON='grayscale(1) contrast(9) sepia(1) saturate(12) hue-rotate(150deg) brightness(1.1)';
+function T(st,css=''){let h='';
+ if(st=='cam')h=L('cam');if(st=='lim')h=L('cam','grayscale(1) contrast(9)');if(st=='neon')h=L('cam',NEON);
+ if(st=='vid')h=L('vid');if(st=='virar')h=L('vid','','transform:scaleX(-1)');
+ if(['mix','grao','out'].includes(st))h=L('cam',NEON)+L('vid','','transform:scaleX(-1);mix-blend-mode:screen;opacity:.8');
+ if(st=='grao'||st=='out')h+=NZ;return `<div class="th" style="${css}">${h}</div>`}
+const PROG=`<div class="prog">PROGRAMA ● no ar · cena 3${T('out')}</div>`;
+const OK=' <span class="ok">●</span>',WAIT=' <span class="wait">↑</span>';
+const fr=(n,t,cls,body,pc)=>`<section class="fr"><h2>${n} · <b>${t}</b></h2><div class="scr ${cls}">${body}</div><p class="pc">${pc}</p></section>`;
+let H='';
+
+/* 1 */
+{const st=(s,w,f='')=>`<div class="st ${f}">${T(s)}<div class="w">${w}</div></div>`,a='<div class="ar2">▸</div>';
+H+=fr(1,'Linha de comando','d1',PROG+`<div style="height:24px"></div>
+<div class="row">${st('cam','cam')}${a}${st('lim','limiar')}${a}${st('neon','neon','f')}${a}${st('mix','mix')}${a}${st('grao','grão')}${a}${st('out','OUT')}</div>
+<div class="row" style="margin-top:8px">${st('vid','vid')}${a}${st('virar','virar')}<div style="font-size:20px;color:var(--dim);width:200px">──────────┘</div></div>
+<hr><table class="rep"><tr><td class="p">neon&gt;</td><td>brilho <span class="k">B</span></td><td>62</td><td>← <span class="m">F3</span> fader</td><td>~ contínuo</td><td class="ok">● pegou</td></tr>
+<tr><td></td><td>tamanho <span class="k">T</span></td><td>80</td><td>← <span class="m">F7</span> fader</td><td>~ contínuo</td><td class="wait">↑ suba (está em 31)</td></tr>
+<tr><td></td><td>cor <span class="k">C</span></td><td>30</td><td>← LFO1</td><td>~ contínuo</td><td></td></tr>
+<tr><td class="p">neon&gt;</td><td colspan=5 class="dim">_ &nbsp;(← → troca de etapa · Ctrl+K busca)</td></tr></table>`,
+'Prós: a mais limpa, mais rápida no teclado. Contras: só uma etapa aberta por vez; imagens médias. Custo P.')}
+
+/* 2 */
+{const cols=[['A','CAM','cam'],['A','LIMIAR','lim'],['A','NEON','neon'],['B','VID','vid'],['B','VIRAR','virar'],['','MIX','mix'],['','GRÃO','grao'],['','OUT','out']];
+const rows=[['exp 50','lim 44 <span class=m>K5</span>'+OK,'bri 62 <span class=m>F3</span>'+OK,'exp 50','eixo H','a/b 50 Graves~','qtd 30 LFO1~','mst 99'],
+['sat 80','sua 10 kick!','tam 80 <span class=m>F7</span>'+WAIT,'vel 1.0','','modo soma','flash J ⌒','blk —'],
+['','','cor 30 LFO1~','','','','',''],['','','','','','','','']];
+H+=fr(2,'Tracker','d2',PROG+`<table style="margin-top:110px"><tr><th class="ln"></th>${cols.map(c=>`<th>${c[0]?'<span class=dim>'+c[0]+'</span> ':''}<b>${c[1]}</b></th>`).join('')}</tr>
+<tr><td class="ln"></td>${cols.map(c=>`<td>${T(c[2])}</td>`).join('')}</tr>
+${rows.map((r,i)=>`<tr class="${i==1?'hl':''}"><td class="ln">0${i}</td>${r.map((x,j)=>`<td class="${i==1&&j==2?'f':''}">${x}</td>`).join('')}</tr>`).join('')}</table>`,
+'Prós: tudo aberto de uma vez, lê como planilha. Contras: denso, ruim de ler de longe; imagens pequenas. Custo M.')}
+
+/* 3 */
+{const P=(t,s,c,f='',sp='')=>`<div class="p ${f} ${sp}"><div class="t">${t}</div>${T(s)}<div class="c">${c}</div></div>`;
+H+=fr(3,'Painéis tmux','d3',PROG+
+`<div class="g">
+${P('cam <span class=k>1</span>','cam','exp 50<br>sat 80')}
+${P('limiar <span class=k>2</span>','lim','lim 44 <span class=m>K5</span>'+OK+'<br>sua 10 kick !')}
+${P('neon <span class=k>3</span>','neon','bri 62 <span class=m>F3</span>'+OK+'<br>tam 80 <span class=m>F7</span>'+WAIT+'<br>cor 30 LFO1 ~','f')}
+${P('mix <span class=k>4</span>','mix','a/b 50 Graves ~<br>modo soma','','span')}
+${P('grão <span class=k>5</span>','grao','qtd 30 LFO1 ~<br>flash J ⌒ ADSR','','span')}
+${P('OUT <span class=k>6</span>','out','master 99','','span')}
+${P('vid <span class=k>7</span>','vid','vel 1.0')}
+${P('virar <span class=k>8</span>','virar','eixo H')}
+<div class="p" style="color:var(--dim);padding:10px">┄ vazio ┄<br>+ efeito</div>
+</div>`,
+'Prós: parece os módulos de hoje em grade fixa; imagem grande e alvos grandes; uma faixa por fonte. Contras: com muitos efeitos as caixas estreitam. Custo M.')}
+
+/* 4 */
+{const q=(s,f='')=>`<div class="fq ${f}">${T(s)}</div>`;
+H+=fr(4,'Fita de filme','d4',PROG.replace('class="prog"','class="prog" style="top:auto;bottom:10px"')+
+`<div class="strip">${q('cam')}${q('lim')}${q('neon','f')}${q('mix')}${q('grao')}${q('out')}</div>
+<div class="nm"><div>cam</div><div>limiar</div><div class="sel">neon</div><div>mix ◂ vid</div><div>grão</div><div>OUT</div></div>
+<div style="display:flex;gap:14px;align-items:center"><div class="strip sB">${q('vid')}${q('virar')}</div><span class="dim" style="font-size:16px">vid ▸ virar ──────▶ entra no mix</span></div>
+<table><tr><td>exp 50</td><td>lim 44 <span class=m>K5</span>${OK}</td><td class=sel>bri 62 <span class=m>F3</span>${OK}</td><td>a/b 50 Graves~</td><td>qtd 30 LFO1~</td><td>mst 99</td></tr>
+<tr><td>sat 80</td><td>sua 10 kick!</td><td>tam 80 <span class=m>F7</span>${WAIT}</td><td>soma</td><td>flash J ⌒</td><td></td></tr>
+<tr><td></td><td></td><td>cor 30 LFO1~</td><td></td><td></td><td></td></tr></table>`,
+'Prós: a imagem manda; diferença entre etapas visível do outro lado da sala. Contras: pouco espaço pros controles. Custo M.')}
+
+/* 5 */
+{const n=(s,w,f='')=>`<span class="nd ${f}">${T(s)}</span> <span>${w}</span>`,w=x=>`<span class="w">${x}</span>`;
+H+=fr(5,'Patchbay de caracteres','d5',PROG+
+`<div style="margin-top:30px" class="ln">${n('cam','cam')}${w(' ───▶ ')}${n('lim','limiar')}${w(' ───▶ ')}${n('neon','neon','f')}${w(' ──┐')}</div>
+<div class="ln an" style="margin-left:178px">├ lim ← <span class=m>K5</span>${OK}                ├ bri ← <span class=m>F3</span>${OK}     ${w('│')}</div>
+<div class="ln an" style="margin-left:178px">╰ sua ← kick !               ├ tam ← <span class=m>F7</span>${WAIT}     ${w('│')}</div>
+<div class="ln an" style="margin-left:178px">                             ╰ cor ← LFO1 ~     ${w('├──▶ ')}</div>
+<div class="ln" style="margin-left:640px;margin-top:-50px">${n('mix','mix')}${w(' ───▶ ')}${n('grao','grão')}${w(' ───▶ ')}${n('out','OUT')}</div>
+<div class="ln an" style="margin-left:640px">╰ a/b ← Graves ~         ├ qtd ← LFO1 ~<br>                         ╰ flash ← J ⌒ ADSR</div>
+<div class="ln" style="margin-top:14px">${n('vid','vid')}${w(' ───▶ ')}${n('virar','virar')}${w(' ──────────────────────────┘')}</div>`,
+'Prós: mostra melhor por onde a imagem corre e onde as faixas se juntam. Contras: difícil de arrumar sozinho com muitos efeitos; imagens pequenas. Custo G.')}
+
+/* 6 */
+{const c=['lim','sua','bri','tam','cor','a/b','qtd','flash','mst'],g=[0,2,5,6,8];
+const R=[['<span class=m>F3</span> fader',{2:OK}],['<span class=m>F7</span> fader',{3:WAIT}],['<span class=m>K5</span> knob',{0:OK}],['LFO1 ~ contínuo',{4:'●',6:'●'}],['Graves ~ contínuo',{5:'●'}],['kick ! gatilho',{1:'●'}],['J ⌒ ADSR',{7:'●'}]];
+H+=fr(6,'Matriz de pinos','d6',PROG+
+`<div class="ch">${[['cam','cam'],['lim','limiar'],['neon','neon'],['mix','mix'],['grao','grão'],['out','OUT']].map(([s,w])=>`<div>${T(s)}<div>${w}</div></div>`).join('<div class=dim>▸</div>')}</div>
+<div class="ch" style="margin-top:4px">${T('vid','width:70px;height:40px')}<span class=dim>vid ▸</span>${T('virar','width:70px;height:40px')}<span class=dim>virar ──▶ mix</span></div>
+<table><tr><th class="l dim">quem manda ↓ / em quê →</th>${c.map((x,i)=>`<th class="${g.includes(i)?'g':''}">${x}</th>`).join('')}</tr>
+<tr><th class="l"></th>${['limiar','','neon','','','mix','grão','','out'].map((x,i)=>`<th class="dim ${g.includes(i)?'g':''}" style="font-size:12px">${x}</th>`).join('')}</tr>
+${R.map(([l,p],r)=>`<tr class="${r==0?'f':''}"><td class="l">${l}</td>${c.map((x,i)=>`<td class="${g.includes(i)?'g':''} ${r==0&&i==2?'fc':''}"><span class="pin">${p[i]||'<span style="color:#333">·</span>'}</span></td>`).join('')}</tr>`).join('')}</table>`,
+'Prós: responde direto "o que está ligado em quê"; ligar = marcar o cruzamento. Contras: abstrata, imagens pequenas. Custo M. (Pode ser uma 2ª vista, numa tecla, de qualquer outra.)')}
+
+/* 7 */
+{const s=(st,w,h,t)=>`<div class="s">${T(st,`width:${w}px;height:${h}px`)}<div>${t}</div></div>`,a='<span class=dim style="font-size:20px">▸</span>';
+const b=(v)=>`<span class="bar"><i style="width:${v}%"></i></span>`;
+H+=fr(7,'Lente','d7',PROG+
+`<div class="ln">${s('cam',90,51,'cam')}${a}${s('lim',170,96,'limiar')}${a}<div class="s big">${T('neon')}<div>NEON <span class=k>3</span></div></div>${a}${s('mix',170,96,'mix ◂ vid')}${a}${s('grao',90,51,'grão')}${a}${s('out',60,34,'OUT')}</div>
+<div class="ctl">brilho &nbsp;${b(62)} 62 ← <span class=m>F3</span> <span class=ok>● pegou</span><br>
+tamanho ${b(80)} 80 ← <span class=m>F7</span> <span class=wait>↑ suba (31)</span><br>
+cor &nbsp;&nbsp;&nbsp;&nbsp;${b(30)} 30 ← LFO1 ~</div>`,
+'Prós: alvos enormes, ótima no escuro; barras do htop. Contras: as outras etapas ficam pequenas. Custo M.')}
+
+/* PRÓXIMA */
+{const m=`<div class="mini">${['cam','lim','neon','mix','grao','out'].map(s=>T(s)).join('')}</div><div style="margin-top:14px">neon · bri 62 <span class=m>F3</span> ●</div>`;
+const tg='<div style="position:absolute;right:24px;bottom:20px;color:var(--ar);font-size:12px">telão: cena 3 ● no ar</div>';
+H+=`<section class="fr"><h2>Modo PRÓXIMA (MUTE 8 ou tecla; some ao sair) · <b>3 jeitos</b></h2><div class="pres">
+<div><div class="scr preA" style="padding:30px"><div class="faixa">PRÉ · editando cena 4 «Fogo» · telão segue na 3 · Esc sai</div>${m}${tg}</div><p class="pc" style="width:620px">A · moldura roxa dupla + faixa</p></div>
+<div><div class="scr preB" style="padding:30px"><div class="faixa">PRÉ · cena 4 «Fogo» · telão segue na 3</div>${m}${tg}</div><p class="pc" style="width:620px">B · negativo: o painel fica claro</p></div>
+</div><div class="pres" style="margin-top:14px"><div><div class="scr preC" style="padding:30px"><div class="faixa">PRÉ · cena 4 «Fogo» · telão segue na 3</div>${m}${tg}</div><p class="pc" style="width:620px">C · borda listrada roxa (fita de obra)</p></div></div></section>`}
+document.getElementById('all').innerHTML=H;
+const q=new URLSearchParams(location.search).get('s');
+if(q!==null){document.querySelector('h1').remove();document.querySelector('.lead').remove();document.body.style.padding='12px';
+ [...document.querySelectorAll('.fr')].forEach((e,i)=>{if(i!=+q)e.remove()})}
+</script></body></html>

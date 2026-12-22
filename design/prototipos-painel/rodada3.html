@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark"><head><meta charset="utf-8"><title>PRISMA · painel novo · rodada 3</title>
+<meta name="claude:search" content="Rascunhos em imagem do painel novo do PRISMA, em estilo terminal. Rodada 3: três fusões entre a grade tmux e o mapa com fios, cada uma em cinco situações, com a fusão 2, o mapa com caixas, escolhida; lente de zoom, lista de quem mexe em cada controle e envelope ADSR, mais comparação, cores, teclas e custo. As rodadas 1 e 2 ficam guardadas embaixo. Fundo escuro, letra monoespaçada.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0f0f0f;--cx:#161616;--ln:#3a3a3a;--tx:#dcdcdc;--dim:#9a9a9a;--sel:#ff8a00;--ar:#39d353;--midi:#4d8dff;--alt:#ffd23f;--som:#ff5fc8;--tec:#3ee0e0;--pro:#b48cff;--red:#ff4545}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace;overflow-x:clip}
+main{max-width:1500px;margin:0 auto;padding:clamp(18px,3vw,40px) max(16px,3vw)}
+h1{font-size:clamp(24px,3.4vw,38px);line-height:1.15;margin:0 0 14px}
+h2{font-size:20px;line-height:1.3;margin:56px 0 12px;padding-top:14px;border-top:1px solid var(--ln)}
+p{margin:0 0 12px;max-width:82ch}b{color:#fff}a{color:#fff}.dim{color:var(--dim)}
+.rec{border:2px solid var(--sel);padding:14px 16px;max-width:none}.rec p{max-width:none}.rec p:last-child{margin:0}
+button{font:inherit;color:var(--tx);background:var(--cx);border:1px solid var(--ln);padding:0 14px;min-height:44px;cursor:pointer;border-radius:0;text-align:left}
+button:hover{border-color:#888}button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:var(--sel);color:#000;border-color:var(--sel)}button[aria-pressed=true] b{color:#000}
+.lin{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.lin.fim{margin-left:auto}
+kbd{font:inherit;border:1px solid currentColor;padding:0 5px;font-size:13px;white-space:nowrap}
+.tela{border:1px solid var(--ln);overflow:auto;background:#0a0a0a}.tela img{display:block;width:100%;height:auto;cursor:zoom-in}.tela.cheio img{width:auto;max-width:none;cursor:zoom-out}
+#leg{min-height:4.8em;margin:12px 0 0;max-width:110ch}
+.gr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}.gr h3{font-size:15px;margin:0}.gr h4{grid-column:1/-1;margin:10px 0 -6px;font-size:14px;color:var(--dim);font-weight:normal}
+.gr button{padding:0;min-height:0;border-color:var(--ln);display:block;width:100%}.gr img{display:block;width:100%;height:auto}
+.tb{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{border:1px solid var(--ln);padding:8px 10px;text-align:left;vertical-align:top}th{color:#fff;background:var(--cx)}
+.c{display:inline-block;padding:0 7px;color:#000;background:var(--k);font-weight:bold;white-space:nowrap}
+summary{cursor:pointer;padding:12px 14px;border:1px solid var(--ln);background:var(--cx);color:#fff}iframe{width:100%;height:80vh;border:1px solid var(--ln);background:#141414;display:block}details{margin-bottom:10px}
+ul{margin:0 0 12px;padding-left:20px;max-width:82ch}li{margin-bottom:6px}
+@media(max-width:700px){.stack thead{display:none}.stack tr{display:block;border:1px solid var(--ln);margin-bottom:10px}.stack td{display:block;border:0;padding:4px 10px}.stack td:first-child{color:#fff;background:var(--cx);padding:8px 10px}.stack td::before{content:attr(data-l);display:block;color:var(--dim);font-size:13px}.stack td:first-child::before{display:none}.gr{gap:10px 6px}.gr h3{font-size:13px}.lin.fim{margin-left:0}}
+</style></head><body><main>
+<h1>Rodada 3: a grade da A com a mistura da C</h1>
+<div class="rec"><p><b>Escolhida em 21/12: a 2, "mapa com caixas"</b>, porque mostra melhor o fluxo. O clicável dela já existe: <a href="clicavel/index.html">abrir o clicável</a>.</p><p class="dim">Eu tinha recomendado a 3, "o fio mora no título": os painéis ficam colados e a linha do título de cada um já é o fio da imagem.</p>
+</div>
+
+<h2 id="ver">As três, em cinco situações</h2>
+<div class="lin" id="fs"></div>
+<div class="lin"><div class="lin" id="es" style="margin:0"></div><div class="lin fim" id="ts" style="margin-bottom:0"></div></div>
+<div class="tela" id="tela"><img id="foto" src="rodada3/fotos/2-normal.webp" width="1920" height="1080" alt="Fusão 2, mapa com caixas, situação normal"></div>
+<p id="leg"></p>
+<p class="dim">Teclas aqui: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> troca a fusão, <kbd>←</kbd> <kbd>→</kbd> troca a situação. Clique na tela pra ver em tamanho real.</p>
+
+<h2>Lado a lado</h2>
+<div class="gr" id="gr"></div>
+
+<h2>O ADSR nos três lugares</h2>
+<p>O mesmo botão FLASH em cinco momentos: na linha do controle que ele move, no módulo da grade e aberto na lente. Os tempos saem da conta que o PRISMA já usa (sobe 0,10 s, assenta 0,37 s, cai 0,65 s) e o grão vai de 12 até 85, parando em 63 no nível 70.</p>
+<div class="tela"><img src="rodada3/fotos/adsr-normal.webp" width="1920" height="1080" loading="lazy" alt="Folha do ADSR: linha do controle, módulo e lente, com o botão parado, subindo, assentando, no nível e caindo"></div>
+
+<h2>O que ganha e o que perde cada uma</h2>
+<div class="tb"><table class="stack"><thead><tr><th></th><th>1 · grade com fios</th><th>2 · mapa com caixas</th><th>3 · fio no título</th></tr></thead><tbody>
+<tr><td>A favor</td><td>É a A quase igual. Tudo alinhado no alto.</td><td>A mais clara pra mostrar onde mistura: o MIX fica no meio, entre as duas faixas. A lente abre embaixo e o mapa inteiro continua visível.</td><td>Não há fio entre as caixas pra seguir nem pra cruzar. A ordem das faixas na tela é a ordem das camadas. Sobra mais lugar pra imagem.</td></tr>
+<tr><td>Contra</td><td>Na cena grande os fios descem juntos num feixe antes do MIX, difícil de seguir. Os vãos levam 10% da largura.</td><td>Miniaturas menores. Na cena grande cada etapa mostra um valor só, até a que está em foco. Com "quem mexe" aberto, o fio amarelo cruza o branco.</td><td>O MIX não é uma caixa só: a opacidade de cada entrada fica na faixa dela. A barra branca precisa ser aprendida. Tem menos respiro.</td></tr>
+<tr><td>Miniatura em 1280×720</td><td>169 px de largura</td><td>128 px</td><td>185 px</td></tr>
+<tr><td>Lente (Z)</td><td>A coluna cresce no lugar, as outras estreitam.</td><td>Abre embaixo, na largura toda.</td><td>A coluna cresce no lugar, as outras estreitam.</td></tr>
+<tr><td>Quem mexe (Q)</td><td>O MIDI Mix desenhado + listas</td><td>Um bloco por quem mexe, com fio até o alvo</td><td>Lista de quem mexe, com alvo e valor</td></tr>
+<tr><td>Custo</td><td><b>G</b></td><td><b>G</b>, o maior dos três</td><td><b>G</b>, o menor dos três</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">O custo é grande nas três porque troca o canvas inteiro. A 3 sai mais barata porque não precisa calcular caminho de fio. Em partes que dá pra entregar uma por vez:</p>
+<div class="tb"><table class="stack"><thead><tr><th>Parte da 3</th><th>Custo</th></tr></thead><tbody>
+<tr><td>Grade viva: imagem, valor e quem mexe</td><td>M</td></tr><tr><td>Teclado e lente</td><td>M</td></tr><tr><td>Quem mexe (Q)</td><td>P</td></tr><tr><td>Ligar, soltar e misturar pela grade</td><td>M</td></tr><tr><td>Cena grande: dobrar as faixas</td><td>P</td></tr></tbody></table></div>
+<p style="margin-top:14px"><b>Risco:</b> hoje o motor só manda as prévias pedidas. Com imagem em toda etapa são até 25 ao mesmo tempo. Tem que medir os 60 fps logo na primeira parte.</p>
+
+<h2>Como ficam os casos difíceis</h2>
+<div class="tb"><table class="stack"><thead><tr><th>Caso</th><th>Na 3</th><th>Na 1 e na 2</th></tr></thead><tbody>
+<tr><td>Uma fonte em dois caminhos</td><td>A faixa nova começa com "┗ vem de A1"</td><td>O fio se abre num quadradinho branco</td></tr>
+<tr><td>Mixer dentro de mixer</td><td>O MIX 1 vira mais uma linha do MIX</td><td>O MIX 1 é uma caixa antes do MIX</td></tr>
+<tr><td>Mixer com 4 entradas ou mais</td><td>Mais faixas batendo na mesma barra</td><td>Mais linhas na caixa do MIX</td></tr>
+<tr><td>Efeito que lê a marca de outro</td><td colspan="2">Etiqueta "▒ A2" na própria etapa, sem fio</td></tr>
+<tr><td>Laço (o quadro anterior)</td><td colspan="2">Etiqueta "↺ D4". Nunca um fio andando pra trás</td></tr>
+<tr><td>Duas saídas</td><td colspan="2">Duas caixas em SAÍDA. A segunda diz de onde vem</td></tr>
+<tr><td>Módulo solto</td><td colspan="2">Prateleira "SOLTOS 4" no pé: não vai pro ar</td></tr>
+<tr><td>Não cabe</td><td colspan="2">As faixas sem foco dobram: imagem pequena, quem mexe e o valor. Passou de 6 faixas ou de 4 etapas por faixa, a grade rola. <span class="dim">A rolagem não está desenhada.</span></td></tr>
+</tbody></table></div>
+
+<h2>Cores: o que muda do painel de hoje</h2>
+<div class="tb"><table class="stack"><thead><tr><th>Cor</th><th>Quer dizer</th><th>Hoje</th></tr></thead><tbody>
+<tr><td><span class="c" style="--k:#fff">branco</span></td><td>imagem (o fio) e o valor de agora</td><td>o cabo de imagem é azul</td></tr>
+<tr><td><span class="c" style="--k:var(--midi)">azul</span></td><td>só MIDI</td><td>azul é imagem e MIDI</td></tr>
+<tr><td><span class="c" style="--k:var(--alt)">amarelo</span></td><td>alterador: LFO e envelope</td><td>âmbar é todo sinal</td></tr>
+<tr><td><span class="c" style="--k:var(--som)">rosa</span></td><td>tudo que vem da música: kick, caixa, grave, batida</td><td>evento é verde</td></tr>
+<tr><td><span class="c" style="--k:var(--tec)">ciano</span></td><td>tecla ou botão da tela</td><td>novo</td></tr>
+<tr><td><span class="c" style="--k:#9a9a9a">cinza</span></td><td>só a mão</td><td>novo</td></tr>
+<tr><td><span class="c" style="--k:var(--ar)">verde</span></td><td>no ar, sempre com "NO AR" escrito</td><td>igual, mas evento também é verde</td></tr>
+<tr><td><span class="c" style="--k:var(--sel)">laranja</span></td><td>só onde você está</td><td>é o escolhido, e também a PRÓXIMA e o MIDI esperando</td></tr>
+<tr><td><span class="c" style="--k:var(--pro)">roxo</span></td><td>a próxima cena</td><td>laranja. O desenho fica pro clicável</td></tr>
+<tr><td><span class="c" style="--k:var(--red)">vermelho</span></td><td>perigo</td><td>igual</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">Nas mesas de vídeo é o contrário: vermelho é no ar e verde é o que está em preparo. Mantive o verde que você já usa.</p>
+<p>Na etiqueta: <b>●</b> o MIDI pegou, <b>↑ ↓</b> pra que lado mexer até pegar, <b>∿</b> contínuo, <b>!</b> a cada batida, <b>⌒</b> ADSR, <b>∞</b> gira sem fim, <b>‖</b> pausado, <b>+1</b> mais alguém mexe no mesmo controle.</p>
+
+<h2>Teclas</h2>
+<div class="tb"><table class="stack"><thead><tr><th>Tecla</th><th>No painel novo</th><th>Hoje</th></tr></thead><tbody>
+<tr><td>← → ↑ ↓</td><td>etapa e controle</td><td>peça e fileira</td></tr>
+<tr><td>− +</td><td>muda o valor</td><td>zoom (deixa de existir)</td></tr>
+<tr><td>1 a 5</td><td>pula pro nível</td><td>1 a 9 escolhe o módulo; segurar liga e desliga</td></tr>
+<tr><td>Z · Q · P</td><td>lente · quem mexe · próxima</td><td>livres ao tocar</td></tr>
+<tr><td>J (a letra que você der ao botão)</td><td>segura o ADSR</td><td>B, com o botão escolhido</td></tr>
+<tr><td>Segurar letra</td><td>cena</td><td>igual. Letra dada a um botão sai das cenas</td></tr>
+<tr><td>Enter</td><td>ligar algo aqui</td><td>lista de módulos</td></tr>
+<tr><td>M · Espaço · ponto · Ctrl+Z</td><td colspan="2">learn, entra a próxima, blackout e desfazer, iguais</td></tr>
+</tbody></table></div>
+
+<h2>O que você precisa saber destas imagens</h2>
+<ul><li>São desenhos parados. Nada aqui responde ao teclado do painel ainda.</li>
+<li>As imagens das etapas são os efeitos reais do PRISMA rodando sobre os dois quadros da rodada passada.</li>
+<li>Na cena grande, os nomes, valores e movimentos vêm da sua cena "default". <b>As ligações fui eu que refiz</b>: das 28 pilhas guardadas nela só 5 seguem ligadas, e eu precisava de todos os casos difíceis juntos.</li>
+<li>Cada tela foi conferida em 1280×720 e em 1920×1080: sem texto cortado, sem etiqueta fora da caixa e sem fio em cima de texto. Na 2, dois fios ainda se cruzam (na lente e em "quem mexe").</li></ul>
+
+<h2>Rodadas anteriores</h2>
+<details id="r2"><summary>Rodada 2: A a E, com a rodada 1 dentro</summary><iframe data-src="rodada2.html" title="Rodada 2 e rodada 1"></iframe></details>
+</main>
+<script>{
+const FS=[['1','grade com fios'],['2','mapa com caixas'],['3','fio no título']],
+ES=[['normal','normal'],['lente','Z lente'],['trilho','Q quem mexe'],['adsr','J ADSR tocando'],['grande','cena grande']],
+LG={
+'1-normal':'<b>1 · normal.</b> A grade da A com os fios da C nos vãos. O MIX é a caixa onde os fios da câmera e do vídeo entram, cada um na linha dele. O FLASH e as cenas usam o lugar que sobrava embaixo.',
+'1-lente':'<b>1 · lente.</b> A coluna do neon cresce no lugar. As vizinhas estreitam e guardam valor, barra e quem mexe; a faixa B encolhe.',
+'1-trilho':'<b>1 · quem mexe.</b> Abre embaixo e devolve o lugar ao fechar. O MIDI Mix aparece desenhado, com o fader 7 vazado porque ainda não pegou. O LFO1 está escolhido: os dois controles que ele move acendem.',
+'1-adsr':'<b>1 · ADSR.</b> Segurando J, a coluna do grão cresce: a curva fica logo embaixo do controle que ela move.',
+'1-grande':'<b>1 · cena grande.</b> 25 etapas em 6 faixas. A faixa em foco fica aberta e as outras dobram. Repare no feixe de fios antes do MIX: é o ponto fraco desta.',
+'2-normal':'<b>2 · normal.</b> O mapa da C com as caixas da A. O MIX fica no meio das duas faixas e quem mexe é um plugue do lado de fora.',
+'2-lente':'<b>2 · lente.</b> Abre embaixo na largura toda. O mapa inteiro continua em cima, com valores e etiquetas.',
+'2-trilho':'<b>2 · quem mexe.</b> Cada um é um bloco com a forma do sinal, e o fio vai até os alvos. É a mais visual, mas o fio cruza o da imagem.',
+'2-adsr':'<b>2 · ADSR.</b> A curva mais larga das três, com um fio ciano até a força do grão.',
+'2-grande':'<b>2 · cena grande.</b> O caminho fica claro, mas toda etapa mostra um valor só, até a que está em foco. Pra mexer nos outros, só pela lente.',
+'3-normal':'<b>3 · normal.</b> Sem vãos: a linha do título é o fio. Câmera e vídeo atravessam a tela e batem na barra branca, que é o MIX. A de cima fica por cima.',
+'3-lente':'<b>3 · lente.</b> O neon cresce no lugar e o fio continua passando pelo título dele. As outras guardam valor e quem mexe.',
+'3-trilho':'<b>3 · quem mexe.</b> Quem, o que move e o valor de agora, agrupado por cor. O LFO1 escolhido acende os dois alvos em cima e o resto apaga um pouco.',
+'3-adsr':'<b>3 · ADSR.</b> Segurando J, a curva abre no lugar em que o botão já estava. Nenhuma outra etapa muda de lugar.',
+'3-grande':'<b>3 · cena grande.</b> As mesmas 25 etapas sem fio entre as caixas. A faixa que nasce de outra diz "vem de A1", e o MIX 1 entra no MIX como mais uma linha.'};
+const $=i=>document.getElementById(i);let f='2',e='normal',t='';
+const nome=(f,e)=>`Fusão ${f}, ${FS[f-1][1]}, ${ES.find(x=>x[0]==e)[1]}`,src=(f,e,t)=>`rodada3/fotos/${f}-${e}${t}.webp`;
+const bts=(el,L,get,set)=>{el.innerHTML=L.map(([v,n])=>`<button type="button" data-v="${v}">${n}</button>`).join('');el.onclick=x=>{const b=x.target.closest('button');if(b){set(b.dataset.v);pinta()}};return()=>{for(const b of el.children)b.setAttribute('aria-pressed',b.dataset.v==get())}};
+const P=[bts($('fs'),FS.map(([v,n])=>[v,`<b>${v}</b> ${n}${v=='2'?' (escolhida)':''}`]),()=>f,v=>f=v),bts($('es'),ES,()=>e,v=>e=v),bts($('ts'),[['','1280×720'],['-1080','1920×1080']],()=>t,v=>t=v)];
+const pinta=()=>{for(const p of P)p();const i=$('foto');i.src=src(f,e,t);i.alt=nome(f,e);$('leg').innerHTML=LG[f+'-'+e]};
+$('gr').innerHTML=FS.map(([v,n])=>`<h3>${v} · ${n}</h3>`).join('')+ES.map(([v,n])=>`<h4>${n}</h4>`+FS.map(([g])=>`<button type="button" data-f="${g}" data-e="${v}"><img src="${src(g,v,'')}" width="1920" height="1080" loading="lazy" alt="${nome(g,v)}"></button>`).join('')).join('');
+$('gr').onclick=x=>{const b=x.target.closest('button');if(!b)return;f=b.dataset.f;e=b.dataset.e;pinta();$('ver').scrollIntoView()};
+for(const d of document.querySelectorAll('.tela'))d.onclick=()=>d.classList.toggle('cheio');
+addEventListener('keydown',k=>{if(k.ctrlKey||k.metaKey||k.altKey)return;const i=ES.findIndex(x=>x[0]==e);if(/^[123]$/.test(k.key))f=k.key;else if(k.key=='ArrowRight')e=ES[(i+1)%5][0];else if(k.key=='ArrowLeft')e=ES[(i+4)%5][0];else return;k.preventDefault();pinta()});
+$('r2').ontoggle=()=>{const q=$('r2').querySelector('iframe');if(!q.src)q.src=q.dataset.src};
+for(const c of document.querySelectorAll('.stack tbody td')){const n=[...c.parentNode.children].indexOf(c);c.dataset.l=c.colSpan>1?'':c.closest('table').tHead.rows[0].cells[n].textContent}
+pinta();
+}</script></body></html>

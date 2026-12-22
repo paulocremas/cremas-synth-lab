@@ -1,0 +1,153 @@
+/* PRISMA · clicável da fusão 2. Flat: linha fina, sem sombra, sem degradê, sem canto redondo. Cor = quem mexe (com o nome escrito junto). */
+:root{--bg:#0a0a0a;--px:#0e0e0e;--ln:#3c3c3c;--ln2:#262626;--tx:#d6d6d6;--dim:#8b8b8b;--fio:#e8e8e8;
+--midi:#4d8dff;--alt:#ffd23f;--som:#ff5fc8;--tec:#3ee0e0;--mao:#9a9a9a;--ar:#39d353;--sel:#ff8a00;--mal:#ff4545;--prox:#b48cff}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+body{color:var(--tx);font:12px/1.25 "DejaVu Sans Mono",ui-monospace,Menlo,Consolas,monospace}
+#z{position:absolute;left:0;top:0;padding:0 8px;display:flex;flex-direction:column;background:var(--bg)}
+#app{flex:1;min-height:0;display:flex;flex-direction:column}
+b{color:#fff}.dim{color:var(--dim)}
+.midi{--c:var(--midi)}.alt{--c:var(--alt)}.som{--c:var(--som)}.tec{--c:var(--tec)}.mao{--c:var(--mao)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:0}
+button:focus-visible{outline:2px solid #fff;outline-offset:1px}
+kbd{font:inherit;color:#fff;border:1px solid #666;padding:0 4px;margin-right:4px}
+
+/* bancada do protótipo (não é o painel): cena, jeito da PRÉ, MIDI de mentira */
+#har{flex:none;height:28px;display:flex;align-items:center;gap:10px;border-bottom:1px dashed #333;color:var(--dim);font-size:11px;white-space:nowrap}
+#har .g{display:flex;align-items:center;gap:3px}
+#har button{height:24px;padding:0 7px;border:1px solid #444;color:var(--tx)}#har button[aria-pressed=true]{background:#d6d6d6;color:#000;border-color:#d6d6d6}
+#har .fad{position:relative;width:150px;height:24px;border:1px solid var(--midi);cursor:ew-resize;touch-action:none}
+#har .fad i{position:absolute;top:2px;bottom:2px;width:8px;margin-left:-4px;background:var(--midi)}
+#har .fad span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;pointer-events:none}
+#har a{color:var(--tx)}#har .fim{margin-left:auto;display:flex;gap:10px;align-items:center}
+
+/* linha de cima, visor e teclas */
+.top,.vis,.tk{flex:none;display:flex;align-items:center;gap:12px;white-space:nowrap;overflow:hidden}
+.top{height:26px;border-bottom:1px solid var(--ln)}.top .f{margin-left:auto;display:flex;gap:12px;align-items:center}
+.chip{font-weight:bold;padding:1px 7px;color:#000}.chip.ar{background:var(--ar)}.chip.pre{background:var(--prox)}.chip.flag{background:var(--sel)}.chip.mal{background:var(--mal)}
+.chip.midi{background:var(--midi)}
+.bpm i{display:inline-block;width:9px;height:9px;border:1px solid #777;margin-left:3px;vertical-align:-1px}.bpm i.on{background:#fff;border-color:#fff}
+.bat{display:inline-block;width:9px;height:9px;margin-left:4px;vertical-align:-1px;border:1px solid var(--c)}.bat.on{background:var(--c)}
+.vis{height:25px;border-top:1px solid var(--ln);font-size:13px}
+.tk{height:26px;font-size:11px;color:var(--dim);gap:4px}
+.tk button{height:24px;padding:0 5px;color:var(--dim);display:flex;align-items:center}.tk button:hover{color:#fff;outline:1px solid #555}
+.main{flex:1;min-height:0;position:relative;margin:4px 0}
+
+/* quem mexe */
+.tg{display:inline-block;background:var(--c);color:#000;font-weight:bold;padding:0 3px;font-size:10px;line-height:14px;white-space:nowrap}
+.tg.oco{background:none;color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
+.tg.mao{background:none;color:var(--mao);font-weight:normal;padding:0}
+
+/* etapa: caixa posicionada pelo layout; tudo dentro em posição absoluta (as medidas são as do layout.js) */
+.mapa{position:absolute;left:0;right:0;top:0}
+.bx{position:absolute;border:1px solid var(--ln);background:var(--px);cursor:pointer}
+.bx>h3{position:absolute;left:0;right:0;top:0;font-weight:normal;font-size:12px;height:20px;display:flex;align-items:center;gap:6px;padding:0 5px;background:#191919;white-space:nowrap}
+.bx>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
+.bx.foco{border-color:var(--sel);outline:1px solid var(--sel)}.bx.foco>h3{background:var(--sel);color:#000}.bx.foco>h3 b,.bx.foco>h3 .lg{color:#000}
+.bx.sai{border-color:var(--ar)}.bx.sai>h3{color:var(--ar)}.bx.sai.foco>h3{color:#000}
+.th{position:absolute;left:0;right:0;background:#000;overflow:hidden}.th img{width:100%;height:100%;object-fit:cover;display:block}
+.blk .bx.sai .th img{opacity:0}
+.r{position:absolute;left:6px;right:6px;display:grid;grid-template-columns:1fr auto;column-gap:7px;align-content:center;align-items:center;row-gap:3px;white-space:nowrap}
+.r .v{color:#fff;text-align:right}
+.r .n{grid-column:1;grid-row:1;overflow:hidden}.r .v{grid-column:2;grid-row:1}
+.bar{grid-column:1/-1;grid-row:2;height:8px;border:1px solid #444;position:relative;display:block;cursor:ew-resize;touch-action:none}
+.bar .fx{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+.bar .fa{position:absolute;top:0;bottom:0;border:1px solid var(--c);border-width:0 2px;background:#3a3a3a}
+.bar .vv{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#fff}
+.bar .fi{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;background:var(--midi)}
+.r.wt .bar{border-color:var(--midi)}.r.wt .bar .fx{background:#2a2a2a}
+.r.cf{outline:2px solid var(--sel);outline-offset:1px;background:#1d1204}
+.seg{grid-column:1/-1;grid-row:2;display:flex;gap:2px;height:8px}.seg i{flex:1;border:1px solid #444}.seg i.on{background:var(--c)}
+/* plugue: do lado de fora da caixa, fio curto até o controle */
+.pl{position:absolute;right:calc(100% + 7px);top:0;bottom:0;display:flex;align-items:center}
+.pl .tg{font-size:10px;line-height:15px}.pl:after{content:"";width:5px;height:2px;background:var(--c)}
+.r.cf .pl{right:calc(100% + 8px)}
+/* mini: 1 linha, etiqueta dentro */
+.mini .r,.est .r{grid-template-columns:1fr auto auto;column-gap:5px;font-size:11px}
+.mini .r .bar,.mini .r .seg{display:none}.mini .r .q{grid-column:3;grid-row:1}
+/* est: 2 linhas, etiqueta dentro, embaixo à direita */
+.est .r{grid-template-columns:1fr auto}.est .r .q{grid-column:2;grid-row:2;line-height:0}.est .r .bar,.est .r .seg{grid-column:1;grid-row:2;height:6px}
+.est .r:has(.q:empty) .bar,.est .r:has(.q:empty) .seg{grid-column:1/-1}
+.info{position:absolute;left:6px;right:6px;font-size:11px;color:var(--dim);white-space:nowrap;display:flex;align-items:center;gap:6px}.info b{font-weight:normal;color:var(--tx)}
+.bt{border:1px solid #666;color:#fff;padding:0 5px;font-size:11px;line-height:15px}.bt.on{background:#fff;color:#000}
+/* entrada do mix */
+.en1{position:absolute;left:6px;right:6px;display:flex;gap:6px;white-space:nowrap;align-items:center;height:17px;border-top:1px solid var(--ln2)}
+.en1 .md{margin-left:auto;color:var(--dim);font-size:11px}
+/* dobrada */
+.dob>h3{height:18px;font-size:11px;gap:5px}
+.dl{position:absolute;left:4px;right:4px;display:flex;flex-wrap:wrap;gap:0 6px;font-size:11px;line-height:15px;white-space:nowrap;color:#fff}
+.dl .tg{font-size:10px;line-height:13px;margin-right:3px}.dl .m{color:var(--dim)}
+.dl .x{display:inline-flex;align-items:center}
+.dobra{border-style:dashed;border-color:#777}.dobra .dl{color:var(--dim)}
+/* número do alvo (quem mexe aberto) */
+.nb{display:inline-block;min-width:14px;text-align:center;background:var(--c);color:#000;font-weight:bold;font-size:10px;line-height:14px;margin-right:4px}
+.r.alvo{outline:2px solid var(--c);outline-offset:1px}
+.esc .bx:not(.temalvo) .th img{opacity:.45}
+
+/* zonas (níveis) e fios */
+.zona{position:absolute;top:0;bottom:0;border-left:1px dashed #333}
+.nv{font-size:12px;letter-spacing:.5px;color:var(--dim);display:flex;align-items:center;gap:7px;border-bottom:2px solid #555;white-space:nowrap;height:22px;padding-left:6px;cursor:pointer}
+.nv kbd{font-size:11px;margin:0}.zona:first-child .nv{padding-left:0}
+svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:4}
+.tira{position:absolute;border:1px dashed #777;background:#121212;display:flex;align-items:center;gap:10px;padding:0 6px;font-size:11px;white-space:nowrap;cursor:pointer;color:var(--dim)}
+.tira b{color:#fff}
+.shelf{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;border-top:1px solid var(--ln);font-size:12px;white-space:nowrap}
+.shelf button{border:1px dashed #666;padding:0 6px;height:22px;color:var(--tx)}
+
+/* BOTÃO com ADSR */
+.ad{position:absolute;border:1px solid var(--tec);background:var(--px);cursor:pointer}
+.ad>h3{font-weight:normal;font-size:12px;height:20px;display:flex;gap:6px;align-items:center;padding:0 5px;background:#0d2626;color:var(--tec);white-space:nowrap}.ad>h3 .lg{margin-left:auto;font-size:11px}
+.ad.toca>h3{background:var(--tec);color:#000}.ad.toca>h3 b{color:#000}
+.ad.foco{outline:2px solid var(--sel)}
+.ad svg{display:block;width:100%}
+.ad .vals{display:grid;grid-template-columns:1fr auto;padding:2px 6px 4px;font-size:11px;line-height:15px}.ad .vals span:nth-child(even){color:#fff;text-align:right}
+.ad .pra{font-size:11px;padding:3px 6px;border-top:1px solid #1d4a4a;color:var(--dim);white-space:nowrap}
+.cenas{position:absolute;border:1px solid var(--ln);background:var(--px)}
+.cenas>h3{font-weight:normal;font-size:12px;height:20px;display:flex;align-items:center;gap:6px;padding:0 5px;background:#191919}.cenas>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
+.cenas div{font-size:12px;white-space:nowrap;height:18px;padding:0 6px;cursor:pointer}
+
+/* painel de baixo: lente (Z) e quem mexe (Q) */
+.painel{position:absolute;left:0;right:0;bottom:0;border:1px solid var(--sel);background:var(--px)}
+.painel>h3{font-weight:normal;font-size:12px;height:22px;display:flex;align-items:center;gap:8px;padding:0 6px;background:var(--sel);color:#000;white-space:nowrap}.painel>h3 b{color:#000}
+.painel>h3 .lg{margin-left:auto}
+.entalhe{position:absolute;top:-9px;width:0;height:0;border:8px solid transparent;border-bottom:9px solid var(--sel);border-top:0;margin-left:-8px}
+.big .r{position:relative;left:auto;right:auto;grid-template-columns:96px 1fr auto 130px;column-gap:10px;font-size:15px;row-gap:1px}
+.big .r .n{grid-row:1}.big .r .bar,.big .r .seg{grid-column:2;grid-row:1;height:16px}.big .r .v{grid-column:3;grid-row:1;font-size:16px;min-width:44px}
+.big .r .q{grid-column:4;grid-row:1}.big .r .tg{font-size:12px;line-height:19px;padding:0 6px}
+.big .r .sb{grid-column:2/-1;grid-row:2;font-size:11px;color:var(--dim);line-height:12px;overflow:hidden;text-overflow:clip}
+.os{grid-column:2/4;grid-row:1;display:flex;gap:4px;font-size:12px}.os span{flex:1;border:1px solid #555;color:var(--dim);text-align:center;line-height:20px;padding:0 6px;cursor:pointer}.os .on{background:var(--c);color:#000;border-color:var(--c)}
+.qm{border-color:var(--alt)}.qm>h3{background:var(--alt)}
+.nq{position:absolute;border:1px solid var(--c);background:var(--px);padding:3px 5px;font-size:11px;white-space:nowrap;cursor:pointer}.nq .d{color:var(--dim)}
+.nq.pk{outline:2px solid var(--sel);outline-offset:1px}.nq.pausa{border-style:dashed}
+
+/* PRÉ: três jeitos (o usuário escolhe). A SAÍDA fica de fora: ela é a do ar. */
+.preq{position:absolute;pointer-events:none;z-index:5}
+.pre-moldura .preq{border:4px solid var(--prox);outline:1px solid #000}
+.pre-listra .preq{border:6px solid transparent;border-image:repeating-linear-gradient(45deg,var(--prox) 0 10px,#000 10px 20px) 6}
+.pre-negativo .mapa :is(.bx:not(.sai),.ad,.tira){background:#e4e4e4;color:#161616;border-color:#8a8a8a}
+.pre-negativo .mapa .bx:not(.sai)>h3{background:#c9c9c9;color:#161616}.pre-negativo .mapa .ad>h3{background:#bfeaea;color:#075353}
+.pre-negativo .mapa :is(.bx:not(.sai),.ad,.tira) :is(b,.v,.vals span){color:#000}.pre-negativo .mapa .ad .pra span{color:#075353!important}.pre-negativo .mapa :is(.bx:not(.sai),.ad,.tira) :is(.dim,.info,.md,.lg,.m,.pra){color:#4a4a4a}
+.pre-negativo .mapa .bx:not(.sai) :is(.bar,.seg i){border-color:#8a8a8a}.pre-negativo .mapa .bx:not(.sai) .bar .fa{background:#bdbdbd}.pre-negativo .mapa .bx:not(.sai) .bar .vv{background:#000}
+.pre-negativo .mapa .bx:not(.sai) .r.cf{background:#ffe2bf}.pre-negativo .mapa .bx:not(.sai) .bt{color:#000;border-color:#555}.pre-negativo .mapa .bx:not(.sai) .bt.on{background:#000;color:#fff}
+.pre-negativo .mapa .bx:not(.sai) .en1{border-color:#aaa}.pre-negativo .mapa .bx:not(.sai) kbd{color:#000;border-color:#666}
+.pre-negativo .mapa .bx.foco>h3{background:var(--sel);color:#000}
+.pre-negativo .preq{border-top:4px solid var(--prox)}
+.preq .rot{position:absolute;right:6px;bottom:4px;background:var(--prox);color:#000;font-weight:bold;padding:1px 7px;font-size:12px}
+
+/* learn de sessão */
+.learn{position:absolute;left:0;right:0;height:28px;display:flex;align-items:center;gap:12px;background:#0c1830;border:1px solid var(--midi);padding:0 8px;font-size:12px;white-space:nowrap;z-index:6}
+.learn .sair{margin-left:auto;background:var(--midi);color:#000;font-weight:bold;height:24px;padding:0 14px}
+
+/* sobreposições: paleta, teclas, aviso */
+#ov,#ovp,#ovx{position:absolute;inset:0;pointer-events:none}
+.tira.foco{border:2px solid var(--sel);color:var(--tx)}
+.pal{position:absolute;left:50%;top:70px;width:620px;margin-left:-310px;border:1px solid #fff;background:#0c0c0c;pointer-events:auto;z-index:20}
+.pal input{width:100%;font:inherit;font-size:14px;background:#000;color:#fff;border:0;border-bottom:1px solid #555;padding:8px 10px;outline:none}
+.pal .li{display:flex;gap:10px;align-items:center;height:26px;padding:0 10px;white-space:nowrap;cursor:pointer}.pal .li.on{background:var(--sel);color:#000}.pal .li.on b,.pal .li.on .dim{color:#000}
+.pal .li .k{margin-left:auto}.pal .li.on .tp{color:#000}.pal .tp{width:64px;color:var(--dim)}
+.aj{position:absolute;left:40px;right:40px;top:40px;bottom:40px;border:1px solid #fff;background:#0c0c0c;pointer-events:auto;z-index:20;padding:10px 14px;overflow:auto;font-size:12px}
+.aj table{border-collapse:collapse;width:100%}.aj td,.aj th{border-bottom:1px solid #2a2a2a;padding:3px 8px;text-align:left;vertical-align:top}.aj th{color:#fff}
+.aj .cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.toast{position:absolute;left:8px;right:8px;bottom:26px;height:25px;display:flex;align-items:center;background:#fff;color:#000;padding:0 10px;font-size:13px;pointer-events:none;z-index:21;white-space:nowrap}
+.lado{position:absolute;inset:30px;border:1px solid #fff;background:#0c0c0c;pointer-events:auto;z-index:20;padding:10px;display:flex;flex-direction:column;gap:8px}
+.lado .fs{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;min-height:0}.lado img{width:100%;display:block;border:1px solid #444}
