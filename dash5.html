@@ -1239,7 +1239,8 @@
   #cv-nav .nb .num { font: 600 12px var(--mono); min-width: 12px; text-align: left; }
   #cv-nav #undo-btn { width: auto; min-width: 46px; }
   @media (max-width: 1450px){ #top { gap: 7px; padding: 0 10px; } #faders .fader { width: 104px; } #scene-bar { margin-left: 2px; }
-    #cn-btn { width: 150px; } #cn-btn b { max-width: 80px; } #cue-tag { width: 88px; } #go-top { width: 50px; } }
+    #cn-btn { width: 150px; } #cn-btn b { max-width: 80px; } #cue-tag { width: 88px; } #go-top { width: 50px; }
+    #mapa-btn .mp-novo { display: none; } }   /* (12-22: o "mapa novo" inteiro empurrava o BLACKOUT pra fora em 1366) */
   #cv-nav .sep { width: 1px; height: 18px; background: #ffffff1c; margin: 0 3px; }
   #cv-nav #cvz-n { display: inline-block; width: 88px; min-width: 88px; text-align: center; font: 600 12px var(--mono); color: #c4cad1; cursor: pointer; }
   #nav-menu { position: absolute; right: 0; bottom: 46px; width: 248px; padding: 6px 8px 10px; border-radius: 12px; background: var(--pnl); border: 1px solid var(--pnl-edge); box-shadow: var(--pnl-sh); }
@@ -1531,7 +1532,7 @@
     <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) · Espaço · MIDI">GO</button>
   </span>
   <span class="grow"></span>
-  <button class="btn" id="mapa-btn" title="MAPA NOVO (painel novo, em teste até a rodada 5): a imagem fluindo da fonte até a saída, uma caixa por etapa com a prévia dela e quem mexe em cada controle — clique de novo volta ao canvas de antes" onclick="MAPAV.liga(!MAPAV.on)">mapa novo</button>
+  <button class="btn" id="mapa-btn" title="MAPA NOVO (painel novo, em teste até a rodada 5): a imagem fluindo da fonte até a saída, uma caixa por etapa com a prévia dela e quem mexe em cada controle — clique de novo volta ao canvas de antes" onclick="MAPAV.liga(!MAPAV.on)">mapa<span class="mp-novo"> novo</span></button>
   <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Telão › Proteção"></button>
   <button class="btn" id="eq-btn" title="EQUIPAMENTO: o que falta pra funcionar neste lugar (telão, som, MIDI, luzes) · arquivos · teclas"><svg class="ico"><use href="#i-gear"/></svg><span>Equipamento</span></button>
   <span id="faders"></span>

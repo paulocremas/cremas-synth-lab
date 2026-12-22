@@ -1539,3 +1539,10 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
     (janelas "sem prévia" de 11,7 a 41 fps) é maior que a diferença.
   - O motor já não segura 60 fps com ~9 caixas mesmo SEM prévia: são ~5 passes de tela cheia por fileira na iGPU. Isso vem de antes do painel
     novo e precisa ser medido no notebook do show, frio.
+
+### 2026-12-22 — juntar o trabalho dos dois PCs (pedido: "fiz mudanças em outro PC, concilie e consolide tudo")
+- Os dois lados entraram inteiros: os 34 efeitos, as 9 receitas, as 23 transições, a vista do H e os cabos (daqui, 18/12) com os pedidos do show, o PRÉ
+  e o painel novo rodadas 1 a 3 (do outro PC, 20 a 22/12). Nos dois conflitos do dash, a troca de mesa do PRÉ (`trocou`) também recentra a vista (`G6.centra`).
+- **Botão "mapa novo"** em tela de até 1450 px mostra só "mapa": inteiro, empurrava o BLACKOUT pra fora da barra em 1366 (`t6_cenas_lista`,
+  `t6_midi_cenas`, `t6_botoes_parados` falhavam desde a rodada 3 do painel novo).
+- `tests/pre_motor.py` espera a saída assentar (até 15 s, não preta e dois quadros iguais) antes da 1ª foto: neste PC ela ainda subia nos 1,5 s fixos.

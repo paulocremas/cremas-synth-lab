@@ -114,10 +114,13 @@ def main():
         if not up():
             raise RuntimeError('o motor nao subiu — ' + open(os.path.join(tmp, 'native.log')).read()[-1500:])
         quadro('out')
-        time.sleep(1.5)
-        a1 = quadro('out')
-        time.sleep(0.4)
-        check(a1 and a1 == quadro('out'), f'a cena no ar esta\' parada (dois quadros iguais, luma {luma(a1)})')
+        t1 = time.time()   # espera ASSENTAR (12-22: no PC de mesa a saida ainda subia aos 1,5 s fixos de antes: luma 0 -> 0,33 -> 0,69)
+        a1, a2 = b'', quadro('out')
+        while time.time() - t1 < 15 and (not a2 or a1 != a2 or luma(a2) < 0.05):   # (preto parado = a imagem ainda nao chegou)
+            a1 = a2
+            time.sleep(0.4)
+            a2 = quadro('out')
+        check(a1 and a1 == a2,f'a cena no ar esta\' parada (dois quadros iguais, luma {luma(a1)})')
         M.post('/cue', {'name': 'C'})
         M.post('/pre', {'on': 1})
         th = threading.Thread(target=espia, daemon=True)
