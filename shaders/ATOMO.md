@@ -114,6 +114,10 @@ escolha: escreva `floor(K * u_fx_X)`).
   quadro, no máximo 2× por quadro. `u_dt` = o passo; nunca `u_time` pra acumular. A 30 ou a 60 fps sai o mesmo rastro.
 - **escala** = linhas do buffer ÷ 1080, FIXA (não depende da janela): a mesma forma em qualquer saída.
 - **Estado zerado = vazio** (regra de desenho: a Reação guarda `1 − A` pra o zero ser "sem forma").
+- **Vários quadros no mesmo buffer**: o `Eco` divide o dele em 3 x 3 fotos e guarda o relógio numa tira embaixo. Ler sempre por dentro da casa (meio pixel de folga).
+- **A beirada mais perto** (jump flooding: Neon, Engordar, Espinhos, Óleo…): `E().xy` = o caminho, `.w` = a distância. O rumo sai da ladeira de `.w`, que é lisa; `.xy` pula de
+  casa em casa. Pelo mesmo buraco, o relógio do desenho na fase de MOSTRAR é `u_anda` ou `u_bar` (dão a volta), nunca `u_time`.
+- **Crescer** (Raízes): cada ponto guarda quanto CUSTOU chegar nele; a `forca` só corta esse mapa, então sobe e desce na hora, sem simular de novo.
 - **Eventos**: `limpar` = o motor zera o buffer (sem código no átomo); `semear` = `u_semear` vale 1 num passo (o
   átomo diz o que é semear). Item: `estado: {semear: <evento>, limpar: <evento>}` (os eventos do MOVIMENTO) ou o botão
   no inspetor (`POST /state-cmd {id, op}`). "O drop apaga o coral e ele cresce de novo" sai sem código especial.
@@ -179,7 +183,9 @@ movimentos) e saíram da biblioteca; as cenas antigas continuam rodando o `.frag
 ## Os átomos
 Filtros: Afiar, Bandeira, Blocos, Brilhar, Desfocar, Deslocar, Dobrar, Espelhar, Espelho duplo (`Duplo.frag`), Esticar, Fatias, Gota, Grão, Inverter, Limiar,
 Luz, Matiz, Misturar, Máscara, Mover, Multiplicar, Níveis, Onda, Paleta, Polar, Rodar, Saturar, Separar, Tingir, Vinheta,
-Amassar, Bolha, Bordado, Cromar, Escorrer, Espelho quebrado (`Quebrado.frag`), Falha, Fractal, Globo, Gravura, Infinito, Letras, Meio-tom (`Meiotom.frag`), Pintura, Placas, Poeira, Raios, Torcer, Tremer, Túnel (`Tunel.frag`), TV de tubo (`Tubo.frag`),
-Vidro canelado (`Canelado.frag`), Virar, Vitral, Volume, Vulto, Xerox. Traço/gerador: Choque, Contornar, Fogo, Irradiar, Neon, Linhas (Rutt/Etra), Listras, Pontos.
-Matéria: Ruído, Rampa, Células. Com estado: Feedback, Choque, Cromar, Fogo, Irradiar, Neon, Varredura, Vulto, Reação (Gray-Scott), Fluido (Stable Fluids), Movimento (fluxo
+Amassar, Bolha, Bordado, Chuva, Colagem, Cromar, Cubo, Eco, Engordar, Escorrer, Espelho quebrado (`Quebrado.frag`), Explodir, Falha, Fractal, Globo, Gravura, Hipnose, Infinito, Letras, Meio-tom (`Meiotom.frag`), Pintura, Placas, Poeira, Queimar, Raios, Reflexo, Torcer, Tremer, Túnel (`Tunel.frag`), TV de tubo (`Tubo.frag`),
+Vidro canelado (`Canelado.frag`), Virar, Vitral, Volume, Vulto, Xerox. Traço/gerador: Choque, Constelação (`Constelacao.frag`), Contornar, Fogo, Irradiar, Neon, Linhas (Rutt/Etra), Listras, Pontos.
+Série 6 (18/12): Camadas, Correnteza, Escamas, Escultura, Fila, Fumaça, Gelatina, Holofote, Lagoa, Lâminas, Lava, Óleo e água (`Oleo.frag`), Pelúcia, Pingar, Raízes, Roda, Roleta, Sanfona,
+Xadrez, Arrastar (datamosh, lê B), Espinhos (filtram); Lâmpadas, Limalha, Rabisco (desenham).
+Matéria: Ruído, Rampa, Células. Com estado: Feedback, Choque, Cromar, Eco, Engordar, Fogo, Irradiar, Neon, Varredura, Vulto, Reação (Gray-Scott), Fluido (Stable Fluids), Movimento (fluxo
 óptico). Máscaras: §9.

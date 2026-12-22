@@ -1,0 +1,64 @@
+{
+ "nome": "Luminária de lava",
+ "desc": "o desenho amolece e solta bolhas, com tinta de projetor de óleo em volta; o grave derrete mais",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Lava.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.5,
+    "tamanho": 0.5,
+    "velocidade": 0.35,
+    "sentido": 0.25,
+    "cor": 0.17
+   },
+   "mod": {
+    "forca": {
+     "b": [
+      "grave"
+     ],
+     "modo": "segue",
+     "seg": {
+      "a": 10,
+      "r": 200
+     },
+     "lo": 0.3,
+     "hi": 0.8,
+     "nome": "grave",
+     "id": "n3"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Oleo.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 1.0,
+    "tamanho": 0.6,
+    "velocidade": 0.3,
+    "sentido": 0.25,
+    "onde": 0.17,
+    "cor": 0.1,
+    "tinta": 0.25
+   },
+   "mod": {
+    "tamanho": {
+     "b": [
+      "lfo"
+     ],
+     "modo": "loop",
+     "lfo": {
+      "f": "sin",
+      "r": 16,
+      "ph": 0
+     },
+     "lo": 0.4,
+     "hi": 0.8,
+     "nome": "respira",
+     "id": "n4"
+    }
+   }
+  }
+ ]
+}

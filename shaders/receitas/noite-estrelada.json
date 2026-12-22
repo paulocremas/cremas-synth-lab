@@ -1,0 +1,47 @@
+{
+ "nome": "Noite estrelada",
+ "desc": "o desenho refeito a giz, com pinceladas azuis e amarelas correndo em volta",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Rabisco.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.35,
+    "quantos": 0.4,
+    "espessura": 0.3,
+    "cor": 0.125,
+    "dentro": 0.17,
+    "fundo": 0.75
+   },
+   "mod": {
+    "forca": {
+     "b": [
+      "agudo"
+     ],
+     "modo": "segue",
+     "seg": {
+      "a": 10,
+      "r": 200
+     },
+     "lo": 0.15,
+     "hi": 0.7,
+     "nome": "agudo",
+     "id": "n15"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Correnteza.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 1.0,
+    "tamanho": 0.6,
+    "velocidade": 0.4,
+    "sentido": 0.25,
+    "rumo": 0.25,
+    "cor": 0.1
+   }
+  }
+ ]
+}

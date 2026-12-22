@@ -220,12 +220,12 @@ segundo. Por isso o PRISMA aguenta muitos módulos sem engasgar.</p>
 <tbody>
 <tr><td><b>cor</b></td><td>muda as cores, sem mexer no lugar de nada</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
 <tr><td><b>luz</b></td><td>muda claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Raios, Vinheta</td></tr>
-<tr><td><b>geometria</b></td><td>muda <i>onde</i> as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Globo, Volume, Poeira, Túnel, Placas, Infinito, Fractal, Vitral, Espelho quebrado, Lente</td></tr>
-<tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Amassar, Tremer, Escorrer, Falha, Separar</td></tr>
-<tr><td><b>textura</b></td><td>mexe no detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Gravura, Letras, Pintura, Bordado, Xerox, Cromar, TV de tubo</td></tr>
-<tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas, Irradiar, Fogo, Neon, Choque</td></tr>
+<tr><td><b>geometria</b></td><td>muda <i>onde</i> as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Globo, Volume, Poeira, Cubo, Túnel, Placas, Explodir, Colagem, Reflexo, Infinito, Fractal, Vitral, Espelho quebrado, Escultura, Fila, Roda, Roleta, Lâminas, Sanfona, Lente</td></tr>
+<tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Amassar, Chuva, Tremer, Engordar, Escorrer, Pingar, Lava, Gelatina, Lagoa, Falha, Separar</td></tr>
+<tr><td><b>textura</b></td><td>mexe no detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Gravura, Letras, Pintura, Bordado, Xerox, Queimar, Cromar, Hipnose, Xadrez, Óleo e água, Fumaça, Camadas, Correnteza, Raízes, Holofote, Pelúcia, Escamas, TV de tubo</td></tr>
+<tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas, Irradiar, Fogo, Neon, Choque, Constelação, Espinhos, Limalha, Lâmpadas, Rabisco</td></tr>
 <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
-<tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback (rastro), Varredura, Vulto</td></tr>
+<tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback (rastro), Varredura, Vulto, Eco, Arrastar</td></tr>
 <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
 <tr><td><b>máscara</b></td><td>decide <i>onde</i> o efeito vale</td><td>Assunto, Fundo, Rosto, Mãos, Brilho, Cor</td></tr>
 </tbody></table></div>
@@ -320,7 +320,7 @@ módulo prateado com uma telinha de osciloscópio, que desenha a onda que ele es
       <b>½</b> (quadrado) = o <b>comparador</b>, que manda um <span class="t ev">evento</span> toda vez que o sinal passa da metade.</li>
   <li><b>Inverter</b> (a tecla no canto de cima): o que subia no bumbo passa a descer.</li>
   <li><b>Linhas de baixo</b>: uma por knob ligado, com a faixa <b>de / até</b>.
-      No giro do Polar, do Virar, do Fractal, do Globo, da Gravura e do Cromar, e no ângulo do Volume, da Poeira e das Placas, há também a tecla <b>∞</b>: acesa, ele gira sem parar, e a faixa vira a velocidade.</li>
+      No giro do Polar, do Virar, do Fractal, do Globo, do Cubo, da Escultura, da Gravura, do Cromar, da Roda, da Roleta, da Limalha, das Escamas e do Holofote, e no ângulo do Volume, do Cubo, da Escultura, da Fila, da Pelúcia, da Poeira e das Placas, há também a tecla <b>∞</b>: acesa, ele gira sem parar, e a faixa vira a velocidade.</li>
 </ul>
 <h3>Ligar: clique pega, clique solta</h3>
 <p>Clique no jack ∿ do alterador: o cabo fica na sua mão. Clique num knob: ligou. Com Shift, junta vários knobs antes de
@@ -491,7 +491,7 @@ no show.</p>
 <tr><td>pinça · roda do mouse · <kbd>+</kbd> <kbd>−</kbd></td><td>zoom (de longe, os módulos viram blocos coloridos)</td></tr>
 <tr><td>dois dedos no touchpad · botão do meio</td><td>anda pela mesa</td></tr>
 <tr><td><kbd>Alt</kbd> + roda num knob</td><td>gira o knob (sem Alt, a roda nunca mexe no show)</td></tr>
-<tr><td><kbd>H</kbd> · botão caber</td><td>a câmera voa até caber tudo; de novo, volta</td></tr>
+<tr><td><kbd>H</kbd> · botão caber</td><td>a câmera voa até caber tudo no centro; de novo, volta. Ao abrir e ao trocar de cena, já é assim</td></tr>
 <tr><td>soltar um módulo num cabo · sacudir</td><td>entra no cabo · sai da corrente</td></tr>
 <tr><td><kbd>Espaço</kbd></td><td>GO (a próxima cena)</td></tr>
 <tr><td>letra da cena</td><td>vai para aquela cena</td></tr>

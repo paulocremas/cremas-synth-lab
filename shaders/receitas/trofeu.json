@@ -1,0 +1,77 @@
+{
+ "nome": "Troféu",
+ "desc": "o desenho em bloco de metal que vira de um lado pro outro, com ondas de luz saindo dele",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Escultura.frag",
+   "opacity": 1.0,
+   "fx": {
+    "giro": 0.9,
+    "angulo": 0.97,
+    "espessura": 0.5,
+    "cor": 0.3,
+    "fundo": 0.25
+   },
+   "mod": {
+    "giro": {
+     "b": [
+      "lfo"
+     ],
+     "modo": "loop",
+     "lfo": {
+      "f": "sin",
+      "r": 16,
+      "ph": 0
+     },
+     "lo": 0.84,
+     "hi": 0.98,
+     "nome": "respira",
+     "id": "n10"
+    },
+    "angulo": {
+     "b": [
+      "lfo"
+     ],
+     "modo": "loop",
+     "lfo": {
+      "f": "sin",
+      "r": 8,
+      "ph": 0
+     },
+     "lo": 0.94,
+     "hi": 1.0,
+     "nome": "respira",
+     "id": "n11"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Lagoa.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.5,
+    "quantos": 0.3,
+    "rastro": 0.7,
+    "cor": 0.1
+   },
+   "mod": {
+    "forca": {
+     "b": [],
+     "modo": "disparo",
+     "ev": {
+      "src": "kick"
+     },
+     "env": {
+      "a": 0,
+      "d": 1.0
+     },
+     "lo": 0.1,
+     "hi": 0.9,
+     "nome": "pulsa",
+     "id": "n12"
+    }
+   }
+  }
+ ]
+}

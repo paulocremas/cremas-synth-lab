@@ -1,0 +1,63 @@
+{
+ "nome": "Letreiro de terror",
+ "desc": "sangue escorrendo do desenho, na frente de uma parede de tijolo com um holofote que passeia",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Pingar.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.5,
+    "quantos": 0.35,
+    "velocidade": 0.35,
+    "sentido": 0.25,
+    "cor": 0.375,
+    "brilho": 0.75
+   },
+   "mod": {
+    "forca": {
+     "b": [
+      "grave"
+     ],
+     "modo": "segue",
+     "seg": {
+      "a": 10,
+      "r": 200
+     },
+     "lo": 0.3,
+     "hi": 0.85,
+     "nome": "grave",
+     "id": "n5"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Holofote.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.6,
+    "giro": 0.9,
+    "tamanho": 0.8,
+    "parede": 0.375,
+    "cor": 0.125
+   },
+   "mod": {
+    "giro": {
+     "b": [
+      "lfo"
+     ],
+     "modo": "loop",
+     "lfo": {
+      "f": "sin",
+      "r": 16,
+      "ph": 0
+     },
+     "lo": 0.8,
+     "hi": 0.97,
+     "nome": "respira",
+     "id": "n6"
+    }
+   }
+  }
+ ]
+}

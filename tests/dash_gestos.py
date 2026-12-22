@@ -4821,7 +4821,7 @@ def t6_cenas_lista(c):
         fam = lista()
         assert fam[0].startswith('padrão (') and [x.split('  ')[0] for x in fam[1:5]] == ['Simples', 'Cortina', 'Movimento', 'Desmanchar'] and len(fam) <= 6, f'as familias, nao a lista inteira: {fam}'
         assert item('Cortina'), 'a familia abre'
-        assert lista() == ['íris', 'persiana', 'relógio', 'wipe'], f'so\' as da familia, com acento: {lista()}'
+        assert lista() == ['íris', 'pano', 'persiana', 'pontos', 'relógio', 'scanner', 'wipe'], f'so\' as da familia, com acento: {lista()}'
         assert item('relógio'); time.sleep(0.7)
         assert c.js("return (lastScenes.find(s => s.name === 'cb-a') || {}).transition") == 'relogio.glsl', 'a transicao escolhida no menu nao gravou'
         # TRANSICAO recolhida com o resumo
@@ -5007,6 +5007,209 @@ def t6_hud_motor(c):
     c.js("renderTop({output: {fps: 41.5, fps_target: 60, ms: 21.3}}); return 1")
     r = c.js("return motorHud && [motorHud.fps, motorHud.tgt, motorHud.ms]")
     assert r == [41.5, 60, 21.3], f'o HUD nao recebeu o motor: {r}'
+
+
+LIDOS = "JSON.stringify(Object.fromEntries(lastOverlays.map(o => [o.id, inputsOf(o).map(w => [w.port, w.i ?? null, w.ref])])))"
+NA_TELA = "Object.fromEntries(G6.scene.nodes.map(n => [(rowOf(n.key) || {}).id, G6.scr(n.x, n.y).map(Math.round)]))"
+DESVIO = """(() => { const O = [...G6.scene.nodes, ...G6.scene.ctls, ...G6.scene.evms, ...G6.scene.maos], R = document.getElementById('gcv').getBoundingClientRect();
+  const a = G6.scr(Math.min(...O.map(o => o.x)), Math.min(...O.map(o => o.y))), b = G6.scr(Math.max(...O.map(o => o.x + o.w)), Math.max(...O.map(o => o.y + o.h)));
+  return [(a[0] + b[0]) / 2 - (R.left + R.right) / 2, (a[1] + b[1]) / 2 - (R.top + R.bottom) / 2, Math.min(a[0] - R.left, a[1] - R.top, R.right - b[0], R.bottom - b[1])]; })()"""   # quanto o patch esta' fora do centro (px) e a folga ate' a beirada
+
+
+@v6
+def t6_vista_padrao_e_o_h(c):
+    """/v6 (2026-12-18, pedido: "os quadros nunca aparecem centralizados (...) que o centro fosse por padrão o resultado da tecla H"): abrir, trocar de
+    cena e mudar a janela = a vista do H; o que nasce fora dela recentra; mexer na vista com a mao solta"""
+    def no_centro(quando):
+        for _ in range(25):
+            time.sleep(0.15)
+            d = c.js(f"return G6.flying() ? null : {DESVIO}")
+            if d and abs(d[0]) < 3 and abs(d[1]) < 3 and 0 < d[2] < 60:
+                return
+        raise AssertionError(f'{quando}: o patch nao esta no centro (dx, dy, folga) = {d}')
+    anda = lambda: c.js("G6.zoom(1.3); G6.cam.x += 2500; G6.cam.y -= 900; return 1")
+    time.sleep(0.8)
+    anda()
+    c.send('Page.reload')
+    time.sleep(1.0)
+    for _ in range(60):
+        time.sleep(0.15)
+        try:
+            if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length > 2)"):
+                break
+        except RuntimeError:
+            pass
+    no_centro('abrir')
+    c.js("looseNode([G6.scene.nodes[0].x - 900, G6.scene.nodes[0].y - 700], prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }])); return 1")
+    no_centro('modulo novo fora da vista')
+    c.js("undo(); return 1")
+    no_centro('desfazer')
+    c.send('Emulation.setDeviceMetricsOverride', width=1240, height=560, deviceScaleFactor=1, mobile=False)
+    try:
+        no_centro('janela menor')
+    finally:
+        c.send('Emulation.clearDeviceMetricsOverride')
+    no_centro('janela de volta')
+    g = c.js("const r = document.getElementById('gcv').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 30]")
+    c.drag([g, (g[0] + 300, g[1] + 200)], button='right')   # andou com a mao: a vista e' dela
+    time.sleep(0.3)
+    v = c.js("return [G6.cam.x, G6.cam.y]")
+    c.js("looseNode(G6.viewPt(0.5, 0.5), prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }])); return 1")
+    time.sleep(0.8)
+    assert c.js("return [G6.cam.x, G6.cam.y]") == v, 'mexi na vista e ela andou sozinha'
+    c.key('h')
+    no_centro('H')
+    c.drag([g, (g[0] + 300, g[1] + 200)], button='right')
+    c.key('h')
+    no_centro('H, andar, H (antes o 2o H voltava pra vista velha)')
+
+
+@v6
+def t6_vista_centra_na_cena(c):
+    """/v6: trocar de cena com a vista longe = a cena nova no centro; e o cabo que estava na mao cai sem mudar a cena nova"""
+    import dash_server as DS
+    cur, ini = c.js("return activeScene"), json.loads(c.js(f"return {LIDOS}"))
+    c.js("scenePost('/scene-new', { name: 'vista x' }); return 1")
+    time.sleep(1.3)
+    assert c.js("return activeScene") == 'vista x', 'a cena do teste nao nasceu'
+
+    def vai(nm):
+        c.js("G6.zoom(1.4); G6.cam.x += 3000; return 1")
+        DS.apply_scene(nm)
+        for _ in range(40):
+            time.sleep(0.15)
+            if c.js(f"return activeScene === {json.dumps(nm)} && !revHold.ov && !revHold.b"):
+                break
+        time.sleep(0.4)
+    vai(cur)
+    assert json.loads(c.js(f"return {LIDOS}")) == ini, 'a cena voltou diferente'
+    d = c.js(f"return {DESVIO}")
+    assert abs(d[0]) < 3 and abs(d[1]) < 3, f'a cena nova nao veio pro centro: {d}'
+    c.click(*scr(c, f"G6.outAt({NK('Matiz')})"))
+    time.sleep(0.2)
+    assert c.js("return !!cable"), 'o cabo nao ficou na mao'
+    vai('vista x')
+    assert not c.js("return !!cable"), 'o cabo da cena velha ficou na mao'
+    vai(cur)
+    assert json.loads(c.js(f"return {LIDOS}")) == ini, 'trocar de cena com o cabo na mao mudou a cena'
+
+
+@v6
+def t6_novo_nasce_onde_cliquei(c):
+    """/v6 (2026-12-18, bug: "na hora de adicionar coisa nova"): perto da beirada de cima/esquerda (posicao negativa no mundo) o modulo nasce ONDE o
+    mouse esta'; antes ia pra posicao 0 e empurrava o patch inteiro. E arrastar pra la' nao desloca os outros (a MAO ficava pra tras)"""
+    c.js("G6.zoom(0.35); return 1")
+    c.js("const s = G6.scene.nodes, x = Math.min(...s.map(n => n.x)), y = Math.min(...s.map(n => n.y)); G6.cam.x = x - 900; G6.cam.y = y - 800; return 1")
+    time.sleep(0.2)
+    x, y = c.js("const r = document.getElementById('gcv').getBoundingClientRect(); return [r.left + 130, r.top + 60]")
+    w = c.js(f"return G6.world({{ clientX: {x}, clientY: {y} }})")
+    assert w[0] < 0 and w[1] < 0, f'o teste precisa de um ponto negativo: {w}'
+    t0 = c.js(f"return {NA_TELA}")
+    _wheel_pick(c, x, y, 'lente')
+    t1 = c.js(f"return {NA_TELA}")
+    novo = [k for k in t1 if k not in t0]
+    assert len(novo) == 1, f'devia nascer 1: {novo}'
+    p = c.js(f"const n = G6.scene.nodes.find(n => rowOf(n.key).id === {json.dumps(novo[0])}); return [n.x, n.y, n.w, n.h]")
+    assert p[0] <= w[0] <= p[0] + p[2] and p[1] - 12 <= w[1] <= p[1] + p[3], f'nasceu longe do mouse: {p} x {w}'
+    assert all(t1[k] == t0[k] for k in t0), f'os outros andaram: {t0} -> {t1}'
+    c.js("newMao([300, 1500]); return 1")
+    time.sleep(0.5)
+    lug = "const m = G6.scene.maos[0]; return [G6.scr(m.x, m.y).map(Math.round), G6.scr(" + SRC + ".x, " + SRC + ".y).map(Math.round)]"
+    a0 = c.js(lug)
+    a = scr(c, f"[{NK('Matiz')}.x + 120, {NK('Matiz')}.y + 60]")
+    c.drag([a, (x + 250, y + 40)])
+    time.sleep(0.6)
+    assert c.js(lug) == a0, f'arrastar um modulo pra zona negativa deslocou os outros: {a0} -> {c.js(lug)}'
+    # alterador solto em cima de um modulo: nasce ao lado, sem empurrar ninguem
+    c.js(f"window._p0 = JSON.stringify(lastOverlays.map(o => o.xy)); newCtl({{ kind: 'lfo' }}, [{SRC}.x + 20, {SRC}.y + 20]); return 1")
+    time.sleep(0.5)
+    r = c.js("const k = G6.scene.ctls.filter(c => !c.mao).pop(); return [JSON.stringify(lastOverlays.map(o => o.xy)) === _p0, G6.scene.nodes.filter(n => k.x < n.x + n.w && k.x + k.w > n.x && k.y < n.y + n.h && k.y + k.h > n.y).length]")
+    assert r == [True, 0], f'alterador novo: [ninguem andou, quantos ele cobre] = {r}'
+
+
+@v6
+def t6_efeito_solto_no_vazio(c):
+    """/v6 (2026-12-18): um efeito ARRASTADO da lista e solto no VAZIO nasce ali (antes: nada acontecia, sem aviso)"""
+    e = c.js(f"return {FREE}")
+    c.click(*e)
+    c.click(*e)
+    time.sleep(0.4)
+    open_sector(c)
+    x, y = c.js("const r = document.querySelectorAll('.wh-list .nm-it')[0].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
+    n0 = c.js("return lastOverlays.length")
+    c.drag([(x, y), ((x + e[0]) / 2, (y + e[1]) / 2 + 20), e])
+    time.sleep(0.5)
+    w = c.js(f"return G6.world({{ clientX: {e[0]}, clientY: {e[1]} }})")
+    r = c.js("const o = lastOverlays.find(o => atomNode(chKey(o)) && o.file.startsWith('@-')); return [lastOverlays.length, o && o.xy]")
+    assert r[0] == n0 + 1 and r[1], f'o efeito solto no vazio nao nasceu: {r}'
+    assert abs(r[1][0] + 116 - w[0]) < 40 and abs(r[1][1] + 18 - w[1]) < 40, f'nasceu longe de onde soltei: {r[1]} x {w}'
+
+
+@v6
+def t6_out_com_cabo_ate_um_in(c):
+    """/v6 (2026-12-18, bug: "uns bugs na hora de soltar a cordinha"): o cabo puxado de um OUT que JA' tem cabo, solto no IN (ou no corpo) de outro
+    modulo = esse OUT entra ali e o cabo antigo fica. Antes ligava a saida do modulo de destino no lugar da nossa, e a ligacao antiga sumia"""
+    c.js("const f = lastShaderList.find(f => /Lente/.test(f)), y = Math.max(...G6.scene.nodes.map(n => n.y + n.h)) + 120; window.LID = looseNode([400, y], prepItems([{ file: f }])).id; window.MID = newMix('mix', null, [1300, y], 4).id; return 1")
+    time.sleep(0.7)
+    c.js("window.ND = id => G6.scene.nodes.find(n => (rowOf(n.key) || {}).id === id); G6.fit(true); return 1")
+    time.sleep(0.3)
+    le = lambda: json.loads(c.js(f"return {LIDOS}"))
+    mat, lid, mix = c.js(f"return [rowOf({NK('Matiz')}.key).id, LID, MID]")
+    ini = le()
+    def puxa(js, clique):
+        a, b = scr(c, f"G6.outAt({NK('Matiz')})"), scr(c, js)
+        if clique:
+            c.click(*a); time.sleep(0.25); c.click(*b)
+        else:
+            c.drag([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 40), b])
+        time.sleep(0.6)
+    for clique in (False, True):
+        for onde, js, quem, quer in (('IN', "G6.inAt(ND(LID), 'a', 0)", lid, [['a', None, '@' + mat]]), ('corpo', "[ND(LID).x + 120, ND(LID).y + 70]", lid, [['a', None, '@' + mat]]),
+                                     ('jack do mixer', "(n => [n.x + n.ports.L[2][0], n.y + n.ports.L[2][1]])(ND(MID))", mix, [['L', 0, '@' + mat]])):
+            puxa(js, clique)
+            r = le()
+            assert r[quem] == quer, f'{onde} (clique={clique}): devia ler o OUT de onde puxei: {r[quem]}'
+            assert all(r[k] == ini[k] for k in ini if k != quem), f'{onde} (clique={clique}): mexeu noutra ligacao: {ini} -> {r}'
+            c.js("undo(); return 1")
+            time.sleep(0.5)
+            assert le() == ini, f'{onde}: um Ctrl+Z devia desfazer'
+        puxa(f"[{NK('Matiz')}.x + 120, {NK('Matiz')}.y + 70]", clique)   # o proprio corpo: volta
+        assert le() == ini, f'solto no proprio corpo tirou o cabo (clique={clique})'
+
+
+@v6
+def t6_cabo_volta_pro_lugar(c):
+    """/v6 (2026-12-18): o gesto cortado pelo sistema (pointercancel), o Ctrl+Z com o cabo na mao e soltar em cima do MONITOR = o cabo volta; antes saia"""
+    le = lambda: json.loads(c.js(f"return {LIDOS}"))
+    ini = le()
+    IN = "(n => G6.inAt(n, 'L', 0))(G6.scene.nodes.find(n => (rowOf(n.key) || {}).kind === 'out'))"
+    for que, js in (('IN', IN), ('OUT', f"G6.outAt({NK('Matiz')})")):
+        a = scr(c, js)
+        c.mouse('mouseMoved', *a)
+        c.mouse('mousePressed', a[0], a[1], 'left', 1, 1)
+        for k in range(1, 8):
+            c.mouse('mouseMoved', a[0] + k * 9, a[1] + k * 14, 'left', 0, 1)
+        c.js("document.getElementById('gcv').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })); return 1")
+        time.sleep(0.3)
+        c.mouse('mouseReleased', a[0] + 63, a[1] + 98, 'left', 1, 0)
+        time.sleep(0.5)
+        assert le() == ini and not c.js("return !!cable"), f'pointercancel com a ponta do {que} na mao tirou o cabo'
+        c.click(*a)
+        time.sleep(0.3)
+        assert c.js("return !!(cable && cable.sticky)"), 'o clique nao pegou o cabo'
+        n = c.js("return undoStack.length")
+        c.key('z', 2)
+        time.sleep(0.4)
+        assert le() == ini and not c.js("return !!cable") and c.js("return undoStack.length") == n, f'Ctrl+Z com a ponta do {que} na mao devia so devolver o cabo'
+    c.js("setPvw({ st: 'win' }); return 1")
+    time.sleep(0.6)
+    m = c.js("const r = document.getElementById('pvw').getBoundingClientRect(); return r.width > 40 ? [r.left + r.width / 2, r.top + r.height / 2] : null")
+    assert m, 'sem monitor na tela'
+    a = scr(c, IN)
+    c.drag([a, ((a[0] + m[0]) / 2, (a[1] + m[1]) / 2), m])
+    time.sleep(0.5)
+    assert le() == ini and not c.js("return !!document.querySelector('.wheel')"), 'soltar em cima do monitor mexeu no cabo'
+    c.js("setPvw({ st: 'off' }); return 1")
 
 
 def main(filt):

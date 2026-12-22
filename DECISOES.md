@@ -1304,3 +1304,53 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
     mudança; ao abrir vale a mais nova de cada chave (o navegador que fechou cedo, o perfil novo e o recarregar logo depois ficam certos). Só de
     vista (câmera, seleção) fica no navegador. Cópias: `src/copias.py` e não o launcher (que é compilado: a correção exigiria refazer o binário e
     não valeria pro `show.sh` sem `--app`); confere EXECUTANDO e exige cenas; ficam as 15 últimas + a última de cada um de 30 dias.
+
+### 2026-12-18 — mais 10 transições de cena, agora 23 (pedido: "faz mais algumas transições diferentes")
+- Simples: contorno. Cortina: pano, pontos, scanner. Movimento: cubo, caleidoscópio, gota. Desmanchar: derreter, estilhaço, queimar. As famílias são as mesmas 4.
+- Cada uma tem um movimento que as 13 não tinham; todas usam a mesma receita (luz linear, começo e fim devagar) e duram de 1,6 a 2 s.
+- **Queimar traz cor própria** (a brasa), como o átomo Fogo. A mais cara é a estilhaço, perto de 0,9 ms por quadro (RTX 3060, 1280×720); as outras, até 0,2.
+- Duas rodadas de `tests/transicoes_motor.py` ao mesmo tempo usam a mesma porta (8792) e uma fala com o motor da outra: rodar uma por vez.
+
+### 2026-12-18 — mais 10 efeitos (pedido: "faça mais efeitos", a terceira leva do dia)
+- **Pra logo e recorte**: Engordar, Cubo, Hipnose, Reflexo, Constelação. **Pra entrar e sair de cena**: Explodir, Queimar. **Pra qualquer imagem**: Colagem,
+  Chuva. **Pra câmera e vídeo**: Eco. Folha com as mídias das cenas: `design/efeitos/2026-12-18-serie-5.jpg`.
+- **Eco sem memória nova no motor**: 9 fotos de 640x360 dentro do buffer do próprio átomo. As poses são congeladas, não um rastro liso.
+- **Queimar usa a entrada B** como o que aparece no buraco, como o verso das Placas.
+- **Colagem não tem rapidez**: o `sorteio` troca a arrumação, e a batida vem de um alterador, como na Falha.
+- **Engordar** lê o recorte do PNG quando há um, senão o claro: pelo claro, os traços escuros de dentro do desenho sumiam. Força de dois lados, então o
+  fader dele é a opacidade.
+- **Hipnose é preta e branca**: cor, com a Paleta ou o Tingir depois.
+- O mais caro é o Explodir, 0,75 ms por quadro (RTX 3060, 1280x720); Colagem e Engordar, 0,5; os outros, até 0,3 (Chuva toda embaçada, 0,7).
+
+### 2026-12-18 — a vista padrão é a do H (pedido: "os quadros nunca aparecem centralizados (...) que o centro fosse por padrão o resultado do comando da tecla H")
+- Abrir, trocar de cena e mudar o tamanho da janela = caber tudo, centrado. A câmera guardada (`v6cam`) saiu: era ela que abria fora do lugar.
+  Exceção pedida à regra "reabrir = como estava": a vista não volta, centra.
+- Decidido pelo padrão (reverter se pedido): enquanto ninguém mexe na vista, o que nasce, sai ou cai fora dela recentra (voando); módulo arrastado e ainda à
+  vista não mexe nela. Andar ou dar zoom com a mão solta, até o próximo H ou a próxima cena.
+- H, andar, H = cabe tudo de novo (o 2º H voltava para a vista velha). H duas vezes seguidas continua indo e voltando.
+- Código: `segueH`/`vistaCheia`/`solta` no `G6`. Testes `t6_vista_padrao_e_o_h`, `t6_vista_centra_na_cena`.
+
+### 2026-12-18 — soltar o cabo e pôr módulo novo (bug: "volta e meia acontecem uns bugs na hora de soltar a cordinha ou de adicionar coisa nova")
+- **OUT com cabo levado até um IN (ou o corpo) de outro módulo**: ligava a saída DO DESTINO no lugar da nossa, e a ligação antiga sumia. Agora o OUT puxado
+  entra ali e o cabo antigo fica (decidido pelo padrão: somar, não mudar de lugar). Até outro OUT segue trocando quem manda; no vazio, tira.
+- **O cabo volta pro lugar** quando o sistema corta o gesto (`pointercancel`), quando se solta em cima de um painel (monitor, pílula) ou de algo que não recebe
+  cabo, com Ctrl+Z de cabo na mão e na troca de cena.
+- **O canvas não tem borda**: posição negativa vale. Antes virava 0 (`snapXY`), e o módulo posto perto da beirada de cima ou da esquerda nascia longe do clique,
+  empurrando o patch; e arrastar um módulo pra lá deslocava todos menos a MÃO (`normalize`, que saiu).
+- Efeito ou receita arrastado da lista e solto no vazio nasce ali (não fazia nada, calado). Fonte nova não cobre outro módulo; alterador novo cai no lugar
+  livre mais perto, sem empurrar ninguém (`livrePerto`).
+- Testes `t6_out_com_cabo_ate_um_in`, `t6_cabo_volta_pro_lugar`, `t6_novo_nasce_onde_cliquei`, `t6_efeito_solto_no_vazio`.
+
+### 2026-12-18 — mais 24 efeitos e 9 receitas, na linha da cena Zander (pedido: "MUITOS efeitos com várias alterações fodas nos knobs, veja o que eu fiz na cena zander com o logo")
+- **O que a Zander mostra**: logo → Fluido (bumbo) → Contornar (espessura no agudo) → Paleta quente → Escorrer (botão). Fumaça enrolada na letra, traço que
+  engorda até virar mancha, cor chapada, e cada knob muda o desenho inteiro. Os novos seguem isso: o desenho é a matéria, e quase todos têm 1 a 4
+  ESCOLHAS (forma, cor, onde) além dos 3 knobs.
+- **Em volta do desenho**: Fumaça, Óleo e água, Camadas, Correnteza, Raízes, Espinhos, Limalha, Holofote. **O próprio desenho**: Lava, Pingar, Pelúcia, Escamas, Escultura,
+  Lâmpadas, Rabisco, Xadrez. **Cópias e cortes**: Fila, Roda, Roleta, Lâminas, Sanfona. **Com física**: Gelatina, Lagoa, Arrastar.
+  Folhas: `design/efeitos/2026-12-18-serie-6.jpg` e `-receitas.jpg`.
+- **Cor própria** em muitos (brasa, ácido, gelo), com "da imagem" como opção: os logos são brancos, e a cena dele é de cor chapada e quente.
+- **Gelatina só treme quando a força muda**: é mola, não deformação; pede um disparo.
+- **Roleta**: as tiras dão voltas inteiras, então um disparo de 1 a 0 sempre para com a imagem montada.
+- **Arrastar** é o datamosh; o que arrasta é a entrada B (o vídeo da banda arrasta o logo).
+- **Receitas**: 9 correntes com movimento, pra soltar e desmontar.
+- Os mais caros: Correnteza 1,4 ms por quadro, Lava 1,05 e Rabisco 0,9 (RTX 3060, 1280x720); os outros, até 0,65.

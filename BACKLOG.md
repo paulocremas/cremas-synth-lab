@@ -18,12 +18,19 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
    arrasto (`-noaccurate_seek`) e a exata ao soltar.
 4. Stress `escala` "fps arrastando um módulo, o pior segundo" ≥ 30 oscila 17–32 (no `23d237e` também) — investigar, sem afrouxar.
 
+## Ruído do prelúdio com costura rara (achado em 2026-12-18)
+- `hash`/`noise` do `ATOM_PRELUDE`: de vez em quando o arredondamento da placa troca um valor perto de 0 por um perto de 1 entre duas casas vizinhas, e aparece um corte reto no ruído
+  (visto no Óleo, `tamanho` 0,7). Os 24 efeitos novos usam um ruído dobrado próprio (`liso`). Conserto geral: o mesmo `abs(h * 2 - 1)` no `noise` do prelúdio; muda o desenho do Ruído e de quem
+  usa `noise`/`fbm` nas cenas prontas, então é ele quem decide.
+
 ## Pedidos de 2026-12-17 (ainda não feitos)
 - FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). No app desde 17/12.
 - FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. No app desde 17/12.
+- FEITO em 18/12: mais 10 (23 ao todo). Pendente: em `tests/transicoes_motor.py`, "a cena que ENTRA nasce pronta" falha 1 em 8 com a máquina carregada (já era assim com as
+  antigas): ver se é a janela de 0,15 s do teste ou atraso de verdade na troca.
 
-- **Síntese visual** (pesquisa em `design/refatora/PESQUISA.md`; ele escolhe): 1. FEITO em 18/12 (átomo Linhas); 2. átomo Tempo (o slit-scan saiu em 18/12: Varredura; falta o ECO, que pede
-  uma memória nova no motor); 3. cabo de imagem entrando num knob (o `modulate*` do Hydra como regra; pede desenho antes).
+- **Síntese visual** (pesquisa em `design/refatora/PESQUISA.md`; ele escolhe): 1. FEITO em 18/12 (átomo Linhas); 2. FEITO em 18/12 (átomos Varredura e Eco; memória nova no motor só se
+  um dia o atraso tiver de ser liso, quadro a quadro); 3. cabo de imagem entrando num knob (o `modulate*` do Hydra como regra; pede desenho antes).
 - **Ler melhor a música** (pedido: o TAP não é útil, e o que muda "na batida" funciona mal). Medir: `tests/medir_tempo.py`. Um commit por vez:
   1. FEITO em 17/12: detector novo (`MEDIDAS.md`). Ficou: rock ao vivo e rap seguem perto do acaso; pode sair o dobro, a metade ou o contratempo.
   2. FEITO em 17/12: o "1", a metade/dobro e o contratempo pelo `Tempo.MOLDE`. Ficou: só com bateria o "1" acerta 45%; a seção (drop, pausa) ainda

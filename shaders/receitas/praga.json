@@ -1,0 +1,63 @@
+{
+ "nome": "Praga",
+ "desc": "raízes crescem do desenho com o grave e espinhos saltam dele no bumbo",
+ "de": [],
+ "items": [
+  {
+   "file": "presets/atomos/Espinhos.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.3,
+    "quantos": 0.5,
+    "velocidade": 0.2,
+    "sentido": 0.25,
+    "forma": 0.125,
+    "cor": 0.125
+   },
+   "mod": {
+    "forca": {
+     "b": [],
+     "modo": "disparo",
+     "ev": {
+      "src": "kick"
+     },
+     "env": {
+      "a": 0,
+      "d": 0.5
+     },
+     "lo": 0.12,
+     "hi": 0.6,
+     "nome": "pulsa",
+     "id": "n8"
+    }
+   }
+  },
+  {
+   "file": "presets/atomos/Raizes.frag",
+   "opacity": 1.0,
+   "fx": {
+    "forca": 0.5,
+    "quantos": 0.6,
+    "espessura": 0.4,
+    "forma": 0.125,
+    "cor": 0.3
+   },
+   "mod": {
+    "forca": {
+     "b": [
+      "grave"
+     ],
+     "modo": "segue",
+     "seg": {
+      "a": 10,
+      "r": 500
+     },
+     "lo": 0.3,
+     "hi": 0.75,
+     "nome": "grave",
+     "id": "n9"
+    }
+   }
+  }
+ ]
+}

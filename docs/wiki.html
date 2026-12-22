@@ -201,7 +201,7 @@
   <h2>Quem liga em quem</h2>
   <ul>
     <li><span class="t img">imagem</span> sai do <b>OUT</b> de um módulo e entra no <b>in</b>, <b>B</b> ou <b>másc</b> de outro. Puxar um OUT
-      que já tem cabo <b>pega esse cabo</b> (leve a ponta pra outro OUT); <b>Shift</b> ou <b>Ctrl</b> = um cabo <b>novo</b>.</li>
+      que já tem cabo <b>pega esse cabo</b> (leve a ponta pra outro OUT; num IN, entra mais um cabo e o antigo fica); <b>Shift</b> ou <b>Ctrl</b> = um cabo <b>novo</b>.</li>
     <li><span class="t sig">sinal</span> entra no <b>centro de um knob</b> (o knob passa a andar sozinho).</li>
     <li><span class="t ev">evento</span> entra num <b>LIGA</b>, num seletor, no ▶ de um vídeo, no gatilho de um envelope…</li>
   </ul>
@@ -348,12 +348,12 @@
     <tr><th>família</th><th>o que faz</th><th>exemplos</th></tr>
     <tr><td><b>cor</b></td><td>muda as cores</td><td>Matiz, Saturar, Tingir, Paleta</td></tr>
     <tr><td><b>luz</b></td><td>claro e escuro</td><td>Luz, Níveis, Limiar, Inverter, Brilhar, Raios, Vinheta</td></tr>
-    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Globo, Volume, Poeira, Túnel, Placas, Infinito, Fractal, Vitral, Espelho quebrado, Lente</td></tr>
-    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Amassar, Tremer, Escorrer, Falha, Separar</td></tr>
-    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Gravura, Letras, Pintura, Bordado, Xerox, Cromar, TV de tubo</td></tr>
-    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas, Irradiar, Fogo, Neon, Choque</td></tr>
+    <tr><td><b>geometria</b></td><td>muda onde as coisas estão</td><td>Mover, Rodar, Espelhar, Espelho duplo, Multiplicar, Fatias, Polar, Virar, Globo, Volume, Poeira, Cubo, Túnel, Placas, Explodir, Colagem, Reflexo, Infinito, Fractal, Vitral, Espelho quebrado, Escultura, Fila, Roda, Roleta, Lâminas, Sanfona, Lente</td></tr>
+    <tr><td><b>distorção</b></td><td>entorta como água ou vidro</td><td>Onda, Bandeira, Gota, Torcer, Bolha, Vidro canelado, Amassar, Chuva, Tremer, Engordar, Escorrer, Pingar, Lava, Gelatina, Lagoa, Falha, Separar</td></tr>
+    <tr><td><b>textura</b></td><td>o detalhe fino</td><td>Desfocar, Afiar, Grão, Meio-tom, Gravura, Letras, Pintura, Bordado, Xerox, Queimar, Cromar, Hipnose, Xadrez, Óleo e água, Fumaça, Camadas, Correnteza, Raízes, Holofote, Pelúcia, Escamas, TV de tubo</td></tr>
+    <tr><td><b>forma</b></td><td>desenha a partir da imagem</td><td>Contornar, Linhas, Irradiar, Fogo, Neon, Choque, Constelação, Espinhos, Limalha, Lâmpadas, Rabisco</td></tr>
     <tr><td><b>gerador</b></td><td>cria imagem do nada</td><td>Ruído, Listras, Pontos, Células, Reação, Fluido</td></tr>
-    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback, Varredura, Vulto</td></tr>
+    <tr><td><b>tempo</b></td><td>usa quadros anteriores</td><td>Feedback, Varredura, Vulto, Eco, Arrastar</td></tr>
     <tr><td><b>mistura</b></td><td>combina duas imagens</td><td>Misturar, Deslocar</td></tr>
     <tr><td><b>máscara</b></td><td>decide onde o efeito vale</td><td>Assunto, Fundo, Rosto, Mãos, Brilho, Cor</td></tr>
   </table></div>
@@ -400,6 +400,49 @@
   segundo.</p></details>
   <details><summary>Vulto</summary><p>Quem se mexe deixa um rastro que muda de cor até sumir. É pra câmera e vídeo; o que está parado não muda. <b>rastro</b> é quanto dura; suba o
   <b>limiar</b> se a imagem chia; <b>cor</b> é arco-íris, fogo ou gelo.</p></details>
+  <details><summary>Fumaça</summary><p>O desenho solta fumaça que se enrola sozinha. <b>forca</b> é quanto ela dura; <b>tamanho</b>, o dos redemoinhos; <b>velocidade</b> e <b>angulo</b>, o vento; <b>cor</b>, a da imagem ou chapada em poucos tons (brasa, ácido, gelo, tinta no papel); <b>desenho</b>, por cima, escondido ou só a beirada.</p></details>
+  <details><summary>Óleo e água</summary><p>Tintas que não se misturam boiam em volta do desenho, dentro dele ou em tudo (<b>onde</b>), como os projetores de óleo dos anos 60. <b>tamanho</b> vai de manchas miúdas a enormes; <b>tinta</b>, chapada ou macia; <b>cor</b>, a família.</p></details>
+  <details><summary>Lava</summary><p>O desenho amolece e solta bolhas que grudam nele. <b>forca</b> é quanto amoleceu (fica bom no grave); <b>tamanho</b>, o das bolhas; <b>sentido</b>, sobem ou descem; <b>cor</b>, a do desenho, lava ou slime.</p></details>
+  <details><summary>Pingar</summary><p>Pingos grossos descem da beirada e se soltam. <b>forca</b> é o comprimento; <b>quantos</b>, de poucos e grossos a muitos e finos; <b>velocidade</b>, a das gotas que caem; <b>cor</b>, a da beirada, sangue, slime ou preto; <b>brilho</b>, chapado ou molhado.</p></details>
+  <details><summary>Raízes</summary><p>Raiz, mofo, cristal ou rachadura (<b>forma</b>) cresce pra fora do desenho. A <b>forca</b> é até onde já cresceu: subindo avança, descendo recolhe. Ligada no grave, a praga respira com a música.</p></details>
+  <details><summary>Espinhos</summary><p>Pontas nascem da beirada e correm em volta: espinho, pelo, chama ou onda (<b>forma</b>). <b>forca</b> é o comprimento, pra saltar no bumbo; <b>quantos</b>, de poucas e largas a muitas e finas.</p></details>
+  <details><summary>Camadas</summary><p>Papéis coloridos empilhados em volta do desenho, com sombra entre eles. <b>forca</b> é até onde a pilha vai; <b>onde</b>, em volta, por dentro da letra ou os dois; <b>velocidade</b> faz as cores correrem.</p></details>
+  <details><summary>Fila</summary><p>Trinta cópias saem de trás do desenho. <b>forma</b> = reta, cobra que se mexe ou leque; <b>tamanho</b>, as de trás menores ou maiores; <b>cor</b>, a do desenho, arco-íris, brasa ou listrado; <b>angulo</b> com a tecla <b>∞</b> roda a fila.</p></details>
+  <details><summary>Escultura</summary><p>O desenho em chapa grossa, girando no espaço. <b>giro</b> e <b>angulo</b> com a tecla <b>∞</b> não param; <b>espessura</b>, de chapa a bloco; <b>cor</b> é a dos lados: da imagem, metal, brasa, fatias ou raio-x.</p></details>
+  <details><summary>Xadrez</summary><p>Só a estampa mostra o desenho: ela estufa onde ele está. <b>forca</b> é o relevo (pulsando no bumbo, a letra salta); <b>forma</b>, xadrez, listras, bolas ou anéis.</p></details>
+  <details><summary>Correnteza</summary><p>Pinceladas correm em volta do desenho, no jeito do céu do Van Gogh. <b>forca</b> é até onde; <b>tamanho</b>, o risco; <b>rumo</b>, contornando ou saindo dele.</p></details>
+  <details><summary>Lagoa</summary><p>O desenho manda ondas de verdade, que se cruzam e batem. <b>quantos</b> vai de largas a apertadas; <b>rastro</b>, quanto viajam; <b>cor</b>, água que entorta a imagem, linhas, brasa, ácido, ou só a onda em cinza, boa na entrada <b>B</b> do Deslocar.</p></details>
+  <details><summary>Gelatina</summary><p>A imagem leva um empurrão e balança até parar. Só treme quando a <b>forca</b> <i>muda</i>: ligue nela um botão, o bumbo ou a caixa. <b>rastro</b> é quanto tempo balança; <b>modo</b>, incha, balança, torce ou amassa.</p></details>
+  <details><summary>Limalha</summary><p>Agulhas apontam pro desenho, como limalha de ferro no ímã. <b>giro</b> vira todas juntas (fecha a volta); <b>forca</b> é até onde ele puxa.</p></details>
+  <details><summary>Lâmpadas</summary><p>Letreiro de circo: lâmpadas na beirada ou no desenho todo (<b>onde</b>), correndo, alternando, em onda ou ao acaso (<b>pisca</b>).</p></details>
+  <details><summary>Holofote</summary><p>O desenho na frente de uma parede, com uma luz que anda em volta e joga a sombra dele. <b>giro</b> é onde está a luz (fecha a volta); <b>parede</b>, lisa, tijolo, madeira ou cortina; <b>cor</b> tem a opção de duas luzes.</p></details>
+  <details><summary>Pelúcia</summary><p>O desenho cria pelo, penteado pelo <b>angulo</b> (fecha a volta). <b>fio</b> = liso, crespo ou arame; <b>cor</b> = da imagem, onça ou neon.</p></details>
+  <details><summary>Escamas</summary><p>A imagem coberta de escamas, hexágonos, losangos ou tijolos em relevo. <b>giro</b> é de onde vem a luz: com a tecla <b>∞</b>, o brilho corre.</p></details>
+  <details><summary>Rabisco</summary><p>O contorno refeito à mão várias vezes, e redesenhado 4 vezes por batida. <b>forca</b> vai do capricho à mão solta; <b>dentro</b>, vazio, riscado ou cheio.</p></details>
+  <details><summary>Arrastar</summary><p>O vídeo quebrado de propósito (datamosh). O que se mexe na entrada <b>B</b> arrasta a imagem: com o vídeo da banda na B e o logo na corrente, a banda borra o logo. <b>rastro</b> é quanto demora pra imagem se refazer; o botão <b>limpar</b> refaz na hora.</p></details>
+  <details><summary>Roda</summary><p>De 1 a 16 cópias em círculo. <b>giro</b> fecha a volta; <b>junta</b> empilha, soma a luz ou recorta onde duas se cruzam.</p></details>
+  <details><summary>Roleta</summary><p>A imagem em tiras que rolam como caça-níquel. O <b>giro</b> fecha a volta: um disparo de 1 até 0 dá uma volta e todas param no lugar.</p></details>
+  <details><summary>Lâminas</summary><p>Cortes retos, e os pedaços escorregam. <b>modo</b> = um pra cada lado, leque, sorteio (troca sozinho) ou abrindo do meio.</p></details>
+  <details><summary>Sanfona</summary><p>A imagem dobra como leque de papel. <b>forca</b> é quanto fechou; <b>modo</b>, dobra viva, onda ou degraus.</p></details>
+  <details><summary>Eco</summary><p>Quem se mexe deixa poses congeladas no caminho. É pra câmera e vídeo; o que está parado não muda. <b>tempo</b> é de uma pose a outra;
+  <b>quantos</b>, de 1 a 9 poses; <b>modo</b>, se fica o claro (gente na luz, fundo escuro) ou o escuro; <b>cor</b>, a da imagem ou uma por pose.</p></details>
+  <details><summary>Explodir</summary><p>A imagem estoura em cacos que voam do centro, rodando. <b>forca</b> é o instante da explosão: no zero ela está inteira, no um já sumiu, e voltando
+  ela se monta de novo. Um botão ou o drop na força faz a explosão. <b>quantos</b> são os cacos; <b>giro</b>, o quanto rodam.</p></details>
+  <details><summary>Queimar</summary><p>A imagem queima como papel, com a beirada em brasa. <b>forca</b> é quanto já queimou; <b>tamanho</b>, dos furinhos aos buracos grandes;
+  <b>fundo</b> é o que se vê pelo buraco: com outra imagem na entrada <b>B</b>, uma queima e a outra aparece.</p></details>
+  <details><summary>Colagem</summary><p>A imagem rasgada e colada torta, como capa de zine. <b>sorteio</b> dá outra arrumação a cada valor: ligue nele a batida; <b>cor</b> é a da imagem,
+  ou pedaços em xerox, rosa e amarelo.</p></details>
+  <details><summary>Chuva</summary><p>A imagem vista por uma janela molhada. <b>forca</b> vai de seco a temporal; <b>embaca</b> é quanto o vidro está embaçado entre as gotas.</p></details>
+  <details><summary>Reflexo</summary><p>A imagem fica de pé na beira da água, que a devolve tremendo. <b>altura</b> é onde a água começa; <b>ondas</b>, de espelho parado a mar mexido
+  (fica bom no grave).</p></details>
+  <details><summary>Cubo</summary><p>A imagem em todas as faces de uma caixa que gira; onde ela é transparente, se vê o lado de trás. No zero da <b>forca</b> a face da frente enche a
+  tela. <b>giro</b> e <b>angulo</b> com a tecla <b>∞</b> não param. <b>forma</b>: caixa mostra a imagem inteira, cubo corta os lados.</p></details>
+  <details><summary>Hipnose</summary><p>Listras pretas e brancas correm atrás do desenho. <b>forma</b> = anéis, espiral ou raios; <b>desenho</b> = por cima, com uma folga preta em volta, ou
+  feito nas próprias listras. O desenho é a parte clara da imagem.</p></details>
+  <details><summary>Engordar</summary><p>O traço engrossa (acima do meio) ou afina (abaixo), como letra que incha no grave. <b>cor</b> em branco ou preto faz borda de adesivo. PNG
+  recortado usa o recorte; imagem sem recorte, a parte clara.</p></details>
+  <details><summary>Constelação</summary><p>A imagem vira estrelas ligadas por fios, na cor de cada ponto. <b>quantos</b>, <b>espessura</b> e <b>limiar</b> (a partir de que brilho nasce uma
+  estrela).</p></details>
   <details><summary>Falha</summary><p>Sinal com defeito. <b>forca</b> é quantas faixas falham e quão longe pulam; <b>tamanho</b> vai de faixas finas a
   blocos grandes. Os defeitos são sorteados 10 vezes por segundo: pra falhar só na batida, ligue o bumbo na <b>forca</b>.</p></details>
   <details><summary>Letras</summary><p>A imagem escrita em letrinhas. Em <b>sinais</b>, o claro vira @ e #, e o escuro, ponto; em <b>letras</b>, são
@@ -422,7 +465,7 @@
   <b>aparece e some</b> na batida. Se 0 não fosse "nada", o efeito nunca sumiria e o pulso viraria tremedeira.</p></div>
   <h2>Dúvidas</h2>
   <details><summary>O que é uma "receita"?</summary><p>Uma corrente pronta de módulos, às vezes já com movimento (ex.: <b>Pulso</b> = Luz
-  com o brilho pulsando no kick). Fica na roda, grupo "receitas". Ao entrar, vira módulos comuns — dá pra mexer em tudo.</p></details>
+  com o brilho pulsando no kick). Fica na roda, grupo "receitas". As feitas pra logo: <b>Fumaça em brasa</b>, <b>Luminária de lava</b>, <b>Letreiro de terror</b>, <b>Cartaz dos anos 70</b>, <b>Praga</b>, <b>Troféu</b>, <b>Ilusão de ótica</b>, <b>Noite estrelada</b> e <b>Letreiro de circo</b>. Ao entrar, vira módulos comuns — dá pra mexer em tudo.</p></details>
   <details><summary>O que significam o ♪ e o olho num módulo?</summary><p>♪ = o módulo lê o som direto; olho = ele usa o que a câmera
   "enxerga" (rosto, corpo, assunto). É declarado para você saber de onde vem o movimento.</p></details>
   <details><summary>Um módulo aparece com "!" na biblioteca.</summary><p>Ele roda, mas está fora do padrão (ex.: mais de 3 knobs). Se
@@ -600,7 +643,7 @@
       Serve pra <b>encadear</b>: ligue o ½ no gatilho de OUTRO envelope, num LIGA ou no ▶ de um vídeo. Ex.: o "pulsa" no kick, com o ½ no
       ▶ de um vídeo = o vídeo volta pra marca junto com cada pulso forte.</li>
     <li><b>Inverter</b> (em cima) vira todas as ligações; a teclinha ↗/↘ de cada linha inverte só aquela.</li>
-    <li><b>∞ sem fim</b> (a teclinha ao lado da ↗/↘, só em knob que fecha a volta: o <b>giro</b> do Polar, do Virar, do Fractal, do Globo, da Gravura e do Cromar; o <b>angulo</b> do Volume, da Poeira e das Placas). Apagada, o knob vai e volta dentro da
+    <li><b>∞ sem fim</b> (a teclinha ao lado da ↗/↘, só em knob que fecha a volta: o <b>giro</b> do Polar, do Virar, do Fractal, do Globo, do Cubo, da Escultura, da Gravura, do Cromar, da Roda, da Roleta, da Limalha, das Escamas e do Holofote; o <b>angulo</b> do Volume, do Cubo, da Escultura, da Fila, da Pelúcia, da Poeira e das Placas). Apagada, o knob vai e volta dentro da
       faixa. Acesa, o <span class="t sig">sinal</span> vira <b>velocidade</b> e o giro não para no fim: segue dando voltas. A largura da faixa é a
       velocidade (a faixa inteira = 1 volta por segundo) e a ↗/↘ escolhe o lado. Com um som, gira enquanto ele toca e para onde estiver.</li>
     <li><b>Frequência</b> (o knob embaixo da tela, nos alteradores de <b>relógio</b>: envelope de batida/compasso e os LFOs — respira,
@@ -869,10 +912,10 @@
   <a href="#grade">grade</a> e durar um número de batidas.</p>
   <div class="tw"><table>
     <tr><th>família</th><th>transições</th></tr>
-    <tr><td><b>Simples</b></td><td>corte seco, crossfade, dip_black (pelo preto), luz (as partes claras entram antes)</td></tr>
-    <tr><td><b>Cortina</b></td><td>wipe (um véu da esquerda), íris (um círculo macio abre), persiana, relógio</td></tr>
-    <tr><td><b>Movimento</b></td><td>empurrar, mergulho, redemoinho</td></tr>
-    <tr><td><b>Desmanchar</b></td><td>blocos, tinta, falha</td></tr>
+    <tr><td><b>Simples</b></td><td>corte seco, crossfade, dip_black (pelo preto), luz (as partes claras entram antes), contorno (sobra só o traço, que vira o da nova)</td></tr>
+    <tr><td><b>Cortina</b></td><td>wipe (um véu da esquerda), íris (um círculo macio abre), persiana, relógio, pano (abre como cortina de palco), pontos (foto de jornal), scanner (a beira estica em riscos)</td></tr>
+    <tr><td><b>Movimento</b></td><td>empurrar, mergulho, redemoinho, cubo, caleidoscópio, gota (ondas na água)</td></tr>
+    <tr><td><b>Desmanchar</b></td><td>blocos, tinta, falha, derreter, estilhaço (vidro quebrando), queimar (papel em brasa)</td></tr>
   </table></div>
   <p>Para ver cada uma passando: <b>Equipamento › Arquivos › Transições</b>. O clique ali escolhe a de sempre; para uma cena só, clique direito nela ›
   transição de entrada.</p>
@@ -1035,7 +1078,7 @@
     <tr><td>pinça · roda do mouse · <kbd>+</kbd> <kbd>−</kbd></td><td>zoom</td></tr>
     <tr><td>dois dedos · botão do meio</td><td>anda pela mesa</td></tr>
     <tr><td><kbd>Alt</kbd> + roda num knob</td><td>gira o knob (sem Alt, a roda nunca mexe no show)</td></tr>
-    <tr><td><kbd>H</kbd></td><td>caber tudo</td></tr>
+    <tr><td><kbd>H</kbd></td><td>caber tudo, no centro (já é assim ao abrir e ao trocar de cena); de novo, volta</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>ir até um módulo</td></tr>
     <tr><td>soltar módulo num cabo · sacudir</td><td>entra no cabo · sai da corrente</td></tr>
     <tr><td><kbd>Espaço</kbd></td><td>GO</td></tr>

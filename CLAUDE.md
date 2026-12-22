@@ -49,7 +49,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   (última linha). Os gestos abrem com `localStorage` vazio; o perfil dele (`~/.config/prisma/dash-browser`) não.
 - **REABRIR = COMO ESTAVA** (regra do usuário, 18/12/2026): ajuste novo nasce gravado (cena, `tuning.py` ou `LS` do dash), nunca só em `state`. Saída =
   `SAIDA` (`_guarda_saida` ← `set_output`; `saida_ao_abrir`: monitor ausente = janela), som = `SOM_ENTRADA`, `TELA_ACESA`; a linha de comando manda.
-  Não voltam de propósito: congelar, TAP/BPM, PRÓXIMA. Teste `tests/reabrir_motor.py`.
+  Não voltam de propósito: congelar, TAP/BPM, PRÓXIMA, a vista do canvas (= sempre a do H, `G6` `segueH`). Teste `tests/reabrir_motor.py`.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); a que SAI é fotografada em `_persist['sai']` (gesto ainda sem gravar não se perde); transição VIVA em `render_mix` (`lt['old']`):
   cena FORA do ar = texturas em `grafo_fora` e movimentos próprios (`mix_fora`); a que entra NASCE nos valores dela (`entra`, sem deslizar).
@@ -107,7 +107,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
 - **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
   que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT com cabo = pega a
-  ponta dele; Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
+  ponta dele (num IN = mais um cabo, o antigo fica; canvas sem borda: `xy` negativo vale); Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
   (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos`; clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou` (REC ARM/limite), `pegaCena`/`pegouCena` (troca de cena: todos soltos, por tecla>alvo); módulo
   apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`); a marca no canvas = `midiAlvos`. Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS, contraste por `skinContrast` (rótulo = `labelInk`). Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
