@@ -127,7 +127,7 @@ def main():
         # COPIA DE SEGURANCA: o tuning.py vazio (o .bom do launcher tambem passaria) volta da copia, com as cenas e o arquivo do painel
         cenas = val(tmp, 'SCENES')
         p, d = abre(tmp)
-        M.post('/painel', {'ks': {'v2midiMap': {'v': {'cc/1/7': 'master'}, 't': 9}}, 'save': 1})
+        M.post('/painel', {'ks': {'v2midiMap': {'v': {'cc/1/7': 'master'}, 't': int(time.time() * 1000)}}, 'save': 1})   # a hora de agora: o painel.json do repo (fora do git) pode ter a chave mais nova
         fecha(p)
         p, d = abre(tmp)   # (a copia nasce ao abrir)
         fecha(p)

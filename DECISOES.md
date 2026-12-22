@@ -38,8 +38,11 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
 **Canvas (o "jogo" G6, desenhado num `<canvas>`):**
 - **AO VIVO** (2026-12-16): o painel manda o 1º movimento na hora e os seguintes a cada 25 ms; o knob chega ao valor em 80 ms (`PARAM_SMOOTH_MS`).
 - **UMA FONTE = UM ARQUIVO** (2026-12-16, pedido: "não quero selecionar mais de um vídeo"; 12-17: **mais fontes = cada uma ligada num MIXER,
-  antes da cadeia de efeitos**): a bandeja, o ▶▶ e o evento "próximo" saíram;
+  antes da cadeia de efeitos**): a bandeja, o ▶▶ e o evento "próximo" saíram
+  (o ▶▶ voltou em 12-20 como LISTA DA FONTE: abaixo);
   a tecla **trocar a fonte ▾** embaixo da tela substitui o arquivo (cabos e módulos ficam).
+- **LISTA DA FONTE** (2026-12-20): direito na fonte › "lista da fonte" marca os arquivos; com lista a fonte ganha a tecla **▶▶** (clique, MIDI,
+  cabo de evento) que troca pelo seguinte e dá a volta. Continua UM arquivo aberto por vez.
 - Módulo horizontal (`hzLayout`): tela na largura toda, jacks de imagem à esquerda (in, B, másc, opac), OUT à direita, knob-jack (a tampa
   do knob é a porca do jack), seletores (tecla / entalhes / rotativo). Família = material e cor do gabinete.
 - Cabo = CLIQUE PEGA, CLIQUE SOLTA (ou arrastar); `CLICK_PX` 8 px de tremido; direito/Esc cancela. Mouse num cabo = o resto apaga DEVAGAR e ele ganha brilho (2026-12-04). Cor do cabo = o TIPO (imagem azul,
@@ -83,6 +86,10 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   do cabeçalho ("+ cena nova" e "cor da cena" com texto), "R1…R8" (o número da posição já é o REC ARM; com o MIDI Mix o número fica
   azul); em 12-05 as fichas de banco, "todas as cenas" e "tirar do banco". Teclado e MIDI iguais (letra segurada, 1–9, Espaço = GO,
   REC ARM, BANK = página, SEND ALL).
+- **PRÉ** (2026-12-21): P, o botão PRÉ ou o MUTE 8 do MIDI Mix = o painel mostra e EDITA a PRÓXIMA; o telão segue. Violeta = PRÉ (moldura, faixa,
+  monitor com a miniatura do NO AR). O MIDI só mexe nela (e GO, BANK, learn, BLACKOUT). O GO leva editada e o PRÉ desliga. → histórico 12-21.
+- **MIDI LEARN em dois jeitos** (2026-12-21): SESSÃO (Shift+M, SOLO do MIDI Mix ou "aprender"; vários seguidos, até sair) e UM TIRO (M com o mouse no
+  controle, ou direito › aprender MIDI; atribuiu, saiu). Todo alvo mostra a tecla que já tem. → histórico 12-21.
 - MIDI (2026-12-02): o perfil do dash já nasce com a permissão de MIDI (`_no_translate` → `midi_sysex`; sem ela o Brave/Chrome recusa
   calado). Learn = BARRA fixa no topo (`midiBar`: o passo + o alvo + a última mensagem que chegou); no canvas o alvo pulsa e o
   mapeado mostra o CC. LEDs: botão mapeado acende (nota de volta; chave = estado, cena = a no ar). 1º Esc no learn só sai dele (sem anel).
@@ -93,7 +100,7 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
   MIDI em 2 camadas (localStorage): global (inclui os botões EXTRAS de cena, pelo nome) · POR CENA (knobs dos módulos); cena > global.
   Os mapas que eram POR BANCO viraram globais uma vez (`midiSemBancos`, sem tirar um global); `set:prev|next` virou `page:prev|next`.
   **MIDI Mix: BANK ◀ ▶ = escolhe a PRÓXIMA (`cue:prev|next`; cair na NO AR = sem PRÓXIMA; 2026-12-06, migra uma vez `bankCena`); SEND ALL leva.** A página
-  dos REC ARM ficou em `page:prev|next` (learn) e no ‹ › da lista. SOLO ficou LIVRE (era o SHIFT da página).
+  dos REC ARM ficou em `page:prev|next` (learn) e no ‹ › da lista. SOLO = liga/desliga o learn, se estiver livre (12-21); MUTE 8 = PRÉ, fixo (12-21).
   SEND ALL do MIDI Mix = a RAJADA de CCs vira o botão virtual `sendall/0/0` (= GO, automático uma vez).
   **REC ARM LIVRE (2026-12-05, pedido: "quero usar como um pulse"): o que segue agora é OPÇÃO, desligada por padrão
   (Controle › "REC ARM 1–8 = as cenas 1–8", LS `v6recCenas`, `recOn()`); desligada = os REC ARM aceitam learn.**
@@ -119,9 +126,11 @@ A vista = a pílula no canto de baixo (desfazer · − % + · caber · ⋯ = arr
 - Envelope: INVERTER de cima vira todas as ligações; a teclinha ↗/↘ de CADA linha inverte só aquela (`ctlInvert(id, i)`).
 - Desfazer guardado POR CENA + refazer (Ctrl+Shift+Z / Ctrl+Y). Cena por letra = SEGURAR a letra (tocar só avisa).
 
-**Movimento:** o que mexe no knob é um ALTERADOR (o corpo no canvas, pilha `~ctl`) e o que ele faz é o MOVIMENTO (`mod[knob]`). ENVELOPE DE
-BOTÃO (2026-12-05): alterador da família Mão com botão grande + tecla SEGURAR (sobe e fica, cai ao soltar) | DISPARAR (sobe e cai
-sozinho) + knobs quanto / sobe / cai (10 ms–4 s); aperto direto pelo `/btn` (sem grade), MIDI solta na nota off; sem gatilho de evento.
+**Movimento:** o que mexe no knob é um ALTERADOR (o corpo no canvas, pilha `~ctl`) e o que ele faz é o MOVIMENTO (`mod[knob]`). BOTÃO
+(2026-12-20, um módulo só): alterador da família Mão com botão grande + tecla SEGURAR (sobe, assenta, fica no nível, cai ao soltar) |
+DISPARAR (a forma inteira) + knobs quanto / sobe / assenta / nível / cai (10 ms–4 s), tudo em `btn` com a marca `adsr`; aperto direto pelo
+`/btn` (sem grade), MIDI solta na nota off, B segurado com ele escolhido; sem gatilho de evento. O botão gate (sem forma) e o ADSR no fio
+de antes seguem valendo.
 Eventos (relógio e som, `~ev`) viram cabo verde até um LIGA, seletor, ▶▶ de fonte, alterador ou knob. MÃO (`~mao`) = M1–M4 + pads.
 
 **Equipamento** (2026-12-17; gaveta ≤ 640 px, o canvas fica à vista): LISTA à esquerda, cada parte do lugar com uma luz e uma frase (`EQ_LUZ`):
@@ -1354,3 +1363,179 @@ Antes × depois e protótipo clicável: `design/refatora/equipamento/index.html`
 - **Arrastar** é o datamosh; o que arrasta é a entrada B (o vídeo da banda arrasta o logo).
 - **Receitas**: 9 correntes com movimento, pra soltar e desmontar.
 - Os mais caros: Correnteza 1,4 ms por quadro, Lava 1,05 e Rabisco 0,9 (RTX 3060, 1280x720); os outros, até 0,65.
+
+### 2026-12-20 — o BOTÃO com a forma dentro (pedido: "UM módulo: o botão abre o gate e o próprio módulo tem os knobs A, D, S e R")
+- O "botão" da roda nasce com cinco knobs: quanto, sobe, assenta, nível, cai. Segurar = fica no nível; soltar = cai. DISPARAR = a forma
+  inteira de um toque. A saída vai direto no knob, sem o ADSR no fio no meio.
+- **Sem motor novo**: a forma mora em `btn` (`a`/`d`/`s`/`r` + a marca `adsr: 1`) e a conta é o `btn_step` de sempre — o mesmo que o
+  `adsr_step` usa por dentro e que já tocava os botões antigos com forma. O motor não mudou (só ganhou self-check).
+- **Por que a marca**: sem ela, o botão gate de antes (sem forma) e um botão novo com a forma zerada seriam iguais e o desenho pularia de
+  1 pra 5 knobs no meio do gesto. Com ela o módulo é o que nasceu.
+- **Cenas velhas** (sem migração forçada): o botão gate e o ADSR no fio seguem como estão. O botão de antes de 12-06 que ainda tinha forma
+  própria (a migração de 12-06 punha um ADSR no fio ao lado) agora só ganha a marca: mesmo id, mesmas ligações, mesma faixa, nada novo no canvas.
+- **Teclado** (decidido pelo padrão, reverter se pedido): com o botão ESCOLHIDO, segurar B = apertar (o rótulo mostra "· B"). Não havia
+  tecla por controle; B porque as letras só são da cena que as tem (a cena com B vem antes, como no H e no G).
+- Testes: `tests/botao_motor.py` (no motor: o sinal e a saída seguem a curva; o gate e o ADSR no fio de antes iguais), self-check do
+  native, `t6_botao_adsr` (ponteiro, disparar, nível na ligação, MIDI, B, `btnStepJs` = `btn_step`); `t6_envelope_de_botao` e
+  `t6_adsr_no_fio` seguem testando os dois modos de antes.
+
+### 2026-12-20 — a LISTA DA FONTE (pedido: "trocar a imagem da fonte com um botão; lista por fonte")
+- `OVERLAYS[].lista` = os arquivos, na ordem em que foram marcados; o ▶▶ (`vnext:<id>`), o MIDI e o cabo de evento (`acao.proxima`) pedem
+  `/grid {op: 'src_next'}`, que cai no `src_swap` de sempre: cabos, efeitos e MIDI da fonte ficam, e a ponte segura o último quadro (sem preto).
+- **Por que não é a bandeja de volta**: a de antes de 12-16 mantinha todos os vídeos dela abertos e quentes (3 vídeos parados = ffmpeg a 116% de CPU). Aqui só o
+  arquivo no ar tem leitor; os outros são nomes numa lista. "Uma fonte = um arquivo" segue valendo.
+- O arquivo de agora fora da lista = o ▶▶ vai pro 1º. Lista com um arquivo só que já está no ar = nada acontece. Câmera não entra na lista.
+- **Leitor que fecha rápido**: vídeo trocado levava ~3,5 s pra morrer (o ffmpeg preso escrevendo no pipe cheio). O `_pool_reader` agora fecha o pipe
+  antes do `_kill`: ~0,5 s. Vale pra toda troca de fonte e de cena.
+- Testes: `tests/lista_motor.py` (troca em 170–510 ms sem preto, um leitor só, gravada na cena), `t6_lista_da_fonte`.
+
+### 2026-12-21 — MIDI learn: sessão e um tiro (pedido: "associar várias coisas seguidas e sair quando quiser" · "uma tecla arma o learn só pra ele")
+- **Sessão**: Shift+M, "aprender" ou o SOLO do MIDI Mix. Faixa de lado a lado embaixo da barra, "MAPEANDO MIDI", com SAIR grande. Clicar no vazio só
+  desfaz a escolha; atribuir deixa pronto pro próximo. Sai pelo SAIR, pelo SOLO ou por Esc.
+- **Um tiro**: M = o controle embaixo do mouse, ou o último em que se mexeu; direito › aprender MIDI faz o mesmo. Mexeu no aparelho = "fader 3 → força do Neon"
+  e acabou. M de novo desiste. Depois de 0,7 s parado num controle aparece a etiqueta "M = MIDI".
+- **Cada alvo mostra a tecla que já tem**: no canvas (já mostrava) e nos controles da barra (selo por cima); a faixa diz "hoje: fader 2".
+- **SOLO** (decidido pelo padrão): só se estiver livre; quem já tinha mapeado o SOLO fica com o mapa dele e escolhe outro em Equipamento › MIDI › "ligar por um
+  botão". Age ao SOLTAR e só se nada foi apertado no meio: SOLO segurado + MUTE é outra função do aparelho. A luz do SOLO depende do aparelho.
+- **Cena com a letra M**: tocar = um tiro, segurar = a cena (como toda letra de cena).
+- Testes: `t6_learn_sessao`, `t6_learn_um_tiro`.
+
+### 2026-12-21 — PRÉ: editar a PRÓXIMA sem tocar no ar (o desenho, escrito antes do código)
+
+**Pedido.** MUTE 8 (e uma tecla) = o painel mostra e edita a PRÓXIMA; o telão segue na atual; o MIDI mexe só nela; o GO leva editada.
+
+**O problema.** A mesa viva é sempre a cena no ar: `/mesa`, a grade, a imagem da cena e o auto-save leem e gravam `_state['overlays'/'bindings']`.
+Rota paralela pra cada uma = duas cópias da mescla, das travas e das invariantes, e basta esquecer uma pra o gesto cair no ar.
+
+**A escolha: o pedido diz em QUE CENA mexe, e o desvio mora embaixo de tudo.**
+- O dash manda `X-Prisma-Cena: <cena>` em todo POST quando está no PRÉ (a cena da mesa que ele TEM na mão, não a que ele quer). O `do_POST`
+  guarda em `_req.pre` (por thread), só nas rotas da mesa (`_PRE_ROTAS`). Quem lê e grava a mesa (`_current_layers`, `_current_bindings`,
+  `_current_scene_grade`, `_set_layers`, `set_bindings`, `set_scene_grade`, `select_source`, `_grava_mesa`, `save_active_scene`) olha isso e
+  vai pra mesa DAQUELA cena. `/mesa` com mescla e `/grid` funcionam sem mudar uma linha.
+- A mesa de uma cena fora do ar mora em `_persist['sai'][cena]`, que já existia (a foto da cena que sai, até o disco ter) e que TODO MUNDO que
+  lê cena já consulta (`_read_scenes`): o GO, a prévia, o fechar e a queda do disco funcionam sem caminho novo. Gravou → sai de lá.
+- Travas: a foto muda sob a `_GRID_LOCK` (sem disco); o disco é `_grava_fora`, com `_SHOW_LOCK` antes. A ordem de sempre.
+- Mescla entre abas: histórico próprio por cena (`_mesa['fora'][cena]`), com a mesma revisão que só sobe. Se a cena mudou por outro caminho
+  (renomear mídia, sair do ar), `_fora_sync` põe a versão nova no histórico; entrou no ar = o histórico dela sai e vale a barreira (409).
+- O pedido de uma cena que ENTROU no ar no meio do gesto cai no caminho vivo e a barreira devolve 409: a aba adota. Nunca vale pela metade.
+- O que é de todas as cenas (M1–M4, enquadrar câmera, tocar vídeo, semear átomo, versões) o servidor RECUSA no PRÉ (`_PRE_NAO`): mexeria no ar.
+
+**O dash** não ganha uma segunda mesa: o SSE manda a da PRÓXIMA ao lado (`pre`, `pre_cena`, `pre_mv`) e `process()` troca uma pela outra na entrada.
+O resto (desfazer por cena, mapa MIDI por cena, pegada) vê uma troca de cena, que ele já sabe fazer. `activeScene` = a cena da MESA; `noAr` = a do telão.
+A troca vale quando a mensagem traz a mesa inteira: mesa, cabeçalho e moldura mudam no mesmo quadro.
+
+**O motor** já desenhava a prévia com os movimentos dela. Ganha os botões e pads dela (`pre_lv`: cenas duplicadas têm os mesmos ids, e o botão do PRÉ
+apertava o do ar), o sinal vivo (`pre_mv`), as telinhas dos módulos (`fx` com `pre~`) e a câmera dela aberta enquanto o PRÉ está ligado.
+
+**Decidido pelo padrão** (o pedido deixou em aberto):
+- Sem PRÓXIMA marcada, o PRÉ marca a seguinte da lista (a mesma conta do BANK ▶). Com uma cena só, avisa e não entra.
+- Tecla P. Cena com a letra P: tocar = PRÉ, segurar = a cena.
+- Depois do GO não há PRÓXIMA (decisão de 12-06), então o PRÉ desliga sozinho.
+- MUTE 8 é FIXO no MIDI Mix. Um mapa que já estava nele fica guardado, sem agir, e o painel avisa uma vez.
+- MIDI no PRÉ: só a cena próxima, mais GO, BANK, o próprio PRÉ, o learn e o BLACKOUT (segurança do palco: não edita cena nenhuma). Botão de cena = marca a
+  PRÓXIMA em vez de pôr no ar. MASTER, EFEITOS, TAP e M1–M4 esperam.
+- Os vídeos da PRÓXIMA seguem parados no 1º quadro: o GO começa do começo, como hoje.
+
+**O que o código ensinou** (feito no mesmo dia):
+- A troca de mesa espera o fim de qualquer gesto (`preMesa`: arrasto, knob na mão, pedido sem resposta): no meio de um arrasto, o soltar gravaria uma cena na
+  outra. Botão segurado na hora da troca é solto na mesa de onde veio.
+- O cabeçalho leva a cena da mesa NA MÃO (`PRE.cena`), não a marcada: BANK no PRÉ troca as duas no mesmo quadro.
+- BANK no PRÉ pula a cena que está no ar. Fora dele, parar nela = sem PRÓXIMA; aqui isso devolveria o MIDI ao telão sem ninguém pedir.
+- Monitor recolhido abre ao entrar no PRÉ e volta ao que era ao sair. O pedido da prévia segue mesmo com ele fechado: é ele que mantém a câmera e os
+  sinais dela vivos no motor (`pre_want`, 1,5 s).
+- Átomos com memória (Feedback, Reação…) e os que andam rodam na prévia com um estado só dela; esse estado não vai junto no GO.
+- `prevScene` ("voltar pra a de antes", no Socorro) agora é a que estava NO AR, não a última que o painel mostrou.
+- Testes: `tests/pre_motor.py` (cenas duplicadas, o pior caso: a saída não muda um byte enquanto se edita; o GO entra com o valor editado; a que
+  saiu volta igual), `t6_pre_edita_a_proxima`, `t6_pre_midi_so_na_proxima`, self-check do `dash_server` (mescla de duas abas, disco, 409).
+
+### 2026-12-21 — painel novo: a fusão 2, "mapa com caixas" (pedido: "mapa com caixas é o escolhido ele tem melhor visibilidade do fluxo")
+
+**Escolha do usuário** entre as três fusões da rodada 3 (a A da rodada 2 com a C). Artefato: <https://claude.ai/artifact/BWKuTvyunKwChdQu87vkMU>;
+desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/prototipos-painel/PESQUISA_VJ_TMUX.md`. Eu tinha recomendado a 3
+("o fio mora no título"); ele ficou com a 2 pela leitura do fluxo.
+- **O que é:** as caixas da A soltas em zonas por nível (1 FONTE → 2 EFEITOS DA FAIXA → 3 MIX → 4 EFEITOS GERAIS → 5 SAÍDA), fio branco de
+  imagem entre elas, o MIX no meio das faixas que entram nele. Quem mexe = plugue colorido do lado de fora da caixa, com fio curto até o
+  controle. Lente (Z) abre embaixo na largura toda, com o mapa inteiro em cima. Quem mexe (Q) abre embaixo, um bloco por fonte de movimento.
+- **O que a 2 ainda precisa resolver** (visto nas fotos da rodada 3): miniatura menor das três (128 px de largura em 1280×720); na cena grande
+  cada etapa mostra um valor só, até a que está em foco; com Q aberto o fio amarelo cruza o branco; a ligação da lente cruza o fio da faixa B;
+  a rolagem (mais de 6 faixas) não foi desenhada.
+- **Ainda em aberto:** o jeito de mostrar a PRÉ (moldura roxa, negativo ou borda listrada). As tabelas de cores e de teclas da rodada 3 valem
+  como proposta até ele ver no clicável.
+- Próximo passo: o clicável (`PROMPT_DESIGN_1D_CLICAVEL.md`), depois `PROMPT_DESIGN_3_IMPLEMENTA.md`.
+
+### 2026-12-21 — painel novo: o clicável aprovado e a PRÉ = moldura (pedido: "moldura, clicável ok" e "faça o caminho das setas mais limpo")
+
+**OK do usuário** no clicável da fusão 2: `design/prototipos-painel/clicavel/`. No artefato <https://claude.ai/artifact/BWKuTvyunKwChdQu87vkMU>, o
+`index.html` é o clicável e a `rodada3.html` é a página de antes.
+- **PRÉ = moldura:** uma borda roxa de 4 px em volta do que a PRÉ vai mudar (fontes, efeitos, MIX, efeitos gerais). A SAÍDA fica de fora, porque
+  segue no ar. No alto, a etiqueta "◆ PRÉ · editando <cena>"; embaixo, o aviso "a SAÍDA segue em <cena>". O negativo e a listra ficaram de fora.
+- **O que o clicável resolveu da rodada 3:**
+  - a miniatura passou de 128 para 156 px em 1280×720;
+  - a etapa em foco e o MIX mostram todos os controles;
+  - em Q, um número no alvo no lugar do fio amarelo;
+  - na lente, um entalhe em cima da caixa em foco no lugar da linha;
+  - o que não cabe vira a caixa "+N dobradas" (mais de 4 etapas) ou a tira "▲/▼ +N faixas dobradas", com aviso;
+  - nenhuma tecla com dois donos (a tabela `TECLAS` do `app.js`).
+  - As cores e as teclas valem como estão no clicável.
+- **Os fios** (pedido junto com o OK):
+  - uma altura de fio por faixa (o meio da parte que todas as miniaturas dela têm em comum): dentro da faixa, o fio é reto;
+  - em cada vão, um trilho por origem: o que sai do mesmo lugar desce junto e abre num quadradinho branco;
+  - a ordem que não cruza: quem desce leva o destino mais alto mais perto da caixa; quem sobe, o mais baixo mais perto;
+  - dois trilhos nunca na mesma reta (pareceriam um fio só);
+  - 14 px retos antes da seta; o vão do MIX cresce 6 px por entrada;
+  - caixa no caminho = desvio logo acima ou logo abaixo dela, e as duas descidas do desvio entram na mesma ordem dos trilhos;
+  - as caixas depois do MIX deixam 10 px de folga no topo, pra um desvio passar por cima;
+  - a coluna empilha pela altura do fio que chega;
+  - se sobrar cruzamento, uma busca local troca o vão ou a altura só dos fios que cruzam.
+  - Resultado, nas 198 vistas (3 mesas × sem painel, com lente e com Q × cada etapa em foco): em 1920×1080, nenhuma vista com fio cruzando fio
+    (antes eram 151); em 1280×720, 5 (antes 136: a lotada com a lente, com mapa de ~280 px). O `gestos.py` trava esses números.
+    O layout leva de 5 a 8 ms (pior caso: 57 ms).
+  - De quebra: a lotada com a lente, em 1280, não montava em foco nenhum. O último recurso agora é o MIX compacto.
+- **Pro PROMPT 3:**
+  - o `layout.js` já é o layout puro (grafo → caixas e o caminho de cada fio) e roda em node;
+  - o `confere()` do `app.js` é o teste: acusa texto fora da caixa, cortado ou encavalado; fio sobre texto, por dentro de caixa ou cruzando fio;
+    plugue sobre caixa; tecla com dois donos;
+  - o `foto.py` faz 15 estados × 2 tamanhos;
+  - o `gestos.py` tem 73 conferências pelo teclado e pelo mouse, incluindo os caminhos do show (GO, PRÉ, learn de um tiro, lista, botão com ADSR).
+- Próximo passo: `PROMPT_DESIGN_3_IMPLEMENTA.md`, num chat novo.
+
+### 2026-12-22 — painel novo: o inventário do canvas e o que cada gesto vira (pedido: "ok, siga as suas recomendações")
+
+**OK do usuário** na tabela `design/painel-novo/INVENTARIO.md` (rodada 1 do `PROMPT_DESIGN_3_IMPLEMENTA.md`), com as 5 recomendações:
+1. Alteradores, ADSR no fio, eventos do som e MÃO **saem do mapa** e moram no **Q** (um bloco por fonte de movimento); a lente (`Z`) num bloco
+   abre os controles dele.
+2. **Ligar um movimento** = `L` no controle em foco abre "quem mexe aqui" (os movimentos que existem e os novos: LFO, ADSR, som, MIDI, eventos
+   com a ação). `Del` solta, `X` pausa. Letra de cena = tocar faz a função, segurar põe a cena (a regra do clicável).
+3. **MÃO** = um bloco no Q, com os faders e os pads como linhas.
+4. Teclas novas: `Shift+Del` apaga a etapa em foco, `Ctrl+D` duplica, `0` liga e desliga o efeito em foco.
+5. **Na troca**, o mapa novo entra atrás do botão "mapa novo" na barra (gravado: reabrir = como estava); o canvas G6 só sai na rodada 5,
+   quando o novo cobrir o inventário.
+- Saem com o canvas: a câmera (andar, zoom, `H`, `G`, enquadrar), arrastar caixa, a seleção por retângulo, o desenho de metal e a cor dos cabos.
+  Os fios de imagem saem da estrutura: o que entra numa etapa se escolhe na lente ("recebe de"); `Enter` liga um efeito depois, `Shift+Enter`
+  em paralelo (cru); duplicar, soltar da corrente e máscara vão pro menu da caixa e pra paleta.
+- Testes: dos 143 do `dash_gestos.py`, 70 seguem (com as consultas lendo os dados), 33 são portados, 24 trocam de gesto, 4 viram conferência
+  (`confere()` e fps) e 12 saem com o gesto (a lista está no inventário).
+
+### 2026-12-22 — painel novo, rodadas 2 e 3: o layout puro no dash e o mapa desenhado (pedido: "siga pra rodada 3")
+
+- **Rodada 2 (layout puro):** o `layout.js` aprovado entrou no `dash5.html` (bloco `MAPA:início`…`MAPA:fim`, `MAPA.topo` lê a mesa viva);
+  `tests/mapa_layout.py` roda em node as mesas de teste e trava os cruzamentos; `t6_mapa_topo` confere a mesa viva do dash.
+- **Rodada 3 (desenho):** bloco `MAPAV` logo abaixo, num **Shadow DOM** (`#mapa`): o CSS do clicável entra inteiro sem colidir com as classes do
+  dash5 (`.sw`, `.on`…) e usa as variáveis da pele (`--s1`, `--line2`, `--warn`, `--live`, `--pre`). Botão **"mapa novo"** na barra
+  (`LS.mapaNovo`: reabrir = como estava). O canvas G6 continua montando escondido (os atalhos MIDI `bar:` dependem dele) até a rodada 5.
+- **Redesenho**: a estrutura muda (assinatura sem valores) = refaz o HTML, no máximo a cada 100 ms; os valores andam NO LUGAR a cada quadro.
+  Segurando uma barra, não refaz.
+- **Gestos do mouse nesta rodada:** clique numa linha = foco nela; **2 cliques numa caixa = abre a lente DA CAIXA EM FOCO** (o 1º clique muda o foco
+  e o mapa se rearruma: o 2º pode cair noutra caixa). Arrastar a barra muda o valor; com um movimento ligado, arrastar leva a FAIXA dele
+  inteira (mantém a largura). Escolha = clicar a opção na lente, ou a linha alterna (Shift volta). No learn, clicar a linha arma o alvo.
+- **Não coube:** primeiro a lente fica mais baixa (180 px); se ainda não couber, o mapa ganha altura e **rola** (a caixa em foco fica à vista); só
+  sobra a mensagem "janela pequena" se nem o triplo da altura der.
+- **Imagem em toda etapa = ATLAS no motor** (`which=atlas`): as caixas pedidas (até 25) vão numa imagem só, células de 192×108 em 5 colunas,
+  8 vezes por segundo, UMA leitura (PBO) e UM pedido HTTP por ciclo (antes: uma leitura e um pedido por prévia). O dash recorta cada célula
+  na sua caixa ("cobrir").
+- **Medidas** (Intel RPL-U, máquina quente, 77 °C):
+  - dash com a cena grande (38 caixas, `tests/medir_dash.py --mapa`, 1920×1080): **60 fps** parado e com a lente; refazer o desenho = 18 ms.
+  - motor (`tests/medir_previas.py`): com 9 caixas, sem prévia 34,5 fps, uma prévia por caixa 32,2, atlas 28,7. O ruído da máquina
+    (janelas "sem prévia" de 11,7 a 41 fps) é maior que a diferença.
+  - O motor já não segura 60 fps com ~9 caixas mesmo SEM prévia: são ~5 passes de tela cheia por fileira na iGPU. Isso vem de antes do painel
+    novo e precisa ser medido no notebook do show, frio.

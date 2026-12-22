@@ -1894,10 +1894,12 @@ def _pool_reader(e):
                 _reopen(e)
             last = time.monotonic()
     _readers.remove(e)
-    _kill(e['proc'])
-    pr = e.pop('prep', None)
-    if pr and pr.get('proc'):
-        _kill(pr['proc'])
+    pr = e.pop('prep', None) or {}
+    for p, meu in ((e['proc'], True), (pr.get('proc'), pr.get('frame') is not None)):
+        if p:
+            if meu:   # (12-21) so' esta thread lia: FECHA o pipe antes. Preso escrevendo num pipe cheio o ffmpeg nao ve o SIGTERM, e cada um
+                p.stdout.close()   # levava 1,5 s pra sair (leitor + prontidao = 3 s): a LISTA da fonte trocando no kick empilhava processos
+            _kill(p)
 
 
 # --- MEDIDOR DE ATRASO (PRISMA_LAT=N, N medidas): a camera APONTADA pra tela de saida. A saida pisca preto -> branco
@@ -2436,22 +2438,28 @@ def _post_items(o, bindings):
     return [store[i] for i in o.get('post') or () if i in store and not store[i].get('off')]
 
 
-def _preview_ids(overlays):
+def _pre_on():
+    """uma aba esta' no PRE (editando a PROXIMA): pede a previa dela sem parar (/frame?which=cue&src=pre)"""
+    return time.time() - state.get('pre_want', 0) < 1.5
+
+
+def _preview_ids(overlays, pre=''):
     """Nos cuja PREVIA o dash esta' pedindo agora (/frame?which=fx, ~1.5 s): rodam mesmo sem chegar numa saida — como o
-    viewer do TouchDesigner, que cozinha o no' que mostra (a corrente sendo montada aparece antes de ir pro ar)."""
-    fw, t = state.get('fx_want') or {}, time.time()
-    keys = {k for k, v in list(fw.items()) if t - v < 1.5}
-    return [o['id'] for o in overlays or () if o.get('id') and _chkey(o) in keys]
+    viewer do TouchDesigner, que cozinha o no' que mostra (a corrente sendo montada aparece antes de ir pro ar).
+    pre = 'pre~': os da PROXIMA, no PRE (cenas duplicadas tem as mesmas chaves)."""
+    fw, t, aw = state.get('fx_want') or {}, time.time(), state.get('atlas_want')
+    keys = {k for k, v in list(fw.items()) if t - v < 1.5} | (set(aw[0]) if aw and t - aw[1] < 1.5 else set())   # + o atlas do mapa
+    return [o['id'] for o in overlays or () if o.get('id') and pre + _chkey(o) in keys]
 
 
-def _graph_wants(bindings, overlays, preview=False):
+def _graph_wants(bindings, overlays, preview=None):
     """O que precisa RODAR ou ficar GUARDADO (grafo v5: so' o que chega numa SAIDA, como o cook do TouchDesigner).
     -> (lanes, taps, need): lanes = canais cuja SAIDA alguem le ('ins' = outra raia, v3; 'fb' = a propria) -> lane_out;
     taps = ids cuja saida um SHADER le (fileira '@id', 'ins' '@id'; staging lido por um atomo; camada que le um atomo do
     meio) -> tap_tex; need = chaves dos nos puxados por uma saida (camada ligada) ou lidos como SINAL (no:<id>)."""
     overlays, bindings = _graph(overlays, bindings)
     ix = dash_data.graph_index(overlays, bindings)
-    extra = list(_no_wants({'bindings': bindings, 'overlays': overlays})) + (_preview_ids(overlays) if preview else [])
+    extra = list(_no_wants({'bindings': bindings, 'overlays': overlays})) + ([] if preview is None else _preview_ids(overlays, preview))
     need = dash_data.graph_pull(overlays, bindings, extra=extra)
     lanes, taps = set(), set()
     for o in overlays:
@@ -2487,7 +2495,7 @@ def _overlay_items(chans=False, scene=None):
     ms = getattr(tuning, 'MEDIA_SET', 'default')
     by_file = {m.get('file', ''): m for m in dash_server.media_items(MEDIA_DIR)}
     sc = scene if scene is not None else state
-    need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=scene is None)[2]
+    need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview='' if scene is None else 'pre~' if 'lv' in scene else None)[2]
     ovl = _graph(sc.get('overlays'))[0]
     oa = _out_alpha(ovl)
     out = []
@@ -2525,6 +2533,22 @@ def _cena_chegando():
     return None, None
 
 
+def _cena_do_pre():
+    """a PROXIMA que o PRE edita (ou a que ja' espera a batida do GO), com os botoes e pads dela (state['pre_lv']); None fora do PRE"""
+    sc = state.get('scene_cue_sc') or (state.get('scene_pending') or {}).get('sc') if _pre_on() else None
+    return dict(sc, lv=state.get('pre_lv') or {}) if sc else None
+
+
+def _abre_antes():
+    """[fonte] da cena que vai entrar que ja' abre: imagens e videos sem 🔊 (com 🔊 o ffmpeg e' outro, com o pipe do som: abriria duas
+    vezes). No PRE, tudo: ele edita olhando a previa, e a camera da PROXIMA aparece nela."""
+    pre = _cena_do_pre()
+    cu = pre or _cena_chegando()[1]
+    som = {o.get('file') for o in (cu or {}).get('overlays') or () if o.get('audio')}
+    return [m for m, _ in (_overlay_items(scene=cu) if cu else ())
+            if (pre and _is_live(m) if isinstance(m, str) else pre or m.get('file') not in som)]
+
+
 def _sync_overlays():
     """Alinha _ovl com as camadas atuais (idempotente) e aquece o cache das imagens. A cena que vai entrar (_cena_chegando): so' os
     VIDEOS dela abrem, e param no 1o quadro (e['espera']) sem gastar CPU; camera e video com 🔊 so' no ar. Devolve True se ficou algo
@@ -2533,7 +2557,6 @@ def _sync_overlays():
     want = {}
     apath = _audio_media()
     fr = state.get('scene_from')          # cena que SAI numa transicao: as fontes dela seguem abertas
-    cu = _cena_chegando()[1]              # a PROXIMA: os videos dela ja' abrem
     for m, _ in _overlay_items() + (_overlay_items(scene=fr) if fr else []):
         if isinstance(m, str) and m.startswith('@'):   # ramo: le um modulo, nao abre nada
             continue
@@ -2550,9 +2573,13 @@ def _sync_overlays():
         else:
             _decode_still(v)                  # ~100ms na 1a vez; depois e' cache
     no_ar = set(want) | {(state.get('video') or {}).get('path')}   # (a fonte SELECIONADA tambem anda: a previa dela le daqui)
-    com_som = {o.get('file') for o in (cu or {}).get('overlays') or () if o.get('audio')}
-    for m, _ in _overlay_items(scene=cu) if cu else ():
-        if isinstance(m, str) or m.get('file') in com_som:   # (com 🔊 o ffmpeg e' outro, com o pipe do som: abriria duas vezes)
+    so_pre = set()
+    for m in _abre_antes():               # a PROXIMA: os videos dela ja' abrem
+        if isinstance(m, str):
+            if m not in want:
+                so_pre.add(m)
+            want.setdefault(m, _ovl[m]['v'] if m in _ovl and _ovl[m]['v'].get('fit') == _live_fit(m) else _video_from_id(m))
+            no_ar.add(m)                  # (camera no PRE: anda)
             continue
         v = _media_v(m)
         if v['media_kind'] != 'video':
@@ -2564,7 +2591,7 @@ def _sync_overlays():
         if path in want and e['win'] == win and e['v'] == want[path]:
             e.pop('solta', None)
             continue
-        if path not in want and e['win'] == win and _paced(e['v']) and agora - e.setdefault('solta', agora) < SOLTA_S:
+        if path not in want and e['win'] == win and (_paced(e['v']) or e.get('pre')) and agora - e.setdefault('solta', agora) < SOLTA_S:
             falta = True
             continue
         e['run'] = False
@@ -2579,6 +2606,7 @@ def _sync_overlays():
             e['thr'].start()
             _ovl[path] = e
             print('camada +', _video_label(v))
+        _ovl[path]['pre'] = path in so_pre   # camera aberta so' pelo PRE: espera o SOLTA_S como os videos (o GO nao a fecha pra reabrir)
     state['audio_media'] = apath if apath in _ovl else None   # audio_thread troca de fonte ao ver isso
     return falta
 
@@ -2604,7 +2632,7 @@ def _falta_leitor():
             for p in (e.get('proc'), (e.get('prep') or {}).get('proc')):
                 if p:
                     _kill(p)   # (espera sair: a camera e' exclusiva)
-    for m, _ in _overlay_items():
+    for m in [m for m, _ in _overlay_items()] + (_abre_antes() if _pre_on() else []):
         if isinstance(m, str):
             if _is_live(m) and m not in _ovl:
                 return True
@@ -2676,7 +2704,7 @@ def _source_frames(scene=None, alpha=None):
     alpha = _alpha_now if alpha is None else alpha
     alpha.clear()
     sc = scene if scene is not None else state
-    need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=scene is None)[2]
+    need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview='' if scene is None else 'pre~' if 'lv' in scene else None)[2]
     now = time.monotonic()
     fundo = {_chkey(o): o['fundo'] for o in sc.get('overlays') or () if o.get('fundo')}
     ids = {_chkey(o): o.get('id') for o in sc.get('overlays') or () if not o.get('kind')} if scene is None else {}   # (a ponte e' so' da cena no ar)
@@ -2724,6 +2752,11 @@ def _preview_frame(which, key='', max_w=320):
     so' enquanto alguem pede — ver state['out_want']), 'sel' = a fonte selecionada (state['frame']),
     'src' = um canal da mesa (key: fonte viva ou arquivo de midia, '#N' ignorado).
     Devolve (bytes rgb24, w, h) | None."""
+    if which == 'atlas':                       # (PROMPT 3) o MAPA NOVO: as caixas key = 'k1|k2|...' (ate' 25, 'pre~' = da PROXIMA) numa
+        ks = tuple(k for k in (key or '').split('|') if k)[:25]   # imagem so': celulas de 192x108, 5 por linha, na ordem pedida
+        state['atlas_want'] = (ks, time.time())
+        a = state.get('atlas_small')
+        return a[1:] if a and a[0] == ks else None   # outra lista = nada ate' o atlas dela chegar (~2 ciclos)
     if which == 'steps':                       # dash v4: o sinal DEPOIS de cada modulo do canal key (empilhadas)
         state['steps_want'] = (key, time.time())
         st = state.get('steps_small') or {}
@@ -2743,7 +2776,9 @@ def _preview_frame(which, key='', max_w=320):
             return None
     if which == 'cue':                         # PREVIEW da proxima cena (loop GL, so' enquanto pedida)
         state['cue_want'] = time.time()
-        return state.get('cue_small') if state.get('scene_cue_sc') else None
+        if key == 'pre':                       # uma aba no PRE: a previa anda com os botoes dela, e a camera dela abre
+            state['pre_want'] = time.time()
+        return state.get('cue_small') if state.get('scene_cue_sc') or _cena_do_pre() else None
     if which == 'lightmap':                    # foto base do mapeamento das luzes (light_scan_thread)
         return state.get('light_map')
     if which == 'out':
@@ -2754,8 +2789,10 @@ def _preview_frame(which, key='', max_w=320):
         state['cv_want'] = time.time()
         return state.get('cv_small')
     if which == 'fx':                          # canal da mesa DEPOIS da pilha de efeitos (key = chave do canal)
-        state.setdefault('fx_want', {})[key] = time.time()
-        return (state.get('fx_small') or {}).get(key)
+        fw = state.setdefault('fx_want', {})   # 'pre~<chave>' = o no' da PROXIMA, no PRE
+        velho = key.startswith('pre~') and time.time() - fw.get(key, 0) > 1.5   # (ninguem olhava: o guardado pode ser de outra cena)
+        fw[key] = time.time()
+        return None if velho else (state.get('fx_small') or {}).get(key)
     if which == 'mask':                        # ASSUNTO do canal: magenta (--subj) no preto (dash: mix-blend screen)
         state.setdefault('mask_want', {})[key] = time.time()
         m = subject_mask.get(re.sub(r'#\d+$', '', key or ''))
@@ -2907,7 +2944,7 @@ def video_thread(mode, region=None, device=None):
                              for m in dash_server.media_items(MEDIA_DIR) if m.get('kind') == 'video'))
                 osig = (sig, state.get('video_id'), tuple((o.get('file', ''), o.get('off', 0), o.get('audio', 0)) for o in state.get('overlays') or []),
                         tuple(sorted((getattr(tuning, 'SOURCE_FIT', None) or {}).items())),
-                        _cena_chegando()[0], bool(state.get('scene_from')))   # (sem estes dois: a PROXIMA nunca abria antes do GO, e a
+                        _cena_chegando()[0], _pre_on(), bool(state.get('scene_from')))   # (sem estes dois: a PROXIMA nunca abria antes do GO, e a
                 _apply_play()                                                 # cena que saiu numa transicao seguia decodificando)
                 if osig == ovl_sig and time.monotonic() - falta_t > FALTA_S:
                     falta_t = time.monotonic()
@@ -2917,7 +2954,7 @@ def video_thread(mode, region=None, device=None):
                     ovl_sig = osig
                     # a selecionada virou camada viva: solta o device antes de o _ovl abrir (v4l2 busy)
                     if proc and cur.get('mode') == 'webcam' and \
-                            _video_id(cur) in {m for m, _ in _overlay_items() if _is_live(m)}:
+                            _video_id(cur) in {m for m in [m for m, _ in _overlay_items()] + _abre_antes() if _is_live(m)}:
                         _kill(proc)
                         proc = None
                     if _sync_overlays():
@@ -5312,6 +5349,11 @@ def main():
     # da fonte depois da pilha (lt['src']) reduzida por blit, so' das pedidas (state['fx_want'])
     FX_PV_HZ, FX_PV_W = 10, 360   # 360 (era 240): a tela da mini TV do dash5 aparece grande no zoom
     fx_pv = {'fbo': None, 'tex': None, 'wh': None, 't': {}}
+    # (PROMPT 3, rodada 3, 2026-12-22) ATLAS do MAPA NOVO (/frame?which=atlas): a imagem de ATE' 25 caixas numa leitura so'. No quadro da vez
+    # (ATLAS_HZ) cada caixa pedida e' reduzida por blit pra celula dela (so' GPU) e o atlas e' lido UMA vez — uma leitura e um pedido HTTP por
+    # ciclo, nao um por caixa (25 previas x 8/s = 200 leituras e 200 pedidos por segundo: o fx_pv por caixa custava 5-13 ms por quadro com 9).
+    ATLAS_HZ, ATLAS_C, ATLAS_CW, ATLAS_CH, ATLAS_N = 8, 5, 192, 108, 25
+    atlas = {'fbo': None, 'tex': None, 't': 0.0, 'due': False, 'cel': {}, 'ks': (), 'lido': None, 'R': 1}
     # leitura ASSINCRONA das previas: glReadPixels pra um PBO (volta na hora, a copia corre na GPU) e
     # o resultado e' pego na PROXIMA leitura do mesmo key (~1/HZ depois, ja pronto). O glReadPixels
     # direto parava a CPU ate a GPU acabar o frame inteiro, a cada previa (CPU e GPU em fila, nao juntas).
@@ -5359,6 +5401,39 @@ def main():
         glBlitFramebuffer(*sr, 0, 0, pw, ph, GL_COLOR_BUFFER_BIT, GL_LINEAR)
         glBindFramebuffer(GL_READ_FRAMEBUFFER, pv['fbo'])
         return read_async(key, pw, ph)
+
+    def atlas_tick():
+        """o MAPA pede o atlas (~1.5 s) e deu a hora: neste quadro cada caixa pedida vai pra celula dela (fx_preview)"""
+        aw = state.get('atlas_want')
+        atlas['due'] = bool(aw and aw[0]) and time.time() - aw[1] < 1.5 and time.perf_counter() - atlas['t'] >= 1.0 / ATLAS_HZ
+        if not atlas['due']:
+            return
+        atlas['t'] = time.perf_counter()
+        if aw[0] != atlas['ks']:
+            atlas.update(ks=aw[0], cel={k: i for i, k in enumerate(aw[0])}, R=-(-len(aw[0]) // ATLAS_C))
+        if atlas['fbo'] is None:
+            atlas['fbo'], atlas['tex'] = glGenFramebuffers(1), glGenTextures(1)
+            glBindTexture(GL_TEXTURE_2D, atlas['tex'])
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, ATLAS_C * ATLAS_CW, -(-ATLAS_N // ATLAS_C) * ATLAS_CH, 0, GL_RGB, GL_UNSIGNED_BYTE, None)
+            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, atlas['fbo'])
+            glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, atlas['tex'], 0)
+
+    def atlas_blit(i):
+        """o READ framebuffer (ja' ligado na textura da caixa) -> a celula i. O atlas e' lido virado: a linha 0 das celulas fica em cima."""
+        x0, y0 = (i % ATLAS_C) * ATLAS_CW, (atlas['R'] - 1 - i // ATLAS_C) * ATLAS_CH
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, atlas['fbo'])
+        glBlitFramebuffer(0, 0, CMP_W, CMP_H, x0, y0, x0 + ATLAS_CW, y0 + ATLAS_CH, GL_COLOR_BUFFER_BIT, GL_LINEAR)
+
+    def atlas_read():
+        """depois da mistura do ar: le o atlas (a leitura volta no ciclo seguinte, com as chaves DAQUELA leitura)"""
+        if not atlas['due']:
+            return
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, atlas['fbo'])
+        a = read_async('atlas', ATLAS_C * ATLAS_CW, atlas['R'] * ATLAS_CH)
+        if a is not None and atlas['lido'] is not None:
+            state['atlas_small'] = (atlas['lido'], a.tobytes(), a.shape[1], a.shape[0])
+        atlas['lido'] = atlas['ks']
+        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
     # textura POR FONTE: so' sobe (glTexSubImage2D) quando o frame da fonte e' OUTRO objeto —
     # camera/video chegam a ~30 fps, a saida roda a 60: sem isso metade dos uploads e' repetida.
     # Guarda o proprio frame (nao id()) pra o endereco nao ser reusado por outro array.
@@ -5693,10 +5768,12 @@ def main():
                 for n, loc, d in uniforms['fx']:
                     glUniform1f(loc, vals.get(n, d))
                 if len(uniforms.get('anda') or ()) == 2:                  # ANDA: o caminho somado, 1x por quadro por no' (a semente = o id dele)
+                    pre_ = mv_st[0].get('pre')                                # (a previa do PRE roda 1 quadro em 3, e o caminho e' dela)
+                    seed = ('pre', seed) if pre_ else seed
                     f_, p_ = andou.get(seed, (-9, (0.0, 0.0)))
                     if f_ != frame_n:
                         v_, a_ = (vals.get(k, 0.0) for k in uniforms['anda'])
-                        p_ = dash_data.anda_passo(p_ if frame_n - f_ < 30 else (0.0, 0.0), v_, a_, sm_dt, CMP_W / max(1, CMP_H))   # ficou fora do ar: recomeca
+                        p_ = dash_data.anda_passo(p_ if frame_n - f_ < 30 else (0.0, 0.0), v_, a_, sm_dt * (3 if pre_ else 1), CMP_W / max(1, CMP_H))   # ficou fora do ar: recomeca
                         andou[seed] = (frame_n, p_)
                         if len(andou) > 400:
                             for k_ in [k_ for k_, (f2, _) in andou.items() if frame_n - f2 > 30]:
@@ -5784,15 +5861,16 @@ def main():
             old_frames = _source_frames(old, old_alpha) if old else []
             # PREVIEW da PROXIMA cena (state['scene_cue_sc']): so' enquanto o dash pede (/frame?which=cue), a cada
             # 3 frames (~20 Hz basta pra uma previa) — custa uma mistura extra so' nesses frames
-            cue = state.get('scene_cue_sc') if time.time() - state.get('cue_want', 0) < 1.5 and frame_n % 3 == 0 else None
+            cue = (_cena_do_pre() or state.get('scene_cue_sc')) if time.time() - state.get('cue_want', 0) < 1.5 and frame_n % 3 == 0 else None
             cue_alpha = {}
             cue_frames = _source_frames(cue, cue_alpha) if cue else []
             keep = {x[0] for x in src_frames} | {x[0] for x in old_frames} | {x[0] for x in cue_frames}
             for k in [k for k in src_tex if k not in keep]:
                 glDeleteTextures([src_tex.pop(k)[0]])       # canal saiu da saida: libera a textura
-                e = pbos.pop('fx:' + k, None)                # e os PBOs da previa com efeitos dele
-                if e:
-                    glDeleteBuffers(2, e[0])
+                for pk in ('fx:' + k, 'fx:pre~' + k):        # e os PBOs da previa com efeitos dele
+                    e = pbos.pop(pk, None)
+                    if e:
+                        glDeleteBuffers(2, e[0])
             for k in [k for k in lane_out if k not in keep]:
                 glDeleteTextures([lane_out.pop(k)])
 
@@ -5843,6 +5921,11 @@ def main():
                 tap_tex, mark_tex, mark_fundo, mark_ok, lane_out = grafo_vivo if live else \
                     grafo_fora.setdefault(pair[0], ({}, {}, {}, set(), {}))
                 mv_st[0] = state if live else dict(state, bindings=sc.get('bindings') or {})
+                lv = sc.get('lv')                            # PRE: a PROXIMA com os botoes e pads DELA (os do ar nao se mexem)
+                pv = '' if live else None if lv is None else 'pre~'   # prefixo das miniaturas pedidas (None = esta mistura nao tem)
+                if lv is not None:
+                    mv_st[0].update(btn=lv.get('btn') or {}, btn_n=lv.get('btn_n') or {}, pre=1,
+                                    ev={**(state.get('ev') or {}), **{k: (state.get('ev') or {}).get(k, 0) + n for k, n in dict(lv.get('ev_man') or {}).items()}})
                 glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, pair[0], 0)
                 glClear(GL_COLOR_BUFFER_BIT)
@@ -5853,7 +5936,7 @@ def main():
                 # raias que algum modulo le (ins): a saida delas fica guardada (lane_out); modulos que alguem le (ramo
                 # '@id', ins '@id'): a saida deles fica em tap_tex. Lido antes de rodar (LACO, ou mais acima na mesa) / 'fb'
                 # (a propria) = a do frame anterior — o atraso de 1 frame do feedback (LocalIn/LocalOut)
-                lane_w, tap_w, need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=live)
+                lane_w, tap_w, need = _graph_wants(sc.get('bindings'), sc.get('overlays'), preview=pv)
                 lane_want, tap_want = lane_w, tap_w
                 if live:
                     live_taps[0] = tap_want
@@ -5925,7 +6008,7 @@ def main():
                     no que recircula e depois as fases do atomo (u_vista 0, u_fase 0..F-1). Eventos semear/limpar =
                     contadores (o['estado'] = {semear: evento, limpar: evento} + /state-cmd). Devolve (knobs, textura)."""
                     est = h[4]['estado']
-                    sid = o.get('id') or f'{key}|{oj}|{o["file"]}'
+                    sid = (pv or '') + (o.get('id') or f'{key}|{oj}|{o["file"]}')
                     sh_ = max(8, int(round(1080 * est['escala'])))   # linhas / 1080: a MESMA forma em qualquer saida
                     sw_ = max(8, int(round(sh_ * CMP_W / max(1, CMP_H))))
                     S = st_bufs.get(sid)
@@ -5938,10 +6021,10 @@ def main():
                     S['used'] = frame_n
                     use_program(h)
                     vals = set_uniforms(fxv, o.get('mod'), sk, trk_, seed=seed)
-                    if (not live and pair is not lt['old']) or S['f'] == frame_n:   # previa / 2a vez no quadro: so' mostra
+                    if (pv is None and pair is not lt['old']) or S['f'] == frame_n:   # previa / 2a vez no quadro: so' mostra (no PRE ela anda)
                         return vals, S['tex'][S['cur']]
                     S['f'] = frame_n
-                    evs, man = state.get('ev') or {}, (state.get('st_cmd') or {}).get(o.get('_seed') or o.get('id')) or {}   # botao do original vale nos espelhos
+                    evs, man = mv_st[0].get('ev') or {}, (state.get('st_cmd') or {}).get(o.get('_seed') or o.get('id')) or {}   # botao do original vale nos espelhos
                     for op in ('semear', 'limpar'):
                         src_ = (o.get('estado') or {}).get(op)
                         c = (evs.get(src_, 0) if src_ else 0) + man.get(op, 0)
@@ -5954,7 +6037,7 @@ def main():
                             else:
                                 S['sem'] = True
                     P = est['passos']
-                    n, S['acc'] = _state_steps(S['acc'], sm_dt, P)
+                    n, S['acc'] = _state_steps(S['acc'], sm_dt * (3 if pv else 1), P)   # (a previa roda 1 quadro em 3)
                     if not n:
                         return vals, S['tex'][S['cur']]
                     sdt = 1.0 / (60.0 * P)
@@ -6011,13 +6094,29 @@ def main():
                 def fx_preview(key, tex, straight=False):
                     """miniatura do no' DEPOIS da pilha (/frame?which=fx), so' enquanto o dash pede. straight = tex tem alfa
                     DIRETO (corrente): a miniatura e' ela sobre preto (o transparente aparece vazio, como na saida)."""
-                    fx_want = state.get('fx_want') or {}
-                    if live and time.time() - fx_want.get(key, 0) < 1.5 and time.perf_counter() - fx_pv['t'].get(key, 0) >= 1.0 / FX_PV_HZ:
+                    if pv is None:
+                        return
+                    key = pv + key
+                    quer = time.time() - (state.get('fx_want') or {}).get(key, 0) < 1.5 and time.perf_counter() - fx_pv['t'].get(key, 0) >= 1.0 / FX_PV_HZ
+                    cel = atlas['cel'].get(key) if atlas['due'] else None   # o MAPA NOVO: a celula desta caixa no atlas
+                    if not quer and cel is None:
+                        return
+                    if straight:
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                        blend_into(own_tex('pv', rgba=True), tex, tex, 1.0, 0, aout=4)
+                        tex = own['pv']
+                    if cel is not None:
+                        try:
+                            glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
+                            glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0)
+                            atlas_blit(cel)
+                        except Exception as e:
+                            if not atlas.get('warned'):
+                                print('atlas das previas indisponivel ->', e)
+                                atlas['warned'] = True
+                        glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
+                    if quer:
                         fx_pv['t'][key] = time.perf_counter()
-                        if straight:
-                            glBindFramebuffer(GL_FRAMEBUFFER, lt['fbo'])
-                            blend_into(own_tex('pv', rgba=True), tex, tex, 1.0, 0, aout=4)
-                            tex = own['pv']
                         try:
                             pw = min(FX_PV_W, CMP_W)
                             ph = max(2, int(round(pw * CMP_H / max(1, CMP_W))))
@@ -6396,7 +6495,8 @@ def main():
                         sr = (R[0] + r[0] * R[2], R[1] + r[1] * R[3], r[2] * R[2], r[3] * R[3])
                         blend_into(pair[1 - oi], pair[oi], q[0], q[1], q[2], flip=q[3], rect=_rect_uv(sr, cbox), clip=clip, scr=scr_uv, pre=q[4], snap=q[5])
                         oi = 1 - oi
-                    if live and time.time() - (state.get('fx_want') or {}).get(_chkey(o), 0) < 1.5:
+                    if pv is not None and (time.time() - (state.get('fx_want') or {}).get(pv + _chkey(o), 0) < 1.5 or
+                                           (atlas['due'] and pv + _chkey(o) in atlas['cel'])):   # (o atlas do mapa: so' no quadro da vez)
                         mix_node(o, _chkey(o))              # previa do no' SAIDA = a imagem DELA sozinha (antes: o palco ate' aqui); so' enquanto o dash pede
                 # IMAGEM DA CENA (campo 'grade' do set; knobs no Palco do v2): o mesmo calibrar.frag na MISTURA
                 # da cena -> antes da transicao (cada cena cruza com a sua) e da calibracao do telao. Neutro = sem passe.
@@ -6442,9 +6542,11 @@ def main():
 
             bb_lay.clear()
             bb_acao.clear()
+            atlas_tick()   # o MAPA NOVO: este quadro poe as caixas pedidas no atlas? (a PROXIMA, no PRE, entra no mesmo; lida no ciclo seguinte)
             mixed = render_mix(lt['out'], {'overlays': state.get('overlays'), 'bindings': state.get('bindings'),
                                            'grade': getattr(tuning, 'SCENE_GRADE', None)},
                                src_frames, _alpha_now, True)
+            atlas_read()
             # PROTECAO DA SAIDA (Limiter; tuning.LIMITS; fase 0B 2026-12-03): mede a MISTURA a 16 px (leitura async, quase de
             # graca; ANTES de transicao/master/protecao — o ganho nao entra na conta) e, com estrobo, SUAVIZA NO TEMPO
             # (ANTIFLASH_SRC) em vez de escurecer tudo. O teto de brilho (bright < 1) continua no master (lim_g -> g_dim).
@@ -6506,6 +6608,7 @@ def main():
             if cue:
                 try:
                     ctex = mix_fora('cue', cue, cue_frames, cue_alpha, cue_mv)
+                    state['pre_mv'] = cue_mv[1]              # o sinal vivo dos movimentos dela (o painel no PRE)
                     glBindFramebuffer(GL_READ_FRAMEBUFFER, lt['fbo'])
                     glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ctex, 0)
                     pw = min(FX_PV_W, CMP_W)
@@ -6813,6 +6916,8 @@ def main():
                         if verb == 'tocar':   # (12-08) o EVENTO no ▶ do video: recomeca na marca (= um POST /vid; o leitor ve no _apply_play)
                             vg_ = state.setdefault('vgo', {})
                             vg_[o.get('file')] = vg_.get(o.get('file'), 0) + 1
+                        elif verb == 'proxima':   # (12-20) o EVENTO na tecla ▶▶: o proximo da LISTA da fonte (o src_swap de sempre: um leitor, a ponte)
+                            state.setdefault('grid_q', []).append({'op': 'src_next', 'id': o.get('id'), 'key': _chkey(o), 'unit': ''})
                         else:
                             state.setdefault('grid_q', []).append({'op': 'box_off', 'key': _chkey(o), 'unit': '',
                                                                    'off': int(verb == 'desliga' or (verb == 'alterna' and not o.get('off')))})
@@ -7067,8 +7172,10 @@ def _selfcheck():
     kf = (p, 'fit', FIT_W, FIT_H)
     _decode_still(v)
     cl, es, meio = _still_fundo[kf]['claro'], _still_fundo[kf]['escuro'], (HEIGHT // 2 * WIDTH + WIDTH // 2) * 3
-    assert int(cl.min()) >= 253, ('branco no claro: sobrou contorno', int(cl.min()))
-    assert int(es[0]) == 0 and int(es[meio]) == 255, 'escuro: preto em volta, o desenho inteiro'
+    # ponytail: folga, nao valor exato: o premultiply do ffmpeg novo (o do CI Windows / do instalador) arredonda o branco cheio pra 254
+    # e a borda no claro pra 252 (o 6.1 do Ubuntu: 255 e 253); o contorno do erro = 213
+    assert int(cl.min()) >= 245, ('branco no claro: sobrou contorno', int(cl.min()))
+    assert int(es[0]) <= 2 and int(es[meio]) >= 250, ('escuro: preto em volta, o desenho inteiro', int(es[0]), int(es[meio]))
     os.remove(p)
     for d in (_still_cache, _still_alpha, _still_fundo):
         d.pop(kf, None)
@@ -7246,6 +7353,13 @@ def _selfcheck():
         'ADSR: a entrada passou de 0,6 = sobe (e o sinal da entrada aparece no dash)'
     assert 0.2 < _mod_value(0, ad, {'bindings': bd_, 'subbass': 0.0, 'now_t': 0.5}) < 0.6, 'ADSR: fechou = cai em r'
     assert _mod_value(0.3, dict(ad, ent='nada', id='ad2'), {'bindings': bd_, 'now_t': 1.0}) == 0.2, 'ADSR sem entrada = gate fechado'
+    # BOTAO ADSR (12-20): a forma no PROPRIO botao (m.btn com a/d/s/r + a marca adsr) = o btn_step de sempre: sobe, assenta, fica, cai
+    ba = {'b': [], 'modo': 'botao', 'id': 'ba', 'lo': 0.0, 'hi': 1.0, 'btn': {'g': 1, 'q': 1, 'a': 0.15, 'd': 0.3, 's': 0.5, 'r': 0.4, 'adsr': 1}}
+    bv = lambda t, on, n: _mod_value(0, ba, {'btn': {'ba': on}, 'btn_n': {'ba': n}, 'now_t': t})
+    bv(0.0, 0, 0)
+    assert near(bv(0.05, 1, 1), 0.5) and near(bv(0.10, 1, 1), 1.0), 'botao ADSR: apertou = sobe (A = 0,1 s)'
+    assert 0.5 < bv(0.16, 1, 1) < 1.0 and near(bv(1.0, 1, 1), 0.5), 'botao ADSR: do topo assenta no nivel (D = 0,37 s, S = 0,5)'
+    assert near(bv(2.0, 1, 1), 0.5) and 0.0 < bv(2.3, 0, 1) < 0.5 and near(bv(3.0, 0, 1), 0.0), 'botao ADSR: segura no nivel; soltou = cai (R)'
     lp = {'~ctl': {'shaders': [{'file': 'ctl', 'id': 'l1', 'mod': {'sinal': {'b': [], 'modo': 'adsr', 'ent': 'l1', 'id': 'l1'}}}]}}
     assert _mod_value(0, {'b': [], 'modo': 'adsr', 'ent': 'l1', 'id': 'l2', 'lo': 0, 'hi': 1}, {'bindings': lp, 'now_t': 0}) == 0, 'laco nao trava'
     tk = lambda n, as_ev=False: {'mao.y': 0.8}.get(n, 3 if as_ev else 0.0)
@@ -7364,6 +7478,12 @@ def _selfcheck():
     state['try'], state['try_small'] = {'key': 'cam', 'v': [{}, {}], 't': 0.0}, {1: (b'xyz', 1, 1)}
     assert _preview_frame('try', '1') == (b'xyz', 1, 1) and state['try']['t'] > 0 and _preview_frame('try', '0') is None
     state.pop('try'), state.pop('try_small'), state.pop('steps_small'), state.pop('steps_want')
+    # ATLAS do mapa novo: so' devolve o atlas da MESMA lista pedida; pedir faz as caixas cozinharem (como o fx)
+    state['atlas_small'] = (('a', '+o1'), b'\x05' * 6, 2, 1)
+    assert _preview_frame('atlas', 'a|+o1') == (b'\x05' * 6, 2, 1) and state['atlas_want'][0] == ('a', '+o1')
+    assert _preview_frame('atlas', 'a') is None and state['atlas_want'][0] == ('a',)
+    assert _preview_ids([{'file': 'a', 'id': 'i1'}, {'file': 'b', 'id': 'i2'}]) == ['i1']
+    state.pop('atlas_small'), state.pop('atlas_want')
     assert _ins_tex('@m1', 'cam', {'cam': 1}, {'m1': 7}, 0) == 7 and _ins_tex('@x', 'cam', {}, {}, 0) == 0
     assert _ins_tex('fb', 'cam', {'cam': 1}, {}, 0) == 1 and _ins_tex('vid', 'cam', {'vid': 2}, {}, 0) == 2 and _ins_tex(None, 'cam', {}, {}, 9) == 9
     pb = {dash_server.POST_KEY: {'shaders': [{'file': 'M.frag', 'id': 'm1'}, {'file': 'N.frag', 'id': 'm2', 'off': 1}]}}

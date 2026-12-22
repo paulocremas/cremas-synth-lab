@@ -295,6 +295,42 @@ def t_proxima_cena():
     assert espera(lambda: all(p.poll() is not None for p in rot.procs), 4.0), 'sobrou ffmpeg vivo'
 
 
+def t_pre_camera():
+    """(2026-12-21) a camera da PROXIMA so' abre com o PRE ligado (a previa pedida com src=pre), andando; o GO nao a fecha pra reabrir; saiu do
+    PRE sem GO = fecha. O video com 🔊 dela tambem aparece no PRE."""
+    rot = ns._spawn_ffmpeg = Roteiro('ok')
+    cam, som = 'webcam:/dev/falsa', {'file': 'default/s.mp4', 'kind': 'video', 'name': 's'}
+    real_it, guarda = ns._overlay_items, {k: ns.state.get(k) for k in ('scene_cue', 'scene_cue_sc', 'scene_cue_t', 'scene_pending', 'overlays', 'video', 'pre_want')}
+    no_ar = []
+    ns._overlay_items = lambda chans=False, scene=None: [(m, 1.0) for m in (no_ar if scene is None else scene['itens'])]
+    ps = ns._media_v(som)['path']
+    try:
+        ns.state.update(overlays=[], video={}, scene_from=None, pre_want=0, scene_cue='B', scene_cue_t=time.monotonic() - 1.0,
+                        scene_cue_sc={'itens': [cam, som], 'overlays': [{'file': som['file'], 'audio': 1}]})
+        ns._sync_overlays()
+        assert not ns._ovl, f'sem o PRE a camera (e o video com som) da PROXIMA fica fechada: {set(ns._ovl)}'
+        ns._preview_frame('cue', 'pre')
+        assert ns._falta_leitor(), 'ligou o PRE: falta a camera dela'
+        ns._sync_overlays()
+        e = ns._ovl[cam]
+        assert set(ns._ovl) == {cam, ps} and not e['espera'] and espera(lambda: e['frame'] is not None and e['frame'][0] > 5, 2.0), 'no PRE a camera da PROXIMA anda na previa'
+        for k in ('scene_cue', 'scene_cue_sc', 'scene_cue_t'):   # GO: a PROXIMA some um instante antes de a cena nova entrar
+            ns.state.pop(k)
+        assert ns._sync_overlays() is True and ns._ovl.get(cam) is e, 'o GO fechou a camera que ia entrar'
+        no_ar[:] = [cam]; ns._sync_overlays()
+        assert ns._ovl[cam] is e and not e['pre'] and len([p for p in rot.procs]) == 2, 'no ar: a mesma camera, sem reabrir'
+        no_ar[:] = []; ns._sync_overlays()
+        assert cam not in ns._ovl, 'a camera que saiu do ar fecha na hora (e\' exclusiva)'
+    finally:
+        ns._overlay_items = real_it
+        for e in ns._ovl.values():
+            e['run'] = False
+        ns._ovl.clear()
+        for k, v in guarda.items():
+            ns.state.pop(k, None) if v is None else ns.state.__setitem__(k, v)
+    assert espera(lambda: all(p.poll() is not None for p in rot.procs), 4.0), 'sobrou ffmpeg vivo'
+
+
 def t_som_blocos():
     """o audio_thread le o som em pedacos e ESPIA entre os blocos: mesmo assim o Tempo recebe TODO bloco de 1024, em ordem, sem pular
     nem repetir (pular distorce o BPM), e cada bumbo sobe o contador de batidas UMA vez."""

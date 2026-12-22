@@ -81,7 +81,7 @@ marcam o que mudou e `mesaEnvia` manda `/mesa` `{overlays?, bindings?, save, bas
 entre eles, o servidor, o motor e as outras abas viam camadas novas com pilhas velhas). O servidor troca as duas num LOTE
 (`lote_da_mesa`: uma conferência das invariantes no fim). `/overlays` e `/bindings` continuam (scripts e testes). Todo POST passa por ali, exceto o upload de mídia e o `/quit`
 (teste de ARQUITETURA no self-check). Cada pedido leva o id da aba (`X-Prisma-Client`); os da mesa (`/overlays`,
-`/bindings`) levam também a revisão em que a aba se baseou (`X-Prisma-Base`).
+`/bindings`) levam também a revisão em que a aba se baseou (`X-Prisma-Base`). No PRÉ (12-21), a cena da mesa que a aba tem na mão vai em `X-Prisma-Cena`: a mescla e o disco são os DELA.
 
 **O SSE só troca a mesa da aba quando:**
 - a foto não é mais velha que a última mudança desta aba confirmada (`d.rev >= revMine`);

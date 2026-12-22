@@ -23,6 +23,14 @@ Medidas: `tests/medir_inverso.py` (27 min: ponto em 2,7 s, tudo em 5 min 46 s, 1
   (visto no Óleo, `tamanho` 0,7). Os 24 efeitos novos usam um ruído dobrado próprio (`liso`). Conserto geral: o mesmo `abs(h * 2 - 1)` no `noise` do prelúdio; muda o desenho do Ruído e de quem
   usa `noise`/`fbm` nas cenas prontas, então é ele quem decide.
 
+## Pedidos do show, 2026-12-20/21 (feitos: botão com ADSR, lista da fonte, MIDI learn, PRÉ — ver `DECISOES.md`) — o que ficou
+- PRÉ: os vídeos da PRÓXIMA ficam parados no 1º quadro. Tocar na prévia pede um 2º leitor do mesmo arquivo (o GO tem que começar do começo).
+- PRÉ: "quando um movimento passa da metade" (evento `cmp:`) na prévia ainda segue os movimentos da cena no ar; no GO fica certo.
+- PRÉ: M1–M4, tocar vídeo (▶, agulha) e enquadrar câmera são de todas as cenas, então ficam bloqueados. Se fizer falta: valor por cena.
+- Tecla de TECLADO por controle (hoje o B aperta o botão escolhido): pedir se um botão só não bastar.
+- Falham também sem as mudanças destas rodadas: `tests/gira_motor.py` ("sem fim": −1,13 volta seguida), `t6_video_marca_inverter` (arrastar na barra não
+  leva a marca) e `transicoes.py` (o custo na placa da luz e do mergulho vai de 0,7 a 3,7 ms entre rodadas, no código velho também: o limite de 2 ms pega ruído). Investigar.
+
 ## Pedidos de 2026-12-17 (ainda não feitos)
 - FEITO em 17/12 (branch `refatora-atraso`): o Equipamento inteiro, com Arquivos em peças (`design/refatora/EQUIPAMENTO.md`). No app desde 17/12.
 - FEITO em 17/12 (branch `refatora-atraso`): 13 transições de cena, em famílias. No app desde 17/12.

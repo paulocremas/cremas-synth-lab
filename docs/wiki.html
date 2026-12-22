@@ -258,7 +258,7 @@
 </article>
 
 <!-- ===================================================== IMAGEM -->
-<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="câmera webcam vídeo foto gif tela janela leitor trocar a fonte ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som agulha lugar atual arrastar scrub">
+<article id="fontes" data-g="Imagem" data-t="Fontes" data-k="lista da fonte próxima playlist câmera webcam vídeo foto gif tela janela leitor trocar a fonte ffmpeg captura media biblioteca barra progresso marca play ponto inverter reverso de trás pra frente pausa pausar evento kick som agulha lugar atual arrastar scrub">
   <div class="crumb">Imagem</div>
   <h1>Fontes</h1>
   <p class="um">De onde vem a imagem: <b>câmera, vídeo, foto, a tela do computador ou uma janela</b>. Uma fonte no canvas mostra
@@ -274,6 +274,9 @@
   <ul>
     <li>O módulo de fonte mostra a imagem crua. Embaixo dela, <b>trocar a fonte ▾</b> abre a lista: o escolhido SUBSTITUI
       o de agora, e os módulos ligados nele continuam ligados.</li>
+    <li><b>Lista da fonte</b>: clique direito na fonte › <b>lista da fonte</b> e marque os arquivos. A fonte ganha a tecla <b>▶▶</b>: cada toque passa para o
+      seguinte e, no fim, volta ao primeiro. O ▶▶ aceita MIDI e também um cabo de <a href="#eventos">evento</a> ("a cada refrão, outra imagem"). A lista é
+      daquela fonte, naquela cena. Continua aberto só o arquivo que está tocando.</li>
     <li><b>Fundo</b> (só imagem: PNG, SVG…), ao lado do trocar: cada clique passa de <b>sem fundo</b> (o vazio deixa ver o que está atrás) para
       <b>fundo claro</b> (branco) e <b>fundo escuro</b> (preto), que cobrem a tela inteira. Vale para aquela fonte, naquela cena, e aceita MIDI. O fundo que
       já vem pintado dentro do desenho não sai.</li>
@@ -332,6 +335,8 @@
     <li>Lugar atual (12/2026): agulha ou knob MIDI <code>vpos:</code> → <code>POST /vid {file, t}</code> → <code>state['vseek']</code> → o leitor
       busca ali no sentido de agora; buscas seguidas esperam o 1º quadro da anterior (arrastando, senão nenhuma mostrava quadro).</li>
     <li>A textura só é refeita se o quadro é OUTRO objeto (<code>is</code>) — é isso que segura os 60 fps.</li>
+    <li>Lista: <code>OVERLAYS[].lista</code>; ▶▶ = controle <code>vnext:&lt;id&gt;</code> → <code>/grid</code> <code>src_next</code> →
+      <code>lista_proxima</code>; evento: <code>acao.proxima</code>.</li>
     <li>Trocar a fonte: <code>srcPick</code>/<code>srcGo</code>; servidor <code>/grid</code> <code>src_set</code> → <code>src_swap</code>; a ponte entre um arquivo e
       outro = <code>native._ponte_frame</code> (até <code>PONTE_S</code> = 3 s). Cena antiga com bandeja (<code>o.tray</code>): fica o que tocava.</li>
   </ul></details>
@@ -617,7 +622,7 @@
       <i>gatilho ao acaso</i>: a cada batida sorteia se dá um pulso inteiro (0 → 1 → 0) ou nada</td></tr>
     <tr><td><b>envelope</b></td><td>um evento dispara um "soco": sobe rápido, cai devagar</td><td><i>pulsa</i>: a cada bumbo, salta e volta</td></tr>
     <tr><td><b>segue</b></td><td>acompanha um sinal, suavizado</td><td><i>segue o grave</i>: o zoom acompanha o baixo</td></tr>
-    <tr><td><b>botão</b></td><td>você aperta (na tela ou no MIDI)</td><td><i>segurar</i>: o knob fica alto até soltar</td></tr>
+    <tr><td><b>botão</b></td><td>você aperta (na tela, no MIDI ou segurando <kbd>B</kbd>), com a forma no próprio módulo</td><td><i>segurar</i>: sobe, fica no nível até soltar, cai</td></tr>
     <tr><td><b>ADSR</b></td><td>vai no fio e dá forma ao sinal de outro alterador</td><td>botão → ADSR → knob: sobe, assenta, fica, cai</td></tr>
   </table></div>
   <div class="som"><p>LFO (loop), envelope disparado (envelope) e seguidor de envoltória (segue).</p></div>
@@ -656,11 +661,17 @@
       até 1 compasso. Bom pra um flash que dura (ex.: ¼ de batida aceso em cada kick). 2 cliques = nada.</li>
   </ul>
   <h2>Botão</h2>
-  <p>Na roda, família <b>Mão</b> › <b>botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho. Tecla <b>segurar</b> = o
-  sinal fica alto enquanto você segura; <b>disparar</b> = cada aperto dá um pulso curto (0,12 s, segurando ou não). Knob <b>quanto</b> = até onde vai. Sem forma
-  própria: pra subir devagar, assentar e cair, ponha um <b>ADSR no fio</b>.</p>
+  <p>Na roda, família <b>Mão</b> › <b>botão</b>. É um alterador com um <b>botão grande</b>: você é o gatilho, e a <b>forma</b> mora nele
+  (desde 20/12; antes era preciso ligar um ADSR no fio). Cinco knobs: <b>quanto</b> (até onde vai), <b>sobe</b>, <b>assenta</b>, <b>nível</b>
+  e <b>cai</b> (tempos de 10 ms a 4 s). A saída vai direto num knob.</p>
   <ul>
-    <li>MIDI: clique direito no botão (ou learn) e aperte um botão do controlador; soltar o físico solta aqui. O knob também aprende.</li>
+    <li>Tecla <b>segurar</b>: apertou = sobe até o topo, assenta até o nível e <b>fica</b> enquanto você segura; soltou = cai do nível.
+      <b>disparar</b>: cada aperto toca a forma inteira (sobe, assenta, cai sozinho), segurando ou não.</li>
+    <li>Pra um liga/desliga seco: sobe e cai no zero, nível 100%.</li>
+    <li>MIDI: clique direito no botão (ou learn) e aperte um botão do controlador; soltar o físico solta aqui. Os knobs também aprendem.</li>
+    <li>Teclado: com o botão <b>escolhido</b>, segure <kbd>B</kbd> (a cena que tiver a letra B vem antes). O botão mostra "· B" quando
+      está escolhido.</li>
+    <li>Botão de cena antiga sem forma (só o "quanto") segue igual, e o ADSR no fio também.</li>
   </ul>
   <h2>ADSR no fio</h2>
   <p>Na roda, família <b>Mão</b> › <b>ADSR</b>. Ele entra <b>no fio</b>, entre um alterador e o knob: puxe o <b>∿</b> do alterador até a
@@ -671,8 +682,7 @@
     <li>Serve pra qualquer sinal: o botão (segurar = sustain de verdade), um LFO quadrado, o grave, outro envelope.</li>
     <li>Knobs: <b>sobe</b>, <b>assenta</b>, <b>nível</b> (100% = sem assentar) e <b>cai</b> (tempos de 10 ms a 4 s). Arraste pra cima =
       mais. Valem em todo knob ligado nele. Aceitam MIDI.</li>
-    <li>Tirar a entrada: puxe o cabo pela ponta da entrada e solte no vazio. Cena antiga com o botão que tinha forma: a forma vira um
-      ADSR ao lado dele, já no fio.</li>
+    <li>Tirar a entrada: puxe o cabo pela ponta da entrada e solte no vazio. Pra um botão, não precisa mais: o botão já tem a forma.</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>O knob não gira mais com o mouse!</summary><p>Knob ligado a um alterador obedece a ele. Mexer à mão faz o
@@ -683,7 +693,8 @@
   está. De novo, solta.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>Cada knob ligado guarda <code>mod[knob] = {modo: loop|disparo|segue|botao, lfo, ev, env, btn, lo, hi, id, …}</code>.</li>
-    <li>Botão: <code>btn = {g: segurar 1 | disparar 0, a, r, q}</code>; o aperto vai pelo <code>POST /btn</code> →
+    <li>Botão: <code>btn = {g: segurar 1 | disparar 0, q, a, d, s, r, adsr: 1}</code> (<code>adsr</code> = a marca do botão com forma; sem
+      ela e sem forma = o gate de antes); o aperto vai pelo <code>POST /btn</code> →
       <code>state['btn']</code>/<code>btn_n</code>; a conta é <code>dash_data.btn_step</code> (o dash tem o espelho <code>btnStepJs</code>).</li>
     <li>Frequência: LFO = <code>lfo.r</code>; envelope de relógio = <code>env.r</code> (batidas por ciclo) → <code>dash_data.env_ciclo</code>
       (espelho <code>envCiclo</code>); paradas em <code>FRQ</code>; MIDI <code>frq:&lt;id&gt;</code>.</li>
@@ -760,7 +771,7 @@
   <div class="ver">Ver também: <a href="#cenas">Cenas</a><a href="#tempo">Andamento</a></div>
 </article>
 
-<article id="mao" data-g="Movimento" data-t="MÃO e MIDI" data-k="mão macro m1 m2 m3 m4 pad midi controlador akai midi mix learn rec arm cc soft takeover encoder">
+<article id="mao" data-g="Movimento" data-t="MÃO e MIDI" data-k="mapear mapeando sessão solo pré mão macro m1 m2 m3 m4 pad midi controlador akai midi mix learn rec arm cc soft takeover encoder">
   <div class="crumb">Movimento</div>
   <h1>MÃO e MIDI</h1>
   <p class="um">A <b>MÃO</b> é o módulo da sua mão: <b>4 faders</b> (M1–M4) que mexem em vários knobs ao mesmo tempo e <b>4 pads</b>
@@ -770,13 +781,18 @@
     <li>Crie a MÃO pela roda (grupo "sinal", família Mão). Uma por cena.</li>
     <li>Ligue o jack <span class="t sig">âmbar</span> de um fader em vários knobs; cada ligação tem a sua faixa.</li>
     <li>Ligue o jack <span class="t ev">verde</span> de um pad num LIGA, envelope ou no ▶ de um vídeo.</li>
-    <li>Em <b>Equipamento › MIDI</b>, aperte “aprender”: clique no alvo e mexa no controle físico. Com o MIDI Mix, clique na peça do desenho:
-      ele diz o que ela faz e deixa trocar, somar ou tirar.</li>
+    <li>Passe o mouse num controle da tela, toque <kbd>M</kbd> e mexa no controle físico: ligou. Com o MIDI Mix, clicar numa peça do desenho
+      (<b>Equipamento › MIDI</b>) diz o que ela faz e deixa trocar, somar ou tirar.</li>
   </ol>
   <div class="pq"><p>A macro é o gesto do VJ: uma mão, vários parâmetros, cada um na medida certa.</p></div>
   <h2>MIDI: o que é bom saber</h2>
   <ul>
-    <li>Clique direito em qualquer controle › <b>aprender MIDI</b>.</li>
+    <li><b>Mapear um só</b>: <kbd>M</kbd> com o mouse no controle (ou logo depois de mexer nele), ou clique direito › <b>aprender MIDI</b>. Mexeu no
+      controlador, um aviso diz o que ligou (“fader 3 → força do Neon”) e acabou. <kbd>M</kbd> de novo desiste.</li>
+    <li><b>Mapear vários</b>: <kbd>Shift</kbd>+<kbd>M</kbd>, ou o <b>SOLO</b> do MIDI Mix. Aparece a faixa azul <b>MAPEANDO MIDI</b>: clique num controle da tela, mexa no
+      aparelho, vá para o próximo. Cada controle mostra a tecla que já tem. Sai no <b>SAIR</b>, no SOLO ou com <kbd>Esc</kbd>.</li>
+    <li>Outro controlador? <b>Equipamento › MIDI › ligar por um botão</b> escolhe qual botão abre e fecha o mapeamento. Se você já usava o SOLO para outra
+      coisa, ele continua com ela.</li>
     <li><b>Um botão, vários alvos</b>: aprender um botão que já manda em algo SOMA (os dois andam juntos); cada alvo tem um botão só.
       Tirar um: clique direito no controle › <b>tirar o MIDI</b>, ou o × na lista de mapas.</li>
     <li>O mapa tem 2 camadas: <b>global</b> e <b>por cena</b> (as duas valem juntas). Botão de uma cena = global. Apagar um módulo tira os
@@ -794,7 +810,7 @@
       liga o fader nele; sem nada escolhido, abre o "escolha o alvo" (também pra trocar). Alvo botão escolhido = os REC ARM acesos sem piscar.</li>
     <li>MIDI Mix: <b>BANK ◀ ▶</b> = escolhe a PRÓXIMA cena (anda na lista; nada vai pro ar; voltar até a cena que está no ar = sem
       PRÓXIMA) e <b>SEND ALL</b> = leva pro ar. Depois do GO fica <b>sem PRÓXIMA</b> até usar o BANK (ou clicar numa cena). Enquanto há
-      PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). O <b>SOLO</b> fica <b>livre</b> pro learn (ex.: um pad da MÃO = um pulso).
+      PRÓXIMA o SEND ALL pisca — no desenho do controlador e no GO da barra; no aparelho, só se ele tiver luz (ver "testar luzes"). O <b>MUTE da última coluna</b> liga e desliga o <a href="#cenas">PRÉ</a>: aceso = os knobs e faders mexem na PRÓXIMA, e nada do que eles fazem chega no telão.
       Opcional (Equipamento › MIDI › Cenas nos botões): "REC ARM 1–8 = as cenas 1–8 da lista" (apertar = PRÓXIMA; a página = o ‹ › da lista).</li>
     <li><b>Luzes dos botões</b> (Equipamento › MIDI): botão <b>mapeado = aceso</b>, sem nada = apagado. Cada estado escolhe o
       jeito do LED — cena no ar, PRÓXIMA, na lista, chave ligada, desligada, botão de ação, <b>mapeando</b>, <b>GO com PRÓXIMA</b> — entre
@@ -802,7 +818,7 @@
       <b>Animação ao ligar e ao fechar</b> (MIDI Mix): ao conectar, MUTE e REC ARM fazem uma de 8 animações espelhadas (um par varre do
       centro às bordas, depois as luzes enchem até todas acesas), piscam todas 2 vezes (mais devagar) e na 3ª mostram o PRISMA (~5,6 s); mexer no controlador interrompe. Ao fechar
       (Esc segurado), o PRISMA fecha na hora e as luzes seguem sozinhas: a mesma animação de trás pra frente, e apagam TODAS, BANK ◀ ▶ inclusive (Linux; no Windows só apagam; com a animação desligada, só apagam). "ver" toca uma agora.
-      Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶ / SEND ALL são
+      Com o <b>MIDI learn</b> aberto: os <b>livres</b> piscam suave, os já <b>mapeados</b> ficam acesos, e BANK ◀ ▶, SEND ALL e o MUTE 8 (PRÉ) são
       <b>fixos</b> (o learn recusa). Clicar no vazio desfaz a escolha; o alvo sob o mouse acende (anel branco).</li>
     <li><b>Testar luzes</b> (Controle › LEDs): acende as notas 0–47 uma por vez e diz qual. Se um botão sem nota própria (ex.: o SEND
       ALL) acender em alguma, ponha essa nota em "luz do GO" e ela pisca enquanto há PRÓXIMA.</li>
@@ -889,7 +905,7 @@
 </article>
 
 <!-- ===================================================== SHOW -->
-<article id="cenas" data-g="Show" data-t="Cenas" data-k="cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist arquivo prisma exportar importar cópia backup pendrive outro computador">
+<article id="cenas" data-g="Show" data-t="Cenas" data-k="pré preview pré-seleção preparar editar fora do ar cena set banco página próxima go transição auto-save salvar letra tecla rec arm desfazer vai volta ordem setlist arquivo prisma exportar importar cópia backup pendrive outro computador">
   <div class="crumb">Show</div>
   <h1>Cenas</h1>
   <p class="um">Uma <b>cena</b> é uma foto de tudo (módulos, cabos, knobs, movimentos). As cenas ficam numa <b>lista só</b>, na ordem da noite.
@@ -906,6 +922,19 @@
   </ol>
   <div class="pq"><p>No meio do show, um clique errado não pode cortar a imagem. Por isso o clique só "deixa engatilhado" e o GO é o
   gesto de propósito (como no QLab e no Ableton). Dois GO em menos de meio segundo contam como um.</p></div>
+  <h2>PRÉ: preparar a próxima sem ninguém ver</h2>
+  <p>Toque <kbd>P</kbd> (ou o botão <b>PRÉ</b>, ao lado do GO; no MIDI Mix, o <b>MUTE da última coluna</b>). O painel inteiro passa a mostrar e editar a
+  <b>PRÓXIMA</b>, e o telão segue na cena de agora.</p>
+  <ul>
+    <li><b>Violeta = PRÉ</b>: moldura em volta do painel, uma faixa que diz qual cena você está editando e qual está no telão, e o monitor do canto
+      mostrando a PRÓXIMA, com o NO AR pequeno, em verde.</li>
+    <li>O <b>GO</b> leva a cena já editada, e o PRÉ desliga sozinho. <b>SAIR</b> (ou <kbd>P</kbd>) volta para a cena no ar; a PRÓXIMA fica guardada como você deixou.</li>
+    <li>Sem PRÓXIMA marcada, o PRÉ pega a seguinte da lista.</li>
+    <li>O controlador MIDI mexe <b>só na PRÓXIMA</b>. MASTER, EFEITOS, TAP e M1–M4 esperam você sair; o <b>BLACKOUT funciona sempre</b>. Botão de cena marca a
+      PRÓXIMA em vez de cortar.</li>
+    <li>Ao entrar e ao sair, cada fader só volta a mexer quando passa pelo valor da cena: nada pula no telão.</li>
+    <li>Os vídeos da PRÓXIMA ficam parados no primeiro quadro até o GO.</li>
+  </ul>
   <h2>Transição viva</h2>
   <p>Na troca, <b>as duas cenas continuam rodando</b> com a música enquanto uma dá lugar à outra. A que sai segue
   inteira até o fim, e a que entra já chega pronta: se a mídia dela ainda está abrindo, a passagem espera (até 1,5 s). A troca pode esperar a
@@ -955,6 +984,9 @@
     <li>Arquivo de cenas: <code>src/arquivo_cenas.py</code> (o zip: <code>salvar</code>, <code>ler</code>, <code>instalar</code>) e, no servidor,
       <code>salva_cenas</code>/<code>abre_cenas</code>. Os arquivos ficam em <code>cenas/</code> na pasta de dados; as cópias, em
       <code>cenas/copias/</code> (as 20 últimas, cada uma com o <code>tuning.py</code> inteiro ao lado).</li>
+    <li>PRÉ: a aba manda <code>X-Prisma-Cena</code> em cada pedido e o servidor grava na mesa DAQUELA cena (<code>_persist['sai']</code>), sem tocar na do ar;
+      <code>POST /pre</code>; no painel, <code>PRE</code>, <code>preMesa</code> e <code>noAr</code> (a cena do telão) × <code>activeScene</code> (a da mesa); no motor,
+      <code>_cena_do_pre</code> e as prévias <code>pre~</code>.</li>
     <li>PRÓXIMA: <code>set_cue</code>/<code>take_cue</code>; GO duplo: <code>GO_GUARD_S</code>. Vídeos prontos antes do GO: <code>_cena_chegando</code> e
       <code>_sync_overlays</code> no native (<code>PROX_S</code>, <code>SOLTA_S</code>). Transições: <code>transitions/*.glsl</code>
       (cabeçalho <code>// ms:</code>, <code>// cat:</code>, <code>// nome:</code> e uma frase), compiladas na abertura (<code>trans_prontas</code>).</li>
@@ -1082,7 +1114,9 @@
     <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>ir até um módulo</td></tr>
     <tr><td>soltar módulo num cabo · sacudir</td><td>entra no cabo · sai da corrente</td></tr>
     <tr><td><kbd>Espaço</kbd></td><td>GO</td></tr>
-    <tr><td>segurar a letra da cena</td><td>vai para ela</td></tr>
+    <tr><td><kbd>P</kbd></td><td><a href="#cenas">PRÉ</a>: editar a PRÓXIMA sem tocar no telão (de novo = sai)</td></tr>
+    <tr><td><kbd>M</kbd> · <kbd>Shift</kbd>+<kbd>M</kbd></td><td>mapear no MIDI o controle embaixo do mouse · mapear vários</td></tr>
+    <tr><td>segurar a letra da cena</td><td>vai para ela (cena com P ou M: tocar faz o da tecla)</td></tr>
     <tr><td><kbd>.</kbd></td><td>blackout</td></tr>
     <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td><td>desfazer · refazer (desta cena)</td></tr>
     <tr><td><kbd>Delete</kbd></td><td>tira o escolhido</td></tr>
