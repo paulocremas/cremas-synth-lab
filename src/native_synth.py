@@ -7111,9 +7111,10 @@ def _selfcheck():
     kf = (p, 'fit', FIT_W, FIT_H)
     _decode_still(v)
     cl, es, meio = _still_fundo[kf]['claro'], _still_fundo[kf]['escuro'], (HEIGHT // 2 * WIDTH + WIDTH // 2) * 3
-    # ponytail: >= 245, nao 253: o arredondamento muda com o ffmpeg (Linux 6.1 = 253, o do CI Windows = 252); o contorno do erro = 213
+    # ponytail: folga, nao valor exato: o premultiply do ffmpeg novo (o do CI Windows / do instalador) arredonda o branco cheio pra 254
+    # e a borda no claro pra 252 (o 6.1 do Ubuntu: 255 e 253); o contorno do erro = 213
     assert int(cl.min()) >= 245, ('branco no claro: sobrou contorno', int(cl.min()))
-    assert int(es[0]) == 0 and int(es[meio]) == 255, 'escuro: preto em volta, o desenho inteiro'
+    assert int(es[0]) <= 2 and int(es[meio]) >= 250, ('escuro: preto em volta, o desenho inteiro', int(es[0]), int(es[meio]))
     os.remove(p)
     for d in (_still_cache, _still_alpha, _still_fundo):
         d.pop(kf, None)
