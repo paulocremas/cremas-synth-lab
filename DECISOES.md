@@ -1658,5 +1658,14 @@ caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho
   da faixa piorou (fio por dentro de caixa na Zander): descartado. Efeito colateral: ligar algo no mix pode mudar a letra de uma faixa (as
   letras sempre foram posicionais; os testes comparam pelo id do átomo).
 - **Ctrl+K de novo fecha a paleta** (`7bfbcd3`).
+- **A conta da bateria** (`tudo.sh --lento --stress`, 5 falhas): o stress `escala` pegou o preço de toda caixa cheia — refazer o mapa de 150
+  caixas 1,9 s (trava 450 ms) e 2 fps com o foco andando. 97% era o LAYOUT, e nele o `cruzes` (todo fio × todo fio) e o `livre` (todo trecho ×
+  ~400 obstáculos) num mapa de 17 mil px de altura. Consertos, com o MESMO resultado (conferido caixa a caixa e ponto a ponto contra o código de
+  antes, nas 11 cenas dele e no show de 150, com e sem o Q): `cruzes` com o retângulo de cada fio e uma varredura pela borda esquerda; `livre` com
+  os obstáculos em ordem de altura (busca binária). E o `refaz` REUSA o layout quando a forma não mudou (o mapa solto não depende do foco):
+  refazer 1949 → 69 ms, foco andando 2,6 → 44 fps, abrir 3,0 → 1,2 s; montar do zero 1,9 s → 0,27–0,33 s (trava nova no stress, ≤ 450).
+  Os testes que a 6a deixou velhos: `_F4_CABE` mede "fora" pelo MAPA (rola), não pela janela; `_F3_CONFERE` aceita o plugue da caixa cheia à
+  esquerda (é o desenho) e confere que ele não cai em cima de outra caixa. `transicoes_motor` passa sozinha (a instabilidade conhecida); o
+  `estado` do stress é a falha antiga do id repetido `k1` (já falhava no `488ccd4`; servidor).
 - `tests/mapa_layout.py` acha o node também em `~/.local/node-*/bin` (estava pulando calado e FALHAVA desde antes: as vistas de 1280 da Garage
   Fuzz com fio por dentro de caixa, 309 vistas cruzando). Vistas agora = cada foco × (sem painel, Q) no mapa solto. Teste novo `t6_mapa_solto`.

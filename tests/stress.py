@@ -1450,6 +1450,9 @@ def t_escala():
         r['parado_fps'], _ = M.fps_ms(c, 3, False)
         r['vista'] = c.js("return MAPAV.sh.querySelectorAll('.bx:not(.dobra)').length")   # as caixas abertas (o resto dobrado)
         r['refaz_ms'] = c.js("const t = performance.now(); for (let i = 0; i < 5; i++) MAPAV.refaz(true); return Math.round((performance.now() - t) / 5 * 10) / 10")
+        # (rodada 6a) o refaz reusa o layout quando a forma não mudou (o foco não muda o mapa solto): a MONTAGEM do zero (uma caixa nova, um fio
+        # religado) mede à parte
+        r['monta_ms'] = c.js("const d = MAPAV.dados(), t = performance.now(); for (let i = 0; i < 3; i++) MAPA.LY.monta(d.G, {foco: null, livre: true, nCenas: 8}); return Math.round((performance.now() - t) / 3 * 10) / 10")
         # um knob mudando a cada quadro (o alvo do MIDI): a barra e o envio ao vivo
         k = c.js("const k = Object.keys(CTRL).find(id => id.startsWith('bar:')); return k || null")
         r['andando_fps'] = c.js(f"""const C = CTRL[{json.dumps(k)}]; return new Promise(res => {{ let n = 0, t0 = performance.now();
@@ -1486,7 +1489,7 @@ def t_escala():
         nav_fim(c, br, tmp, pasta)
     print(f"      escala: {r.get('nos')} nós ({r.get('caixas')} caixas no mapa, {r.get('vista')} abertas), tuning.py {r.get('tuning_kb')} KB; servidor: gravar "
           f"{r.get('gravar_ms')} ms, trocar {r.get('trocar_srv_ms')} ms, SSE {r.get('sse_kb')} KB em {r.get('sse_ms')} ms; dash: abrir {r.get('abrir_ms')} ms, "
-          f"parado {r.get('parado_fps')} fps, refazer o mapa {r.get('refaz_ms')} ms, knob andando {r.get('andando_fps')} fps, foco andando (mín) "
+          f"parado {r.get('parado_fps')} fps, refazer o mapa {r.get('refaz_ms')} ms (montar do zero {r.get('monta_ms')} ms), knob andando {r.get('andando_fps')} fps, foco andando (mín) "
           f"{r.get('foco_fps')}, trocar {r.get('trocar_ms')} ms, painel de cenas {r.get('painel_ms')} ms ({r.get('painel_fps')} fps), "
           f"heap {r.get('heap_mb')} MB", flush=True)
     for e in erros[:3]:
@@ -1500,7 +1503,8 @@ def t_escala():
     # um módulo — saíram com ele. As do MAPA, novas: os números de 2026-12-23 neste navegador (Chromium sem tela, pintura em software)
     # com margem. TRAVA CONTRA PIORA: não afrouxar sem dizer por quê.)
     medida('escala', f"fps REAL parado com o mapa de {r.get('caixas')} caixas (trava)", r.get('parado_fps'), '>= 30', (r.get('parado_fps') or 0) >= 30)
-    medida('escala', 'refazer o mapa inteiro (ms, trava; 0,9 s antes de desistir cedo, 0,20-0,25 s em 2026-12-23)', r.get('refaz_ms'), '<= 450', (r.get('refaz_ms') or 1e9) <= 450)
+    medida('escala', 'refazer o mapa inteiro (ms, trava; 0,9 s antes de desistir cedo, 0,20-0,25 s em 2026-12-23; 6a: 0,07 s, o layout reusado)', r.get('refaz_ms'), '<= 450', (r.get('refaz_ms') or 1e9) <= 450)
+    medida('escala', 'MONTAR o layout do zero (ms, trava; 6a: 1,9 s com toda caixa cheia → 0,27 s com obstáculos por altura e a varredura no cruzes)', r.get('monta_ms'), '<= 450', (r.get('monta_ms') or 1e9) <= 450)
     medida('escala', 'fps REAL com um knob mudando a cada quadro (trava)', r.get('andando_fps'), '>= 30', (r.get('andando_fps') or 0) >= 30)
     medida('escala', 'fps REAL com o foco andando pelas caixas, o pior segundo (trava)', r.get('foco_fps'), '>= 20', (r.get('foco_fps') or 0) >= 20)
     medida('escala', 'trocar de cena até o mapa mostrar (ms, pior)', max(r.get('trocar_ms') or [1e9]), '<= 1500',

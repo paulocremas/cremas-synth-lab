@@ -7607,10 +7607,15 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
 function dobraTags(G, ids){ const t = []; for (const id of ids) for (const k of G.nos[id].cs || []) if (k.q != 'mao') t.push(k); return t; }
 
 function cruzes(fios){
-  const out = [], segs = f => f.pts.slice(1).map((p, i) => [f.pts[i], p]);
-  for (let i = 0; i < fios.length; i++) for (let j = i + 1; j < fios.length; j++){ const f = fios[i], g = fios[j]; if (f.A == g.A) continue;
+  // (rodada 6a, o stress de 150 caixas: 0,8 s por montagem) o RETÂNGULO de cada fio, com a folga de 3 do "deitado um no outro": par de fios cujos
+  // retângulos nem se tocam não cruza (o mesmo resultado; o mapa solto é alto e quase todo par é de longe)
+  const out = [], segs = fios.map(f => f.pts.slice(1).map((p, i) => [f.pts[i], p]));
+  const bb = fios.map(f => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const [x, y] of f.pts){ if (x < a) a = x; if (y < b) b = y; if (x > c) c = x; if (y > d) d = y; } return [a - 3, b - 3, c + 3, d + 3]; });
+  const ix = fios.map((_, i) => i).sort((a, b) => bb[a][0] - bb[b][0]);   // varredura: em ordem da borda esquerda, o de dentro para quando começa depois
+  for (let u = 0; u < ix.length; u++) for (let w = u + 1; w < ix.length; w++){ const i = ix[u], j = ix[w], p = bb[i], q = bb[j]; if (q[0] > p[2]) break;
+    const f = fios[i], g = fios[j]; if (f.A == g.A || p[1] > q[3] || q[1] > p[3]) continue;
     let bate = false;
-    for (const [a, b] of segs(f)) for (const [c, d] of segs(g)){
+    for (const [a, b] of segs[i]) for (const [c, d] of segs[j]){
       const fh = a[1] == b[1], gh = c[1] == d[1];
       if (fh != gh){ const [h1, h2, v1, v2] = fh ? [a, b, c, d] : [c, d, a, b], x = v1[0], y = h1[1];
         if (x > Math.min(h1[0], h2[0]) + 1 && x < Math.max(h1[0], h2[0]) - 1 && y > Math.min(v1[1], v2[1]) + 1 && y < Math.max(v1[1], v2[1]) - 1) bate = true; }
@@ -7655,9 +7660,13 @@ function rota(G, L){
      que cruzam e fica com a de menos cruzamentos (busca local: só gasta quando há o que melhorar). */
   const visto = new Set(), nos = [], fixos = [], pend = [], desvios = [], av0 = [];
   let fios = [], usados = [], avisos = [];
+  // (rodada 6a, o stress de 150 caixas: 0,7 s por montagem) os obstáculos em ORDEM de altura: o trecho de fio só olha os que podem estar na altura
+  // dele (busca binária; o mais alto obstáculo diz até onde voltar). O mesmo resultado: só deixa de olhar quem não cruza a altura do trecho.
+  const ord = [...obs].sort((a, b) => a.y - b.y), oy = ord.map(o => o.y), hMax = Math.max(0, ...obs.map(o => o.h));
+  const desde = y => { let lo = 0, hi = oy.length; while (lo < hi){ const m = (lo + hi) >> 1; if (oy[m] < y) lo = m + 1; else hi = m; } return lo; };
   const livre = (x1, y1, x2, y2, A, B) => {
     const lx = Math.min(x1, x2), hx = Math.max(x1, x2), ly = Math.min(y1, y2), hy = Math.max(y1, y2);
-    for (const o of obs){
+    for (let i = desde(ly - hMax - 1); i < ord.length && oy[i] < hy; i++){ const o = ord[i];
       if (o.dono == A && lx >= o.x + o.w - 1) continue;   // a própria caixa de onde sai
       if (o.dono == B && hx <= o.x + 1) continue;         // a caixa onde chega (o plugue dela, no vão, conta)
       if (hx > o.x + .5 && lx < o.x + o.w - .5 && hy > o.y + .5 && ly < o.y + o.h - .5) return false; }
@@ -7993,7 +8002,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   let on = false, T = null, G = null, L = null, sigD = '', tD = 0, segura = null, painel = null, qmSel = 0, midiRev = {}, VIVOS = [];
   // (rodada 6) a VISTA: o zoom (Ctrl+roda, pinça no touchpad) e a rolagem (arrastar o fundo, dois dedos). Não volta ao reabrir (pedido dele, 18/12:
   // abre sempre como na tecla H). Arrastar o fundo só começa depois de ARRASTO_PX (o clique do touchpad anda alguns px).
-  let zoom = 1, arrastou = false;
+  let zoom = 1, arrastou = false, lSig = '', lMem = null;   // (lSig/lMem: o último layout e a forma dele)
   const ZMIN = 0.35, ZMAX = 1.6, ARRASTO_PX = 8;
   let foco = null;   // {key, j, ci, id}: a caixa pela IDENTIDADE (chave + átomo); id = o rótulo de agora (A2…), que muda quando o mapa muda
   const PV = new Map();   // chave pedida ('pre~…' no PRÉ) -> o canvas da prévia (sobrevive ao refazer: nada pisca)
@@ -8538,14 +8547,19 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const Wm = MAIN.clientWidth, hm = MAIN.clientHeight; if (!Wm || !hm) return;
     const bq = noQ() ? [BQ.map(b => [b.chave, b.q, b.r, b.alvos.length, (b.ligas || []).length, tipoTxt(b)]), painel == 'qml' ? [qlCi, linhasQ(blocoSel()).map(r => [r.t, r.n, (r.os || []).length, r.volta, temCurva(blocoSel())])] : 0] : 0;
     const xs = painel == 'lente' ? XL.map(x => [x.t, x.n, (x.os || []).length, x.lista, x.sub]) : 0;   // (as extras da lente: a forma)
-    const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue, bq, xs], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
+    const semVal = (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x, gs = JSON.stringify(G, semVal);
+    const sig = gs + JSON.stringify([foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue, bq, xs], semVal);
     if (sig === sigD && !force) return;
     sigD = sig;
     // (rodada 6, 2026-12-23, pedido dele) o mapa SOLTO: uma montagem só, toda caixa cheia, do tamanho que precisa; a vista ROLA e ARRASTA (e o zoom).
     // Painel nenhum encolhe o mapa: a lente (e a do bloco do Q) é uma janela por cima (modal); o Q fica no rodapé, por cima, e o mapa ganha folga embaixo.
     const grande = painel == 'lente' || painel == 'qml';
     const hp = grande ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, ha = hm;
-    L = Object.keys(G.nos).length ? LY.monta(G, {foco: foco && foco.id, livre: true, qm: noQ(), pre: !!PRE.cena, nCenas: lastScenes.length}) : null;
+    // (rodada 6a, o stress: o foco andando pelas 150 caixas dava 2 fps) o mapa solto NÃO depende do foco: a mesma forma (+ Q, PRÉ, quantas cenas) = o mesmo
+    // layout, sem montar de novo (mudar o foco, abrir a lente, refazer à força só redesenham)
+    const lsig = gs + '|' + noQ() + '|' + !!PRE.cena + '|' + lastScenes.length;
+    if (lsig !== lSig){ lMem = Object.keys(G.nos).length ? LY.monta(G, {foco: foco && foco.id, livre: true, qm: noQ(), pre: !!PRE.cena, nCenas: lastScenes.length}) : null; lSig = lsig; }
+    L = lMem;
     if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'o mapa não montou (avise: é bug)' : 'mesa vazia: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
     const semFonte = !Object.values(T.un).some(u => u.kind === 'src' || u.kind === 'atom');   // (rodada 5) só saída/mix vazios: a dica da mesa vazia segue (era a do canvas)
     const r0 = MAIN.querySelector('.rola'), sx = r0 ? r0.scrollLeft : 0, sy = r0 ? r0.scrollTop : 0;   // (rodada 6) refazer não perde onde a vista estava
