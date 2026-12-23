@@ -2852,7 +2852,8 @@ document.addEventListener('pointerdown', e => {
   const el = e.target.closest('[data-midi]');
   if (el) MIDI.ult = el.dataset.midi;   // o ultimo em que se mexeu: o alvo do M (umTiro)
   if (!MIDI.learn) return;
-  if (!el && !e.target.closest('#midi-bar, #eq, canvas, .drawer')){ learnSolta(); return; }   // (12-06, 3a) clicou fora: desfaz a escolha
+  const noMapa = e.target.id === 'mapa' && e.composedPath().some(x => x.dataset && (x.dataset.k || x.dataset.x || x.dataset.q));   // (rodada 5) um alvo do MAPA: o clique dele arma (learnArm)
+  if (!el && !noMapa && !e.target.closest('#midi-bar, #eq, canvas, .drawer')){ learnSolta(); return; }   // (12-06, 3a) clicou fora: desfaz a escolha
   if (!el || el.closest('#eq')) return;
   e.preventDefault(); e.stopPropagation();
   learnArm(el.dataset.midi);
@@ -3653,6 +3654,7 @@ function pushUndo(){
   if (!undoing && undoBase !== null && undoBase !== s){ undoStack.push(undoBase); if (undoStack.length > 60) undoStack.shift(); redoStack.length = 0; }
   const antes = undoBase; undoBase = s; if (antes !== s) midiSegue(antes); midiPoda();   // (seguir ANTES de podar)
 }
+function umPasso(f){ const n0 = undoStack.length; const v = f(); if (undoStack.length > n0 + 1) undoStack.splice(n0 + 1); return v; }   // um gesto que grava em 2 vezes (nó novo + religar) = UM Ctrl+Z
 function undo(){
   if (G6 && G6.larga()) return;   // com um cabo na mao, o Ctrl+Z e' devolver o cabo
   if (!undoStack.length) return toast('nada pra desfazer');
@@ -4700,13 +4702,13 @@ function outForScreen(s, xy, ref){
   toast(`${o.nome}: ligue o que vai pra essa tela na entrada dela`);
   return o;
 }
-function freeXY(){ return G6.viewPt(0.6, 0.3); }
+function freeXY(){ const ys = lastOverlays.filter(o => o.xy).map(o => o.xy[1]); return [40, 300 + (ys.length ? Math.max(...ys) : 0)]; }   // (rodada 5: sem a vista do G6; = o xyNovo do mapa)
 // SAIDA FACIL (2026-12-05): "+ saída" (o aviso no canvas quando a cena nao tem saida; o menu do modulo: "mandar pra uma saída") =
 // uma saida nova LENDO o modulo (o escolhido, ou a PONTA da corrente: quem nao manda fio pra ninguem, mixer primeiro, o mais a' direita),
 // nascendo a' direita dele. Uma saida sem nada ligado e' reaproveitada (o fio entra nela).
 function outFrom(key){
   const o = key && rowOf(key); if (o && o.kind === 'out') return o;
-  const ref = o ? '@' + ensureRowId(o) : null, n = key && G6.scene && G6.scene.by[key], xy = n ? [n.x + n.w + 110, n.y] : freeXY();
+  const ref = o ? '@' + ensureRowId(o) : null, xy = o && o.xy ? [o.xy[0] + 400, o.xy[1]] : freeXY();
   const empty = ref && outRows().find(x => !(x.layers || []).some(L => nodeKeyOfRef(L.from)));
   if (empty){ plug(ref, { key: chKey(empty), port: 'L', idx: 0 }); setSel(chKey(empty), -1, true); return empty; }
   const s = screenOuts().find(z => !z.o);
@@ -8317,6 +8319,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   }
   const ent = (u, x, de) => ({nm: de, md: x.L.off ? 'desligada' : (x.L.blend || 'normal'), c: ctlCamada(u, x.L)});
   function dados(){
+    if (activeScene !== palCena){ const ia = palCena !== null; palCena = activeScene; if (ia && pal){ pal = null; pintaOv(); } }   // (rodada 5) trocou a cena: a paleta aberta (o "cabo na mão" de antes) cai, não liga nada na cena nova
     midiRev = {}; const M = midiMapAll(); for (const k in M) for (const id of M[k]) if (!(id in midiRev)) midiRev[id] = k;
     T = topo(lastOverlays, lastBindings, catOf); G = veste(T, roupa, ent); G.botoes = {};
     ROT = {}; for (const [r, u] of Object.entries(T.un)) ROT[u.uid] = r;
@@ -8809,7 +8812,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       if (L) break;
     }
     if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'a janela é pequena demais pra este mapa: aumente a janela' : 'mesa vazia: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
-    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}${L.W > Wm + 1 ? ';overflow-x:auto' : ''}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px${L.W > Wm + 1 ? `;width:${L.W}px` : ''}">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
+    const semFonte = !Object.values(T.un).some(u => u.kind === 'src' || u.kind === 'atom');   // (rodada 5) só saída/mix vazios: a dica da mesa vazia segue (era a do canvas)
+    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}${L.W > Wm + 1 ? ';overflow-x:auto' : ''}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px${L.W > Wm + 1 ? `;width:${L.W}px` : ''}">${mapaH()}${semFonte ? '<div class="msg" style="position:absolute;left:0;bottom:0;pointer-events:none">mesa sem fonte: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)</div>' : ''}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
     VIS.innerHTML = visH(); TKE.innerHTML = tkH();
     for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, big = !!th.closest('.painel');
       let c = PV.get(k + (big ? '|L' : '')); if (!c){ c = document.createElement('canvas'); PV.set(k + (big ? '|L' : ''), c); }
@@ -8945,7 +8949,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const x = alvoK(e); if (!x || x.k.os || MIDI.learn) return;
     e.preventDefault(); bar.setPointerCapture(e.pointerId);
     const o = x.k._o, md = o.md(), rc = bar.getBoundingClientRect(), w0 = md && !md.pausa ? (md.hi ?? 1) - (md.lo ?? o.get()) : 0;
-    segura = {moveu: false};
+    segura = {moveu: false}; if (o.id) MIDI.ult = o.id;   // (o último em que se mexeu: o alvo do M fora de um controle)
     const em = ev => { const v = clamp01((ev.clientX - rc.left) / rc.width); segura.moveu = true;
       if (md && !md.pausa){ const lo = Math.max(-Math.min(0, w0), Math.min(1 - Math.max(0, w0), v - w0 / 2)); md.lo = r3(lo); md.hi = r3(lo + w0); }   // com movimento: a FAIXA anda (a largura fica)
       else o.set(v);
@@ -8984,7 +8988,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     ['P', 'PRÉ: o mapa mostra e edita a PRÓXIMA; a SAÍDA segue no ar'], ['Espaço', 'GO: a PRÓXIMA vai pro ar'], ['.', 'blackout'], ['segurar letra', 'a cena daquela letra; tocar = a função da letra, se tiver'],
     ['Ctrl+K', 'paleta: ações, etapas, cenas e mídia'], ['Ctrl+Z', 'desfaz'], ['?', 'esta lista'], ['Esc', 'fecha o que está aberto (paleta, lista, lente, quem mexe)']];
   const donoRepetido = () => { const v = {}; for (const [k] of TECLAS) for (const x of k.split(/\s+ou\s+|,/)) { const t = x.trim(); if (v[t]) return t; v[t] = 1; } return null; };
-  let pal = null, aj = false, comT = 0, btnK = null;   // pal = {modo: tudo | ligar | paralelo | fonte, q, i}
+  let pal = null, aj = false, comT = 0, btnK = null, palCena = null;   // pal = {modo: tudo | ligar | paralelo | fonte, q, i}
   const atual = () => { const no = foco && G && G.nos[foco.id]; return no ? todos(no)[foco.ci] || null : null; };
   const unid = () => foco && T && T.un[foco.id] || null;
   const alvo = () => { if (!on) return ''; const id = painel == 'qml' ? (QL[qlCi] || {}).id : (extraAtual() || {}).id || (atual() || {_o: {}})._o.id; return id && CTRL[id] && midiAlvoExiste(id) ? id : ''; };
@@ -9101,7 +9105,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   const xyDe = o => o && o.xy ? [o.xy[0] + 60, o.xy[1] + 60] : [0, 0];
   // (rodada 5) o que era da RODA do canvas: a receita depois da etapa em foco (o nó novo lê ela; quem lia ela passa a ler o fim da receita)
   function ligaReceita(r){ const u = unid(); if (!u) return toast('escolha uma etapa'); if (u.kind === 'out') return toast('a SAÍDA é o fim: escolha uma etapa antes dela');
-    const ov = looseNode(xyDe(u.row), recipeItems(r), '@' + ensureRowId(u.row)); poeDepois(u, ov); refaz(true); toast(`receita “${r.nome || r.name}” ligada depois (Ctrl+Z volta)`); }
+    umPasso(() => poeDepois(u, looseNode(xyDe(u.row), recipeItems(r), '@' + ensureRowId(u.row)))); refaz(true); toast(`receita “${r.nome || r.name}” ligada depois (Ctrl+Z volta)`); }
   const xyNovo = () => [40, 300 + Math.max(0, ...lastOverlays.map(o => (o.xy || [0, 0])[1]))];   // (a posição no mapa é automática; o xy só guarda a ordem)
   const novos = () => {   // FONTE NOVA, MIXER, SAÍDA, RECEITA SOLTA (era a roda do canvas): o que não entra "depois de" uma etapa
     const vai = fn => () => { fn(); refaz(true); };
@@ -9119,7 +9123,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       newNode(ref, xyDe(u.row), item);
     } else if (u.kind === 'atom' && u.j < st.length - 1) insertItems(u.key, u.j + 1, [item]);   // (nó antigo com vários átomos: fica na pilha dele)
     else if (u.kind === 'src' && st.length) insertItems(u.key, 0, [item]);
-    else poeDepois(u, newNode('@' + ensureRowId(u.row), xyDe(u.row), item));   // (o nó novo lê a etapa; quem lia ela passa a ler o novo)
+    else umPasso(() => poeDepois(u, newNode('@' + ensureRowId(u.row), xyDe(u.row), item)));   // (o nó novo lê a etapa; quem lia ela passa a ler o novo)
     dados(); const r = Object.keys(T.un).find(r => T.un[r].it === item); if (r) focaEm(r); else refaz(true);
     toast(`${fxName(file)} ${paralelo ? 'em paralelo' : 'ligado depois'} (Ctrl+Z volta)`);
   }
