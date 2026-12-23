@@ -7,8 +7,9 @@
 <meta name="description" content="PRISMA: um sintetizador de imagem ao vivo. Como cada peça funciona e conversa com as outras, em linguagem simples.">
 <link rel="icon" href="https://paulocremas.github.io/favicon.png">
 <style>
-  /* PRISMA · como funciona (2026-11-27): a explicação em linguagem simples, atualizada com a repaginada (barra de show, pílula da vista,
-     monitor do programa), o RELÓGIO E SOM, o envelope (gatilho + OUT ∿ ½), a MÃO, o vai-e-volta de cena e as peles.
+  /* PRISMA · como funciona (2026-11-27; 2026-12-23: o canvas saiu, o MAPA é a única vista — caixas em colunas, lente Z, quem mexe Q,
+     L = quem mexe aqui, Enter, paleta Ctrl+K, gaveta das cenas; os eventos ligam no destino): a explicação em linguagem simples.
+     As fotos do canvas antigo saíram (as novas ficam para quando houver fotos do mapa).
      Convenções da casa: cor = significado (imagem azul, sinal âmbar, evento verde — as mesmas do app); "por quê?" sempre visível;
      detalhe extra em <details> retraído; termos do GLOSSÁRIO viram link sozinhos (linkify, 1ª vez em cada seção). */
   :root { color-scheme: dark;
@@ -104,12 +105,12 @@
     <b>Nesta página</b>
     <a href="#ideia">1 · A ideia em um minuto</a>
     <a href="#tela">2 · A tela, peça por peça</a>
-    <a href="#tres">3 · As três coisas que correm nos cabos</a>
+    <a href="#tres">3 · Imagem, sinal e evento</a>
     <a href="#modulos">4 · Os módulos</a>
-    <a href="#cabos">5 · Cabos de imagem</a>
+    <a href="#cabos">5 · Fios de imagem</a>
     <a href="#mistura">6 · Mixer e saída</a>
     <a href="#movimento">7 · Movimento: knobs que andam sozinhos</a>
-    <a href="#eventos">8 · Eventos: o relógio e o som viram cabo</a>
+    <a href="#eventos">8 · Eventos: ligados no destino</a>
     <a href="#mao">9 · A MÃO: macros e pads</a>
     <a href="#musica">10 · Como o PRISMA ouve</a>
     <a href="#ver">11 · Como o PRISMA enxerga</a>
@@ -128,7 +129,7 @@
 <p>Um sintetizador modular de som é uma caixa cheia de módulos pequenos — um faz uma onda, outro filtra, outro muda o
 volume — ligados por cabos. Nenhum módulo sozinho é "a música": a música sai das <b>ligações</b>.</p>
 <p>O PRISMA é a mesma ideia aplicada à imagem. Cada módulo faz <b>uma coisa só</b> (girar, desfocar, mudar a cor,
-desenhar listras…) e você liga um no outro com cabos. A imagem entra por um lado (câmera, vídeo, tela do computador)
+desenhar listras…) e você liga um depois do outro. A imagem entra por um lado (câmera, vídeo, tela do computador)
 e sai pelo outro (projetor, telão, webcam virtual). A música, ouvida o tempo todo, faz os knobs se mexerem sozinhos.</p>
 
 <svg class="flow" viewBox="0 0 820 300" role="img" aria-label="Fontes de imagem passam por módulos, mixer e saída até as telas; a música vira sinais e eventos que movem os knobs">
@@ -140,7 +141,7 @@ e sai pelo outro (projetor, telão, webcam virtual). A música, ouvida o tempo t
     <rect x="542" y="34" width="118" height="72" rx="10" fill="#14171c" stroke="#5b9cf0" stroke-width="1.5"/><text x="601" y="60" fill="#5b9cf0" font-weight="800">SAÍDA</text><text x="601" y="78" font-size="12">efeitos · master</text><text x="601" y="94" font-size="12">proteção</text>
     <rect x="700" y="34" width="112" height="72" rx="10" fill="#14171c" stroke="#3a414c" stroke-width="1.5"/><text x="756" y="64" font-weight="800">TELAS</text><text x="756" y="84" font-size="12">projetor · telão</text>
     <rect x="8" y="196" width="134" height="72" rx="10" fill="#14171c" stroke="#e3b341" stroke-width="1.5"/><text x="75" y="226" fill="#e3b341" font-weight="800">MÚSICA</text><text x="75" y="246" font-size="12">o som do computador</text>
-    <rect x="186" y="196" width="150" height="72" rx="10" fill="#14171c" stroke="#4fd08a" stroke-width="1.5"/><text x="261" y="222" fill="#4fd08a" font-weight="800">RELÓGIO E SOM</text><text x="261" y="241" font-size="12">batida · kick · drop</text><text x="261" y="257" font-size="12">(eventos)</text>
+    <rect x="186" y="196" width="150" height="72" rx="10" fill="#14171c" stroke="#4fd08a" stroke-width="1.5"/><text x="261" y="222" fill="#4fd08a" font-weight="800">EVENTOS</text><text x="261" y="241" font-size="12">batida · kick · drop</text><text x="261" y="257" font-size="12">(eventos)</text>
     <rect x="380" y="196" width="280" height="72" rx="10" fill="#14171c" stroke="#f0a83a" stroke-width="1.5"/><text x="520" y="222" fill="#f0a83a" font-weight="800">ALTERADORES · MÃO</text><text x="520" y="242" font-size="12">viram eventos e sinais em movimento</text><text x="520" y="258" font-size="12">(sinal 0 a 1)</text>
   </g>
   <g fill="none" stroke-width="2" marker-end="url(#ar)">
@@ -151,7 +152,7 @@ e sai pelo outro (projetor, telão, webcam virtual). A música, ouvida o tempo t
 </svg>
 <p>Em cima, a <span class="t img">imagem</span> anda da esquerda para a direita. Embaixo, a música vira
 <span class="t ev">eventos</span> ("bateu o bumbo!") e <span class="t sig">sinais</span> (um número que sobe e desce),
-que sobem pelos cabos e giram os knobs dos módulos.</p>
+que você liga nos controles dos módulos e que giram os knobs sozinhos.</p>
 <div class="pq"><p>Separar <b>o que transforma a imagem</b> (módulos) de <b>o que faz mexer</b> (alteradores) é a decisão mais
 importante do projeto. Um módulo de giro não sabe nada de música: ele gira o quanto o knob mandar. Quem liga o giro ao
 bumbo é o alterador. Assim, qualquer movimento serve em qualquer knob — e não existe um "giro que pulsa", um "giro que
@@ -161,49 +162,45 @@ segue o grave"… é um giro só.</p></div>
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="tela"><span class="n">2</span>A tela, peça por peça</h2>
-<p>Tudo acontece numa tela só — como num rack de verdade, monta-se e toca-se no mesmo lugar. Em cima fica o que você
-<b>toca</b> durante o show; no meio, o <b>canvas</b> com os módulos; nos cantos, a vista e o programa.</p>
-<figure>
-  <div class="anot"><img src="img/v6-01-tela.jpg" width="1366" height="768" alt="A tela do PRISMA: barra de cima com música, cena, equipamento, efeitos, master, socorro e blackout; no canvas, uma fonte, os módulos Contornar e Matiz, um mixer, dois envelopes, o relógio e som e três saídas; no canto de baixo, a pílula da vista" loading="lazy">
-  <span class="pin" style="left:11%;top:9.6%">1</span><span class="pin" style="left:31.1%;top:9.6%">2</span><span class="pin" style="left:45.4%;top:9.6%">3</span><span class="pin" style="left:64.6%;top:9.6%">4</span><span class="pin" style="left:78%;top:9.6%">5</span><span class="pin" style="left:87.8%;top:9.6%">6</span><span class="pin" style="left:94.6%;top:9.6%">7</span><span class="pin" style="left:3.2%;top:34.9%">8</span><span class="pin" style="left:21.6%;top:31.8%">9</span><span class="pin" style="left:31.5%;top:54.2%">10</span><span class="pin" style="left:51.8%;top:62.8%">11</span><span class="pin" style="left:39%;top:66%">12</span><span class="pin" style="left:77.4%;top:23.4%">13</span><span class="pin" style="left:75.4%;top:89%">14</span><span class="pin" style="left:40.6%;top:95.4%">15</span></div>
-  <figcaption>A tela do PRISMA; os números ficam ao lado de cada peça (as telinhas estão pretas porque a foto foi tirada sem imagem chegando).</figcaption>
-</figure>
-<ol class="legend">
-  <li><i>1</i><span><b>Visor da música</b>: o andamento (BPM), em que batida e frase estamos, a seção (intro, sobe, drop) e o tom. Quando ele não tem certeza da batida, o número apaga. Clique = acertar na mão (TAP, dobrar, dividir, marcar o "1").</span></li>
-  <li><i>2</i><span><b>Cena</b>: ◀ volta para a cena anterior da lista, ▶ vai para a seguinte; o nome abre a lista de cenas.</span></li>
-  <li><i>3</i><span><b>Próxima + GO</b>: a cena marcada como próxima e o botão que a põe no ar (ou a tecla Espaço).</span></li>
-  <li><i>4</i><span><b>Equipamento</b>: telão, som, câmera, MIDI e luzes, cada um com uma luz que diz se está pronto; arquivos e teclas.</span></li>
-  <li><i>5</i><span><b>Efeitos e Master</b>: quanto de todos os efeitos aparece, e o brilho final.</span></li>
-  <li><i>6</i><span><b>Socorro</b> (a boia): acende amarelo ou vermelho quando algo vai mal e mostra quantos problemas há; clique = o que fazer.</span></li>
-  <li><i>7</i><span><b>Blackout</b>: tela preta na hora, sob uma tampa (1º clique levanta, 2º aperta).</span></li>
-  <li><i>8</i><span><b>Fonte</b>: de onde vem a imagem. Uma fonte = um arquivo; "trocar a fonte ▾" embaixo põe outro no lugar.</span></li>
-  <li><i>9</i><span><b>Módulo</b>: telinha com o resultado, knobs, entradas à esquerda e a saída <b>OUT</b> à direita.</span></li>
-  <li><i>10</i><span><b>Cabos</b>: azul leva imagem, âmbar leva sinal, verde leva evento.</span></li>
-  <li><i>11</i><span><b>Alterador</b> (aqui um envelope): faz o knob andar sozinho — veja <a href="#movimento">movimento</a>.</span></li>
-  <li><i>12</i><span><b>Relógio e som</b>: os eventos da música (kick, caixa, batida, compasso…) como jacks para ligar.</span></li>
-  <li><i>13</i><span><b>Saídas</b>: uma por tela do palco; cada uma mostra o que vai para lá.</span></li>
-  <li><i>14</i><span><b>Pílula da vista</b>: desfazer, zoom, caber tudo e o menu ⋯ (arrumar, cabos, programa, pele).</span></li>
-  <li><i>15</i><span><b>Visor de avisos</b>: frases curtas sobre o que acabou de acontecer.</span></li>
-</ol>
-<p>O <b>programa</b> (o que o público está vendo) fica num monitor pequeno no canto de baixo, em cima da pílula. Dá para
-recolhê-lo numa aba "NO AR" ou pôr atrás do canvas, como fundo.</p>
-<p>Para criar qualquer coisa, abra a <b>roda</b>: dois cliques no vazio do canvas (ou a tecla Enter). Por fora ficam as
-famílias de módulos, as fontes, os mixers e saídas; no anel de dentro, os alteradores, separados por <b>de onde vem o
-movimento</b>: relógio, som, imagem e corpo, mão.</p>
-<figure><img src="img/v6-03-roda.jpg" width="1366" height="768" alt="A roda aberta no meio do canvas: famílias de módulos por fora e, no anel de dentro, Relógio, Som, Imagem e corpo e Mão" loading="lazy">
-<figcaption>A roda: escolha a família e depois o módulo. O módulo nasce onde você abriu a roda.</figcaption></figure>
+<p>Tudo acontece numa tela só — monta-se e toca-se no mesmo lugar. Em cima fica a barra com o que você <b>toca</b> durante o show;
+embaixo, o <b>mapa</b>: o caminho da imagem, da fonte até a saída, da esquerda para a direita.</p>
+<h3>A barra de cima</h3>
+<ul>
+  <li><b>Visor da música</b>: o andamento (BPM), em que batida e frase estamos, a seção (intro, sobe, drop) e o tom. Quando ele não tem certeza da batida, o número apaga. Clique = acertar na mão (TAP, dobrar, dividir, marcar o "1").</li>
+  <li><b>Cena</b>: ◀ volta para a cena anterior da lista, ▶ vai para a seguinte; o nome abre a <b>gaveta das cenas</b> (a lista, criar, renomear, arquivo, transição, cor da cena, variações).</li>
+  <li><b>Próxima, PRÉ e GO</b>: a cena marcada como próxima, o PRÉ (preparar a próxima sem ninguém ver) e o botão que a põe no ar (ou a tecla Espaço).</li>
+  <li><b>Equipamento</b>: telão, som, câmera, MIDI e luzes, cada um com uma luz que diz se está pronto; arquivos e teclas.</li>
+  <li><b>Efeitos e Master</b>: quanto de todos os efeitos aparece, e o brilho final.</li>
+  <li><b>Socorro</b> (a boia): acende amarelo ou vermelho quando algo vai mal e mostra quantos problemas há; clique = o que fazer.</li>
+  <li><b>Blackout</b>: tela preta na hora, sob uma tampa (1º clique levanta, 2º aperta).</li>
+</ul>
+<h3>O mapa</h3>
+<ul>
+  <li>Cada peça é uma <b>caixa</b> com a telinha dela e os controles, numa <b>coluna</b> pelo papel dela: <b>1</b> fonte, <b>2</b> efeitos da faixa,
+    <b>3</b> mix, <b>4</b> efeitos gerais, <b>5</b> saída. As setas mostram por onde a imagem passa.</li>
+  <li><b>Clique</b> numa caixa (ou as setas do teclado) põe o foco nela. <b>Dois cliques</b> (ou <kbd>Z</kbd>) abrem a <b>lente</b>: os controles
+    grandes e, embaixo, de onde vem a imagem, as entradas do mix, a fonte, o vídeo e o fundo.</li>
+  <li><b>Quem mexe</b> (<kbd>Q</kbd>): um bloco para cada coisa que faz os knobs andarem (cada alterador, o botão, o MIDI, cada evento, a MÃO).</li>
+  <li><b>Criar algo</b>: <kbd>Enter</kbd> liga um efeito depois da caixa em foco; <kbd>Ctrl</kbd>+<kbd>K</kbd> abre a <b>paleta</b> com tudo — fonte nova,
+    mixer, saída, receitas, cenas, peles. Digite para procurar.</li>
+  <li><b>Clique direito</b> numa caixa = o menu dela (abrir na lente, entrar no mix, máscara, soltar da corrente, mandar pra uma saída,
+    duplicar, apagar…).</li>
+  <li>Caixa que ninguém lê fica na prateleira dos <b>soltos</b>, embaixo do mapa: não vai pro ar até você clicar nela (ela entra depois da caixa em foco).</li>
+</ul>
+<div class="pq"><p>Até dez/2026 havia um canvas com módulos soltos e cabos puxados à mão. O mapa ficou no lugar dele porque mostra
+melhor o caminho da imagem: as caixas se arrumam sozinhas, na ordem em que a imagem passa, e tudo pode ser feito pelo teclado, sem arrastar nada.</p></div>
 </section>
 
 <!-- ============================================================ -->
 <section data-g>
-<h2 id="tres"><span class="n">3</span>As três coisas que correm nos cabos</h2>
-<p>Tudo no PRISMA é uma destas três coisas. A cor do cabo diz qual delas está passando — em qualquer aparência que você escolher.</p>
+<h2 id="tres"><span class="n">3</span>Imagem, sinal e evento</h2>
+<p>Tudo no PRISMA é uma destas três coisas. Só a imagem anda por fios; o sinal e o evento se ligam direto no controle que vão mexer.</p>
 <div class="three">
-  <div><span class="t img">imagem</span><p>Uma foto colorida com transparência, 60 vezes por segundo. Sai do <b>OUT</b> de um módulo e entra no <b>in</b> de outro. Jack redondo.</p></div>
-  <div><span class="t sig">sinal</span><p>Um único número que vai de 0 a 1 e muda com o tempo: o grave da música, uma onda lenta, a altura da sua mão. Entra no centro de um <b>knob</b>. Jack redondo.</p></div>
-  <div><span class="t ev">evento</span><p>Um "agora!": bateu o bumbo, começou o compasso, chegou o drop. Liga, desliga, troca ou dispara alguma coisa. Jack <b>quadrado</b>.</p></div>
+  <div><span class="t img">imagem</span><p>Uma foto colorida com transparência, 60 vezes por segundo. Sai de uma caixa e entra na seguinte: são as setas do mapa.</p></div>
+  <div><span class="t sig">sinal</span><p>Um único número que vai de 0 a 1 e muda com o tempo: o grave da música, uma onda lenta, a altura da sua mão. Gira um <b>knob</b>: a tecla <kbd>L</kbd> liga.</p></div>
+  <div><span class="t ev">evento</span><p>Um "agora!": bateu o bumbo, começou o compasso, chegou o drop. Liga, desliga, troca ou dispara alguma coisa. Também pela tecla <kbd>L</kbd>.</p></div>
 </div>
-<div class="pq"><p>Separar os três deixa cada cabo dizer uma coisa só. Um sinal <b>gira</b> um knob aos poucos; um evento
+<div class="pq"><p>Separar os três deixa cada ligação dizer uma coisa só. Um sinal <b>gira</b> um knob aos poucos; um evento
 <b>muda</b> algo de uma vez. Se fosse tudo igual, um bumbo ligado num knob viraria um tremelique sem forma.</p></div>
 </section>
 
@@ -214,7 +211,7 @@ movimento</b>: relógio, som, imagem e corpo, mão.</p>
 ponto da imagem?"</i>. A placa de vídeo faz essa pergunta para os 2 milhões de pontos da tela ao mesmo tempo, 60 vezes por
 segundo. Por isso o PRISMA aguenta muitos módulos sem engasgar.</p>
 <h3>As famílias</h3>
-<p>A cor do gabinete mostra a família. Cada família responde a um tipo de pergunta:</p>
+<p>Cada família tem uma cor plana (a mesma na lista de efeitos) e responde a um tipo de pergunta:</p>
 <div class="tw"><table>
 <thead><tr><th>família</th><th>o que faz</th><th>exemplos</th></tr></thead>
 <tbody>
@@ -235,8 +232,8 @@ segundo. Por isso o PRISMA aguenta muitos módulos sem engasgar.</p>
   <li>Todo knob vai de <b>0 a 1</b> — por isso qualquer movimento cabe em qualquer knob.</li>
   <li>O knob principal em 0 = o módulo <b>não faz nada</b>: a imagem passa intacta. Knobs de dois lados têm o "nada" no meio.</li>
   <li>Algumas escolhas são teclas (<i>imagem / preto</i>), réguas com entalhes ou seletores giratórios.</li>
-  <li>Cada módulo tem uma luzinha <b>LIGA</b> no canto e um fader embaixo da telinha: a <b>força</b>, nos que entortam ou movem
-    a imagem, ou a opacidade, nos outros.</li>
+  <li>Cada módulo liga e desliga (tecla <kbd>0</kbd> com a caixa em foco) e tem um fader, o primeiro controle da caixa: a <b>força</b>, nos que
+    entortam ou movem a imagem, ou a opacidade, nos outros.</li>
 </ul>
 <div class="pq"><p>O "nada previsível" é o que faz o movimento parecer musical. Se o knob pulsa do 0 até 0,8 no bumbo, o efeito
 <b>aparece e some</b> na batida. Se o 0 não fosse "nada", o efeito nunca sumiria e o pulso viraria tremedeira.</p></div>
@@ -249,37 +246,38 @@ entortam ou movem a imagem, ou a opacidade, nos outros.</p>
 sozinhos), o <b>Feedback</b> (rastros). Um evento da música pode <b>semear</b> ou <b>limpar</b> essa memória: "no drop, o
 coral apaga e cresce de novo".</p>
 <h3>Máscaras: onde o efeito vale</h3>
-<p>Uma máscara é uma imagem em preto e branco que diz "aqui sim, aqui não". Todo módulo tem uma entrada <b>másc</b>.
+<p>Uma máscara é uma imagem em preto e branco que diz "aqui sim, aqui não". Clique direito num módulo › <b>máscara</b> e escolha qual.
 Exemplo: Fonte → Desfocar com a máscara <i>Fundo</i> = desfoca o cenário e deixa a pessoa nítida, como o modo retrato do celular.</p>
 </section>
 
 <!-- ============================================================ -->
 <section data-g>
-<h2 id="cabos"><span class="n">5</span>Cabos de imagem</h2>
-<p>Qualquer saída liga em qualquer entrada. Uma entrada aceita <b>um</b> cabo; uma saída alimenta quantos você quiser.</p>
+<h2 id="cabos"><span class="n">5</span>Fios de imagem</h2>
+<p>As setas do mapa são os fios da imagem. Ninguém puxa fio à mão: uma caixa recebe a imagem de <b>uma</b> outra caixa; uma caixa pode
+mandar a sua para quantas você quiser.</p>
 <ul>
-  <li><b>in</b> — a imagem principal, que o módulo transforma (jack verde).</li>
-  <li><b>B</b> — uma segunda imagem, para quem precisa de duas (Misturar, Deslocar).</li>
-  <li><b>másc</b> — a máscara (jack rosa).</li>
+  <li><b>De onde vem</b> — na lente da caixa (<kbd>Z</kbd>), a linha <b>recebe de</b> lista toda caixa que manda imagem; escolha uma.</li>
+  <li><b>Pôr um efeito no meio</b> — <kbd>Enter</kbd> numa caixa liga um efeito novo logo depois dela, já no meio do fio. <kbd>Shift</kbd>+<kbd>Enter</kbd>
+      põe em paralelo: lê o mesmo que ela.</li>
+  <li><b>Tirar da corrente</b> — clique direito › <b>soltar da corrente</b>: a corrente se fecha em volta e ele vai para os soltos.</li>
 </ul>
 <h3>Corrente: um sobre o outro</h3>
 <p>Quando um módulo lê outro em fila (Fonte → Contornar → Vinheta), o segundo age <b>só no que o primeiro fez</b>. No exemplo,
-a vinheta escurece as <i>linhas</i> do contorno — não a câmera por trás delas. Quer o efeito na imagem inteira? Puxe um
-cabo paralelo direto da fonte.</p>
+a vinheta escurece as <i>linhas</i> do contorno — não a câmera por trás delas. Quer o efeito na imagem inteira? Faça a vinheta receber
+direto da fonte (lente › recebe de).</p>
 <h3>Laço = feedback</h3>
-<p>Se você fecha um círculo (a saída volta para a entrada de um módulo anterior), o PRISMA não trava: o cabo que fecha o laço
+<p>Se você fecha um círculo (uma caixa recebe de outra que vem <i>depois</i> dela — a lista marca como "laço"), o PRISMA não trava: o laço
 entrega <b>o quadro anterior</b>. É o mesmo que apontar uma câmera para a própria TV. Com um Rodar no laço sai uma espiral;
 com um Desfocar, fumaça.</p>
 <div class="som"><p>É o eco: o som de agora volta um pouquinho atrasado, misturado ao novo, cada vez mais fraco.</p></div>
-<div class="dica"><p>Para pôr um módulo no meio de um cabo, arraste-o solto por cima do cabo: o cabo acende e, ao soltar, o
-módulo entra e os vizinhos abrem espaço. Para tirar um módulo da corrente, <b>sacuda</b> ele.</p></div>
 </section>
 
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="mistura"><span class="n">6</span>Mixer e saída</h2>
-<p>O <b>mixer</b> tem 2, 4 ou 8 entradas. Cada entrada é uma camada com seu fader de opacidade e um olho (entra/sai); a de
-cima fica na frente. Como as camadas se combinam é o <b>modo</b>:</p>
+<p>O <b>mixer</b> (<kbd>Ctrl</kbd>+<kbd>K</kbd> › mixer) tem 2, 4 ou 8 entradas e mora na coluna do meio do mapa. Cada entrada é uma camada com a
+sua opacidade e um botão <b>ligada/desligada</b>; a de cima fica na frente. Na lente do mixer, <b>+ entrada</b> escolhe o que entra; numa fonte, clique
+direito › <b>entrar no mix</b> faz o mesmo. Como as camadas se combinam é a <b>mistura</b>:</p>
 <div class="tw"><table>
 <thead><tr><th>modo</th><th>o que faz</th><th>quando usar</th></tr></thead>
 <tbody>
@@ -289,7 +287,7 @@ cima fica na frente. Como as camadas se combinam é o <b>modo</b>:</p>
 <tr><td>multiplicar</td><td>escurece: só passa o que é claro nas duas</td><td>sombra, textura</td></tr>
 <tr><td>diferença</td><td>mostra onde as duas diferem</td><td>psicodélico</td></tr>
 </tbody></table></div>
-<p>A <b>saída</b> é a ponta final, uma por tela do palco. Depois dela vêm, em ordem: a cor da cena, a transição (quando
+<p>A <b>saída</b> é a ponta final (a última coluna do mapa), uma por tela do palco. Depois dela vêm, em ordem: a cor da cena, a transição (quando
 troca de cena), a cor geral, o fader <b>Efeitos</b> e o <b>Master</b>.</p>
 <div class="pq"><p>O Efeitos existe para "voltar para a imagem limpa" de uma vez, sem desligar módulo por módulo. O Master
 fica por último porque é o freio de mão: o que estiver antes, ele manda.</p></div>
@@ -298,8 +296,9 @@ fica por último porque é o freio de mão: o que estiver antes, ele manda.</p><
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="movimento"><span class="n">7</span>Movimento: knobs que andam sozinhos</h2>
-<p>Um knob parado dá uma imagem parada, e no show suas mãos não dão conta de 20 knobs. Quem gira é o <b>alterador</b>: um
-módulo prateado com uma telinha de osciloscópio, que desenha a onda que ele está produzindo.</p>
+<p>Um knob parado dá uma imagem parada, e no show suas mãos não dão conta de 20 knobs. Quem gira é o <b>alterador</b>: uma peça que
+produz um sinal e o desenha num traço, para você ver o que ele está fazendo. Ele não ocupa caixa no mapa: mora no <b>quem mexe</b>
+(tecla <kbd>Q</kbd>), um bloco por alterador.</p>
 <h3>Os três jeitos de um alterador andar</h3>
 <div class="tw"><table>
 <thead><tr><th>jeito</th><th>como anda</th><th>exemplo</th></tr></thead>
@@ -309,32 +308,28 @@ módulo prateado com uma telinha de osciloscópio, que desenha a onda que ele es
 <tr><td><b>segue</b></td><td>acompanha um sinal, suavizado</td><td><i>segue o grave</i>: o zoom acompanha o baixo</td></tr>
 </tbody></table></div>
 <div class="som"><p>São o LFO (loop), o envelope disparado (envelope) e o seguidor de envoltória (segue) de qualquer sintetizador.</p></div>
-<h3>O envelope, de perto</h3>
-<figure><img src="img/v6-14-mao-envelope.jpg" width="1366" height="768" alt="De perto: o módulo MÃO com quatro faders e quatro pads, e envelopes com o gatilho à esquerda e a placa OUT à direita" loading="lazy">
-<figcaption>À esquerda, a MÃO; no meio e à direita, envelopes (Estoura no drop, Pulsa) e o Relógio e som.</figcaption></figure>
-<ul>
-  <li><b>Gatilho</b> (jack quadrado à esquerda, com o nome em cima): o <span class="t ev">evento</span> que dispara o envelope.
-      Quando o evento não vem de um módulo — uma seção da música, por exemplo — o nome dele aparece ali mesmo ("drop").</li>
-  <li><b>Placa OUT</b> (à direita), com as duas saídas juntas:
-      <b>∿</b> (redondo) = o <span class="t sig">sinal</span> de 0 a 1 que vai para os knobs;
-      <b>½</b> (quadrado) = o <b>comparador</b>, que manda um <span class="t ev">evento</span> toda vez que o sinal passa da metade.</li>
-  <li><b>Inverter</b> (a tecla no canto de cima): o que subia no bumbo passa a descer.</li>
-  <li><b>Linhas de baixo</b>: uma por knob ligado, com a faixa <b>de / até</b>.
-      No giro do Polar, do Virar, do Fractal, do Globo, do Cubo, da Escultura, da Gravura, do Cromar, da Roda, da Roleta, da Limalha, das Escamas e do Holofote, e no ângulo do Volume, do Cubo, da Escultura, da Fila, da Pelúcia, da Poeira e das Placas, há também a tecla <b>∞</b>: acesa, ele gira sem parar, e a faixa vira a velocidade.</li>
-</ul>
-<h3>Ligar: clique pega, clique solta</h3>
-<p>Clique no jack ∿ do alterador: o cabo fica na sua mão. Clique num knob: ligou. Com Shift, junta vários knobs antes de
-soltar. Clique direito ou Esc cancela. (Arrastar também funciona.) O centro de cada knob é um jack: quando ele está ligado,
-o knob não gira mais à mão — quem manda é o alterador, e mexer nele faz o alterador dono piscar.</p>
+<h3>Ligar: a tecla L</h3>
+<p>Ponha o foco num controle (clique na linha dele, ou chegue com as setas) e aperte <kbd>L</kbd> — "quem mexe aqui". Aparece a lista: os
+movimentos que já estão na cena, os novos (respira, pulsa, segue o grave, envelopes, botão…), os faders da MÃO, o MIDI e os eventos. Escolheu,
+ligou: a linha do controle passa a mostrar quem mexe nela (LFO1, ENV2…). Com um movimento ligado, arrastar a barra do controle leva a faixa
+inteira, não o valor — quem manda é o alterador. <kbd>X</kbd> pausa, <kbd>Del</kbd> solta.</p>
 <h3>A faixa "de / até"</h3>
 <p>O alterador produz de 0 a 1; cada knob ligado escolhe a sua faixa. Pulsar de 0,5 até 0,8 é sutil; de 0 até 1, violento. Se
-"de" for maior que "até", o movimento se inverte (o bumbo <i>abaixa</i> em vez de subir). As pontas da faixa se arrastam na
-linha do próprio alterador; dois cliques voltam ao padrão.</p>
+"de" for maior que "até", o movimento se inverte (o bumbo <i>abaixa</i> em vez de subir).</p>
 <div class="pq"><p>Separar a <b>forma</b> do movimento (o alterador) do <b>tamanho</b> dele (a faixa de cada knob) deixa você usar
 um único "pulso no bumbo" em cinco lugares — cada um na medida certa — e trocar a forma de todos de uma vez.</p></div>
-<h3>Condições e grade</h3>
+<h3>O alterador, de perto</h3>
+<p>No <b>quem mexe</b>, escolha o bloco e aperte <kbd>Z</kbd> (ou dê dois cliques nele): as linhas dele aparecem embaixo, com o traço do sinal à esquerda.</p>
 <ul>
-  <li>Um evento pode ter <b>condição</b>: "só no 1º bumbo de cada 4", "50% das vezes". Quebra a repetição sem perder o ritmo.</li>
+  <li><b>faz</b> e <b>forma</b>: loop, envelope ou segue; a forma da onda.</li>
+  <li><b>quando</b> (no envelope): o <span class="t ev">evento</span> que dispara — kick, caixa, batida, compasso, uma seção como o drop, um pad da MÃO.</li>
+  <li><b>frequência</b>: quão rápido, em batidas (segue a música) ou em segundos.</li>
+  <li><b>segura</b>, <b>sobe</b>, <b>cai</b> (no envelope): quanto tempo o soco fica no topo, quanto demora para subir e para cair.</li>
+  <li>Uma linha de <b>faixa</b> para cada knob ligado: ali a faixa anda, abre e fecha; <b>⇅</b> inverte só aquele knob.
+      No giro do Polar, do Virar, do Fractal, do Globo, do Cubo, da Escultura, da Gravura, do Cromar, da Roda, da Roleta, da Limalha, das Escamas e do Holofote, e no ângulo do Volume, do Cubo, da Escultura, da Fila, da Pelúcia, da Poeira e das Placas, há também a tecla <b>∞</b>: acesa, ele gira sem parar, e a faixa vira a velocidade.</li>
+</ul>
+<h3>Grade</h3>
+<ul>
   <li>O que <i>troca</i> algo (ligar um módulo, mudar de cena) espera a <b>grade</b>: a próxima batida, compasso ou frase. Shift = na hora.</li>
   <li>Knobs e faders mexidos à mão passam por uma suavização curta, para não dar degrau. Os movimentos da música não — senão o pulso chegaria atrasado.</li>
 </ul>
@@ -342,41 +337,40 @@ um único "pulso no bumbo" em cinco lugares — cada um na medida certa — e tr
 
 <!-- ============================================================ -->
 <section data-g>
-<h2 id="eventos"><span class="n">8</span>Eventos: o relógio e o som viram cabo</h2>
-<p>O módulo <b>Relógio e som</b> mostra os eventos da música como jacks quadrados, cada um com uma luz que pisca quando ele
-acontece: <b>kick</b>, <b>caixa</b>, <b>chimbal</b>, <b>golpe</b> (qualquer ataque forte), <b>batida</b>, <b>compasso</b> e
-<b>frase</b>. Um cabo verde leva o evento até quem vai reagir:</p>
+<h2 id="eventos"><span class="n">8</span>Eventos: ligados no destino</h2>
+<p>Os momentos da música — <b>kick</b>, <b>caixa</b>, <b>chimbal</b>, <b>golpe</b> (qualquer ataque forte), <b>batida</b>, <b>compasso</b> e
+<b>frase</b> — são eventos. Eles não têm caixa nem fio: você vai até quem vai reagir, aperta <kbd>L</kbd> ("quem mexe aqui") e escolhe o evento.
+A lista já diz o que vai acontecer:</p>
 <div class="tw"><table>
-<thead><tr><th>ligue o evento em…</th><th>e acontece</th></tr></thead>
+<thead><tr><th>o L num(a)…</th><th>e o evento…</th></tr></thead>
 <tbody>
-<tr><td>a luz <b>LIGA</b> de um módulo</td><td>o módulo liga e desliga a cada evento</td></tr>
-<tr><td>um <b>seletor</b> (tecla, régua, giratório)</td><td>passa para a próxima opção</td></tr>
-<tr><td>o <b>olho</b> de uma camada do mixer</td><td>a camada entra e sai</td></tr>
-<tr><td>o <b>gatilho</b> de um envelope</td><td>dispara o envelope</td></tr>
-<tr><td>um <b>knob</b> livre</td><td>nasce um envelope "pulsa" ligado nele</td></tr>
+<tr><td><b>efeito</b></td><td>liga e desliga o módulo</td></tr>
+<tr><td><b>escolha</b> (tecla, régua, seletor)</td><td>passa para a próxima opção</td></tr>
+<tr><td><b>knob</b></td><td>faz ele pular (nasce um envelope "pulsa" naquele evento)</td></tr>
+<tr><td><b>fonte</b></td><td>volta o vídeo para a marca; com uma lista, passa para a próxima imagem</td></tr>
+<tr><td><b>entrada</b> de um mixer</td><td>faz a camada entrar e sair</td></tr>
 </tbody></table></div>
-<p>O comparador <b>½</b> de um envelope também é um evento: dá para encadear ("quando esse envelope passar da metade, dispare
-aquele outro", ou "troque a fonte").</p>
-<div class="pq"><p>O cabo de evento mora no <b>destino</b>: quem recebe decide o que fazer. Por isso o mesmo kick pode ligar um
+<p>Cada evento ligado vira um bloco verde no <b>quem mexe</b> (<kbd>Q</kbd>), com tudo o que ele dispara.</p>
+<div class="pq"><p>O evento mora no <b>destino</b>: quem recebe decide o que fazer. Por isso o mesmo kick pode ligar um
 módulo, trocar a fonte e disparar três envelopes ao mesmo tempo, sem nenhuma peça precisar saber das outras.</p></div>
-<div class="dica"><p>Os eventos do <b>som</b> param quando a música para. Se quiser que um envelope continue no silêncio, marque
-nele "sem som: ⏱ relógio": depois de 2 compassos sem som, cada batida do relógio conta como um bumbo.</p></div>
+<div class="dica"><p>Os eventos do <b>som</b> (kick, caixa, chimbal, golpe) param quando a música para. Os do <b>relógio</b> (batida, compasso,
+frase) seguem o andamento e continuam no silêncio.</p></div>
 </section>
 
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="mao"><span class="n">9</span>A MÃO: macros e pads</h2>
-<p>A MÃO é o módulo da <b>sua</b> mão (na roda, anel de dentro, família Mão). Ela tem:</p>
+<p>A MÃO é a <b>sua</b> mão na cena (<kbd>Ctrl</kbd>+<kbd>K</kbd> › pôr a MÃO nesta cena). Ela mora no <b>quem mexe</b>, como um bloco, e tem:</p>
 <ul>
-  <li><b>4 faders, M1 a M4</b> — cada um com um jack redondo âmbar. Ligue um fader em vários knobs (cada um na sua faixa) e
-      um único gesto mexe em tudo junto. As faixas de cada ligação ficam na própria MÃO.</li>
-  <li><b>4 pads</b> — cada toque é um <span class="t ev">evento</span> ("pad 1"…), com jack quadrado: ligue no LIGA de um
-      módulo, num envelope, no ▶ de um vídeo.</li>
+  <li><b>4 faders, M1 a M4</b> — ligue um fader em vários knobs (<kbd>L</kbd> no knob › "MÃO · fader M1"), cada um na sua faixa, e um único
+      gesto mexe em tudo junto.</li>
+  <li><b>4 pads</b> — cada toque é um <span class="t ev">evento</span> ("pad 1"…): ligue com <kbd>L</kbd> num módulo, num knob, no vídeo, ou
+      use para disparar um envelope.</li>
 </ul>
 <p>Os faders e pads aprendem um controlador MIDI físico (Equipamento › MIDI): o fader de verdade mexe o da tela. Uma
-MÃO por cena; escolha ela e aperte Delete para tirar (os knobs voltam a girar à mão).</p>
+MÃO por cena; para tirar, escolha o bloco dela no quem mexe e aperte Shift+Delete (os knobs voltam a girar à mão).</p>
 <div class="pq"><p>A macro é o gesto do VJ: uma mão, vários parâmetros, cada um reagindo na medida certa. O motor sempre soube
-fazer isso; faltava um lugar na tela — e o lugar certo é um módulo como os outros, com jack e cabo.</p></div>
+fazer isso; faltava um lugar na tela — e o lugar certo é junto dos outros movimentos, no quem mexe.</p></div>
 </section>
 
 <!-- ============================================================ -->
@@ -414,12 +408,13 @@ demora, a imagem continua lisa e só a máscara se atualiza um pouco menos vezes
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="cenas"><span class="n">12</span>Cenas: vai, volta e GO</h2>
-<p>Uma <b>cena</b> é uma foto de tudo: módulos, cabos, knobs e movimentos. A cena no ar se salva sozinha a cada mudança.</p>
+<p>Uma <b>cena</b> é uma foto de tudo: módulos, fios, knobs e movimentos. A cena no ar se salva sozinha a cada mudança. A lista das cenas
+mora numa gaveta que abre pelo nome da cena, na barra de cima (ou por <kbd>Ctrl</kbd>+<kbd>K</kbd>).</p>
 <ul>
   <li><b>◀ e ▶</b> na barra de cima: a cena anterior e a seguinte da lista (no fim, dá a volta).</li>
-  <li><b>Próxima + GO</b>: clique direito numa cena da lista para marcá-la como próxima; o GO (ou Espaço) a põe no ar e a
-      seguinte da lista vira a próxima. As fontes dela já abrem antes, para a troca não engasgar.</li>
-  <li><b>Teclas</b>: cada cena pode ter uma letra; apertar a letra = ir para ela.</li>
+  <li><b>Próxima + GO</b>: clique numa cena da lista para marcá-la como próxima (nada corta ainda); o GO (ou Espaço) a põe no ar.
+      As fontes dela já abrem antes, para a troca não engasgar.</li>
+  <li><b>Teclas</b>: cada cena pode ter uma letra; segurar a letra = ir para ela.</li>
   <li><b>MIDI</b>: em Equipamento › MIDI › Cenas nos botões há um botão para cada alvo (◀, ▶, GO e cada cena): clique e aperte o pad do seu controlador.</li>
   <li><b>Transição viva</b>: na troca, as duas cenas continuam rodando ao mesmo tempo, com a música, enquanto uma dá lugar à
       outra. A troca pode esperar a grade e durar um número de batidas. São 13 jeitos de passar, em quatro famílias: simples, cortina,
@@ -460,19 +455,14 @@ sozinha: não importa o que os módulos façam, o que sai já passou pelo limite
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="peles"><span class="n">15</span>Peles: a aparência</h2>
-<p>No menu ⋯ da pílula, <b>pele</b> troca a aparência inteira na hora: Hoje (o metal de sempre), Nanquim, Grafite sóbrio,
+<p>Na paleta (<kbd>Ctrl</kbd>+<kbd>K</kbd>, digite "pele"), a <b>pele</b> troca a aparência inteira na hora: Hoje, Nanquim, Grafite sóbrio,
 Braun preto, Brinquedo noturno, Aero noturno, Vaporwave, Brutalista escuro, Néon e Terminal. Todas escuras, para não ofuscar
 no show.</p>
-<div class="grid2">
-  <figure style="margin:0"><img src="img/pele-vapor.jpg" width="683" height="384" alt="O PRISMA na pele Vaporwave: cromo escuro tingido pela família de cada módulo, grade fraca no rodapé" loading="lazy"><figcaption>Vaporwave</figcaption></figure>
-  <figure style="margin:0"><img src="img/pele-aero.jpg" width="683" height="384" alt="O PRISMA na pele Aero noturno: vidro azul-escuro com reflexo, bolhas e colinas ao fundo" loading="lazy"><figcaption>Aero noturno</figcaption></figure>
-  <figure style="margin:0"><img src="img/pele-braun.jpg" width="683" height="384" alt="O PRISMA na pele Braun preto: plástico grafite, knobs brancos e laranja só nos botões de ação" loading="lazy"><figcaption>Braun preto</figcaption></figure>
-  <figure style="margin:0"><img src="img/pele-neon.jpg" width="683" height="384" alt="O PRISMA na pele Néon: contornos acesos na cor de cada família" loading="lazy"><figcaption>Néon</figcaption></figure>
-</div>
 <p>O que <b>não muda</b> em nenhuma pele:</p>
 <ul>
-  <li>A cor dos cabos e jacks (imagem azul, sinal âmbar, evento verde), a do escolhido (laranja) e a de perigo (vermelho).</li>
-  <li>A <b>família</b> de cada módulo continua visível (o tom do corpo e uma tarja no topo).</li>
+  <li>As cores que têm significado: as de quem mexe (alterador, som, botão, MIDI, evento verde, MÃO), a do no ar (verde), a da caixa em foco
+      (laranja), a do PRÉ (violeta) e a de perigo (vermelho).</li>
+  <li>A <b>família</b> de cada efeito continua com a sua cor plana.</li>
   <li>Todo texto fica numa plaqueta sólida, com contraste mínimo medido (4,5:1) — o fundo decorado nunca passa por trás de uma palavra.</li>
   <li>A imagem dentro das telinhas é sempre a imagem de verdade.</li>
 </ul>
@@ -481,23 +471,25 @@ no show.</p>
 <!-- ============================================================ -->
 <section data-g>
 <h2 id="gestos"><span class="n">16</span>Gestos e teclas</h2>
-<p>Tudo funciona no touchpad do notebook: nenhum gesto exige arrastar, e um clique que treme até 8 pixels ainda conta como clique.</p>
+<p>Tudo funciona no touchpad do notebook e no teclado: nenhum gesto exige arrastar, e um clique que treme até 8 pixels ainda conta como clique.
+A tecla <kbd>?</kbd> mostra a lista inteira no próprio mapa.</p>
 <div class="tw"><table>
 <thead><tr><th>gesto</th><th>o que faz</th></tr></thead>
 <tbody>
-<tr><td>2 cliques no vazio · <kbd>Enter</kbd></td><td>abre a roda (digite para procurar)</td></tr>
-<tr><td>clique num jack, clique no destino</td><td>liga um cabo (Esc ou clique direito cancela)</td></tr>
-<tr><td>2 cliques num módulo · clique direito parado</td><td>abre o painel dele</td></tr>
-<tr><td>pinça · roda do mouse · <kbd>+</kbd> <kbd>−</kbd></td><td>zoom (de longe, os módulos viram blocos coloridos)</td></tr>
-<tr><td>dois dedos no touchpad · botão do meio</td><td>anda pela mesa</td></tr>
-<tr><td><kbd>Alt</kbd> + roda num knob</td><td>gira o knob (sem Alt, a roda nunca mexe no show)</td></tr>
-<tr><td><kbd>H</kbd> · botão caber</td><td>a câmera voa até caber tudo no centro; de novo, volta. Ao abrir e ao trocar de cena, já é assim</td></tr>
-<tr><td>soltar um módulo num cabo · sacudir</td><td>entra no cabo · sai da corrente</td></tr>
+<tr><td>clique numa caixa · setas do teclado</td><td>põe o foco nela</td></tr>
+<tr><td>2 cliques numa caixa · <kbd>Z</kbd></td><td>abre a lente (os controles grandes, de onde vem a imagem, a fonte, o vídeo)</td></tr>
+<tr><td>arrastar a barra de um controle · <kbd>−</kbd> <kbd>=</kbd></td><td>muda o valor</td></tr>
+<tr><td><kbd>Q</kbd></td><td>quem mexe: os alteradores, o MIDI, os eventos e a MÃO</td></tr>
+<tr><td><kbd>L</kbd></td><td>liga no controle em foco um movimento, um fader da MÃO, o MIDI ou um evento</td></tr>
+<tr><td><kbd>Enter</kbd></td><td>liga um efeito depois da caixa em foco (digite para procurar)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>a paleta: fonte nova, mixer, saída, receitas, cenas, peles…</td></tr>
+<tr><td>clique direito numa caixa</td><td>o menu dela: lente, entrar no mix, máscara, soltar da corrente, duplicar, apagar…</td></tr>
+<tr><td><kbd>0</kbd></td><td>liga e desliga a caixa em foco</td></tr>
 <tr><td><kbd>Espaço</kbd></td><td>GO (a próxima cena)</td></tr>
-<tr><td>letra da cena</td><td>vai para aquela cena</td></tr>
+<tr><td>segurar a letra da cena</td><td>vai para aquela cena</td></tr>
 <tr><td><kbd>.</kbd></td><td>blackout</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Z</kbd></td><td>desfazer</td></tr>
-<tr><td><kbd>Delete</kbd></td><td>tira o escolhido (módulo, cabo, MÃO)</td></tr>
+<tr><td><kbd>Shift</kbd>+<kbd>Delete</kbd></td><td>apaga a caixa em foco (no quem mexe: o bloco escolhido)</td></tr>
 <tr><td>segurar <kbd>Esc</kbd> 2 s</td><td>fecha o PRISMA</td></tr>
 </tbody></table></div>
 </section>
@@ -508,24 +500,26 @@ no show.</p>
 <dl class="gl" id="gl">
   <dt id="g-modulo">módulo</dt><dd>uma peça que faz uma coisa só com a imagem (no código, "átomo"). Ver <a href="#modulos">módulos</a>.</dd>
   <dt id="g-fonte">fonte</dt><dd>de onde vem a imagem: câmera, vídeo, foto, a tela do computador ou uma janela.</dd>
-  <dt id="g-cabo">cabo</dt><dd>a ligação entre duas peças. A cor diz o que passa: imagem, sinal ou evento.</dd>
-  <dt id="g-jack">jack</dt><dd>o buraco onde o cabo encaixa. Redondo = imagem ou sinal; quadrado = evento.</dd>
+  <dt id="g-fio">fio</dt><dd>por onde a imagem passa de uma caixa para a outra (as setas do mapa). Escolhe-se na lente: "recebe de".</dd>
+  <dt id="g-lente">lente</dt><dd>os controles grandes da caixa em foco, com de onde vem a imagem, a fonte, o vídeo e o fundo. Tecla Z ou dois cliques.</dd>
+  <dt id="g-quemmexe">quem mexe</dt><dd>a lista de tudo que faz os knobs andarem (tecla Q). A tecla L liga um deles no controle em foco.</dd>
+  <dt id="g-paleta">paleta</dt><dd>Ctrl+K: tudo que se cria ou escolhe (fonte nova, mixer, saída, receitas, cenas, peles).</dd>
+  <dt id="g-solto">solto</dt><dd>caixa que ninguém lê: fica na prateleira embaixo do mapa e não vai pro ar.</dd>
   <dt id="g-sinal">sinal</dt><dd>um número de 0 a 1 que muda com o tempo (o grave, uma onda lenta, a altura da mão).</dd>
-  <dt id="g-evento">evento</dt><dd>um instante: bateu o bumbo, começou o compasso, chegou o drop.</dd>
-  <dt id="g-alterador">alterador</dt><dd>o módulo que faz knobs andarem sozinhos (loop, envelope ou segue).</dd>
+  <dt id="g-evento">evento</dt><dd>um instante: bateu o bumbo, começou o compasso, chegou o drop. Liga-se em quem vai reagir (tecla L).</dd>
+  <dt id="g-alterador">alterador</dt><dd>o que faz knobs andarem sozinhos (loop, envelope ou segue); mora no quem mexe.</dd>
   <dt id="g-envelope">envelope</dt><dd>um alterador que, a cada evento, sobe rápido e cai devagar.</dd>
-  <dt id="g-comparador">comparador</dt><dd>a saída ½ de um envelope: um evento cada vez que o sinal passa da metade.</dd>
   <dt id="g-faixa">faixa</dt><dd>o "de / até" de cada knob ligado a um alterador: o tamanho do movimento ali.</dd>
   <dt id="g-macro">macro</dt><dd>um fader da MÃO que mexe em vários knobs ao mesmo tempo.</dd>
   <dt id="g-mascara">máscara</dt><dd>imagem em preto e branco que diz onde o efeito vale.</dd>
   <dt id="g-mixer">mixer</dt><dd>junta várias imagens em camadas.</dd>
   <dt id="g-saida">saída</dt><dd>a ponta final, uma por tela do palco.</dd>
-  <dt id="g-cena">cena</dt><dd>uma foto de tudo (módulos, cabos, knobs, movimentos). O set é a lista de cenas.</dd>
+  <dt id="g-cena">cena</dt><dd>uma foto de tudo (módulos, fios, knobs, movimentos). O set é a lista de cenas.</dd>
   <dt id="g-grade">grade</dt><dd>a espera pela próxima batida, compasso ou frase antes de uma troca.</dd>
   <dt id="g-feedback">feedback</dt><dd>a imagem que volta para a entrada: rastros, espirais, túneis.</dd>
   <dt id="g-bpm">BPM</dt><dd>batidas por minuto: o andamento da música.</dd>
   <dt id="g-fft">FFT</dt><dd>a conta que separa o som em frequências, do grave ao agudo.</dd>
-  <dt id="g-pele">pele</dt><dd>a aparência do PRISMA, trocada no menu ⋯.</dd>
+  <dt id="g-pele">pele</dt><dd>a aparência do PRISMA, trocada na paleta (Ctrl+K).</dd>
 </dl>
 </section>
 

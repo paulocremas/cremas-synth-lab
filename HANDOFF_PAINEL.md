@@ -1,5 +1,5 @@
 ESTADO (23/12/2026, fim do chat): RODADA 5 (cortar o G6) EM ANDAMENTO, aprovada por ele ("pode cortar o G6, nos 3 passos"). O canvas G6 SAIU do `dash5.html`
-(commits locais até o da limpeza do `var G6`); faltam: juntar a FAIXA 3 dos testes, a wiki, as conferências, MEDIDAS, entregar no app. NADA enviado (push/tag/release só quando ele pedir).
+(commits locais; TODOS os testes de gesto portados, faixas 1–4 juntas; wiki e página leiga reescritas); faltam: a limpeza, as conferências inteiras, MEDIDAS, entregar no app. NADA enviado (push/tag/release só quando ele pedir).
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
 ## Onde está
@@ -56,12 +56,12 @@ Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/pain
 - Último commit: limpeza dos `if (G6…)` e do `var G6` (só sobra em comentário).
 
 ## Rodada 5 — o que FALTA (nesta ordem)
-1. **FAIXA 3 dos testes** (linhas ~3747–5325 do `tests/dash_gestos.py`): um agente estava portando no worktree `.claude/worktrees/agent-a72e34efd8393f0c5`
-   (branch `worktree-agent-a72e34efd8393f0c5`, base `23483f3`; mexe em `dash5.html` e `tests/dash_gestos.py`). Se ele não chegou a commitar: `git -C <worktree> diff`
-   e conferir/terminar lá (`GESTOS_SLOT=3 .venv/bin/python tests/dash_gestos.py <palavra>`), commitar e fazer merge no `master` (conflitos prováveis no `dash5.html`:
-   juntar os dois lados, como no `refaz` da faixa 4).
-2. **Wiki**: um agente estava reescrevendo `docs/wiki.html` (verbetes além de `#tela`/`#teclas`, que já fiz) e `docs/index.html` NO `master` (sem commit). Ler o `git diff docs/`,
-   conferir que nenhum verbete cita canvas/roda/inspetor/arrastar da biblioteca, e commitar.
+1. ~~Faixa 3~~ feita (merge `4f7772c`, `mapa` 8 ok depois do merge; a faixa sozinha 36 ok). Ela trouxe de volta: `listaPos`, a linha "lista" (▶▶) na lente da fonte, learn perto
+   da agulha = `vpos:`, Ctrl+clique na barra do vídeo = marca no começo, a linha "sem som" (`ev.rel`) na lente do bloco, `ALT_FAMS` no L, e o BUG do PRÉ: o arrasto no mapa não ligava
+   `activeDrag` (a troca do PRÉ podia gravar uma cena na outra) — agora liga.
+2. ~~Wiki~~ reescrita (`docs/wiki.html` + `docs/index.html`, commit da wiki). REPOR na wiki 3 coisas que ela tirou e a faixa 3 devolveu: Ctrl+clique na barra do vídeo,
+   "sem som: ⏱ relógio" na lente do bloco, learn da agulha (`vpos:`). As fotos do canvas saíram da página leiga (`docs/img/v6-*.jpg` sem uso; faltam fotos do mapa:
+   `tests/estetica.py` faz); CSS `.anot`/`.pin`/`.legend` sem uso. Seção 12 da leiga diz "13 jeitos de passar" (são 24).
 3. **Limpar**: geometria do canvas antigo que ainda roda pra dar `xy` a módulo novo (`hzLayout`, `boxH`/`boxW`, `rectOfNode`, `autoPlace`, `declutter`, `ctlSpot`/`ctlLay`/`CTL6`,
    `tvNode`/`tvSrcNode`, `filKids`, ~250 linhas; o mapa ignora `xy`: conferir quem lê antes de cortar) e, nos testes, os ajudantes velhos sem uso (`NK`, `SRC`, `CT`, `CTXY`, `CJXY`,
    `scr`, `wire_pt`, `FREE`, `INSP`, `MENU`, `menu_click`, `_evt`, `MENUS_SEM_CORTE`, `click_node`, `OUT_SRC`, `press_item`/`open_sector`) — `grep` antes.
@@ -78,6 +78,9 @@ Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/pain
 num gesto (hoje ⇅ por faixa no Q). 4. Aviso "sem saída" em cima do canvas (`#no-out`) saiu (a saída nova está na paleta/menu). 5. Favoritos e recentes da roda
 (a paleta não tem). 6. Menu do direito num FIO (fio não é clicável no mapa). 7. Marca de uma tecla com vários alvos. 8. Checagem de contraste por pele saiu junto
 com o `skinContrast` (testes `pele_unica`/`peles`). (`ledOutro` era código morto.)
+Também (achados da wiki e da faixa 3): 9. Entrada B só "sem cabo" (crua / 1 quadro atrás), sem "recebe de" pra B (Placas, Queimar, Arrastar, Lagoa pedem). 10. Condições
+do evento ("1 em cada 4", "50%") só aparecem, não se editam. 11. Envelope: voltar a "seguir o evento" (tirar `env.r`; era 2 cliques). 12. Cabo solto longe = o controle
+principal. 13. Learn de ▶/‖/⇄ do vídeo por clique (os alvos existem). 14. Alt+roda num knob. 15. O alterador dono piscar quando se mexe à mão; anel do alvo no learn.
 
 ## Armadilhas que já custaram tempo
 - Worktree de agente (Agent com `isolation: worktree`) nasce num commit VELHO (`f1255ef`): mandar ele fazer `git reset --hard <commit atual>` antes de começar.
