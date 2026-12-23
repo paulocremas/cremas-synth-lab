@@ -1447,6 +1447,10 @@ def t6_mapa_teclado(c):
         # Ctrl+K: a paleta acha a etapa
         tecm(c, 'k', mods=2)
         assert (est()['pal'] or {}).get('modo') == 'tudo', f'Ctrl+K devia abrir a paleta: {est()}'
+        time.sleep(0.15); tecm(c, 'k', mods=2); time.sleep(0.15)   # (23/12, pedido dele) Ctrl+K de novo, com o cursor na busca = fecha
+        assert est()['pal'] is None, f'Ctrl+K de novo devia FECHAR a paleta: {est()}'
+        tecm(c, 'k', mods=2)
+        assert (est()['pal'] or {}).get('modo') == 'tudo', f'Ctrl+K devia reabrir a paleta: {est()}'
         c.send('Input.insertText', text=rot('Contornar') + ' contornar'); time.sleep(0.3)
         assert est()['pal']['n'] >= 1, f'digitar devia filtrar: {est()}'
         tecm(c, 'Enter'); time.sleep(0.3)

@@ -8871,7 +8871,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (a == 'lente' && noQ()){ if (!BQ.length) return toast('nada mexe nesta cena: L num controle liga um movimento'); painel = painel == 'qml' ? 'qm' : 'qml'; qlCi = 0; return refaz(true); }   // no Q, Z = a lente DO BLOCO
     if (a == 'lente' || a == 'qm'){ painel = painel == a || (a == 'qm' && painel == 'qml') ? null : a; if (a == 'qm' && painel){ const i = BQ.indexOf(moverDe(atual())); if (i >= 0) escolhe(i, true); } qmVai.i = -1; return refaz(true); }
     if (a == 'ligar' || a == 'paralelo' || a == 'mexe') return abrePal(a);
-    if (a == 'pal') return abrePal('tudo');
+    if (a == 'pal'){ if (pal){ pal = null; return pintaOv(); } return abrePal('tudo'); }   // (23/12) Ctrl+K de novo = fecha (era: reabria por cima)
     if (a == 'aj'){ aj = !aj; return pintaOv(); }
     if (a == 'mao'){ if (!maoStore().length){ newMao([40, 40], true); toast('MÃO na cena: L num controle liga um fader nele · os pads disparam eventos'); } dados(); const i = BQ.findIndex(b => b.tipo == 'mao'); if (i >= 0){ escolhe(i, true); painel = 'qml'; } return refaz(true); }
     const F = {liga0, apaga, apagaB, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
@@ -8947,7 +8947,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
         const inp = OV.querySelector('input');
         inp.addEventListener('input', () => { pal.q = inp.value; pal.i = 0; pintaOv(); });
         inp.addEventListener('keydown', e => { e.stopPropagation();
-          if (e.key == 'Escape'){ e.preventDefault(); pal = null; return pintaOv(); }
+          if (e.key == 'Escape' || ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() == 'k')){ e.preventDefault(); pal = null; return pintaOv(); }   // (23/12) Ctrl+K dentro da busca também fecha
           if (e.key == 'ArrowDown' || e.key == 'ArrowUp'){ e.preventDefault(); const n = Math.max(1, filtraPal().length); pal.i = (pal.i + (e.key == 'ArrowDown' ? 1 : -1) + n) % n; return pintaOv(); }
           if (e.key == 'Enter'){ e.preventDefault(); execPal(pal.i); } });
         setTimeout(() => inp.focus(), 0);
