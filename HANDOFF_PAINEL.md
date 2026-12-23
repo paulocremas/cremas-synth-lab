@@ -1,5 +1,5 @@
-ESTADO (23/12/2026, 4º chat): RODADA 6a CONFERIDA e ENTREGUE NO APP; RODADA 6b FEITA no `master` local (sem push) — a bateria inteira estava
-RODANDO no fim (ver "6b — conferir e entregar"). 6c (cabeçalho) ESPERA A ESCOLHA DELE. beta.20 publicada (HANDOFF_BETA20.md).
+ESTADO (23/12/2026, 4º chat): RODADAS 6a e 6b CONFERIDAS (bateria inteira) e ENTREGUES NO APP (dash5.html + src/*.py, cmp ok), no `master`
+local (sem push). Falta: ele olhar o mapa no app e ESCOLHER O CABEÇALHO (6c); push/tag só quando ele pedir. beta.20 publicada (HANDOFF_BETA20.md).
 
 ## Rodada 6 — o que ele pediu em 23/12 (memória "mapa sem compressão"; as escolhas são as recomendadas)
 - 6a SEM compressão (FEITA, ENTREGUE): toda caixa cheia com todos os controles, tamanho fixo; mapa sem limite que ROLA/ARRASTA/zoom; lente MODAL.
@@ -34,7 +34,7 @@ RODANDO no fim (ver "6b — conferir e entregar"). 6c (cabeçalho) ESPERA A ESCO
   mapa" (`arruma`); Esc no meio = volta. Contrato `dash_data.MODULES`: `mover` e `lugar automático` nos 4 módulos de imagem. Tecla na `TECLAS`.
 - Testes: `t6_mapa_arrasta` (`FOTOA=<pasta>` = fotos do arrasto no fio); os 13 do mapa, contrato e menus ok; `tudo.sh` rápido ok.
 
-## 6b — conferir e entregar (se o chat acabou antes)
+## 6b — conferida e entregue (4º chat). Bateria do `master` 52f7585: tudo ok menos o `estado` antigo (148 gestos; até a `transicoes_motor` passou)
 1. A bateria `tests/tudo.sh --lento --stress` do `master` 52f7585 (log: `/tmp/claude-1000/s/596690340259/scratchpad/tudo-6b.log`). Esperado: só
    `transicoes_motor` (rodar sozinha) e o `estado` antigo. NÃO rodar outro teste pesado junto (as medidas do stress ficam falsas).
 2. ENTREGA: `dash5.html` E o Python (`src/dash_server.py`, `src/dash_data.py`; nunca o `tuning.py`) em `dist/prisma/` (+ `src/`) e
