@@ -189,7 +189,7 @@ def fixture(c):
     """cena FIXA do teste (nao depende do tuning): camera -> Contornar -> Matiz -> saida"""
     ok = c.js("""lastOverlays = lastOverlays.filter(o => !isTapKey(o.file) && !o.kind && !o.dup);   // do zero: so' as fontes
       for (const k of Object.keys(lastBindings)) delete lastBindings[k];
-      sel = { key: '', j: -1 }; msel.clear(); selWire = null; cable = null; closeWheel(); document.querySelectorAll('.nmenu').forEach(x => x.remove());
+      sel = { key: '', j: -1 }; msel.clear(); document.querySelectorAll('.nmenu').forEach(x => x.remove());
       if (!lastOverlays.some(o => !isTapKey(o.file))) lastOverlays.push({ file: 'webcam:/dev/video0', opacity: 1 });   // a semente do repo vem VAZIA (revisao geral R1)
       lastOverlays.forEach((o, i) => { o.xy = [40, 160 + i * 300]; });
       const src = lastOverlays.find(o => !isTapKey(o.file)); if (!src) return 'sem fonte';
@@ -199,7 +199,7 @@ def fixture(c):
       const b = newNode('@' + a.id, [960, 160], newModule(B));
       newMix('out', '@' + b.id, [1340, 160]);
       const m = newMix('out', '@' + ensureRowId(src), [1340, 560]);
-      inspClosed = selSig(); cvSig = ''; renderBoxes(); placeInsp(); return 'ok'""")
+      cvSig = ''; renderBoxes(); MAPAV.refaz(true); return 'ok'""")
     assert ok == 'ok', f'fixture: {ok}'
     time.sleep(0.5)
 
@@ -275,31 +275,21 @@ FREE = """(() => { const r = document.getElementById('gcv').getBoundingClientRec
 
 
 def v6_open(c):
-    """abre o /v6 com a cena fixa inteira na vista (camera a 55%)"""
+    """abre o painel com a cena fixa (rodada 5: o MAPA é a única vista; espera ele montar a cena fixa)"""
     c.send('Page.navigate', url=f'http://127.0.0.1:{PORT}/v6')
     for _ in range(80):
         time.sleep(0.15)
         try:
-            if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length && lastShaderList.length && Object.keys(lastMeta).length)"):
+            if c.js("return !!(MAPAV.on && lastShaderList.length && Object.keys(lastMeta).length && document.getElementById('mapa'))"):
                 break
         except RuntimeError:
             pass
-    c.js("if (mode !== 'montar') setMode('montar'); return 1")
-    for _ in range(40):   # (perfil novo abre no TOCAR: o canvas so' ganha tamanho no MONTAR)
-        if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length)"):
+    fixture(c)
+    for _ in range(40):
+        if c.js("const D = MAPAV.dados(); return !!(D.G && D.G.nos && Object.keys(D.G.nos).length >= rowsVisible().length)"):
             break
         time.sleep(0.1)
-    fixture(c)
-    c.js("document.getElementById('insp').hidden = true; const p = document.getElementById('pvw'); if (p) p.hidden = true; return 1")
-    c.js("tidy(); return 1")   # os modulos HORIZONTAIS sao mais largos: a cena fixa (posicoes do v5) se sobrepoe — arrumada, como no uso
-    time.sleep(0.4)
-    c.js("G6.fit(true); return 1")
-    time.sleep(0.4)
-    for _ in range(40):   # (maquina carregada / WebGL em software: o canvas leva ~1 s a mais pra refazer a cena)
-        if c.js("return G6.scene.nodes.length === rowsVisible().filter(o => o.xy).length"):
-            break
-        time.sleep(0.15)
-    assert c.js("return G6.scene.nodes.length === rowsVisible().filter(o => o.xy).length"), 'cena do jogo nao bateu com a fixa'
+    assert c.js("const D = MAPAV.dados(); return !!(D.G && D.G.nos && Object.keys(D.G.nos).length >= rowsVisible().length)"), 'o mapa nao montou a cena fixa'
 
 
 def v6(f):
