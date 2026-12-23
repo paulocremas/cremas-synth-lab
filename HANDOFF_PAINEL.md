@@ -1,4 +1,4 @@
-ESTADO: rodada 4 + os 3 primeiros itens do "falta antes da rodada 5" FEITOS e commitados no `master` local (22/12/2026: o Q com os blocos, a MÃO no Q, o L com eventos e a entrada do mix), NÃO enviados (push/tag/release só quando ele pedir) · PRÓXIMO: o item **Lente** da lista "Falta" ("recebe de" escolhível primeiro), depois menu da etapa, medir, e só então a rodada 5 (com aprovação dele)
+ESTADO: rodada 4 + os 3 primeiros itens do "falta antes da rodada 5" FEITOS e commitados no `master` local (22/12/2026: o Q com os blocos, a MÃO no Q, o L com eventos e a entrada do mix), enviados ao GitHub em 22/12 (sem tag nem release: só quando ele pedir) · PRÓXIMO: o item **Lente** da lista "Falta" ("recebe de" escolhível primeiro), depois menu da etapa, medir, e só então a rodada 5 (com aprovação dele)
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
 ## Onde está
