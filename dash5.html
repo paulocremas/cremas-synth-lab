@@ -3436,8 +3436,15 @@ if (Object.keys(MIDI.map).length || Object.keys(MIDI.scenes).length) midiInit();
 // =====================================================================================
 // SAIDA: master + efeitos + blackout (OUTPUT_GRADE), calibracoes (telao, cena, por tela)
 // =====================================================================================
+// UM POR VEZ (2026-12-22): dois POSTs do mesmo valor no ar = o servidor (threads) pode gravar o mais VELHO por ultimo (o fader ao vivo chegando
+// depois do BLACKOUT acendia o telao; t6_reabrir_no_blackout falhava 1 em 3). O do meio espera e sai com o valor de AGORA (save = se algum pediu).
+function umPorVez(manda){ let voo = false, fila = null;
+  const vai = save => { if (voo){ fila = { save: !!save || !!(fila && fila.save) }; return; }
+    voo = true; Promise.resolve().then(() => manda(save)).catch(() => {}).finally(() => { voo = false; const f = fila; fila = null; if (f) vai(f.save); }); };
+  return vai; }
 let lastGrade = { on: 1, test: 0, fx: {} }, gradeDefaults = {}, gradeTouched = 0, gradeEls = {}; const gradeV = aoVivo(() => sendGrade(false));
-function sendGrade(save){ gradeTouched = now(); gradeV.corta(); post('/output-grade', { grade: lastGrade, save }).catch(() => {}); }
+const gradeVai = umPorVez(save => post('/output-grade', { grade: lastGrade, save }));
+function sendGrade(save){ gradeTouched = now(); gradeV.corta(); gradeVai(save); }
 const IO_GRADE = { touch(){ gradeTouched = now(); },
   live(){ gradeTouched = now(); gradeV.manda(); },
   commit: () => sendGrade(true) };
@@ -3523,7 +3530,8 @@ $('#cor-zera').onclick = () => {
 $('#cor-liga').onclick = () => { lastGrade.on = 1; sendGrade(true); syncCor(); };
 // IMAGEM DA CENA (SCENE_GRADE = campo 'grade' da cena ativa): mesmos knobs, na mistura da cena
 let lastSGrade = { on: 1, fx: {} }, sgTouched = 0, sgEls = {}; const sgV = aoVivo(() => sendSGrade(false));
-function sendSGrade(save){ sgTouched = now(); sgV.corta(); post('/scene-grade', { grade: lastSGrade, save }).catch(() => {}); }
+const sgVai = umPorVez(save => post('/scene-grade', { grade: lastSGrade, save }));
+function sendSGrade(save){ sgTouched = now(); sgV.corta(); sgVai(save); }
 const IO_SGRADE = { touch(){ sgTouched = now(); },
   live(){ sgTouched = now(); sgV.manda(); },
   commit: () => sendSGrade(true) };
@@ -8585,7 +8593,7 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
     if (nodeKeyOfRef(o.file) || lido) it.push(['soltar da corrente', 'sai do fio: quem lia ele passa a ler o que ele lia · fica nos SOLTOS', () => soltaDaCorrente(key)]); }
   if (!o.kind && !isMk(key)){ const nm = stackOf(key + MK).length;
     it.push(['máscara', nm ? `tem ${nm} · mais uma: só onde todas acham` : 'só onde a máscara acha: escolha qual', null, { sub: () => lastShaderList.filter(f => isMaskFile(f) && isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
-      .map(f => [fxName(f), firstSentence(metaOf(f).desc || ''), () => { const x = rowOf(key); if (!x) return; ensureRowId(x); if (!x.xy) x.xy = [0, 0]; maskNode(key, f); }]) }]); }
+      .map(f => [fxName(f), fraseCurta(metaOf(f).desc), () => { const x = rowOf(key); if (!x) return; ensureRowId(x); if (!x.xy) x.xy = [0, 0]; maskNode(key, f); }]) }]); }
   if (s){   // ATOMO
     it.push(['mistura', (LAYER_BLENDS.find(([v]) => v === (s.blend || 'normal')) || [0, 'normal'])[1] + ' · como junta com o que vem antes', null, { sub: () =>
       LAYER_BLENDS.map(([v, t]) => [t, '', () => setS(x => { if (v === 'normal') delete x.blend; else x.blend = v; }), { on: (s.blend || 'normal') === v }]) }]);
@@ -8650,6 +8658,11 @@ function firstSentence(d){
   if (cut[':'] >= 0) return d.slice(0, cut[':']);
   return depth && open > 4 ? d.slice(0, open).trim() : d;
 }
+// (12-22) a explicação de um ITEM de submenu (a máscara do menu da etapa): a 1ª frase sem os parênteses e, se ainda passa de ~60 letras, até o ':' —
+// o menu mostra 2 linhas (t6_menus_sem_corte); o nome do átomo já está no rótulo
+function fraseCurta(d){ let t = firstSentence(d || '').replace(/\s*\([^)]*\)/g, '').trim();
+  if (t.length > 60){ const i = t.indexOf(': '); if (i >= 12) t = t.slice(0, i); }
+  return t; }
 const atomHead = f => (CAT_NAME[catOf(f)] || 'átomo') + (metaOf(f).desc ? ' · ' + firstSentence(metaOf(f).desc) : '');
 function entraNoMix(key, j, m){   // o módulo entra no mix m (numa entrada livre: mixer = o 1º jack livre; mistura antiga = uma entrada nova)
   const o = rowOf(key); if (!o) return; const st = stackOf(key), ref = j >= 0 && j < st.length - 1 ? '@' + ensureId(st[j]) : '@' + ensureRowId(o);

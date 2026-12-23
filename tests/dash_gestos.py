@@ -1005,6 +1005,28 @@ def t6_reabrir_no_blackout(c):
 
 
 @v6
+def t6_grade_um_por_vez(c):
+    """(2026-12-22) o fader MASTER ao vivo e o BLACKOUT logo depois: dois /output-grade no ar ao mesmo tempo = o servidor (threads) gravava às
+    vezes o mais VELHO por último (o telão acendia; t6_reabrir_no_blackout falhava 1 em 3). Um por vez; o do meio sai com o valor de agora"""
+    c.js("""window.__gq = {voo: 0, max: 0, corpos: []}; const f0 = window.__fetch0 = window.fetch;
+      window.fetch = (u, o) => { if (u !== '/output-grade' || !o || o.method !== 'POST') return f0(u, o);
+        const q = window.__gq; q.voo++; q.max = Math.max(q.max, q.voo); q.corpos.push(JSON.parse(o.body));
+        return new Promise(r => setTimeout(r, 150)).then(() => f0(u, o)).finally(() => q.voo--); };
+      delete lastGrade.fxamt; lastGrade.master = 0.4; syncMaster(); sendGrade(false); sendGrade(true); blackout(); return 1""")
+    try:
+        time.sleep(1.2)
+        q = c.js("return window.__gq")
+        assert q['max'] == 1, f"{q['max']} /output-grade no ar ao mesmo tempo (devia ser 1)"
+        assert len(q['corpos']) == 2, f"o do meio devia juntar os dois que esperaram: {len(q['corpos'])} pedidos"
+        ult = q['corpos'][-1]
+        assert ult['save'] and ult['grade'].get('master') == 0, f'o último devia ser o BLACKOUT gravado: {ult}'
+        assert c.js("return fetch('/output-grade').then(r => r.json()).then(d => d.grade.master)") == 0, 'o servidor ficou com o brilho velho'
+    finally:
+        c.js("window.fetch = window.__fetch0; preBlack = 1; LS.set('v6preBlack', 1); delete lastGrade.master; syncMaster(); sendGrade(true); return 1")
+        time.sleep(0.4)
+
+
+@v6
 def t6_vazio_abre_menu(c):
     """/v6: cabo NOVO solto no VAZIO abre o menu (o no' nasce ali, ja' ligado)"""
     o = scr(c, f"G6.outAt({SRC})")
@@ -1984,7 +2006,9 @@ def t6_mapa_lente(c):
     try:
         _mapa_monta(c, f"""const vf = (lastMedia.find(m => m.kind === 'video') || {{}}).file; window.__vid = vf; window.__vidId = 'c' + rid(); window.__imgId = 'c' + rid();
           lastMedia = [...lastMedia, {{ name: 'zz-lente', file: '{img}', kind: 'image', fit: 'fit', transition: '' }}]; mediaTouched = now();
-          entraNo({{ file: vf, opacity: 1, id: __vidId, n: nextNo(), xy: [40, 2600] }}); entraNo({{ file: '{img}', opacity: 1, id: __imgId, n: nextNo(), xy: [40, 3000] }});""")
+          const ja = lastOverlays.find(o => o.file === vf);   // (o fixture guarda as fontes: o vídeo de um teste anterior = a MESMA chave; um 2º some na mescla)
+          if (ja){{ window.__vidId = ensureRowId(ja); delete ja.ini; delete ja.pausa; delete ja.rev; }} else entraNo({{ file: vf, opacity: 1, id: __vidId, n: nextNo(), xy: [40, 2600] }});
+          entraNo({{ file: '{img}', opacity: 1, id: __imgId, n: nextNo(), xy: [40, 3000] }});""")
         est, rot, rid, nome, lente, extra, escolhe, xy = _mapa_aj(c)
         assert c.js("return !!__vid"), 'a pasta de mídia dos gestos devia ter um vídeo'
         cont, crid, prid = rot('Contornar'), rid('Contornar'), rid('Paleta')

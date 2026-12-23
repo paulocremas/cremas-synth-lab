@@ -1,4 +1,4 @@
-ESTADO: rodada 4 + TODA a lista "falta antes da rodada 5" feita e COMMITADA no `master` local (22/12/2026: Q com os blocos, MÃO, L com eventos, a lente da etapa, o menu pelo direito, a medida), NÃO enviada (push/tag/release só quando ele pedir) · PRÓXIMO: (1) as conferências pendentes abaixo; (2) a rodada 5 (cortar o G6) SÓ com a aprovação dele
+ESTADO: rodada 4 + TODA a lista "falta antes da rodada 5" feita e COMMITADA no `master` local (22/12/2026: Q com os blocos, MÃO, L com eventos, a lente da etapa, o menu pelo direito, a medida), NÃO enviada (push/tag/release só quando ele pedir) · PRÓXIMO: a rodada 5 (cortar o G6) SÓ com a aprovação dele (conferências de 23/12 feitas, abaixo)
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
 ## Onde está
@@ -34,17 +34,21 @@ Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/pain
 10. **Medida** no PC de mesa (MEDIDAS.md, 22/12): dash 60 fps (38 caixas, com e sem lente); prévias não custam; o motor faz 50 fps com 37 caixas (CPU), 60 com 14.
    Testes `t6_mapa_lente`, `t6_mapa_menu` (`FOTOL=<pasta>` = fotos); ajudantes `_mapa_monta`/`_mapa_aj` (acham as caixas pela FILEIRA, `__mkId`).
 
-## PENDENTE de conferir (o chat anterior acabou com a suíte rodando)
-- `tests/tudo.sh --lento` foi disparado antes do commit e NÃO teve o resultado lido; no meio dele o `dash5.html` ganhou 2 acabamentos (o direito nas linhas
-  extras da lente abre o menu da etapa; a faixa de teclas mostra "Enter: abre a lista"/"▶ da marca" na lente). Rodar de novo: `tests/tudo.sh --lento`.
-- `.venv/bin/python tests/quadros.py --contra 8e7a83d` (pedido dele; ainda não rodou). Não rodar junto com o `tudo.sh` (os dois usam o motor e a porta dos gestos).
-- `.venv/bin/python tests/dash_gestos.py mapa` (8 testes: topo, desenho, teclado, q_blocos, l_eventos, lente, menu, midi_mapa) depois do acabamento.
-- O app já tem o `dash5.html` deste commit (`dist/prisma` e `~/.local/share/prisma`, conferido com `cmp`); se mudar algo, entregar de novo.
+## Conferido em 23/12 (o que estava pendente)
+- `tests/tudo.sh --lento`: 4 falhas, todas resolvidas: (1) `transicoes_motor` = a instabilidade conhecida (passa sozinho); (2) `contrato_dos_modulos`: os itens
+  novos do menu (entrar no mix, máscara, soltar da corrente) entraram no `dash_data.MODULES`; (3) `menus_sem_corte`: o submenu "máscara" usa `fraseCurta`
+  (sem parênteses, até o ':' se passa de 60 letras); (4) `reabrir_no_blackout` falhava 1 em 3: dois `/output-grade` no ar = o servidor (threads) gravava o
+  VELHO por último (o fader ao vivo depois do BLACKOUT acendia o telão) → `umPorVez` no `sendGrade`/`sendSGrade`; teste novo `t6_grade_um_por_vez`.
+  `t6_mapa_lente` falhava depois dos outros testes do mapa (o vídeo de um teste anterior = a mesma chave; o 2º some na mescla): o teste reusa a fonte.
+- `tests/quadros.py --contra 8e7a83d`: ok (9 cenas, diferença 0). Gestos inteiros (2 metades): 157 ok. `dash_gestos.py mapa`: 8 ok.
+- App (`dist/prisma` e `~/.local/share/prisma`) = o repo (`dash5.html`, `src/*.py`), conferido com `cmp`.
 
 ## Rodada 5 (só quando o de cima estiver feito e ele aprovar)
 Cortar o G6: os 143 testes conforme a tabela §9 do inventário (42 seguem, 28 trocam a consulta, 33 portar, 24 trocar o gesto, 4 viram conferência, 12 saem);
 `v6_open` e as consultas `NK`/`CT`/`CTXY`/`CJXY`/`SRC`/`FREE` passam a ler os dados. Fora do bloco G6 há 55 usos (`G6.scene` 17, `G6.dirty` 10, `G6.swatch` 9…).
-Mudam junto: `tests/estetica.py`, `tela_foto.py`, `paineis_foto.py`, `v6_foto.py`, `medir_dash.py`, `stress.py` (o macaco e o `t_escala`). CLAUDE.md: a parte do
+Mudam junto: `tests/estetica.py`, `tela_foto.py`, `paineis_foto.py`, `v6_foto.py`, `medir_dash.py`, `stress.py` (o macaco e o `t_escala`). ATENÇÃO: os alvos MIDI dos módulos
+(`reg`/`regCtrl`: knob, fader, botão, vídeo, fundo, opções) são registrados no `build()` do G6 — o mapa lê `CTRL[id]`: virar função de dados ANTES de cortar.
+CLAUDE.md: a parte do
 "Dash" reescrita curta; wiki (`#tela`, `#teclas`) e a página leiga.
 
 ## Armadilhas que já custaram tempo
