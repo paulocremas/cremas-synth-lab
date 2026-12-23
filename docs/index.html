@@ -63,14 +63,6 @@
   .three { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0; }
   .three div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   .three div p { margin: 6px 0 0; font-size: 15px; }
-  /* tela anotada */
-  .anot { position: relative; }
-  .anot img { width: 100%; display: block; border-radius: 10px; border: 1px solid var(--line); }
-  .pin { position: absolute; transform: translate(-50%, -50%); pointer-events: none; width: 24px; height: 24px; border-radius: 50%; background: var(--sel); color: #1d1004;
-    font: 800 12.5px/24px ui-monospace, monospace; text-align: center; box-shadow: 0 0 0 3px #0d0f12cc; }
-  .legend { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 6px 22px; margin: 16px 0; }
-  .legend li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; margin: 0; font-size: 15px; }
-  .legend li i { font: 800 12px/22px ui-monospace, monospace; font-style: normal; width: 22px; height: 22px; text-align: center; border-radius: 50%; background: var(--sel); color: #1d1004; }
   /* glossario */
   dl.gl { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 8px 18px; margin: 16px 0; }
   dl.gl dt { font-weight: 700; color: var(--tx); scroll-margin-top: 20px; } dl.gl dd { margin: 0; color: var(--tx2); }
@@ -80,7 +72,7 @@
   .totop { position: fixed; right: 18px; bottom: 18px; z-index: 10; background: #181d24; border: 1px solid var(--line); border-radius: 9px; color: #7cb4ff; padding: 9px 13px; font-size: 14px; }
   footer { margin-top: 60px; color: var(--tx3); font-size: 15px; }
   svg.flow { width: 100%; height: auto; display: block; margin: 10px 0; }
-  @media (max-width: 600px) { .pin { width: 18px; height: 18px; font-size: 10px; line-height: 18px; } dl.gl { grid-template-columns: 1fr; gap: 2px; } dl.gl dd { margin-bottom: 10px; } }
+  @media (max-width: 600px) { dl.gl { grid-template-columns: 1fr; gap: 2px; } dl.gl dd { margin-bottom: 10px; } }
 </style>
 </head>
 <body>
@@ -417,7 +409,7 @@ mora numa gaveta que abre pelo nome da cena, na barra de cima (ou por <kbd>Ctrl<
   <li><b>Teclas</b>: cada cena pode ter uma letra; segurar a letra = ir para ela.</li>
   <li><b>MIDI</b>: em Equipamento › MIDI › Cenas nos botões há um botão para cada alvo (◀, ▶, GO e cada cena): clique e aperte o pad do seu controlador.</li>
   <li><b>Transição viva</b>: na troca, as duas cenas continuam rodando ao mesmo tempo, com a música, enquanto uma dá lugar à
-      outra. A troca pode esperar a grade e durar um número de batidas. São 13 jeitos de passar, em quatro famílias: simples, cortina,
+      outra. A troca pode esperar a grade e durar um número de batidas. São 23 jeitos de passar (fora o corte seco), em quatro famílias: simples, cortina,
       movimento e desmanchar.</li>
 </ul>
 <div class="pq"><p>Uma transição com a cena congelada parece um corte de vídeo. Com as duas vivas, parece que a música "virou" a imagem.</p></div>
@@ -544,7 +536,7 @@ A tecla <kbd>?</kbd> mostra a lista inteira no próprio mapa.</p>
   for (const sec of document.querySelectorAll('section[data-g]')){
     const used = new Set();
     for (const el of sec.querySelectorAll('p, li')){
-      if (el.closest('.legend, table, nav, figure')) continue;
+      if (el.closest('table, nav, figure')) continue;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const nodes = []; let n; while ((n = walker.nextNode())) if (!n.parentElement.closest('a, code, kbd, h2, h3')) nodes.push(n);
       for (const node of nodes){
         for (const [t, id] of terms){

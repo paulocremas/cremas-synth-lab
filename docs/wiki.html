@@ -285,11 +285,11 @@
       (branco) ou <b>fundo escuro</b> (preto), que cobrem a tela inteira — clique na opção, ou <kbd>−</kbd> <kbd>=</kbd>. Vale para aquela fonte, naquela
       cena, e aceita MIDI. O fundo que já vem pintado dentro do desenho não sai.</li>
     <li><b>Vídeo</b> (só vídeo e GIF animado), a linha <b>vídeo</b> da lente: a barra com a agulha (onde ele está) e a <b>marca</b>, de onde
-      o <b>▶</b> toca — arraste ou clique na barra pra marcar; <kbd>−</kbd> <kbd>=</kbd> andam a marca. <b>Pegar a agulha</b> (a risca) e arrastar
+      o <b>▶</b> toca — arraste ou clique na barra pra marcar; <kbd>Ctrl</kbd>+clique na barra = a marca volta pro começo; <kbd>−</kbd> <kbd>=</kbd> andam a marca. <b>Pegar a agulha</b> (a risca) e arrastar
       leva o vídeo pra outro lugar: ele segue tocando dali (pausado, mostra o quadro e segue pausado). <b>▶</b> (ou <kbd>Enter</kbd> na linha) = recomeça na marca.
       <b>‖</b> = pausa (liga/desliga): congela no quadro de agora. <b>⇄</b> = inverter (liga/desliga): o vídeo passa a andar de trás pra
       frente dali mesmo. Os mesmos estão em <kbd>Ctrl</kbd>+<kbd>K</kbd> (tocar da marca, pausar, inverter). Aceitam MIDI: no aprender MIDI, clicar
-      na linha do vídeo aprende a marca. O <b>▶</b> apertado (mão ou MIDI) também tira a pausa.
+      na linha do vídeo aprende a marca; clicar <b>em cima da agulha</b> aprende o <b>lugar atual</b> (o knob do controlador arrasta o vídeo). O <b>▶</b> apertado (mão ou MIDI) também tira a pausa.
       Na 1ª vez que inverte um vídeo o PRISMA prepara a versão invertida em pedaços de 5 s, começando pelo lugar onde o vídeo está:
       em uns 5 s já inverte dali, e o resto fica pronto sozinho (a barra mostra o %; vídeo de 27 min ≈ uns minutos). Se não der (disco
       cheio, arquivo com defeito), aparece o motivo e o ◀ apaga. O vídeo do som (🔊) também tem
@@ -777,12 +777,15 @@
   <h2>Dois tipos de evento</h2>
   <ul>
     <li><b>Do relógio</b> (batida, compasso, frase): seguem o <a href="#tempo">BPM</a>, vêm sempre.</li>
-    <li><b>Do som</b> (kick, caixa, chimbal, golpe): só vêm quando o som tem aquilo. <b>Param quando a música para.</b></li>
+    <li><b>Do som</b> (kick, caixa, chimbal, golpe): só vêm quando o som tem aquilo. <b>Param quando a música para</b> — salvo se o bloco
+      pedir o contrário: a linha <b>sem som</b> da lente do bloco (<kbd>Q</kbd>, <kbd>Z</kbd>) escolhe <b>para</b> ou <b>⏱ relógio</b>
+      (depois de 2 compassos sem som, cada batida do relógio vira o evento).</li>
   </ul>
   <h2>Dúvidas</h2>
   <details><summary>Cadê o módulo "Relógio e som"?</summary><p>Saiu com o canvas (dez/2026). Os eventos que ele mostrava estão no <kbd>L</kbd> de
   cada destino e, depois de ligados, no <kbd>Q</kbd>.</p></details>
-  <details><summary>Quero algo que não pare no silêncio.</summary><p>Use um evento do relógio (batida, compasso, frase): eles seguem mesmo sem som.</p></details>
+  <details><summary>Quero algo que não pare no silêncio.</summary><p>Use um evento do relógio (batida, compasso, frase): eles seguem mesmo sem som. Ou, num evento do som, ponha
+  <b>sem som: ⏱ relógio</b> na lente do bloco.</p></details>
   <details><summary>Um bumbo conta quantas vezes?</summary><p>Uma, por mais longo que ele soe. Dois bumbos colados (menos de um décimo
   de segundo) contam como um só.</p></details>
   <details><summary>A caixa dispara quando toca o chimbal.</summary><p>Cada ataque é medido na sua faixa (caixa no médio, chimbal no agudo).
