@@ -1,70 +1,55 @@
-ESTADO (23/12/2026, fim do 3º chat): beta.20 PUBLICADA (HANDOFF_BETA20.md). RODADA 6a FEITA e commitada (local, sem push), mas a bateria
-inteira deu 5 FALHAS (lista em "Conferido" abaixo): CORRIGIR ANTES de entregar no app; depois a 6b (o plano está abaixo). Ele pediu: "quando terminar, entrega no app e segue pra 6b".
+ESTADO (23/12/2026, 4º chat): RODADA 6a CONFERIDA e ENTREGUE NO APP; RODADA 6b FEITA no `master` local (sem push) — a bateria inteira estava
+RODANDO no fim (ver "6b — conferir e entregar"). 6c (cabeçalho) ESPERA A ESCOLHA DELE. beta.20 publicada (HANDOFF_BETA20.md).
 
 ## Rodada 6 — o que ele pediu em 23/12 (memória "mapa sem compressão"; as escolhas são as recomendadas)
-- 6a SEM compressão (FEITA): toda caixa cheia com todos os controles, tamanho fixo; mapa sem limite que ROLA/ARRASTA/zoom; lente MODAL.
-- 6b ARRASTAR CAIXA (A FAZER): posição livre (volta ao reabrir) + soltar em cima de um fio liga ali no meio; caixa nova nasce no lugar automático;
-  caminho sem segurar o clique (clique-clique); regra do touchpad (memória "usa notebook com touchpad").
+- 6a SEM compressão (FEITA, ENTREGUE): toda caixa cheia com todos os controles, tamanho fixo; mapa sem limite que ROLA/ARRASTA/zoom; lente MODAL.
+- 6b CAIXA LIVRE (FEITA): o lugar escolhido volta ao reabrir; soltar em cima de um fio liga ali no meio; caixa nova nasce no lugar automático;
+  sem segurar o clique (direito › mover, Alt+setas); regra do touchpad (8 px).
 - 6c CABEÇALHO: protótipo com 3 versões no artefato https://claude.ai/artifact/TYyn8NP31adHyc8BAAkmr8 (A caixas do mapa, B uma linha, C colunas
   alinhadas às do mapa). Ele disse "cabeçalho vejo depois": NÃO aplicar antes de ele escolher.
 
-## 6a — o que foi feito (DECISOES.md, "2026-12-23 — rodada 6a")
-- `LY.monta(G, {livre: true, …})`: uma montagem, toda caixa 'cheia' com `K.WL` (184), todas as faixas, vão `K.VAOL`; `out.H/W` = o que há; o foco não move caixa.
-- `MAPA.topo`: faixas ordenadas pela 1ª entrada no mix (depois a saída); letras seguem. Fio cruzando nas cenas dele 309 → 116 (trava `CRUZA_REAIS = 116`).
-- `refaz`: uma chamada só; guarda `scrollLeft/Top`; `mostra()` (com zoom) só quando o FOCO muda (`focoMudou`). Lente/`qml` = `.painel.le/.ql` no meio +
-  `.veu` (clique fecha); Q no rodapé por cima (folga embaixo do mapa). Duplo clique foca a caixa antes de abrir a lente.
-- Vista: `zoom` (CSS `zoom` na `.mapa`, 35–160%, `poeZoom` em volta do mouse no Ctrl+roda/pinça), arrastar o FUNDO (`MAIN` pointerdown, 8 px, ignora a
-  barra de rolagem, `arrastou` engole o click), botão do meio, `H`/`vistaInicial`, `data-a="vista"` na linha de cima, `estado().vista`.
-- Testes: `t6_mapa_solto` (novo); `_mapa_desenho` (cabe no MAPA, nada dobra), `_mapa_menu` (letra relida depois de entrar no mix), `xy()` rola `inline`
-  também, `dois()` rola até o título. `tests/mapa_layout.py` porta pro solto + acha o node em `~/.local/node-*/bin` (ANTES pulava calado e já FALHAVA).
-- Conferido: `dash_gestos.py mapa` 10 ok; `mapa_layout` ok; `tudo.sh` rápido ok. **`tests/tudo.sh --lento --stress` (1208 s de stress) deu 5 FALHAS**
-  (log, se ainda existir: `/tmp/claude-1000/s/975062016350/scratchpad/tudo-6a.log`). Gestos: 1/2 73 ok, 2/2 71 ok + 3 que falharam também sozinhas:
-  1. **stress `t_escala` — o mais grave, é da 6a:** refazer o mapa inteiro = 1895 ms (trava ≤ 450; era 200–250 ms) e o fps com o foco andando
-     pelas caixas = 2,1 no pior segundo (trava ≥ 20). Suspeitas: `tenta` com `Wm/Hm = 1e6` e `colunas(G, 1e9)` tentando demais; caixas todas
-     cheias (150 caixas × todas as linhas); `refaz` agora remonta tudo a cada foco (antes o foco só trocava o nível). Medir antes de mexer.
-  2. `_dentro_do_relevo` (linha 3675): "fora da caixa: ENV2 [B2], LFO1 [D2], ENV2 [D2], ENV2 [M2]" no mapa cheio: a altura da caixa cheia
-     (`caixaH`) não conta alguma linha desses átomos no modo solto.
-  3. `_vista_padrao_e_o_h` (6034) e `_vista_centra_na_cena` (6068): "a mesa não cabe à vista: fora S1". Era a promessa velha (tudo cabe na tela);
-     com o mapa solto ela não vale mais: reescrever os testes para "a cena nova começa na vista inicial (H)" em vez de "cabe inteira".
-  4. `transicoes_motor` ("a cena que ENTRA nasce pronta", erro 96,6): a instabilidade conhecida do motor com a máquina carregada (ver abaixo);
-     rodar sozinho para confirmar.
-  5. stress `estado` (1 falha distinta): a antiga do id repetido `k1` na mescla de duas abas; não é da 6a.
-- Wiki (verbete "A tela"), CLAUDE.md (MAPA) e DECISOES atualizados.
-- FOTOS da cena dele: script `foto_gf.py` (estava no scratchpad; refazer: `tests/dash_gestos.py` `boot()` com `T._HERE` = pasta com uma CÓPIA do
-  `~/.local/share/prisma/src/tuning.py`, abrir `/v6` SEM `v6_open` — o `v6_open` aplica a cena fixa por cima).
+## 6a — feito, conferido, entregue (DECISOES.md, "2026-12-23 — rodada 6a", com "A conta da bateria")
+- `LY.monta(G, {livre: true, …})`: toda caixa 'cheia' com `K.WL` (184), todas as faixas, vão `K.VAOL`; o foco não move caixa. `MAPA.topo`: faixas na
+  ordem das entradas do mix (fio cruzando 309 → 116, trava `CRUZA_REAIS`). Vista: `zoom` (Ctrl+roda/pinça), arrastar o fundo (8 px), botão do meio, `H`.
+  Lente/`qml` modais (`.veu`); Q no rodapé por cima.
+- A 1ª bateria (`--lento --stress`) deu 5 falhas → 4º chat: (1) ESCALA 150 caixas: refazer 1,9 s / 2 fps com o foco andando = o layout (`cruzes`
+  todo×todo e `livre` todo×todos) → retângulo + varredura no `cruzes`, obstáculos em ordem de altura no `livre` (o MESMO layout, conferido ponto a
+  ponto contra o de antes) e o `refaz` REUSA o layout quando a forma não muda (`lSig`/`lMem`): refazer 69 ms, foco 44 fps, montar do zero 0,3 s
+  (trava nova `monta_ms` no stress); (2)(3) os testes `_F4_CABE`/`_F3_CONFERE` mediam pela janela e acusavam o plugue da caixa cheia → medem pelo
+  MAPA; (4) `transicoes_motor` passa sozinha (instável com a máquina carregada); (5) `estado` = a falha ANTIGA do id `k1` (servidor, de antes).
+- 2ª bateria (`master` 791c449): tudo ok menos (4) e (5), como esperado. ENTREGUE: `dash5.html` em `dist/prisma/` e `~/.local/share/prisma/` (cmp ok).
 - Sobra da 6a (depois que ele aprovar): APAGAR o caminho "caber" do LY (níveis NIV/NIV2, `cabe`, `janela`, tiras, modos mini/dob/est, `dobItens`,
   `dobraTags`, ramos `b.dobra`/`m == 'dob'` do `caixaH`, CSS `.dob/.dobra/.tira/.mini`, o "a faixa dobrada abre" do `vaiPara`).
+- FOTOS da cena dele: `tests/dash_gestos.py` `boot()` com `T._HERE` = pasta com uma CÓPIA do `~/.local/share/prisma/src/tuning.py`, abrir `/v6` SEM
+  `v6_open` (ele aplica a cena fixa por cima).
 
-## ENTREGA da 6a (só depois de corrigir as 5 falhas acima e a bateria passar)
-`dash5.html` → `dist/prisma/` e `~/.local/share/prisma/` (o app NÃO está aberto? conferir `pgrep -af dist/prisma`), `cmp` nas duas. Python não mudou na 6a.
+## 6b — feito (DECISOES.md, "2026-12-23 — rodada 6b")
+- DADO `mp: [x, y]` (px do mapa, zoom 1) no ÁTOMO (bindings) ou na FILEIRA (fonte/mix/saída) — `lugarDe(u)`; a `roupa` devolve. NÃO é o `xy` (G6).
+  Servidor: `_mp()` em `_norm_overlays` (fileiras e itens da pilha) e `_norm_node`, com self-check. A cópia (Ctrl+D) nasce sem `mp`.
+- LAYOUT: a caixa com `mp` vai pra lá (`b.solta`), o mapa cresce; a porta = o meio da prévia; `geral()` no `rota` (x nas bordas das caixas, desvio
+  rente, também pra trás). O resto NÃO desvia da caixa solta (o soltar procura lugar livre: `achaLugar`, de 10 em 10). `mapa_layout`: 5 casos movidos.
+- GESTOS (`MAPAV`): título arrastado (`comecaMov`/`andaMov`/`soltaMov`, estado `mov`; caixa translúcida, título neutro, fios POR CIMA dela; na borda a
+  vista rola); soltar num fio aceso (≤ 10 px de tela) = `insereNoFio` (SÓ aquele fio; ligada antes = `spliceOut`; um Ctrl+Z); a caixa movida fica em
+  foco; direito › mover (clique-clique: `moverClique`) e › lugar automático (`lugarAuto`); `Alt`+setas (`empurra`, 20 / Shift 100); paleta "arrumar o
+  mapa" (`arruma`); Esc no meio = volta. Contrato `dash_data.MODULES`: `mover` e `lugar automático` nos 4 módulos de imagem. Tecla na `TECLAS`.
+- Testes: `t6_mapa_arrasta` (`FOTOA=<pasta>` = fotos do arrasto no fio); os 13 do mapa, contrato e menus ok; `tudo.sh` rápido ok.
 
-## 6b — o plano (não começado; o patch do LAYOUT está pronto em `design/painel-novo/rodada6b_patch_layout.py`, aplicar com
-`python3 design/painel-novo/rodada6b_patch_layout.py dash5.html`)
-1. DADO: `mp: [x, y]` (px do mapa no zoom 1) no ÁTOMO (`u.it`, vai nas bindings) ou na FILEIRA (`u.row`: fonte, mix, saída). Sem `mp` = lugar automático.
-   NÃO usar o `xy` (é do G6: as cenas velhas têm coordenadas do canvas antigo). O SERVIDOR FILTRA CHAVES: pôr `mp` ao lado do `xy` em
-   `src/dash_server.py` `_norm_overlays` (linha ~1649, vale pras fileiras E pros itens da pilha) e no `_norm_node` (~1724, mix/saída), com self-check.
-   O motor ignora (compara só file/off/audio; bindings mudam ao vivo com os knobs: sem piscar). Python muda → entregar `src/*.py` (menos tuning.py) também.
-2. LAYOUT (o patch): depois de tudo posto, `G.nos[id].mp` → `b.x/b.y`, `b.solta = 1`; `W/H` crescem; a porta da caixa solta = o meio da prévia;
-   `geral()` no `rota` no lugar da reta pelo meio (x das bordas das caixas; desvio com altura rente às caixas; também pra TRÁS). No dash: `roupa`
-   devolve `mp` (embrulhar a `roupa` atual). `mapa_layout`: casos com caixa movida (pra frente, pra trás, em cima de um vão): monta, sem fio por dentro.
-3. GESTOS no `MAPAV`:
-   - arrastar pelo TÍTULO (`.bx > h3`, botão 0, 8 px; antes disso é clique): a `section` anda (`(dx, dy)/zoom`), classe `arr`; o fio embaixo do ponteiro
-     (≤ 10 px/zoom, sem ser dela) acende (`data-f` nos `<path>` do `fiosSVG`); soltar = `insereNoFio` (se acendeu e ela é nó de efeito de 1 átomo) +
-     `poeLugar(r, xy)` com lugar LIVRE (desce de 10 em 10 até não encavalar); Esc no meio = volta; `arrastou` engole o click.
-   - `insereNoFio(r, fio)`: SÓ aquele fio (o `poeDepois` muda TODOS os leitores: não serve). Se ligada, `spliceOut` antes. Ref da origem: fileira
-     (`'@' + ensureRowId`) ou átomo do meio de pilha (`'@' + ensureId(it)`); destino: entrada do mix/saída (`tu.L[fio.en].L.from`), átomo 1º da
-     fileira (`renameRowKey(tu.row, nr)`), saída de 1 entrada; meio de pilha antiga = recusa com toast. Depois `renameRowKey(o, refOrigem)`; `mesa('ob')`.
-   - clique-clique: menu "mover" (a caixa segue o mouse sem botão; clique solta igual ao arrasto; Esc desiste); `Alt`+setas = 20 px (Shift 100);
-     menu "lugar automático" (tira o `mp`) e na paleta "arrumar o mapa" (tira todos). Itens novos no `moduleMenu` (`t.mapa`) E no contrato
-     `dash_data.MODULES` (fonte, atomo, mistura, saida) — senão o `t6_contrato_dos_modulos` falha.
-4. TESTE `t6_mapa_arrasta`: arrastar o título 300 px → `mp` no átomo, só ela mexe, sobrevive ao eco do servidor; soltar no fio Contornar→Grão
-   liga ali (o Grão lê o novo, o novo lê o Contornar); clique-clique; Alt+↓; lugar automático; Esc cancela. Depois `tudo.sh --lento`, entrega, DECISOES, wiki.
+## 6b — conferir e entregar (se o chat acabou antes)
+1. A bateria `tests/tudo.sh --lento --stress` do `master` 52f7585 (log: `/tmp/claude-1000/s/596690340259/scratchpad/tudo-6b.log`). Esperado: só
+   `transicoes_motor` (rodar sozinha) e o `estado` antigo. NÃO rodar outro teste pesado junto (as medidas do stress ficam falsas).
+2. ENTREGA: `dash5.html` E o Python (`src/dash_server.py`, `src/dash_data.py`; nunca o `tuning.py`) em `dist/prisma/` (+ `src/`) e
+  `~/.local/share/prisma/` (+ `src/`), com o app fechado (`pgrep -af dist/prisma`); `cmp` em tudo.
+3. Pedir a ele: olhar o mapa no app (arrastar, soltar num fio) e escolher o cabeçalho (6c). Push/tag/release: só quando ele pedir.
 
 ## Armadilhas novas (6a)
 - `clientHeight` da `.rola` não conta a barra de rolagem; o ponto achado no fundo pode cair NA barra (o arrasto ignora a barra: medir pelo `clientWidth/Height`).
 - Entrar no mix reordena as faixas: a LETRA de uma etapa pode mudar (testes: reler `rot()` depois de religar).
 - Mapa maior que a janela: ajudante de teste tem de `scrollIntoView({block:'nearest', inline:'nearest'})` antes de medir.
-- Ordenar as faixas pela entrada do FIM (em vez da 1ª): testado e PIOROU (fio por dentro de caixa na Zander) — não repetir. O `geral()` da 6b ainda não foi testado.
+- Ordenar as faixas pela entrada do FIM (em vez da 1ª): testado e PIOROU (fio por dentro de caixa na Zander) — não repetir.
+- (6b) O SSE troca os objetos da mesa sem mudar a forma: o `T` (até 100 ms velho) pode apontar pro átomo VELHO → escrever no `u.it` dele perde a
+  mudança. Reler (`dados()`) antes de escrever num objeto que veio do `T` (o `empurra` falhava 2 em 3 por isso).
+- (6b) Worktree pra rodar testes em paralelo: precisa de `.venv` (link pro do repo) e do vídeo de `media/default/` (os testes da lente/teclado
+  pedem um); portas próprias com `GESTOS_SLOT=k`. Mas NÃO durante a bateria do stress (CPU dividida = medida falsa).
 
 (antes, 2º chat:) ESTADO (23/12/2026, 2º chat): RODADA 5 (cortar o G6) TERMINADA no `master` local; falta só ele aprovar e pedir push/tag/release (`beta.20`).
 O REPO VIROU `paulocremas/prisma` (GitHub renomeado, GPL-3.0, commit `a6adfc3`; a pasta local virou `cremas-lab/prisma`; o estudo GLSL/SC ficou em `cremas-lab/cremas-synth-lab`).
