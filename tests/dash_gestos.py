@@ -226,20 +226,7 @@ def gesto(f):
     return f
 
 
-ATOM = "Object.keys(lastBindings).find(k => atomNode(k) && rowOf(k) && rowOf(k).xy && boxEls[k])"
-
-
 # ---------------------------------------------------------------- rodada 1: nos e cabos (itens 1-19 da revisao)
-def empty_pt(c):
-    """um ponto VAZIO do canvas (nada embaixo alem do fundo/fios)"""
-    p = c.js("""const R = CV.getBoundingClientRect();
-      for (let y = R.top + 30; y < R.bottom - 20; y += 23) for (let x = R.left + 20; x < R.right - 20; x += 29){
-        const t = document.elementFromPoint(x, y); if (t === CV || t === CVI || t === WIRES || (t && t.id === 'cv-empty')) return [x, y]; }
-      return null""")
-    assert p, 'canvas sem espaco vazio'
-    return p
-
-
 def graph(c):
     """o GRAFO, sem ordem de chave nem campo que o servidor acrescenta: nos (id, de onde le, camadas) + atomo/entrada B/mascara"""
     return c.js("""const B = k => (lastBindings[k] || {});
@@ -247,35 +234,7 @@ def graph(c):
         (B(k).shaders || []).map(x => [x.file, (x.ins || []).join(), x.off ? 1 : 0]), ((B(k).matte || {}).items || []).map(x => [x.file, (x.ins || []).join()])]; }).sort())""")
 
 
-def wire_mid(c, port='a', margin=20):
-    """meio de um fio de imagem (o 1o da lista) em coordenadas de tela + a assinatura dele (margin = longe das bordas da janela)"""
-    return c.js("""const M = """ + str(margin) + """;for (const p of document.querySelectorAll('#cv-wires path.w:not(.cv)')){ if (!p._w) continue;
-        const L = p.getTotalLength(), q0 = p.getPointAtLength(L / 2), z = cvZoom();   // leva a vista ate' o meio do fio
-        CV.scrollLeft = q0.x * z - CV.clientWidth / 2; CV.scrollTop = q0.y * z - CV.clientHeight / 2; await new Promise(r => setTimeout(r, 60));
-        const m = p.getScreenCTM();
-        for (const f of [0.5, 0.4, 0.6, 0.3, 0.7]){ const q = p.getPointAtLength(L * f), x = q.x * m.a + m.e, y = q.y * m.d + m.f, t = document.elementFromPoint(x, y);
-          if (x < M || y < M + 110 || x > innerWidth - M || y > innerHeight - M) continue;   // longe da borda (a roda abre centrada no ponto)
-          if (t && t.classList && t.classList.contains('hit')) return [x, y, p._w.key, p._w.port]; } }
-      return null""")
-
-
-def mkb(c):
-    return c.js("return mkBase(sel.key)")
-
-
-FILHO = "Object.keys(lastBindings).find(k => tvNode(k) && boxEls[k] && boxEls[k].querySelector(':scope > .fil'))"
-
-
-PERF = {}
-
-
 # ---------------------------------------------------------------- /v6: os MESMOS gestos no canvas de jogo (migracao 1: arrastar + cabos)
-FREE = """(() => { const r = document.getElementById('gcv').getBoundingClientRect(), g = document.getElementById('gcv');   // um VAZIO do canvas
-  for (let fy = 0.85; fy > 0.15; fy -= 0.05) for (let fx = 0.1; fx < 0.9; fx += 0.05){ const x = r.left + r.width * fx, y = r.top + r.height * fy;
-    const w = G6.world({ clientX: x, clientY: y }); if (w[0] < 150 || w[1] < 150) continue;   // dentro do mundo (o dash5 guarda tudo >= 0)
-    if (document.elementFromPoint(x, y) === g && !G6.pick({ clientX: x, clientY: y }) && !G6.wireNear(w, '', 60)) return [x, y]; } return null })()"""
-
-
 def v6_open(c):
     """abre o painel com a cena fixa (rodada 5: o MAPA é a única vista; espera ele montar a cena fixa)"""
     c.send('Page.navigate', url=f'http://127.0.0.1:{PORT}/v6')
@@ -316,22 +275,6 @@ def v6(f):
             c.mods = 0
     run.__name__, run.__doc__ = f.__name__, f.__doc__
     return gesto(run)
-
-
-def scr(c, js):   # um ponto do mundo (expressao JS que da' [x, y]) na tela
-    return c.js(f"const p = ({js}); return G6.scr(p[0], p[1])")
-
-
-def wire_pt(c, cond):
-    """um ponto de um fio (cond = expressao JS sobre w) que esta' EXPOSTO: o jogo acha o fio ali e nada do HTML cobre"""
-    return c.js(f"""const w = G6.scene.wires.find(w => {cond}); if (!w) return null;
-      const A = [w.a.x + w.ap[0], w.a.y + w.ap[1]], B = [w.b.x + w.bp[0], w.b.y + w.bp[1]], t = cableCfg().t, sag = t * (150 + Math.hypot(B[0] - A[0], B[1] - A[1])) * 0.8, C = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + sag];
-      for (let u = 0.15; u < 0.9; u += 0.025){{ const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, q = u * u, p = G6.scr(a * A[0] + b * C[0] + q * B[0], a * A[1] + b * C[1] + q * B[1]);
-        const k = G6.pick({{ clientX: p[0], clientY: p[1] }}); if (k && k.kind === 'wire' && k.w === w && document.elementFromPoint(p[0], p[1]) === document.getElementById('gcv')) return p; }} return null""")
-
-
-NK = lambda f: f"G6.scene.nodes.find(n => n.an && /{f}/.test(n.an.file))"   # o no' do atomo f (Contornar | Matiz)
-SRC = "G6.scene.wires.find(w => (w.par || w.b).an && /Contornar/.test((w.par || w.b).an.file)).a"   # a fonte que alimenta a corrente
 
 
 # ---------------------------------------------------------------- rodada 5 (2026-12-23): o MAPA é a única vista (o G6 saiu). Os
@@ -884,12 +827,6 @@ def t6_ao_vivo_na_borda(c):
     assert r['ult'], f'o ultimo valor nao foi: {r}'
 
 
-def _evt(c, pred):   # um ALVO de evento (G6.evTargets) na tela
-    p = c.js(f"const t = G6.evTargets().find(t => {pred}); return t ? G6.scr(t.at[0], t.at[1]) : null")
-    assert p, f'sem alvo de evento: {pred}'
-    return p
-
-
 @v6
 def t6_reabrir_no_blackout(c):
     """/v6 (2026-12-18, "tudo deve manter as configuracoes ao reabrir"): fechar com o BLACKOUT ligado e reabrir: continua ligado, e soltar volta pro
@@ -1144,16 +1081,6 @@ def t6_menu_modulo(c):
     assert c.js(f"return mixName(rowOf({json.dumps(ok)}))") == 'palco A', 'renomear pelo menu nao gravou'
 
 
-# ---------------------------------------------------------------- /v6 migracao 2: knobs, fader, liga
-CT = lambda node, kind, extra='': f"(n => n.ctrls.find(c => c.kind === '{kind}'{extra}))({node})"   # um controle do no'
-CTXY = lambda node, kind, extra='': f"(n => {{ const c = n.ctrls.find(c => c.kind === '{kind}'{extra}); return c.kind === 'fader' && c.vert ? [n.x + c.x, n.y + c.y1 - (c.y1 - c.y0) * c.get()] : c.kind === 'fader' ? [n.x + c.x0 + (c.x1 - c.x0) * c.get(), n.y + c.y] : c.kind === 'knob' ? [n.x + c.x, n.y + c.y + 18] : [n.x + c.x, n.y + c.y]; }})({node})"   # knob: a SAIA (o centro e' o jack)
-CJXY = lambda node, extra='': f"(n => {{ const c = n.ctrls.find(c => c.kind === 'knob'{extra}); return [n.x + c.x, n.y + c.y]; }})({node})"   # o JACK no centro do knob
-
-
-# ---------------------------------------------------------------- /v6 migracao 3: o inspetor
-INSP = "(() => { const r = document.getElementById('insp').getBoundingClientRect(); return document.getElementById('insp').hidden ? null : [r.left, r.top, r.right, r.bottom]; })()"
-
-
 MENU = "[...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent.replace(/^(✓ |\\u2003)/, '').replace(/[ ▸…]+$/, ''))"
 
 
@@ -1205,31 +1132,6 @@ def t6_menu_nada_sem_caminho(c):
     time.sleep(0.3)
     menu_click(c, 'apagar')
     assert not c.js(f"return ctlStore().some(q => q.id === {json.dumps(cid)})"), 'apagar pelo menu nao tirou o alterador'
-
-
-MENUS_SEM_CORTE = r"""
-const bad = [], cut = el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1; let n = 0;
-const look = (m, where) => { for (const el of m.querySelectorAll('.ctx-h b, .ctx-h small, .nm-it b, .nm-it small')){ n++;
-  if (cut(el)) bad.push(where + ' | ' + el.textContent); } m.remove(); };
-const subs = (items, where, d = 0) => { if (d > 1) return; for (const it of items) if (it && it !== '-' && it[3] && it[3].sub){ const s = it[3].sub();
-  look(ctxMenu({ clientX: 300, clientY: 60 }, s, { t: it[0], d: it[1] }), where + ' › ' + it[0]); subs(s, where + ' › ' + it[0], d + 1); } };
-const st = window.setTimeout; window.setTimeout = () => 0;   // ctxMenu arma o "fechar fora/Esc" num setTimeout: aqui nao (o menu sai na hora)
-try {
-  for (const nd of G6.scene.nodes){ const j = nd.an ? 0 : -1, m = menuOf(nd.key, j); if (!m) continue;
-    look(m, 'módulo ' + visName(nd.key)); subs(nodeMenuItems(nd.key, j), 'módulo ' + visName(nd.key)); }
-  ctlStore().forEach((q, j) => { const m = menuOf(CTL_KEY, j); if (m) look(m, 'alterador ' + j); });
-  for (const k of [EV_KEY, MAO_KEY]){ const m = menuOf(k, -1); if (m) look(m, k); }
-  const an = G6.scene.nodes.find(q => q.an), kn = an && (an.ctrls.find(q => q.kind === 'knob' || q.kind === 'rot') || {}).kn;
-  const out = G6.scene.nodes.find(q => (rowOf(q.key) || {}).kind === 'out' && (rowOf(q.key).layers || []).length);
-  const ctl = [kn && [{ key: an.key, j: 0, n: kn.n }, 'x', 'knob'], out && [{ layer: 1, key: out.key, i: 0 }, 'x', 'entrada']].filter(Boolean);
-  for (const [kt, mid, w] of ctl){ const it = ctrlMenuItems(kt, mid); look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: w, d: '' }), w); subs(it, w); }
-  for (const sc of lastScenes.slice(0, 3)) for (const [d, x] of [['NO AR', { activeScene: sc.name }], ['PRÓXIMA', {}], ['3ª da lista', {}]]){
-    const a0 = activeScene; if (x.activeScene) activeScene = x.activeScene; else if (activeScene === sc.name) activeScene = '';
-    const it = sceneMenuItems(sc); activeScene = a0;
-    look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: sc.name, d }), 'cena ' + sc.name + ' (' + d + ')'); subs(it, 'cena ' + sc.name); }
-  for (const f of Object.keys(lastMeta)) look(ctxMenu({ clientX: 300, clientY: 60 }, [], { t: fxName(f), d: atomHead(f) }), 'título do átomo ' + fxName(f));
-} finally { window.setTimeout = st; document.querySelectorAll('.nmenu').forEach(x => x.remove()); }
-return { n, bad };"""
 
 
 @v6
@@ -2324,16 +2226,6 @@ def t6_esc_na_saida_anel(c):
 
 
 # ---------------------------------------------------------------- /v6 migracao 4: sem filhos (teclas no card) + a roda
-def press_item(c, i=0):   # um item da lista da roda, com o mouse de verdade (o item escuta pointerdown)
-    x, y = c.js(f"const r = document.querySelectorAll('.wh-list .nm-it')[{i}].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
-    c.click(x, y)
-
-
-def open_sector(c):   # o 1o setor de atomos (o 0 e' Fontes)
-    c.js("[...document.querySelectorAll('.wheel .wh-s')][1].click(); return 1")
-    time.sleep(0.3)
-
-
 @v6
 def t6_teclas_no_card(c):
     """/v6: SEM filhos — a escolha do Contornar (fundo: imagem | preto) vira TECLAS no proprio card; clique troca o valor; o MIDI (trig) segue.
@@ -2378,9 +2270,6 @@ def t6_roda_vazio(c):
     assert not r[2], f'o no novo devia aparecer no mapa (caixa ou solto): {r[2]}'
 
 
-BOX_W = 232
-
-
 @v6
 def t6_roda_no_fio(c):
     """/v6: 2 cliques no CABO abrem a roda "no fio"; o atomo escolhido entra NO MEIO do fio. (rodada 5) no mapa = foco na FONTE + Enter
@@ -2420,10 +2309,6 @@ def t6_lista_arrasta_pro_card(c):
 
 
 # ---------------------------------------------------------------- o JOGO e' o principal: os gestos do v5 que faltavam no t6
-def click_node(c, nk):   # clique no corpo (a tela) do no' nk (expressao JS)
-    c.click(*scr(c, f"(n => [n.x + n.G.sx + n.G.sw / 2, n.y + n.G.sy + n.G.sh / 2])({nk})"))
-
-
 @v6
 def t6_teclado(c):
     """/v6: Delete apaga o escolhido e Ctrl+Z volta; Ctrl+D copia o escolhido (sem fios). (rodada 5) no mapa: Del solta o MOVIMENTO do
@@ -2898,9 +2783,6 @@ def t6_peles(c):
     c.js("setSkin('atual'); return 1")
     time.sleep(0.4)
     assert c.js("return [document.body.dataset.skin, document.body.classList.contains('skinned'), !!SK.mod].join()") == 'atual,false,false', 'Hoje devia voltar ao de sempre'
-
-
-OUT_SRC = "G6.scene.nodes.find(n => n.kind === 'out' && inputsOf(rowOf(n.key)).some(w => nodeKeyOfRef(w.ref) === ({SRC}).key))".replace('{SRC}', SRC)
 
 
 @v6
@@ -5153,7 +5035,6 @@ def t6_learn_sessao(c):
         c.js(MIX_TIRA)
 
 
-
 @v6
 def t6_learn_um_tiro(c):
     """/v6 (2026-12-21, pedido: "com um controle selecionado, uma tecla arma o learn só pra ele; mexeu no controlador, a atribuição é feita e o learn
@@ -5203,7 +5084,6 @@ def t6_learn_um_tiro(c):
         assert c.js(f"return [MIDI.learn, midiKeyOf({K})]") == [True, 'cc/1/31'], 'na sessão o M escolhe o alvo e ela segue aberta'
     finally:
         c.js(MIX_TIRA)
-
 
 
 @v6
@@ -5370,7 +5250,6 @@ def t6_frequencia_em_hz(c):
     assert not errors(c), errors(c)
 
 
-
 @v6
 def t6_lfo_rapido_formula(c):
     """/v6 (2026-12-06, 3a: print "LFO seno · 0.125 batidas" serrilhado): o SSE manda o sinal a 30 Hz — LFO puro acima de LFO_FORMULA_HZ
@@ -5455,7 +5334,6 @@ def t6_midi_segue_o_modulo(c):
         c.js("MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; saveMidi(); return 1")
 
 
-
 @v6
 def t6_midi_marca_sempre(c):
     """/v6 (2026-12-18, pedido: "queria uma forma de identificar quais os elementos estao linkados no midi"): de perto e SEM o learn, o
@@ -5479,7 +5357,6 @@ def t6_midi_marca_sempre(c):
         assert c.js("return MIDI.learn") is False and b and b[0] and peca in b[1], f'a marca no controle ligado, sem learn ({peca}): {a} -> {b}'
     finally:
         c.js("MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 1; saveMidi(); return 1")
-
 
 
 @v6
@@ -5670,7 +5547,6 @@ def t6_sem_saida_mais_saida(c):
     assert r[0] == 1 and r[1] == [k], f'"mandar pra uma saída" nao criou uma saida lendo a ponta (o Matiz): {r}'
 
 
-
 @v6
 def t6_copiar_saida(c):
     """/v6 (2026-12-05, pedido: "na edicao do telao quero poder copiar saidas"): copiar = outra saida com a MESMA imagem (o mesmo fio);
@@ -5714,7 +5590,6 @@ def t6_leds_configuraveis(c):
     assert r[2] == 0 and not r[3], f'REC ARM automatico ligado por padrao: {r}'
 
 
-
 @v6
 def t6_ir_ate(c):
     """/v6 (revisao geral C1): IR ATE' = digitar o nome + Enter escolhe o modulo e a vista vai ate' ele. (rodada 5) no mapa = a paleta
@@ -5727,7 +5602,6 @@ def t6_ir_ate(c):
     r = c.js(f"""const r = {RX('Matiz')}, e = MAPAV.sh.querySelector(`.bx[data-id="${{r}}"]`), b = e && e.getBoundingClientRect(), m = MAPAV.sh.getElementById('main').getBoundingClientRect();
       return [MAPAV.estado().foco.id === r, !!b && b.top >= m.top - 1 && b.bottom <= m.bottom + 1 && b.left >= m.left - 1 && b.right <= m.right + 1, MAPAV.estado().pal]""")
     assert r == [True, True, None], f'nao foi ate o Matiz (foco nele, a caixa a vista, a paleta fechada): {r}'
-
 
 
 @v6
@@ -5751,7 +5625,6 @@ def t6_roda_depois_do_escolhido(c):
     time.sleep(0.4)
 
 
-
 @v6
 def t6_alvo_24px(c):
     """/v6 (revisao geral C6): o que se clica tem >= 24 px na tela (WCAG 2.5.8). (rodada 5) vira CONFERÊNCIA no mapa: onde se MEXE — a linha de
@@ -5762,8 +5635,6 @@ def t6_alvo_24px(c):
       const L = [...h('.painel [data-k]'), ...h('.painel [data-x]')];
       return [L.length, L.filter(([s, a, w]) => a < 24 || w < 24)]""")
     assert r[0] >= 3 and not r[1], f'alvo com menos de 24 px na lente: {r[1][:6]} (de {r[0]})'
-
-
 
 
 @v6
@@ -5780,7 +5651,6 @@ def t6_menu_direito(c):
     r = c.js("return [MIDI.learn, MIDI.armed]")
     c.js("setLearn(false); return 1")
     assert r[0] and r[1] == kid, f'aprender MIDI nao armou o controle: {r} ({kid})'
-
 
 
 @v6
@@ -5870,7 +5740,6 @@ def t6_lista_unica(c):
     assert 'Assunto' in a and 'Fundo' not in f, f'o Fundo (oculto) ainda aparece pra montar: {a} / {f}'
     ct = c.js("return ctlItems().map(c => c.name)")
     assert len(ct) == len(set(ct)), f'alterador com nome repetido: {sorted(ct)}'
-
 
 
 @v6
@@ -6015,7 +5884,6 @@ def t6_canvas_vazio(c):
     assert w <= 640, f'a gaveta do Equipamento cobre o mapa: {w} px'
 
 
-
 @v6
 def t6_hud_motor(c):
     """/v6 (revisao geral R5): o HUD do canvas mostra o MOTOR (fps de verdade da saida e os ms de trabalho por quadro), nao so' o painel"""
@@ -6068,7 +5936,6 @@ def t6_vista_padrao_e_o_h(c):
     cabe('janela de volta')
 
 
-
 @v6
 def t6_vista_centra_na_cena(c):
     """/v6: trocar de cena = a cena nova inteira a' vista; e o que estava na mao cai sem mudar a cena nova. (rodada 5) no mapa: a cena volta igual
@@ -6108,7 +5975,6 @@ def t6_vista_centra_na_cena(c):
         c.js("scenePost('/scene-del', { name: 'vista x' }).catch(() => 0); return 1"); time.sleep(0.4)
 
 
-
 @v6
 def t6_novo_nasce_onde_cliquei(c):
     """/v6 (2026-12-18, bug: "na hora de adicionar coisa nova"): o modulo novo nasce sem empurrar o patch (antes ia pra posicao 0 e empurrava
@@ -6130,7 +5996,6 @@ def t6_novo_nasce_onde_cliquei(c):
     assert all(t2[k] == t1[k] for k in t1), f'a MÃO / o alterador novo deslocaram os outros: {t1} -> {t2}'
 
 
-
 @v6
 def t6_efeito_solto_no_vazio(c):
     """/v6 (2026-12-18): um efeito solto no VAZIO nasce (antes: nada acontecia, sem aviso). (rodada 5) no mapa: a paleta (Ctrl+K) "receita solta" =
@@ -6143,7 +6008,6 @@ def t6_efeito_solto_no_vazio(c):
     r = c.js(f"""const d = MAPAV.dados(), novos = lastOverlays.filter(o => !{json.dumps(ids0)}.includes(o.id));
       return [novos.length, novos.map(o => Object.keys(d.G.nos).some(r => (d.T.un[r].row || {{}}).id === o.id) || (d.G.soltos || []).some(r => (d.T.un[r].row || {{}}).id === o.id)), novos.map(o => o.file)]""")
     assert r[0] >= 1 and all(r[1]) and all(f.startswith('@') for f in r[2]), f'a receita solta nao nasceu no mapa (sem entrada): {r}'
-
 
 
 @v6
@@ -6183,7 +6047,6 @@ def t6_out_com_cabo_ate_um_in(c):
     assert le() == ini, '"entrar no mix": um Ctrl+Z devia desfazer'
 
 
-
 @v6
 def t6_cabo_volta_pro_lugar(c):
     """/v6 (2026-12-18): o gesto cortado pelo sistema (pointercancel) não deixa nada torto; antes o cabo saia. (rodada 5) no mapa (sem cabo): a
@@ -6213,7 +6076,6 @@ def t6_cabo_volta_pro_lugar(c):
     m = c.js(f"return {RX('Matiz')}")
     c.click(*caixa(c, m)); time.sleep(0.4)
     assert c.js("return MAPAV.estado().foco.id") == m and le() == ini, 'depois do gesto cortado o clique devia escolher a outra caixa (o mapa preso?)'
-
 
 
 def main(filt):

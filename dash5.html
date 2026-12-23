@@ -3241,7 +3241,6 @@ function swEl(o, ...kids){   // CHAVE solta (propriedade liga/desliga fora dos k
     h('span', { class: 'swd' }), ...(o.text ? [h('span', { class: 'swl', text: o.text })] : kids));
 }
 const isChoice = (f, n) => !!((lastMeta[f] || {}).escolha || {})[n];
-const segFits = opts => opts.length <= 4 && opts.join('').length <= 18;   // cabe em linha no no' (232 px); senao, a lista curta
 const metaOf = f => { const m = lastMeta[f] || { cat: '', ins: [], desc: '' }; return /^[\^#\-=]/.test(m.desc || '') ? Object.assign({}, m, { desc: '' }) : m; };
 const CATS = [['cor', 'cor'], ['luz', 'luz'], ['forma', 'forma'], ['geometria', 'geometria'], ['distorcao', 'distorção'], ['textura', 'textura'],
   ['tempo', 'tempo'], ['mistura', 'mistura'], ['gerador', 'gerador'], ['mascara', 'máscara'], ['', 'outros']];
@@ -3303,7 +3302,7 @@ function removeMao(){   // tira o modulo, os 4 corpos e as ligacoes deles (os kn
 const ctlRecipe = m => { const r = JSON.parse(JSON.stringify(m || {})); delete r.lo; delete r.hi; delete r.pausa; delete r.gira; return r; };
 const ctlName = m => m.nome ? (PRESET_TXT[m.nome] || [m.nome])[0] : m.modo === 'adsr' ? 'ADSR' : m.modo === 'botao' ? 'botão' : modeOf(m) === 'disparo' ? 'envelope' : (m.b || []).includes('lfo') ? 'LFO' : 'segue ' + srcName((m.b || [])[0] || '');
 function syncCtls(ids){   // todo movimento tem o seu controlador; ids = true da' id a quem nao tem (so' ao gravar: o SSE troca o objeto)
-  const have = new Set(ctlStore().map(c => c.id)); let made = ids ? autoPlace(false) : false;   // gravando: no' sem lugar ganha (o controlador nasce perto dele)
+  const have = new Set(ctlStore().map(c => c.id)); let made = ids ? autoPlace() : false;   // gravando: no' sem lugar ganha (o controlador nasce perto dele)
   forEachMod((m, w) => {
     if (w.ctl || w.row) return;
     const o = w.key === POST_KEY ? rowOf((postUsers(w.s.id)[0] || {}).key) : rowOf(mkBase(w.key));   // paralelo: perto da peca onde ele age
@@ -3311,33 +3310,9 @@ function syncCtls(ids){   // todo movimento tem o seu controlador; ids = true da
     if (!m.id){ if (!ids) return; m.id = 'v' + rid(); made = true; }
     if (have.has(m.id)) return;
     have.add(m.id); made = true;
-    binding(CTL_KEY, true).shaders.push({ file: 'ctl', opacity: 1, id: m.id, xy: ctlSpot(o && o.xy ? o : null, null), mod: { sinal: ctlRecipe(m) } });
+    binding(CTL_KEY, true).shaders.push({ file: 'ctl', opacity: 1, id: m.id, xy: o.xy.slice(), mod: { sinal: ctlRecipe(m) } });
   });
   return made;
-}
-const ctlWH = c => (L => [L.W, L.H])(ctlLay(c));
-function ctlSpot(o, ky){   // lugar LIVRE pro controlador novo (ky = [x, y] do jack do knob, ou so' y): mini TV = EMBAIXO; card antigo = a' ESQUERDA, na altura do knob
-  const CTL_W = CTL6.W, CTL_H = 140;   // /v6: o alterador cresce com as ligacoes (ctlLay)
-  const R = [...lastOverlays.filter(x => x.xy).map(rectOfNode),
-    ...ctlStore().filter(c => c.xy).map(c => [c.xy[0], c.xy[1], ...ctlWH(c)])];
-  const free = (x, y) => !R.some(r => x < r[0] + r[2] + 16 && x + CTL_W + 16 > r[0] && y < r[1] + r[3] + 12 && y + CTL_H + 12 > r[1]);
-  const maxY = Math.max(0, ...R.map(r => r[1] + r[3]));
-  if (o && tvNode(chKey(o))){   // MINI TV (2026-11-17): o CV do knob sai por BAIXO -> o controlador nasce EMBAIXO, com o jack dele sob o knob
-    const kx = Array.isArray(ky) ? ky[0] : o.xy[0] + boxW(chKey(o)) / 2, x0 = kx - (CTL_W - 18), y0 = o.xy[1] + boxH(chKey(o)) + 60;
-    for (let r = 0; r < 8; r++) for (let i = 0; i < 13; i++){ const x = x0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * SNAP * 3, y = y0 + r * (CTL_H + 24); if (free(x, y)) return snapXY([x, y]); }
-  }
-  if (Array.isArray(ky)) ky = ky[1];   // card antigo: a' esquerda, na altura do knob
-  const lx = o ? o.xy[0] - CTL_W - 72 : 24, ly = o ? (ky != null ? ky - CTL_H / 2 : o.xy[1] + HEAD_H) : 24;
-  for (let i = 0; i < 30; i++){ const y = ly + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * SNAP * 2; if (free(lx, y)) return snapXY([lx, y]); }   // a' esquerda: perto da altura do knob, pra cima e pra baixo
-  const starts = o ? [[o.xy[0] + 32, o.xy[1] - CTL_H - 24], [o.xy[0] + 32, o.xy[1] + boxH(chKey(o)) + 24]] : [[24, 24]];
-  for (const [x, y0] of starts) for (let y = y0, i = 0; i < 40; i++, y += SNAP * 2) if (free(x, y)) return snapXY([x, y]);
-  return snapXY([o ? o.xy[0] : 24, maxY + 24]);
-}
-function livrePerto(xy, w, hh){   // o lugar livre mais perto do ponto: o alterador novo desvia de quem ja' esta' la' (nao cobre e nao empurra)
-  const R = [...lastOverlays, ...ctlStore()].filter(o => o.xy).map(rectOfNode), G = 8, free = (x, y) => !R.some(r => x < r[0] + r[2] + G && x + w + G > r[0] && y < r[1] + r[3] + G && y + hh + G > r[1]);
-  const P = []; for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) P.push([i * SNAP * 2, j * SNAP * 2]);
-  P.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
-  const q = P.find(d => free(xy[0] + d[0], xy[1] + d[1])); return snapXY(q ? [xy[0] + q[0], xy[1] + q[1]] : xy);
 }
 function specRecipe(spec){   // algo da biblioteca (preset / LFO / som / macro) -> receita de movimento, sem faixa
   if (spec.kind === 'preset'){ const P = (VOCAB.presets || {})[spec.name]; return P ? Object.assign(JSON.parse(JSON.stringify(P.mod)), { nome: spec.name }) : null; }
@@ -3350,7 +3325,7 @@ function specRecipe(spec){   // algo da biblioteca (preset / LFO / som / macro) 
 }
 function newCtl(spec, xy){   // controlador solto (sem cabo): o sinal fica pronto, liga puxando a saida dele ate' um knob
   const m = specRecipe(spec); if (!m) return;
-  const id = 'v' + rid(), c = { file: 'ctl', opacity: 1, id, mod: { sinal: m } }; m.id = id; c.xy = livrePerto(xy, ...ctlWH(c));
+  const id = 'v' + rid(), c = { file: 'ctl', opacity: 1, id, mod: { sinal: m } }; m.id = id; c.xy = snapXY(xy);
   binding(CTL_KEY, true).shaders.push(c);
   sendBindings(true); setSel(CTL_KEY, ctlStore().length - 1, true);
   toast(m.modo === 'adsr' ? 'ADSR: puxe o ∿ de um alterador até a entrada dele; a saída vai num knob' : `alterador “${ctlName(m)}”: puxe o jack dele até um knob`);
@@ -3498,7 +3473,6 @@ function normalizeNodes(){
     for (const p of AIR_PROPS) delete o[p]; o.opacity = 1;
     if (b.matte){ lastBindings[lk].matte = b.matte; delete b.matte; }
     lastOverlays.splice(lastOverlays.indexOf(o) + 1, 0, ...made);
-    if (o.xy) declutter(made);   // a corrente nova empurra o que estava no caminho
   }
   return changed;
 }
@@ -3522,7 +3496,7 @@ function outOneInput(){
   for (const o of lastOverlays.filter(x => x.kind === 'out' && (x.layers || []).length > 1)){
     const n = o.layers.length, jacks = MIXERS.find(k => k >= n) || Math.min(16, n), xy = o.xy || [0, 0];
     const m = { kind: 'mix', id: 'm' + rid(), n: nextNo(), jacks, xy: snapXY([xy[0] - TV_W - 90, xy[1]]), layers: o.layers.map((L, i) => Object.assign({}, L, { slot: n - 1 - i })) };
-    o.layers = [{ from: '@' + m.id }]; lastOverlays.push(m); declutter([m]); moved = true;
+    o.layers = [{ from: '@' + m.id }]; lastOverlays.push(m); moved = true;
   }
   return moved;
 }
@@ -3965,28 +3939,9 @@ function motherOf(o){   // de quem a caixa le: {key} (o fim da caixa) | {key, j}
 // ENTRADA VAZIA: o no' le um id que nao existe (srcInfo = "sem entrada", jack A livre; o motor deixa o no' de fora). Tirar o fio
 // da entrada A ou apagar a fonte deixa assim — antes voltava a ler a fonte do comeco e o efeito virava uma FONTE nova
 const NO_IN = '@-';
-// CARD (2026-11-02): cabecalho 36 (+3 da linha da cat: no atomo), tira do mixer 40; espelho = um chip
-const BOX_W = 232, COL_W = 324, SNAP = 12, LAYER_H = 40, MIRROR_W = 104, HEAD_H = 36, LIVE_H = 58;   // LIVE_H = a imagem viva do no' de atomo
+// (rodada 5) o xy das caixas nao desenha nada (o mapa monta o layout): so' as distancias de quando nasce uma caixa perto de outra
+const BOX_W = 232, COL_W = 324, SNAP = 12, TV_W = 252;
 let cvSig = '', openAt = LS.get('v5openAt', '');
-// MINI TV (2026-11-17): o no' de ATOMO. Largura fixa (mais de 3 knobs numa fileira = alarga); a tela segue a proporcao da imagem do
-// no' (o motor entrega cada no' no tamanho do PALCO, entao = a do palco; sem telas = a da janela de saida). Altura = a soma abaixo, e o
-// card recebe ela como height (o layout dos fios/arrumar e' o que se ve).
-const TV_W = 252, TV_HEAD = 44, TV_PADX = 14, TV_KROW = 66, TV_FOOT = 50, TV_KW = 70;
-// DISTRIBUICAO C COMPACTA (2026-11-17, rodada VCV; design book "PRISMA — design book: distribuição e filhos", design/vcv-layout.html):
-// de cima pra baixo = LINHA 1 (liga + fader de opacidade, em cima da tela) | a TELA, com o TRILHO de jacks a' esquerda (in, b, másc;
-// rotulo embaixo de cada um) e a ABA escura da saida a' direita | o NOME logo abaixo da tela (numero a' direita) | os knobs (rotulos na
-// mesma altura, o CV embaixo de cada um). Nada encosta em nada; a altura do no' e' a do que ele tem. Fonte/mistura/saida: sem a linha 1.
-const TV_RL = 58, TV_RR = 54, TV_RAILX = 31, TV_RAILD = 48, TV_R1 = 38, TV_NAME = 24, TV_BZ = 7, TV_TABH = 72, TV_TABS = 58, TV_OUTX = 32;   // RAILX/OUTX = centro do jack a' 31/32 px da borda (rodada 4: 'jacks muito perto das bordas')
-function tvGeo(key){
-  const o = rowOf(key) || {}, s = stackOf(key)[0], kind = o.kind ? (o.kind === 'out' ? 'out' : 'mix') : s ? 'atom' : 'src';
-  const low = kind === 'atom' || kind === 'src';   // RODADA 4: atomo/fonte = tela na LARGURA TODA; os jacks descem pra linha dos knobs
-  const W = boxW(key), sx = 14, sw = W - sx - (low || kind === 'out' ? 14 : TV_RR + 2);
-  const sh = Math.round((sw - 2 * TV_BZ) / tvAR()) + 2 * TV_BZ, sy = kind === 'atom' ? TV_R1 : 14, ny = sy + sh + 5;
-  return { W, kind, low, sx, sy, sw, sh, ny, by: ny + TV_NAME + 6, tab: sy + 4 };
-}
-// OS JACKS DE IMAGEM (rodada 4, 2026-11-18: "o espaco vazio do lado esquerdo inferior: aumentar o preview e descer o in, mask e out pra
-// altura dos knobs"): coluna a' ESQUERDA dos knobs, de baixo pra cima a partir da linha dos jacks de CV (o ultimo = másc na linha dos CV,
-// o de cima = IN na altura do knob); OUT a' DIREITA, na altura do knob, no pe' da aba escura. Fonte: másc e OUT na ultima linha.
 const tvNode = key => atomNode(key) && !mirrorNode(key);
 const tvSrcNode = key => { const o = rowOf(key); return !!o && !o.kind && !isTapKey(key) && !atomNode(key) && !stackOf(key).length; };   // FONTE pura = mini TV prata
 const tvAR = () => { const [w, hh] = cvDims(); return Math.max(0.5, Math.min(2.4, w / Math.max(1, hh))); };
@@ -3996,163 +3951,10 @@ const tvAR = () => { const [w, hh] = cvDims(); return Math.max(0.5, Math.min(2.4
 const faderDe = file => metaOf(file).quanto || 'opacity';
 const opVelha = (key, s) => faderDe(s.file) !== 'opacity' && ((s.opacity ?? 1) !== 1 || !!(s.mod || {}).opacity ||
   Object.values(MIDI.scenes[activeScene] || {}).some(v => asIds(v).includes(`bar:${key}:${s.id || 0}:opacity`)));
-function tvKnobs(key, s){ const fd = faderDe(s.file), op = opVelha(key, s); return nodeKnobList(s).knobs.filter(n => n !== fd && (n !== 'opacity' || op)); }
-const tvW = key => { const s = stackOf(key)[0], n = s ? tvKnobs(key, s).length : 0; return Math.max(TV_W, TV_RL + TV_RR + n * TV_KW); };
-// TECLAS NO CARD (/v6, 2026-11-18: "remover os filhos, incluir os botoes nos cards, pode deixar maiores"): cada ESCOLHA = uma fileira de
-// teclas (quebra linha), cada CHAVE = uma tecla; a area fica entre o nome e a fileira dos knobs, entre a coluna dos jacks e a do OUT.
-// O motor nao muda: o valor continua no fx do atomo (floor(u_fx_X*K) | step(.5,u_fx_X)), mesmo id de controle (o MIDI aprendido segue).
-const TV_WIDE_W = 248, TV_BTN_H = 28, TV_BTN_G = 6, TV_WIDE_LBL = 20, TV_WIDE_FONT = '600 12px system-ui, sans-serif';
-// SELETORES (rodada 6, item 8: "um fader que aponte pra cada opcao"; a ALAVANCA foi recusada; legibilidade 1o; sem parafusos). Regra:
-//   chave liga/desliga = S3 (UMA tecla de radio antigo: afunda e acende) | 2-4 opcoes = S2 (FADER DE ENTALHES: as paradas com o nome
-//   em cima, o cursor pula de entalhe em entalhe, o jack do alterador na ponta) | 5+ = S1 (SELETOR ROTATIVO: o knob-jack com entalhes,
-//   os nomes em arco em volta, o ponteiro aponta, a escolhida acende). Todos: o MESMO id bar: (MIDI), Shift+clique = volta uma, alvo >= 24.
-// SEL_FORCE ('S1'|'S2'|'S3') = so' pro book (design/rodada6): todas as escolhas num estilo so' (S3 = as teclas da rodada 5).
-let SEL_FORCE = null;
-const SEL_R = 24, OPT_FONT = '600 11px system-ui, sans-serif', OPT_H = 24;   // alvo >= 24 px
-const optW = t => txtW(String(t), OPT_FONT) + 22;   // a plaqueta de uma opcao (com o LED)
-function selSty(sp){ if (sp.ctl === 'tecla') return 'S3'; return SEL_FORCE || (sp.N <= 4 ? 'S2' : 'S1'); }
-function tvWide(key){
-  const s = stackOf(key)[0]; if (!s || !tvNode(key)) return { h: 0, items: [] };
-  const L = nodeKnobList(s); if (!L.wide.length) return { h: 0, items: [] };
-  const AW = TV_WIDE_W, items = []; let y = 8, xmax = 0;
-  for (const n of L.wide){
-    const sp = filSpec(s.file, n), sty = selSty(sp), it = { n, sp, sty, lbl: null, btns: [] };
-    if (sp.ctl === 'tecla'){ it.btns.push({ t: knobLabel(n), i: 0, x: 0, y, w: Math.min(AW, Math.max(120, txtW(knobLabel(n), TV_WIDE_FONT) + 40)), h: TV_BTN_H + 2 }); y += TV_BTN_H + 2; }
-    else if (sty === 'S2'){   // as PARADAS (nome em cima de cada entalhe) + a TRILHA + o jack do alterador na ponta
-      it.lbl = { t: knobLabel(n), y }; y += TV_WIDE_LBL; let x = 0;
-      sp.opts.forEach((t, i) => { const w = Math.max(44, optW(t)); it.btns.push({ t, i, x, y, w, h: OPT_H }); x += w + 4; });
-      const ty = y + OPT_H + 14, B = it.btns;
-      it.track = { x0: B[0].x + B[0].w / 2, x1: B[B.length - 1].x + B[B.length - 1].w / 2, y: ty, stops: B.map(b => b.x + b.w / 2) };
-      it.jack = { x: x + 10 + HZ.JR, y: ty }; xmax = Math.max(xmax, it.jack.x + HZ.JR + 2); y = ty + 12; }
-    else if (sty === 'S1'){   // o ROTATIVO: os nomes em arco (de -135 a +135 graus, como o curso do knob) em volta do knob-jack
-      it.lbl = { t: knobLabel(n), y }; y += TV_WIDE_LBL;
-      const N = sp.N, R = [];
-      sp.opts.forEach((t, i) => { const a = (-135 + 270 * i / Math.max(1, N - 1)) * Math.PI / 180, w = optW(t), sx = Math.sin(a), cy_ = -Math.cos(a);
-        const rl = SEL_R + 12 + 9 * Math.abs(cy_), px = sx * rl, py = cy_ * rl;
-        const x0 = sx > 0.25 ? px + 2 : sx < -0.25 ? px - 2 - w : px - w / 2; R.push({ t, i, a, x: x0, y: py - OPT_H / 2, w, h: OPT_H }); });
-      const RO = SEL_R + 4, mnx = Math.min(-RO, ...R.map(r => r.x)), mxx = Math.max(RO, ...R.map(r => r.x + r.w)), mny = Math.min(-RO, ...R.map(r => r.y)), mxy = Math.max(RO, ...R.map(r => r.y + r.h));
-      const cx = -mnx, cy = y - mny;
-      for (const r of R) it.btns.push(Object.assign(r, { x: r.x + cx, y: r.y + cy }));
-      it.rot = { x: cx, y: cy }; xmax = Math.max(xmax, mxx - mnx); y += mxy - mny + 2; }
-    else { it.lbl = { t: knobLabel(n), y }; y += TV_WIDE_LBL; let x = 0;   // S3 de varias (= as teclas da rodada 5; so' no book)
-      sp.opts.forEach((t, i) => { const w = Math.min(AW, Math.max(46, txtW(t, TV_WIDE_FONT) + 26)); if (x && x + w > AW){ x = 0; y += TV_BTN_H + TV_BTN_G; }
-        it.btns.push({ t, i, x, y, w, h: TV_BTN_H }); x += w + TV_BTN_G; });
-      y += TV_BTN_H; }
-    items.push(it); y += 10;
-  }
-  const w = Math.max(xmax, ...items.flatMap(it => [...it.btns.map(b => b.x + b.w), it.lbl ? txtW(String(it.lbl.t).toUpperCase(), '600 10px system-ui, sans-serif') + 10 : 0]));   // rodada 6: o painel = o que ele tem (sem sobra)
-  return { h: y, items, w };
-}   // os knobs = entre a coluna dos jacks e a do OUT
-const tvHasB = s => !!(metaOf(s.file).ins.length || (s.ins || []).length);
-const tvAlH = s => { const b = (s.ins || [])[0]; return (b && b !== 'src') || (s.pub || []).length ? 26 : 12; };   // = a linha .al do atomRow (B, estrela); os selos de movimento sairam (a TAMPA acesa diz)
-const mkShown = key => stackOf(key + MK).some(s => !isTapKey((s.ins || [])[0] || ''));   // mascara SEM cabo (antiga): a etiqueta continua
-const tvRailN = key => { const s = stackOf(key)[0]; return s ? 2 + (tvHasB(s) ? 1 : 0) : 1; };   // jacks de IMAGEM no trilho (in, b, másc | fonte: másc)
-function tvH(key){ const o = rowOf(key), s = stackOf(key)[0]; if (o && o.fold) return TV_HEAD;
-  const G = tvGeo(key), rail = G.by + TV_FOOT + 10 + (tvRailN(key) - 1) * TV_RAILD;   // a coluna dos jacks (de baixo pra cima, rotulo EM CIMA de cada um) cabe embaixo do nome
-  if (!s) return G.by + (mkShown(key) ? 40 : 0) + 62;   // FONTE: o nome, e embaixo a linha másc ... OUT
-  const L = nodeKnobList(s), post = postOf(s).length ? 6 + STK_H * postOf(s).length : 0, k = L.wide.length;   // escolha/chave = FILHO (fora do card)
-  return Math.max(G.by + (mkShown(key) ? 40 : 0) + tvAlH(s) + post + TV_KROW + TV_FOOT, rail); }
-// MODULOS FILHO (2026-11-17, rodada VCV; decidido): toda ESCOLHA (// opcoes:) e toda CHAVE sem movimento sai do card e vira um modulo
-// separado, A' ESQUERDA do pai, com controles "analogicos" (2 opcoes = duas TECLAS; 3+ = SELETOR com a lista acesa; chave = uma TECLA).
-// O FILHO e' a ENTRADA e o PAI a SAIDA: um cabo PRESO (nao se mexe) sai da aba OUT do filho e entra no JACK DA OPCAO do pai, no trilho,
-// na linha dos CVs (a alteracao vem ANTES do que a tela do pai mostra). O motor NAO muda: o valor continua no fx do atomo (floor(u_fx_X*K)
-// | step(.5,u_fx_X)), com o MESMO id de controle (o MIDI aprendido segue). O filho e' so' desenho: o lugar dele = s.filhos[knob] =
-// [dx, dy] RELATIVO ao pai (o elemento mora DENTRO do no' pai: arrastar o pai, a selecao ou o "sem limite" levam ele junto; arrastar
-// o filho muda so' o dx/dy). Sem lugar guardado = nasce a' esquerda, com o OUT na altura do jack da opcao.
-const FIL_FONT = '600 12px system-ui, sans-serif';
-const txtW = (() => { const c = document.createElement('canvas').getContext('2d'), m = new Map();
-  return (t, f = FIL_FONT) => { const k = f + '|' + t; if (!m.has(k)){ c.font = f; m.set(k, Math.ceil(c.measureText(t).width)); } return m.get(k); }; })();
-function filSpec(file, n){   // o desenho do filho: controle, opcoes, largura (o nome mais longo nunca e' cortado), altura e onde fica o OUT
+function filSpec(file, n){   // ESCOLHA (// opcoes:) ou CHAVE: o tipo de controle e as opcoes (o MIDI anda pra proxima)
   const sw = isSwitch(file, n), opts = sw ? [knobLabel(n)] : (metaOf(file).escolha || {})[n] || ['?'], N = opts.length;
-  const ctl = sw ? 'tecla' : N > 2 ? 'seletor' : 'teclas', tw = Math.max(...opts.map(t => txtW(t))), nw = txtW(knobLabel(n).toUpperCase(), '700 14px system-ui, sans-serif') * 1.15 + 26;
-  if (ctl === 'seletor'){ const cy = 44 + (N - 1) * 11; return { ctl, opts, N, cy, w: Math.max(200, 178 + tw, nw), h: Math.max(42 + (N - 1) * 22 + 26, cy + 36) + 14, outY: Math.max(56, cy) }; }
-  return { ctl, opts, N, w: Math.max(182, 146 + tw, nw), h: 38 + N * 34 + 10 + (N < 2 ? 14 : 0), outY: Math.max(56, 38 + N * 17 - 3) };
+  return { ctl: sw ? 'tecla' : N > 2 ? 'seletor' : 'teclas', opts, N };
 }
-function filKids(key){ return []; }   // /v6: sem filhos (as teclas moram no card: tvWide)
-function boxH(key){ { const L = hzLayout(key); if (L) return L.H; }   // /v6: o modulo HORIZONTAL
-  const o = rowOf(key); if (o && o.fold && !tvNode(key) && !tvSrcNode(key)) return HEAD_H + 2;
-  if (tvNode(key) || tvSrcNode(key)) return tvH(key);
-  if (o && o.kind){ const nr = o.kind === 'out' ? 1 : o.jacks || (o.layers || []).length;   // saida: 1 entrada; mixer: N jacks; mistura antiga: camadas + "+"
-    const L = nr * (o.jacks ? MIX_ROW_H : LAYER_H) + (o.kind === 'out' || o.jacks ? 0 : 30) + 31 * stackOf(key).length + (o.kind === 'out' ? 34 : 0) + (o.jacks ? MIX_FOOT : 0);   // MINI TV: tela + as entradas
-    return o.fold ? TV_HEAD : tvGeo(key).by + L + 10; }
-  const st = stackOf(key), mk = stackOf(key + MK).length ? 34 : 0;
-  if (mirrorNode(key)) return HEAD_H + 2;
-  return HEAD_H + (atomNode(key) ? 3 + LIVE_H + nodeKnobH(st[0]) + (postOf(st[0]).length ? 6 + STK_H * postOf(st[0]).length : 0) : 31 * st.length) + mk + 2; }
-const boxW = key => { { const L = hzLayout(key); if (L) return L.W; } return mirrorNode(key) ? MIRROR_W : tvNode(key) ? tvW(key) : tvSrcNode(key) || (rowOf(key) || {}).kind ? TV_W : BOX_W; };
-// MODULO HORIZONTAL (/v6, 2026-11-18: "refazer o design dos modulos para serem orientados ao horizontal", implementado direto): a TELA a'
-// esquerda (liga + fader de opacidade em cima dela); a' direita o NOME, as TECLAS e a fileira de KNOBS (CV embaixo de cada um); as ENTRADAS
-// na borda esquerda (centradas na tela) e o OUT na borda direita NA ALTURA DO IN (a corrente corre reta, como num rack); altura = a da tela
-// (+ teclas), o modulo cresce pra DIREITA com os knobs. Fonte = tela + nome. Mixer/saida = as entradas empilhadas a' esquerda (jack, nome,
-// fader, olho) e a tela a' direita. Uma funcao so' (fonte da verdade do tamanho no /v6: boxW/boxH passam por aqui -> arrumar/declutter batem).
-// RODADA 6 (2026-11-18, itens 4 e 5: "nada invade o relevo"; "OUT no meio, sem vazios"): GRADE DE COLUNAS, todas centradas na vertical:
-//   atomo  = [trilho de entradas] [tela] [nome / teclas / knobs + fader] [OUT]
-//   fonte  = [másc] [nome em cima da tela] [OUT]       mixer/saida = [nome + linhas (jack, fader, olho)] [tela] [OUT]
-// AREA UTIL = o gabinete menos o bisel da familia (forma: o sulco duplo) e 8 px de folga (regra do VCV: um polegar entre pecas); todo
-// controle e jack, com a sombra e o rotulo, cabe nela (teste t6_dentro_do_relevo). Altura = a coluna mais alta; largura = a soma das
-// colunas (sem sobra). Grade de 4 px. Texto >= 10 px, sempre em plaqueta.
-const HZ = { PAD: 8, SWAP_H: 24, FUNDO_W: 104, PLAY_W: 36, VBAR_H: 16, BEV: { forma: 18 }, BEV0: 2, RAD: { forma: 24, geometria: 8, distorcao: 22 }, RAD0: 18,
-  JR: 11, LBL: 15, JCELL: 44, FW: 22, FJ: 30, RAIL_W: 36, SCR_W: 184, MIX_SCR_W: 168, OUT_W: 36, GAP: 12, KW: 72, KR: 24, KJ: 12, KRING: 30, NAME_H: 22, ROW_H: 44,
-  NAME_FONT: '700 12px system-ui, sans-serif', LBL_FONT: '600 10px system-ui, sans-serif' };
-const g4 = v => Math.round(v / 4) * 4, g4u = v => Math.ceil(v / 4) * 4, f4 = v => Math.floor(v / 4) * 4;   // f4 = deslocamento DENTRO da area util (nunca passa)
-const hzFam = (key, o) => o.kind ? (o.kind === 'out' ? 'saida' : 'mistura') : atomNode(key) ? (catOf(stackOf(key)[0].file) || 'outros') : 'fonte';
-const lblW = t => txtW(String(t), HZ.LBL_FONT) + 10;   // a plaqueta de um rotulo (10 px)
-
-function hzLayout(key){
-  const o = rowOf(key); if (!o || o.fold) return null;
-  const atom = tvNode(key), src = !atom && tvSrcNode(key), mix = !!o.kind; if (!atom && !src && !mix) return null;
-  const fam = hzFam(key, o), I = (HZ.BEV[fam] ?? HZ.BEV0) + HZ.PAD;
-  const ar = tvAR(), scrH = w => g4(Math.max(84, Math.min(200, Math.round((w - 2 * TV_BZ) / ar) + 2 * TV_BZ)));
-  const nm = visName(key), nameW = Math.min(260, txtW(String(nm).toUpperCase(), HZ.NAME_FONT) + 18), numW = txtW(String(boxNo(key) || ''), HZ.LBL_FONT) + 8;
-  const outCol = (x, H) => { const cx = x + HZ.OUT_W / 2, cy = g4(H / 2); return { out: [cx, cy], tab: { x: cx - 15, y: cy - 42, w: 30, h: 60 } }; };
-  if (mix){   // [nome + linhas] [tela] [OUT]
-    const isOut = o.kind === 'out', nr = isOut ? 1 : o.jacks || (o.layers || []).length + 1, sw = HZ.MIX_SCR_W, sh = scrH(sw);
-    const LW = 208, lh = HZ.NAME_H + 6 + nr * HZ.ROW_H, inner = Math.max(lh, sh, isOut ? 0 : 84), H = g4u(inner + 2 * I);
-    const ly = I + f4((H - 2 * I - lh) / 2), sx = I + LW + HZ.GAP, W = g4u(sx + sw + (isOut ? 0 : HZ.GAP + HZ.OUT_W) + I);
-    const rows = Array.from({ length: nr }, (_, r) => { const t = ly + HZ.NAME_H + 6 + r * HZ.ROW_H;
-      return { y: t + 22, top: t, jack: [I + 12, t + 22], lbl: [I + 32, t + 3], f: [I + 34, I + 146, t + 30], cj: [I + 168, t + 22], eye: [I + 196, t + 22] }; });   // cj = o jack do alterador, na ponta do fader
-    const oc = isOut ? null : outCol(sx + sw + HZ.GAP, H);
-    return { kind: o.kind, fam, I, W, H, scr: { x: sx, y: I + f4((H - 2 * I - sh) / 2), w: sw, h: sh }, name: { x: I, y: ly, w: Math.min(nameW, LW - numW - 22) },
-      num: [I + LW - 18, ly + 11], r1: null, rail: [], rows, out: oc && oc.out, tab: oc && oc.tab, knobs: [], wide: null, liveLed: [I + LW - 6, ly + 11] };
-  }
-  const s = stackOf(key)[0], sw = HZ.SCR_W, sh = scrH(sw), sx = I + HZ.RAIL_W + 8;
-  const jackCell = (p, cx, top) => ({ p, x: cx, y: top + HZ.LBL + 3 + HZ.JR });   // rotulo EM CIMA, o jack embaixo
-  if (src){   // [másc] [nome em cima da tela (+ a BARRA do video) + a tecla TROCAR embaixo dela] ([▶ ◀]) [OUT] — nome comprido de video nao estica o modulo
-    const vid = ((lastMedia.find(m => m.file === o.file) || {}).kind === 'video'), VW = vid ? HZ.PLAY_W : 0, BH = vid ? HZ.VBAR_H + 6 : 0;   // (12-08) so' video/GIF animado
-    const TR = HZ.SWAP_H, LR = (o.lista || []).length ? TR + 6 : 0, ch = HZ.NAME_H + 4 + sh + BH + 8 + TR + LR, H = g4u(Math.max(ch, HZ.JCELL, 84) + 2 * I), ty = I + f4((H - 2 * I - ch) / 2), oc = outCol(sx + sw + HZ.GAP + VW, H);
-    const W = g4u(sx + sw + HZ.GAP + VW + HZ.OUT_W + I), sy_ = ty + HZ.NAME_H + 4, px = sx + sw + HZ.GAP + VW / 2 - 4;
-    return { kind: 'src', fam, I, W, H, scr: { x: sx, y: sy_, w: sw, h: sh }, name: { x: sx, y: ty, w: sw - 20 - numW }, num: [sx + sw - 16, ty + 11], r1: null,
-      swap: { x: sx, y: sy_ + sh + BH + 8, w: temFundo(key) ? sw - HZ.FUNDO_W - 6 : sw, h: TR },   // (imagem: a tecla FUNDO divide a linha com ela) TROCAR A FONTE (2026-12-16: uma fonte = UM arquivo; a bandeja saiu)
-      fundo: temFundo(key) ? { x: sx + sw - HZ.FUNDO_W, y: sy_ + sh + BH + 8, w: HZ.FUNDO_W, h: TR } : null,
-      prox: LR ? { x: sx, y: sy_ + sh + BH + 8 + TR + 6, w: sw, h: TR } : null,   // (12-20) ▶▶ o proximo da LISTA da fonte, com "2/5"
-      vbar: vid ? { x: sx, y: sy_ + sh + 6, w: sw, h: HZ.VBAR_H } : null,   // a BARRA do video: onde esta' + a MARCA do ▶
-      play: vid ? [px, g4(sy_ + sh / 2) - 32, g4(sy_ + sh / 2) + 32, g4(sy_ + sh / 2)] : null,   // ▶ da marca (em cima) · ◀ inverter (embaixo) · ⏸ pausa (no meio)
-      rail: [jackCell('m', I + HZ.RAIL_W / 2, g4(H / 2) - (HZ.LBL + 3 + HZ.JR))], rows: [], out: oc.out, tab: oc.tab, knobs: [], wide: null, liveLed: [sx + sw - 6, ty + 11] };
-  }
-  // ATOMO: [LIGA + entradas] [tela] [nome / teclas / knobs + fader] [OUT]
-  const WD = tvWide(key), ks = tvKnobs(key, s), vuW = catOf(s.file) === 'gerador' ? 66 : 0;
-  const nameRowH = vuW ? 34 : HZ.NAME_H, kRowH = ks.length ? HZ.LBL + 3 + 2 * HZ.KRING : 0;   // a fileira: rotulo + o knob com o anel de fora
-  const rh = nameRowH + (WD.h ? 6 + WD.h : 0) + (kRowH ? 6 + kRowH : 0);
-  const ps = ['a', ...(tvHasB(s) ? ['b'] : []), 'm'], hr = ps.length * HZ.JCELL - 4, ledH = 24 + 6;   // o LIGA no canto de cima; as entradas embaixo dele
-  // 2026-11-18: o FADER de opacidade HORIZONTAL embaixo da tela; o JACK dele na coluna das entradas (in/B/másc), na altura do fader
-  const FH = 24, gh = sh + FH, railH = ledH + hr + 33 + FH / 2, inner = Math.max(gh, rh, railH, 84), H = g4u(inner + 2 * I), IH = H - 2 * I;
-  let sy = I + f4((IH - gh) / 2); if (sy + sh + FH / 2 - hr - 33 < I + ledH) sy = I + ledH + hr + 33 - sh - FH / 2;   // as entradas (+ o rotulo do jack) cabem em cima dele
-  const fy = sy + sh + FH / 2, rx = sx + sw + HZ.GAP, ry = I + f4((IH - rh) / 2);
-  const cw = Math.max(nameW + numW + 8 + vuW, ks.length * HZ.KW, WD.h ? WD.w + 16 : 0, 120);
-  const kTop = ry + nameRowH + (WD.h ? 6 + WD.h : 0) + 6, ky = kTop + HZ.LBL + 3 + HZ.KRING;
-  const knobs = ks.map((n, i) => ({ n, x: rx + i * HZ.KW + HZ.KW / 2, y: ky, cvy: ky, lblY: kTop }));
-  // (12-06, 3a: "o jack das opacidades debaixo da telinha compartilhando o espaco com o fader"): o jack na PONTA DIREITA do fader (= o cj das
-  // linhas do mixer), nao mais na coluna das entradas; sem o rotulo "opac" (o jack na ponta do fader ja' diz de quem e')
-  const fd = faderDe(s.file), fl = fd === 'opacity' ? '' : knobLabel(fd);   // a FORCA leva o nome na ponta esquerda (a opacidade segue sem nome)
-  const hfader = { n: fd, lbl: fl, lx: sx, x0: sx + (fl ? lblW(fl) + 12 : 10), x1: sx + sw - 36, y: fy, jack: [sx + sw - 14, fy] };
-  const wide = WD.h ? { x: rx + 8, y: ry + nameRowH + 6, w: WD.w, h: WD.h, items: WD.items } : null;
-  const r0 = Math.max(I + ledH, Math.min(I + f4((IH - hr) / 2), fy - hr - 33)), rail = ps.map((p, i) => jackCell(p, I + HZ.RAIL_W / 2, r0 + i * HZ.JCELL));
-  const oc = outCol(rx + cw + HZ.GAP - 4, H), W = g4u(rx + cw + HZ.GAP - 4 + HZ.OUT_W + I);
-  return { kind: 'atom', fam, I, W, H, scr: { x: sx, y: sy, w: sw, h: sh }, name: { x: rx, y: ry, w: nameW }, num: [rx + cw - (vuW ? vuW + 4 : 0), ry + 11],
-    r1: null, led: [I + 12, I + 12], hfader, rail, rows: [], out: oc.out, tab: oc.tab, knobs, wide, liveLed: null, vu: vuW ? [rx + cw - vuW + 4, ry + 2] : null };
-}
-// O ALTERADOR (controlador) no /v6: plaqueta + jack de saida em cima, o que ele segue, o osciloscopio e UMA LINHA POR LIGACAO (faixa de/ate):
-// cresce em altura com as ligacoes (rodada 6, item 3: acabou o "+N no painel")
-const CTL6 = { W: 236, ROW: 20, SCR_Y: 56, SCR_H: 50 };
 const ctlRowsOf = id => mvUses(id).filter(u => u.extra == null && ((u.key && u.key !== POST_KEY) || u.layer != null));
 const isBtnCtl = c => (((c || {}).mod || {}).sinal || {}).modo === 'botao';
 const isBtnAdsr = c => (m => m.modo === 'botao' && !!(m.btn || {}).adsr)((((c || {}).mod || {}).sinal) || {});   // BOTAO ADSR (12-20): a forma no proprio botao
@@ -4203,20 +4005,6 @@ function frqUnid(id, hz){   // a tecla bat|Hz: troca o relogio sem mudar a veloc
   const bps = (lastBpm || 120) / 60, q = Object.assign(f === 'env' ? { a: 0, d: 0.5 } : { f: 'sin', r: 4, ph: 0 }, m[f]);
   if (hz) q.hz = Math.max(0.02, Math.min(15, +(bps / frqR(m)).toFixed(3))); else { q.r = FRQ[Math.round(frqK(bps / q.hz) * (FRQ.length - 1))]; delete q.hz; }
   m[f] = q; frqSet(id, null, true); }
-function ctlLay(c){
-  const I = HZ.BEV0 + HZ.PAD, R = ctlRowsOf(c.id), n = R.length, W = CTL6.W, bt = isBtnCtl(c), ad = isAdsrCtl(c), ek = ekList(c), r0 = CTL6.SCR_Y + CTL6.SCR_H + 8 + (bt ? BTN_H : 0) + (ad ? ADSR_H : 0) + (ek.length ? FRQ_H : 0);
-  const H = g4u(r0 + Math.max(1, n) * CTL6.ROW + I + 4);
-  // ENVELOPE E2 (REPAGINADA 2026-11-27, "a gramatica dos modulos de imagem"): a ENTRADA (gatilho, evento) na borda ESQUERDA com o nome em
-  // plaqueta; as DUAS SAIDAS juntas na placa ESCURA "OUT" da direita (sinal = redondo, ½ = o comparador, quadrado); INVERTER no canto de cima
-  const sy = CTL6.SCR_Y, sh = CTL6.SCR_H, ox = W - I - 40;
-  return { I, W, H, out: [ox + 24, sy + 18], cmp: [ox + 24, sy + 42], outPl: { x: ox, y: sy - 8, w: 40, h: sh + 10 }, gin: [I + 20, sy + 34], ginL: [I + 20, sy + 2],
-    name: [I, I], sub: [I, I + HZ.NAME_H + 4], inv: [W - I - 16, I + 11], scr: { x: I + 44, y: sy, w: ox - I - 50, h: sh },
-    rows: R.map((u, i) => Object.assign({ y: r0 + i * CTL6.ROW + CTL6.ROW / 2, x0: I + 88, x1: W - I - 8, lx: I + 2, ix: I + 72 }, useVolta(u) ? { gx: I + 94, x0: I + 112 } : null)),   // ix = o INVERTER desta linha; gx = o SEM FIM (∞, so' em knob que fecha a volta)
-    btn: bt ? (y0 => ({ b: [I + 2, y0, 96, 40], m: [[I + 106, y0, W - 2 * I - 108, 18], [I + 106, y0 + 22, W - 2 * I - 108, 18]],
-      k: envkOf(c).K.map((_, i, K) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / K.length, y0 + 64]) }))(CTL6.SCR_Y + CTL6.SCR_H + 10) : null,
-    ek: ek.length ? ek.map((t, i) => ({ t, k: [I + 44 + i * 112, CTL6.SCR_Y + CTL6.SCR_H + 26], u: t === 'frq' ? [0, 1].map(j => [I + 72, CTL6.SCR_Y + CTL6.SCR_H + 9 + j * 17, 32, 15]) : null })) : null,   // os knobs do envelope (FREQUENCIA, SEGURA)
-    adsr: ad ? { k: AK.map((_, i) => [I + 2 + (W - 2 * I - 4) * (i + 0.5) / AK.length, CTL6.SCR_Y + CTL6.SCR_H + 26]) } : null };   // ADSR: sobe · assenta · nivel · cai
-}
 // ENVELOPE DE BOTAO (2026-12-05, pedido: "quero ter o botao envelope de botao, que ativa no ratio que eu definir conforme aperto o botao";
 // "ratio" = QUANTO MEXE + knobs de VELOCIDADE; "os dois (escolho no modulo)"): um ALTERADOR (familia Mão) com um BOTAO grande, a tecla
 // SEGURAR (sobe e fica enquanto segura, cai ao soltar) | DISPARAR (cada aperto sobe e cai sozinho) e 3 knobs: quanto, sobe, cai. O aperto
@@ -4293,26 +4081,9 @@ function btnStepJs(bt, st, now, on, n){   // = dash_data.btn_step (a TELA do alt
     else { const u = Math.max(0, (x - ta - td - h) / tr); y = u < 1 ? sl * (1 - u) ** 2 : 0; } }
   st.t = now; return y * clamp01(bt.q ?? 1);
 }
-function depthOf(o, seen = new Set()){   // coluna do ARRUMAR = o caminho mais longo ate' uma fonte (corrente A + camadas)
-  if (!o || seen.has(o)) return 0; seen.add(o);
-  let d = 0;
-  for (const w of inputsOf(o)) if (w.port === 'a' || w.port === 'L'){ const k = nodeKeyOfRef(w.ref); if (k) d = Math.max(d, depthOf(rowOf(k), new Set(seen)) + 1); }
-  return d;
-}
-function autoPlace(all){   // caixa sem lugar (cena da v4, caixa nova): coluna = quantas caixas antes dela; em cima = na frente
-  const rows = rowsTopDown(), used = {};
-  if (!all && rows.every(o => o.xy)) return false;   // todos com lugar: nada a medir (era boxH de todos a cada render)
-  if (!all) for (const o of rows) if (o.xy){ const c = Math.max(0, Math.round((o.xy[0] - 72) / COL_W)); used[c] = Math.max(used[c] || 0, o.xy[1] + boxH(chKey(o)) + 28); }
-  if (all) return tidyPlace(rows);
-  let moved = false;
-  const colX = [];   // ARRUMAR: a coluna c comeca depois da mais larga da anterior e dos FILHOS dela (que ficam a' esquerda do no')
-  if (all){ const cw = [], ce = []; for (const o of rows){ const c = depthOf(o); cw[c] = Math.max(cw[c] || 0, boxW(chKey(o))); ce[c] = Math.max(ce[c] || 0, filExt(o)); }
-    let x = 72; for (let c = 0; c < cw.length; c++){ x += ce[c] || 0; colX[c] = x; x += (cw[c] || TV_W) + COL_W - TV_W; } }
-  for (const o of rows){
-    if (o.xy && !all) continue;
-    const c = depthOf(o), y = used[c] || 24;
-    o.xy = [colX[c] ?? 72 + c * COL_W + filExt(o), y]; used[c] = y + Math.max(boxH(chKey(o)), rectOfNode(o)[3]) + 28; moved = true;   // 72: o fio chega pela esquerda do no'
-  }
+function autoPlace(){   // (rodada 5) caixa sem lugar (cena da v4, caixa nova) ganha um xy: o mapa NAO le a posicao (o layout e' dele), mas o xy
+  let moved = false;     // marca "a caixa chegou" (syncCtls espera ele) e vai junto pro disco como sempre
+  for (const o of rowsTopDown()) if (!o.xy){ o.xy = [0, 0]; moved = true; }
   return moved;
 }
 // ARRUMAR POR SETOR (rodada 4, 2026-11-18: "orientar com o source na metade da sua combinacao: setor de cima = fonte 1, de baixo = fonte 2,
@@ -4320,52 +4091,6 @@ function autoPlace(all){   // caixa sem lugar (cena da v4, caixa nova): coluna =
 // gerador); cada raiz = um SETOR (na ordem de cima pra baixo de agora). Cada no' vai pra faixa = a MEDIA dos setores das raizes de onde
 // ele vem (por qualquer entrada: A, B, mascara, camada): so' de uma = o setor dela; de duas = entre as duas. Coluna = depthOf (corrente);
 // saidas na ULTIMA coluna. Dentro da faixa cada coluna fica CENTRADA na altura da faixa (a fonte sozinha na coluna 0 = no meio do setor).
-function tidyPlace(rows){
-  const isOut = o => o.kind === 'out', aL = o => inputsOf(o).filter(w => (w.port === 'a' || w.port === 'L') && nodeKeyOfRef(w.ref) && rowOf(nodeKeyOfRef(w.ref)));
-  const roots = rows.filter(o => !isOut(o) && !aL(o).length).sort((a, b) => (a.xy ? a.xy[1] : 1e9) - (b.xy ? b.xy[1] : 1e9) || (a.xy ? a.xy[0] : 0) - (b.xy ? b.xy[0] : 0));
-  const idx = new Map(roots.map((o, i) => [chKey(o), i])), memo = new Map();
-  const anc = o => { const k = chKey(o); if (memo.has(k)) return memo.get(k); memo.set(k, new Set());   // (laco: para aqui)
-    const out = new Set(); if (idx.has(k)) out.add(k);
-    for (const w of inputsOf(o)){ const r = rowOf(nodeKeyOfRef(w.ref) || ''); if (r && r !== o) for (const a of anc(r)) out.add(a); }
-    memo.set(k, out); return out; };
-  const band = o => { const a = [...anc(o)].map(k => idx.get(k)); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 1000) / 1000 : roots.length; };
-  const lastCol = Math.max(0, ...rows.filter(o => !isOut(o)).map(o => depthOf(o))) + 1, col = o => isOut(o) ? lastCol : depthOf(o);
-  const cw = [], ce = [], colX = []; for (const o of rows){ const c = col(o); cw[c] = Math.max(cw[c] || 0, boxW(chKey(o))); ce[c] = Math.max(ce[c] || 0, filExt(o)); }
-  let x = 72; for (let c = 0; c < cw.length; c++){ x += ce[c] || 0; colX[c] = x; x += (cw[c] || TV_W) + COL_W - TV_W; }
-  const hOf = o => Math.max(boxH(chKey(o)), o.xy ? rectOfNode(o)[3] : 0), GAP = 28, BAND = 72;
-  const bands = new Map(); for (const o of rows){ const b = band(o); if (!bands.has(b)) bands.set(b, new Map()); const m = bands.get(b), c = col(o); if (!m.has(c)) m.set(c, []); m.get(c).push(o); }
-  let y = 24;
-  for (const b of [...bands.keys()].sort((p, q) => p - q)){
-    const cols = bands.get(b), H = new Map();
-    for (const [c, L] of cols){ L.sort((p, q) => (p.xy ? p.xy[1] : 0) - (q.xy ? q.xy[1] : 0)); H.set(c, L.reduce((t, o) => t + hOf(o), 0) + GAP * (L.length - 1)); }
-    const bh = Math.max(...H.values());
-    for (const [c, L] of cols){ let yy = y + (bh - H.get(c)) / 2; for (const o of L){ o.xy = snapXY([colX[c] ?? 72, yy]); yy += hOf(o) + GAP; } }
-    y += bh + BAND;
-  }
-  return true;
-}
-// SEM SOBREPOR (2026-11-05): no' que nasce (no fio, do menu, receita dividida em corrente) EMPURRA quem ele cobre — pra direita quem
-// esta' a' direita dele (a corrente segue andando), pra baixo quem esta' a' esquerda; em cascata. Controladores contam como nos.
-function rectOfNode(o){   // a PEGADA do no' no canvas: ele + os filhos (a' esquerda)
-  if (o.file === 'ctl' && !o.kind && o.mod) return [o.xy[0], o.xy[1], ...ctlWH(o)];
-  const k = chKey(o); let x0 = o.xy[0], y0 = o.xy[1], x1 = x0 + boxW(k), y1 = y0 + boxH(k);
-  for (const f of filKids(k)){ const fx = o.xy[0] + f.off[0], fy = o.xy[1] + f.off[1]; x0 = Math.min(x0, fx); y0 = Math.min(y0, fy); x1 = Math.max(x1, fx + f.sp.w); y1 = Math.max(y1, fy + f.sp.h); }
-  return [x0, y0, x1 - x0, y1 - y0];
-}
-const filExt = o => Math.max(0, ...filKids(chKey(o)).map(f => -f.off[0]));   // quanto os filhos passam a' esquerda do no'
-function declutter(fixed){
-  const G = 24, all = () => [...lastOverlays.filter(o => o.xy), ...ctlStore().filter(c => c.xy)];
-  const hit = (a, b) => a[0] < b[0] + b[2] + G && a[0] + a[2] + G > b[0] && a[1] < b[1] + b[3] + G && a[1] + a[3] + G > b[1];
-  const todo = fixed.filter(o => o && o.xy), done = new Set(todo); let moved = false, guard = 0;
-  while (todo.length && guard++ < 300){
-    const a = todo.shift(), ra = rectOfNode(a);
-    for (const o of all()){ if (o === a || done.has(o) && fixed.includes(o)) continue;
-      const r = rectOfNode(o); if (!hit(ra, r)) continue;
-      o.xy = r[0] >= ra[0] ? snapXY([ra[0] + ra[2] + G + 20, r[1]]) : snapXY([r[0], ra[1] + ra[3] + G]);
-      moved = true; done.add(o); todo.push(o); }
-  }
-  return moved;
-}
 function costOf(key){   // passes de GPU por quadro (native render_mix): fonte 1 + entrada no programa 1, atomo 2 (+1 se le a corrente), mascara 2 cada + 3
   if (isNodeKey(key)){ const o = rowOf(key) || {}, st = stackOf(key).filter(s => !s.off).length;   // mixer: 1 por camada (+ limpar) e os atomos
     return (o.layers || []).filter(L => !L.off).length + 1 + (st ? 2 + 3 * st : 0); }
@@ -4385,7 +4110,7 @@ function setSel(key, j, quiet){   // a ESCOLHA (o módulo de que se fala: varia�
 function selectSource(key){ lastSelected = key; selTouched.src = now(); post('/select', { src: key }).catch(() => {}); }
 function renderBoxes(){
   if (knobHeld){ renderLater = true; return; }   // segurando um knob: redesenha ao soltar
-  autoPlace(false); syncCtls(false);
+  autoPlace(); syncCtls(false);
   const rows = rowsTopDown(), live = liveKeys();
   const sig = JSON.stringify([mode, [...live].sort(), rows.map(o => [chKey(o), o.file || '', o.kind || '', o.id || '', o.fold || 0, o.xy, o.nome || '', o.n || 0, o.rect || 0, o.fundo || '',
       (o.layers || []).map(L => [L.from, L.off || 0, L.blend || '', (L.mod || {}).opacity ? ((L.mod.opacity.pausa) ? 2 : 1) : 0])]),
@@ -4466,12 +4191,6 @@ function nodeKnobList(s){   // NO': o principal primeiro, depois os detalhes, a 
   const md = s.mod || {}, wide = n => n !== 'opacity' && (isChoice(file, n) || (isSwitch(file, n) && !md[n]));   // /v6 (rodada 6): a ESCOLHA ligada continua SELETOR (a opcao viva acende; o cabo chega no jack dele)
   return { main, knobs: names.filter(n => !wide(n)), wide: names.filter(wide) };
 }
-const wideH = (file, n) => isChoice(file, n) && segFits(metaOf(file).escolha[n]) ? 34 : 30;
-function nodeKnobH(s){   // = altura do corpo do no' de atomo (boxH): linha da alca/selos + knobs (76 a 1a linha, 68 as outras) + escolhas/chaves
-  const L = nodeKnobList(s), al = s.mod && Object.keys(s.mod).length || (s.ins || [])[0] || (s.pub || []).length ? 26 : 12;
-  return al + 4 + (L.knobs.length ? KROW_MAIN_H + (L.knobs.length - 1) * KROW_H : 0) + L.wide.reduce((a, n) => a + wideH(s.file, n), 0); }
-const KROW_H = 34, KROW_MAIN_H = 40;   // = .nkr / .nkr.main
-const STK_H = 30;   // uma linha EM CIMA no card (boxH conta)
 function nodeAfterQ(key, items){   // = nodeAfter sem gravar (o flattenPosts encadeia varios de uma vez)
   const o = rowOf(key); if (!o || !items.length) return null; ensureRowId(o);
   const ids = new Set([o.id, ...stackOf(key).map(s => s.id)].filter(Boolean));
@@ -4500,7 +4219,6 @@ function flattenPosts(){   // SEM "EM CIMA" (2026-11-16): cada ↳ vira um NÓ n
     }
     if (!(s.post || []).length) delete s.post;
   }
-  if (made.length) declutter(made);
   return ch;
 }
 
@@ -4645,7 +4363,7 @@ function looseNode(xy, items, ref){   // no' SEM ENTRADA no ponto (atomo ou rece
   const ov = { file: ref, opacity: 1, id: 'c' + rid(), xy: snapXY(xy), n: nextNo() };
   if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1;
   entraNo(ov); binding(chKey(ov), true).shaders.push(...items);
-  declutter([ov]); sendOverlays(true); sendBindings(true); setSel(chKey(ov), 0, true);
+  sendOverlays(true); sendBindings(true); setSel(chKey(ov), 0, true);
   toast(ref !== NO_IN ? `${items.length > 1 ? items.length + ' átomos' : fxName(items[0].file)} lendo ${nodeTitle(nodeKeyOfRef(ref)) || ''}` : `${items.length > 1 ? items.length + ' átomos' : fxName(items[0].file)} — puxe um fio até a entrada`);
   return ov;
 }
@@ -4672,7 +4390,6 @@ function newNode(ref, xy, item){   // no' novo lendo ref (com 1 atomo, ou vazio)
   if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1;
   entraNo(ov);
   if (item){ binding(chKey(ov), true).shaders.push(item); }
-  declutter([ov]);
   sendOverlays(true); sendBindings(true); setSel(chKey(ov), item ? 0 : -1, true);
   toast(item ? `${item.espelho ? 'espelho de ' : ''}${fxName(item.file)} (nó ${ov.n}) lendo ${nodeTitle(nodeKeyOfRef(ref) || '') || ref}` : `nó vazio ${ov.n}`);
   return ov;
@@ -4717,8 +4434,8 @@ function copyOut(key){   // COPIAR SAIDA (telao, pedido 2026-12-05): a MESMA ima
   const c = JSON.parse(JSON.stringify(o)); c.id = 'o' + rid(); c.n = Math.max(0, ...outRows().map(x => x.n || 0)) + 1; c.nome = mixName(o) + ' (cópia)';
   const fr = freeScreenRect(), R = cvRect(o);
   if (fr) c.rect = fr.map(r4); else setRect(c, [Math.min(1 - R[2], R[0] + 0.04), Math.min(1 - R[3], R[1] + 0.04), R[2], R[3]]);
-  c.xy = [(o.xy || [0, 0])[0], (o.xy || [0, 0])[1] + boxH(key) + 24];
-  lastOverlays.push(c); declutter([c]); sendOverlays(true); setSel(chKey(c), -1, true); renderCanvas();
+  c.xy = [(o.xy || [0, 0])[0], (o.xy || [0, 0])[1] + 24];
+  lastOverlays.push(c); sendOverlays(true); setSel(chKey(c), -1, true); renderCanvas();
   toast(`${c.nome}: a mesma imagem de ${mixName(o)}${fr ? ' numa tela livre' : ' — arraste pro lugar dela no palco'}`);
   return c;
 }
@@ -4728,7 +4445,7 @@ function newMix(kind, ref, xy, jacks){   // MIXER (jacks = 2/4/8 entradas) ou SA
   if (kind === 'mix') o.jacks = jacks;
   if (kind === 'out'){ o.n = Math.max(0, ...outRows().map(x => x.n || 0)) + 1; o.nome = 'saída ' + o.n; const r = freeScreenRect(); if (r && outRows().length) o.rect = r.map(v => Math.round(v * 10000) / 10000); }
   else o.n = nextNo();
-  lastOverlays.push(o); declutter([o]); sendOverlays(true); setSel(chKey(o), -1, true);
+  lastOverlays.push(o); sendOverlays(true); setSel(chKey(o), -1, true);
   toast(kind === 'out' ? `${o.nome}${o.rect ? ' (numa tela livre do palco)' : ''} — posição em Saída → Saídas no palco` : `mixer ${o.n} (${jacks} entradas): jack de cima = na frente; puxe um jack vazio e solte no vazio pra escolher a fonte`);
   return o;
 }
@@ -4985,7 +4702,7 @@ function insertItems(key, at, items){
 function maskNode(key, file){   // MASCARA = NO' (tudo e' no'): le a MESMA entrada do no' alvo e o fio dela entra na 'másc' dele
   const o = rowOf(key); if (!o || !o.xy) return;
   const ref = isTapKey(o.file) ? o.file : '@' + o.id;   // no' de efeito: o que chega no A dele; fonte: a propria fonte
-  const ov = newNode(ref, [o.xy[0] - BOX_W - 60, o.xy[1] + boxH(key) + 30], newModule(file));
+  const ov = newNode(ref, [o.xy[0] - BOX_W - 60, o.xy[1] + 30], newModule(file));
   plug('@' + ov.id, { key, port: 'm' });
   setSel(chKey(ov), 0, true);
   toast(`máscara ${fxName(file)} (nó ${ov.n}) → “másc” do nó ${boxNo(key)}: ele só age onde ela acha`);
@@ -5005,7 +4722,7 @@ function newBox(file, xy){
   const same = lastOverlays.filter(o => o.file === file);
   boxNos(); const ov = { file, opacity: 1, id: 'c' + rid(), xy: snapXY(xy), n: Math.max(0, ...lastOverlays.map(o => o.n || 0)) + 1 };
   if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1;
-  lastOverlays.push(ov); declutter([ov]);
+  lastOverlays.push(ov);
   sendOverlays(true); setSel(chKey(ov), -1, true);
 }
 // UMA FONTE = UM ARQUIVO (2026-12-16, pedido: "no source da' pra selecionar mais de um video, nao quero isso: sempre um unico video"). A
@@ -7400,7 +7117,7 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
         ['semeia sozinho em', (s.estado || {}).semear ? evTxt(s.estado.semear) : 'nenhum evento', null, { sub: evSub('semear') }],
         ['limpa sozinho em', (s.estado || {}).limpar ? evTxt(s.estado.limpar) : 'nenhum evento', null, { sub: evSub('limpar') }]); }
     if (!isMk(key)) it.push(['espelhar', 'nó novo com o MESMO átomo (mesmos knobs)', () => { const ro = rowOf(key), oid = s.espelho || ensureId(s); if (!ro || !ro.xy) return; sendBindings(true);
-      newNode(isNodeKey(key) ? '@' + ro.id : ro.file, [ro.xy[0], ro.xy[1] + boxH(key) + 24], { file: s.file, opacity: 1, in: 'chain', id: rid(), espelho: oid }); }]);
+      newNode(isNodeKey(key) ? '@' + ro.id : ro.file, [ro.xy[0], ro.xy[1] + 24], { file: s.file, opacity: 1, in: 'chain', id: rid(), espelho: oid }); }]);
     it.push(['variações', '4 sugestões deste átomo, fora do ar', () => { setSel(key, j, true); openVariants(); }]);
     // CENA ANTIGA (so' aparece se a cena tem): o painel velho tinha um botao pra cada; aqui = um verbo que conserta
     if (s.in === 'src') it.push(['ler o fio A (cena antiga)', 'hoje lê a fonte crua, não o que chega no fio A', () => setS(x => { x.in = 'chain'; })]);
