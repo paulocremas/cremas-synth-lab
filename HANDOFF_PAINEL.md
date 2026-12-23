@@ -1,5 +1,5 @@
-ESTADO (23/12/2026, fim do 3º chat): beta.20 PUBLICADA (HANDOFF_BETA20.md). RODADA 6a FEITA e commitada (local, sem push); FALTA conferir a bateria
-inteira, ENTREGAR NO APP e fazer a 6b (o plano está abaixo). Ele pediu: "quando terminar, entrega no app e segue pra 6b".
+ESTADO (23/12/2026, fim do 3º chat): beta.20 PUBLICADA (HANDOFF_BETA20.md). RODADA 6a FEITA e commitada (local, sem push), mas a bateria
+inteira deu 5 FALHAS (lista em "Conferido" abaixo): CORRIGIR ANTES de entregar no app; depois a 6b (o plano está abaixo). Ele pediu: "quando terminar, entrega no app e segue pra 6b".
 
 ## Rodada 6 — o que ele pediu em 23/12 (memória "mapa sem compressão"; as escolhas são as recomendadas)
 - 6a SEM compressão (FEITA): toda caixa cheia com todos os controles, tamanho fixo; mapa sem limite que ROLA/ARRASTA/zoom; lente MODAL.
@@ -17,16 +17,25 @@ inteira, ENTREGAR NO APP e fazer a 6b (o plano está abaixo). Ele pediu: "quando
   barra de rolagem, `arrastou` engole o click), botão do meio, `H`/`vistaInicial`, `data-a="vista"` na linha de cima, `estado().vista`.
 - Testes: `t6_mapa_solto` (novo); `_mapa_desenho` (cabe no MAPA, nada dobra), `_mapa_menu` (letra relida depois de entrar no mix), `xy()` rola `inline`
   também, `dois()` rola até o título. `tests/mapa_layout.py` porta pro solto + acha o node em `~/.local/node-*/bin` (ANTES pulava calado e já FALHAVA).
-- Conferido: `dash_gestos.py mapa` 10 ok; `mapa_layout` ok; `tudo.sh` rápido ok. **`tests/tudo.sh --lento --stress` estava RODANDO no fim do chat**
-  (log: `/tmp/claude-1000/s/975062016350/scratchpad/tudo-6a.log`; até `transicoes_motor` sem falha). Se o log não existir ou não tiver "tudo ok":
-  rodar de novo (~40 min). Atenção à trava `refaz_ms ≤ 450` do `t_escala` no stress (150 caixas, agora todas cheias).
+- Conferido: `dash_gestos.py mapa` 10 ok; `mapa_layout` ok; `tudo.sh` rápido ok. **`tests/tudo.sh --lento --stress` (1208 s de stress) deu 5 FALHAS**
+  (log, se ainda existir: `/tmp/claude-1000/s/975062016350/scratchpad/tudo-6a.log`). Gestos: 1/2 73 ok, 2/2 71 ok + 3 que falharam também sozinhas:
+  1. **stress `t_escala` — o mais grave, é da 6a:** refazer o mapa inteiro = 1895 ms (trava ≤ 450; era 200–250 ms) e o fps com o foco andando
+     pelas caixas = 2,1 no pior segundo (trava ≥ 20). Suspeitas: `tenta` com `Wm/Hm = 1e6` e `colunas(G, 1e9)` tentando demais; caixas todas
+     cheias (150 caixas × todas as linhas); `refaz` agora remonta tudo a cada foco (antes o foco só trocava o nível). Medir antes de mexer.
+  2. `_dentro_do_relevo` (linha 3675): "fora da caixa: ENV2 [B2], LFO1 [D2], ENV2 [D2], ENV2 [M2]" no mapa cheio: a altura da caixa cheia
+     (`caixaH`) não conta alguma linha desses átomos no modo solto.
+  3. `_vista_padrao_e_o_h` (6034) e `_vista_centra_na_cena` (6068): "a mesa não cabe à vista: fora S1". Era a promessa velha (tudo cabe na tela);
+     com o mapa solto ela não vale mais: reescrever os testes para "a cena nova começa na vista inicial (H)" em vez de "cabe inteira".
+  4. `transicoes_motor` ("a cena que ENTRA nasce pronta", erro 96,6): a instabilidade conhecida do motor com a máquina carregada (ver abaixo);
+     rodar sozinho para confirmar.
+  5. stress `estado` (1 falha distinta): a antiga do id repetido `k1` na mescla de duas abas; não é da 6a.
 - Wiki (verbete "A tela"), CLAUDE.md (MAPA) e DECISOES atualizados.
 - FOTOS da cena dele: script `foto_gf.py` (estava no scratchpad; refazer: `tests/dash_gestos.py` `boot()` com `T._HERE` = pasta com uma CÓPIA do
   `~/.local/share/prisma/src/tuning.py`, abrir `/v6` SEM `v6_open` — o `v6_open` aplica a cena fixa por cima).
 - Sobra da 6a (depois que ele aprovar): APAGAR o caminho "caber" do LY (níveis NIV/NIV2, `cabe`, `janela`, tiras, modos mini/dob/est, `dobItens`,
   `dobraTags`, ramos `b.dobra`/`m == 'dob'` do `caixaH`, CSS `.dob/.dobra/.tira/.mini`, o "a faixa dobrada abre" do `vaiPara`).
 
-## ENTREGA da 6a (depois da bateria ok)
+## ENTREGA da 6a (só depois de corrigir as 5 falhas acima e a bateria passar)
 `dash5.html` → `dist/prisma/` e `~/.local/share/prisma/` (o app NÃO está aberto? conferir `pgrep -af dist/prisma`), `cmp` nas duas. Python não mudou na 6a.
 
 ## 6b — o plano (não começado; o patch do LAYOUT está pronto em `design/painel-novo/rodada6b_patch_layout.py`, aplicar com
