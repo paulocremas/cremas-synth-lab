@@ -1,15 +1,14 @@
-# cremas-synth-lab
+# PRISMA
 
-Estudo pessoal de síntese de sinal de baixo nível em dois domínios que compartilham o mesmo
-vocabulário (oscilador, frequência, fase, ruído, filtro, feedback): **GLSL puro** (síntese de
-imagem, na GPU) e **SuperCollider** (síntese de áudio).
+Sintetizador de imagem ao vivo para VJ, em software livre (GPL-3.0). Câmeras, vídeos e telas passam
+por módulos de shader GLSL que respondem ao som (batida, graves, ataques) e saem num telão,
+controlados por um painel no navegador e por MIDI. Roda em Linux e Windows.
 
 - **[Como instalar o PRISMA! (Linux e Windows)](INSTALAR.md)**
-- **[Como o PRISMA funciona](https://paulocremas.github.io/cremas-synth-lab/como-funciona.html)** — a síntese e os módulos explicados de forma simples, com o porquê de cada decisão
-- **[Como o PRISMA funciona](https://paulocremas.github.io/cremas-synth-lab/)** — explicado sem jargão
-- **[Wiki do PRISMA](https://paulocremas.github.io/cremas-synth-lab/wiki.html)** — um verbete curto por parte, com busca ([docs/wiki.html](docs/wiki.html))
-- Plano de estudo e estado do ambiente: [CLAUDE.md](CLAUDE.md)
-- Índice das fontes (Book of Shaders + tutoriais Fieldsteel): [MAPA.md](MAPA.md)
+- **[Como o PRISMA funciona](https://paulocremas.github.io/prisma/como-funciona.html)** — a síntese e os módulos explicados de forma simples, com o porquê de cada decisão
+- **[Como o PRISMA funciona](https://paulocremas.github.io/prisma/)** — explicado sem jargão
+- **[Wiki do PRISMA](https://paulocremas.github.io/prisma/wiki.html)** — um verbete curto por parte, com busca ([docs/wiki.html](docs/wiki.html))
+- Licença: [GPL-3.0](LICENSE): pode usar, estudar, mudar e redistribuir; versão modificada distribuída leva o código junto.
 
 Este README documenta os dois fluxos do lado prático:
 
@@ -24,7 +23,7 @@ Este README documenta os dois fluxos do lado prático:
 passa cada fonte de imagem pela sua pilha de shaders GLSL em tempo real — tudo nativo. A janela OpenGL é a única saída de imagem; um **dashboard HTML**
 (servido pelo próprio processo) mostra os medidores e regula tudo ao vivo.
 
-Cada parte explicada (com o "por dentro" do código): **[wiki do PRISMA](https://paulocremas.github.io/cremas-synth-lab/wiki.html)**.
+Cada parte explicada (com o "por dentro" do código): **[wiki do PRISMA](https://paulocremas.github.io/prisma/wiki.html)**.
 
 ### Layout
 

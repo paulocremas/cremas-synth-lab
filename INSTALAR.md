@@ -13,7 +13,7 @@ e manda o resultado pra um monitor, projetor ou telão de LED. Este guia cobre *
 | Espaço | ~300 MB | ~350 MB |
 
 O instalador fica na página de versões do projeto:
-**<https://github.com/paulocremas/cremas-synth-lab/releases/latest>** — role até **Assets** e baixe o
+**<https://github.com/paulocremas/prisma/releases/latest>** — role até **Assets** e baixe o
 arquivo do seu sistema.
 
 ---

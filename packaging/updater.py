@@ -26,7 +26,7 @@ import threading
 import urllib.request
 import zipfile
 
-REPO = 'paulocremas/cremas-synth-lab'
+REPO = 'paulocremas/prisma'
 API = os.environ.get('PRISMA_UPDATE_API') or f'https://api.github.com/repos/{REPO}/releases?per_page=20'   # env: testes
 IS_WIN = sys.platform == 'win32'
 

@@ -93,13 +93,13 @@
   linguagem simples, o que cada peça faz, <b>como as peças conversam entre si</b> e por que foram feitas assim.</p>
   <section id="baixar" aria-label="baixar">
     <div class="dl">
-      <a class="dlbtn" data-asset="-windows-portatil.zip" href="https://github.com/paulocremas/cremas-synth-lab/releases">Windows · portátil (.zip)</a>
-      <a class="dlbtn" data-asset="-setup.exe" href="https://github.com/paulocremas/cremas-synth-lab/releases">Windows · instalador (.exe)</a>
-      <a class="dlbtn" data-asset=".deb" href="https://github.com/paulocremas/cremas-synth-lab/releases">Linux · Ubuntu/Mint (.deb)</a>
+      <a class="dlbtn" data-asset="-windows-portatil.zip" href="https://github.com/paulocremas/prisma/releases">Windows · portátil (.zip)</a>
+      <a class="dlbtn" data-asset="-setup.exe" href="https://github.com/paulocremas/prisma/releases">Windows · instalador (.exe)</a>
+      <a class="dlbtn" data-asset=".deb" href="https://github.com/paulocremas/prisma/releases">Linux · Ubuntu/Mint (.deb)</a>
     </div>
     <p class="small"><span id="dlver">última versão</span> · o portátil não instala nada: descompacte e abra o <code>prisma.exe</code> ·
-    <a href="https://github.com/paulocremas/cremas-synth-lab/releases">todas as versões</a> · <a href="wiki.html">wiki (tirar dúvidas, parte por parte)</a> ·
-    <a href="https://github.com/paulocremas/cremas-synth-lab">código</a></p>
+    <a href="https://github.com/paulocremas/prisma/releases">todas as versões</a> · <a href="wiki.html">wiki (tirar dúvidas, parte por parte)</a> ·
+    <a href="https://github.com/paulocremas/prisma">código</a></p>
   </section>
   <nav class="toc" aria-label="nesta página">
     <b>Nesta página</b>
@@ -525,15 +525,15 @@ A tecla <kbd>?</kbd> mostra a lista inteira no próprio mapa.</p>
 
 <footer>
   <p>Quer os detalhes técnicos — arquivos, processos, como o motor desenha cada quadro? Veja a <a href="wiki.html#programas">wiki</a> (cada verbete tem um quadro "por dentro").
-  Para escrever o seu próprio módulo: <a href="https://github.com/paulocremas/cremas-synth-lab/blob/master/shaders/ATOMO.md">padrão ÁTOMO</a>.
-  O PRISMA é software livre: <a href="https://github.com/paulocremas/cremas-synth-lab">código no GitHub</a>.</p>
+  Para escrever o seu próprio módulo: <a href="https://github.com/paulocremas/prisma/blob/master/shaders/ATOMO.md">padrão ÁTOMO</a>.
+  O PRISMA é software livre (licença <a href="https://github.com/paulocremas/prisma/blob/master/LICENSE">GPL-3.0</a>): <a href="https://github.com/paulocremas/prisma">código no GitHub</a>.</p>
 </footer>
 </div>
 <a class="totop" href="#topo">↑ topo</a>
 <script>
 {
   // DOWNLOAD: os links da Release mais nova (beta incluída), lidos da API do GitHub; sem rede = a página de Releases
-  fetch('https://api.github.com/repos/paulocremas/cremas-synth-lab/releases?per_page=1').then(r => r.json()).then(([rel]) => {
+  fetch('https://api.github.com/repos/paulocremas/prisma/releases?per_page=1').then(r => r.json()).then(([rel]) => {
     if (!rel) return;
     document.getElementById('dlver').textContent = rel.tag_name + (rel.prerelease ? ' (beta)' : '');
     for (const a of document.querySelectorAll('.dlbtn')){ const f = rel.assets.find(x => x.name.endsWith(a.dataset.asset)); if (f) a.href = f.browser_download_url; }

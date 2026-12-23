@@ -1,12 +1,12 @@
-# synth — GLSL puro & SuperCollider, da base
+# PRISMA — sintetizador de imagem ao vivo (VJ), software livre
 
 ## Objetivo
-Aprender síntese de sinal de baixo nível com o mesmo vocabulário em dois domínios:
-**SuperCollider** (áudio: amplitude × tempo) e **GLSL puro** (imagem: cor × pixel, por frame).
-Cada ferramenta isolada, depois comparar, só então compor.
+O PRISMA (repo `paulocremas/prisma`, GPL-3.0; até 23/12/2026 era `cremas-synth-lab`, o GitHub redireciona o nome velho) é o
+programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao som → telão. O estudo GLSL/SuperCollider que deu
+origem a ele mora à parte, em `cremas-lab/cremas-synth-lab` (local, sem GitHub).
 
 ## Ambiente (2026-12-09)
-- SuperCollider 3.13.0 cru. GLSL: VS Code `circledev.glsl-canvas` + `slevesque.shader`; `shaders/check.frag` = smoke-test.
+- GLSL avulso: VS Code `circledev.glsl-canvas` + `slevesque.shader`; `shaders/check.frag` = smoke-test.
 - PRISMA: `src/native_synth.py` (motor PyOpenGL; fontes via `ffmpeg` + áudio FFT → grafo de shaders → janela) com `dash_server.py`
   (HTTP+SSE stdlib, porta 8765) dentro; `dash_data.py` (puras); painel `dash5.html`. Partes explicadas: `docs/wiki.html`; arquivos:
   [README.md](README.md); instalar: [INSTALAR.md](INSTALAR.md); mapa do estado: `design/revisao-design/ARQUITETURA.md`.
@@ -152,36 +152,7 @@ Testes que gravam usam `tuning_path` temporário (e dão flush antes de devolver
 porta 8765 pode ser o prisma aberto; arrastar no dash do app aberto GRAVA no `tuning.py` vivo — backup antes.
 
 ## Docs
-- Leiga: <https://paulocremas.github.io/cremas-synth-lab/> (`docs/index.html`) —
+- Leiga: <https://paulocremas.github.io/prisma/> (`docs/index.html`) —
   respeitar o glossário (`#gl` + `linkify`), cor = significado (imagem/sinal/evento), `<details>` retraído.
 - WIKI: `docs/wiki.html` = um `<article>` por parte (molde no comentário do topo; menu e busca saem dele). Comportamento mudou = conferir o verbete.
-- [MAPA.md](MAPA.md) = índice dos currículos. [BACKLOG.md](BACKLOG.md) = combinado e ainda não feito.
-
-## Vocabulário (onda / sinal)
-
-| Conceito | SuperCollider | GLSL |
-|---|---|---|
-| Oscilador | `SinOsc`, `Saw`, `Pulse` | `sin()`/`fract()` numa shaping function |
-| Frequência | `.freq` | repetições do padrão na tela |
-| Fase | `.phase` | offset no `sin()`/`fract()` |
-| Amplitude | `.mul`, `EnvGen` | brilho da cor |
-| Ruído | `LFNoise`, `WhiteNoise` | `random()`, `noise()` |
-| Filtro | `LPF`/`HPF`/`RLPF` | blur, convolução |
-| Feedback | `LocalIn`/`LocalOut` | pingpong buffer |
-| Amostragem | sample rate (tempo) | resolução/fps (espaço) |
-
-## Plano de estudo
-[Book of Shaders](https://thebookofshaders.com/) · [Fieldsteel](https://github.com/elifieldsteel/SuperCollider-Tutorials).
-
-| Fase | SuperCollider | GLSL |
-|---|---|---|
-| 0 · navegação | tut. 1–5 | cap. 00–08 |
-| 1 · oscilador/fase | `SinOsc` | cap. 05 |
-| 1 · ruído | `LFNoise`/`WhiteNoise` | cap. 10–11 |
-| 1 · padrões | tut. 10 (Pbind) | cap. 09 |
-| 1 · filtro | `LPF`/`HPF`/`RLPF` | cap. 17–18 |
-| 1 · feedback | tut. 20 | fora do livro |
-| 2 · avançado | 21–23, 25–26 | cap. 13–14 |
-| 3 · fusão | RMS → OSC → uniform | uniform de áudio no shader |
-
-Fase 3 já existe no native (`parec`/numpy no lugar de SC→OSC).
+- [BACKLOG.md](BACKLOG.md) = combinado e ainda não feito.
