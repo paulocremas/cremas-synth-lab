@@ -211,3 +211,21 @@ Contra o commit anterior, 3 rodadas alternadas, só a câmera no ar, com a anál
 
 O GO de 1,3 s (e um de 0,5 s) saiu numa medida só e não voltou nas duas seguintes; nada do caminho do GO fora do PRÉ mudou (o PRÉ
 só age com a prévia pedida). Fica de olho: se aparecer de novo, ver se o vídeo da PRÓXIMA já estava aberto na hora do GO.
+
+## 22/12: o mapa novo com 25 prévias, no PC de mesa (Ryzen 5 3600 + RTX 3060, frio)
+`tests/medir_dash.py --mapa` (Chromium sem tela, 1920×1080, cena de 38 caixas) e `tests/medir_previas.py` (o motor oculto, alternando 4 s sem
+prévia, 4 s um pedido por caixa, 4 s o atlas do mapa; a mediana de cada trecho).
+
+| | fps | ms do quadro |
+|---|---|---|
+| dash: o mapa parado (38 caixas) | **60,2** | refazer o desenho = 22,8 ms |
+| dash: com a lente aberta | **60,1** | |
+| motor, 37 caixas: sem prévia | 50,0 | 27,6 |
+| motor, 37 caixas: 25 prévias, uma por caixa | 50,3 | 27,0 |
+| motor, 37 caixas: 25 prévias no atlas | 50,8 | 27,2 |
+| motor, 14 caixas: sem prévia | **60,2** | 10,0 |
+| motor, 14 caixas: 13 prévias no atlas | **59,9** | 10,0 |
+
+As prévias não custam nada que se meça (atlas e "sem" empatam nas duas cenas). O motor é que não segura 60 com 37 caixas: ~0,7 ms por
+caixa, com a GPU a 35% — o custo é de CPU (os passes de cada nó, pelo Python), não da placa. Vem de antes do painel novo; até ~20 caixas
+o telão fica nos 60 neste PC.

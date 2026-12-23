@@ -8575,6 +8575,17 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
       it.push(['copiar saída', 'outra saída com a MESMA imagem (outra tela do palco)', () => copyOut(key)]); }
   }
   if (o.kind !== 'out' && !isMk(key)) it.push(['mandar pra uma saída', outRows().length ? 'saída nova lendo este módulo (outra tela)' : 'a cena está SEM SAÍDA: cria uma lendo este módulo', () => { outFrom(key); revealSel(); }]);
+  // (painel novo, 2026-12-22) o que era GESTO no canvas e virou ITEM (o mapa novo não arrasta): entrar no mix (era soltar a fonte na zona "entra no
+  // mixer"), soltar da corrente (era sacudir), máscara (era soltar um átomo de máscara na zona "só onde a máscara acha")
+  if (o.kind !== 'out' && !isMk(key)){ const mixes = lastOverlays.filter(x => x.kind === 'mix' && x !== o);
+    if (mixes.length) it.push(['entrar no mix', mixes.length > 1 ? `${mixes.length} mixers na cena: escolha` : mixName(mixes[0]) + ' · numa entrada livre', null, { sub: () => mixes.map(m => {
+      const dentro = (m.layers || []).some(L => nodeKeyOfRef(L.from) === key), cheio = !!m.jacks && freeSlot(m) < 0;
+      return [mixName(m), dentro ? 'já entra nele' : cheio ? 'cheio: tire uma entrada antes' : 'entra numa entrada livre', () => dentro ? toast('já entra neste mix') : cheio ? toast('mixer cheio: tire uma entrada ou use um mixer maior', 'err') : entraNoMix(key, j, m), { on: dentro }]; }) }]); }
+  if (s && atomNode(key) && !o.kind){ const ids = new Set([o.id, ...stackOf(key).map(x => x.id)].filter(Boolean)), lido = lastOverlays.some(x => x !== o && inputsOf(x).some(w => ids.has(refId(w.ref))));
+    if (nodeKeyOfRef(o.file) || lido) it.push(['soltar da corrente', 'sai do fio: quem lia ele passa a ler o que ele lia · fica nos SOLTOS', () => soltaDaCorrente(key)]); }
+  if (!o.kind && !isMk(key)){ const nm = stackOf(key + MK).length;
+    it.push(['máscara', nm ? `tem ${nm} · mais uma: só onde todas acham` : 'só onde a máscara acha: escolha qual', null, { sub: () => lastShaderList.filter(f => isMaskFile(f) && isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
+      .map(f => [fxName(f), firstSentence(metaOf(f).desc || ''), () => { const x = rowOf(key); if (!x) return; ensureRowId(x); if (!x.xy) x.xy = [0, 0]; maskNode(key, f); }]) }]); }
   if (s){   // ATOMO
     it.push(['mistura', (LAYER_BLENDS.find(([v]) => v === (s.blend || 'normal')) || [0, 'normal'])[1] + ' · como junta com o que vem antes', null, { sub: () =>
       LAYER_BLENDS.map(([v, t]) => [t, '', () => setS(x => { if (v === 'normal') delete x.blend; else x.blend = v; }), { on: (s.blend || 'normal') === v }]) }]);
@@ -8640,8 +8651,13 @@ function firstSentence(d){
   return depth && open > 4 ? d.slice(0, open).trim() : d;
 }
 const atomHead = f => (CAT_NAME[catOf(f)] || 'átomo') + (metaOf(f).desc ? ' · ' + firstSentence(metaOf(f).desc) : '');
+function entraNoMix(key, j, m){   // o módulo entra no mix m (numa entrada livre: mixer = o 1º jack livre; mistura antiga = uma entrada nova)
+  const o = rowOf(key); if (!o) return; const st = stackOf(key), ref = j >= 0 && j < st.length - 1 ? '@' + ensureId(st[j]) : '@' + ensureRowId(o);
+  plug(ref, { key: chKey(m), port: 'L', idx: m.jacks ? 900 + freeSlot(m) : (m.layers || []).length }); }
+function soltaDaCorrente(key){   // (= sacudir no canvas) a corrente se fecha em volta; ele fica sem entrada A (os fios B/máscara ficam) e vai pros SOLTOS
+  const o = rowOf(key); if (!o) return; spliceOut(o); renameRowKey(o, NO_IN); mesa('ob'); toast('solto da corrente — a corrente se fechou (Ctrl+Z volta)'); }
 function moduleMenu(e, t){   // t (do G6): { key, j } no' | { ctl: j } alterador | { evm } | { mao } ; + frame() e, num CONTROLE, kt (knobTarget) / mid (MIDI)
-  const frame = ['enquadrar', 'amplia este módulo · duplo clique faz o mesmo', () => t.frame && t.frame()];
+  const frame = t.lente ? ['abrir na lente', 'Z · 2 cliques na caixa fazem o mesmo', t.lente] : ['enquadrar', 'amplia este módulo · duplo clique faz o mesmo', () => t.frame && t.frame()];   // (do mapa novo: não há vista)
   const tail = (sel_, title) => ['-', ['duplicar', 'cópia sem fios · Ctrl+D', () => { sel_(); dupSel(); }], ['apagar', 'Delete · Ctrl+Z volta', () => { sel_(); delModule(t); }, { danger: true }]];
   let items = [], head = null;
   if (t.ctl != null){ const c = ctlStore()[t.ctl]; if (!c) return; const m = (c.mod || {}).sinal || {};
@@ -9446,7 +9462,16 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
 .ql .ls{grid-column:2/4;grid-row:1;border:1px solid #555;padding:0 8px;line-height:20px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;font-size:13px}.ql .ls:after{content:" ▾";color:var(--dim)}
 .ql .r.al .n{color:var(--c)}.qv{position:relative;flex:none;border:1px solid var(--ln2);background:#000}.qv canvas,.qv svg{display:block}
 .qv .pt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;background:#fff;border:2px solid #000;outline:2px solid var(--c);display:none}
-.qv .cels{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:11px;line-height:13px;padding-top:2px;white-space:nowrap;overflow:hidden}.ql .r.pz .bar{opacity:.4}.qm>h3 kbd{color:#000;border-color:#000}`;
+.qv .cels{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:11px;line-height:13px;padding-top:2px;white-space:nowrap;overflow:hidden}.ql .r.pz .bar{opacity:.4}.qm>h3 kbd{color:#000;border-color:#000}
+.le .r .sb button{border:1px solid #555;padding:0 5px;line-height:13px;font-size:11px;color:var(--tx);margin-right:5px}.le .r .sb button.on{background:var(--c);color:#000;border-color:var(--c)}
+.le .r.ex{--c:var(--sel)}.le .r .lx{grid-column:4;grid-row:1;display:flex;gap:4px;justify-content:flex-end}
+.le .r .lx button{border:1px solid #555;padding:0 7px;line-height:20px;font-size:12px;color:var(--tx)}.le .r .lx button.on{background:var(--c);color:#000;border-color:var(--c)}
+.le .ls{grid-column:2/4;grid-row:1;border:1px solid #555;padding:0 8px;line-height:20px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;font-size:13px}.le .ls:after{content:" ▾";color:var(--dim)}
+.le .sep{height:1px;background:var(--ln);margin:4px 0}
+.vb{grid-column:2;grid-row:1;height:16px;border:1px solid #555;position:relative;cursor:ew-resize;touch-action:none}.vb .pg{position:absolute;left:0;top:0;bottom:0;background:#333}
+.vb .mk{position:absolute;top:-4px;bottom:-4px;width:0;border-left:2px solid var(--c)}.vb .mk:before{content:"";position:absolute;left:-6px;top:-3px;border:5px solid transparent;border-top:6px solid var(--c)}
+.vb .ag{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#fff}
+.shelf button.s{border:1px dashed #666;padding:0 6px;line-height:20px;color:var(--tx)}.shelf button.s:hover{border-color:#fff;color:#fff}`;
   const host = h('div', {id: 'mapa'}), sh = host.attachShadow({mode: 'open'});
   document.getElementById('grid').after(host);
   sh.innerHTML = `<style>${CSS}</style><div id="vis"></div><div id="main"></div><div id="tk"></div><div id="ov"></div>`;
@@ -9489,7 +9514,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       get: () => { const x = cur(); return x ? knobV(key, x, n) : fxDefault(file, n); },
       set: v => { const x = cur(); if (!x) return; if (n === 'opacity') x.opacity = r3(v); else setFxVal(key, x, n, v); },
       solta: () => { const x = cur(); if (!x || !x.mod || !x.mod[n]) return false; delete x.mod[n]; if (!Object.keys(x.mod).length) delete x.mod; return true; },
-      liga: id => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj >= 0) linkMv(key, jj, n, id); },
+      kn: n, liga: id => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj >= 0) linkMv(key, jj, n, id); },
       evFaz: `${knobLabel(n)} ${isChoice(file, n) || isSwitch(file, n) ? 'vai pra próxima opção' : 'pula (de → até)'}`,
       evLiga: ev => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj < 0) return '';
         if (isChoice(file, n) || isSwitch(file, n)){ x.acao = Object.assign({}, x.acao, {['opcao:' + n]: ev}); return 'b'; }
@@ -9498,7 +9523,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   }
   function ctlCamada(u, L0){   // a entrada de um MIX/SAÍDA: a opacidade da camada (id = o do canvas)
     const key = u.key, from = L0.from, src = nodeKeyOfRef(from), cur = () => ((rowOf(key) || {}).layers || []).find(L => L.from === from);
-    return ctl({id: u.row.id === 'o1' && src ? 'row:' + src : `lay:${key}:${from}`, n: 'entrada', io: IO_OVL,
+    return ctl({id: u.row.id === 'o1' && src ? 'row:' + src : `lay:${key}:${from}`, n: 'entrada', io: IO_OVL, ent: {key, from},
       md: () => ((cur() || {}).mod || {}).opacity, get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = r3(v); },
       solta: () => { const x = cur(); if (!x || !x.mod || !x.mod.opacity) return false; delete x.mod.opacity; if (!Object.keys(x.mod).length) delete x.mod; return true; },
       liga: id => { const i = ((rowOf(key) || {}).layers || []).findIndex(L => L.from === from); if (i >= 0) linkLayerMv(key, i, id); },
@@ -9515,15 +9540,121 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function dados(){
     midiRev = {}; const M = midiMapAll(); for (const k in M) for (const id of M[k]) if (!(id in midiRev)) midiRev[id] = k;
     T = topo(lastOverlays, lastBindings, catOf); G = veste(T, roupa, ent); G.botoes = {};
-    const achar = f => Object.keys(G.nos).find(r => T.un[r].key === f.key && T.un[r].j === f.j);
+    ROT = {}; for (const [r, u] of Object.entries(T.un)) ROT[u.uid] = r;
+    // a caixa pela chave + átomo; senão pela FILEIRA (id) + átomo: trocar a fonte e religar a entrada A mudam a chave (renameRowKey), a fileira fica
+    const achar = f => Object.keys(G.nos).find(r => T.un[r].key === f.key && T.un[r].j === f.j) || (f.rid && Object.keys(G.nos).find(r => (T.un[r].row || {}).id === f.rid && T.un[r].j === f.j));
     if (foco) foco.id = achar(foco) || null;
-    if (!foco || !foco.id){ const r = (G.faixas[0] || {}).etapas?.[0] || Object.keys(G.nos)[0]; foco = r ? {key: T.un[r].key, j: T.un[r].j, ci: 0, id: r} : null; }
-    if (foco) foco.ci = Math.max(0, Math.min(foco.ci, todos(G.nos[foco.id]).length - 1));
+    if (foco && foco.id) Object.assign(foco, {key: T.un[foco.id].key, rid: (T.un[foco.id].row || {}).id || ''});
+    if (!foco || !foco.id){ const r = (G.faixas[0] || {}).etapas?.[0] || Object.keys(G.nos)[0]; foco = r ? focoDe(r) : null; }
+    XL = painel == 'lente' && foco ? extras(foco.id) : [];
+    if (foco) foco.ci = Math.max(0, Math.min(foco.ci, todos(G.nos[foco.id]).length + XL.length - 1));
     BQ = blocos(); const iq = BQ.findIndex(b => b.chave === qmCh);   // o bloco escolhido pela IDENTIDADE (a ordem muda quando a mesa muda)
     qmSel = iq >= 0 ? iq : Math.max(0, Math.min(qmSel, BQ.length - 1)); qmCh = (BQ[qmSel] || {}).chave || '';
     if (painel == 'qml' && !BQ.length) painel = 'qm';
   }
   const pvKey = id => { const u = T.un[id]; return (PRE.cena && !(G.nos[id] && G.nos[id].nv === 5) ? 'pre~' : '') + u.key; };   // no PRÉ a SAÍDA é a do ar
+
+  // ── A LENTE DA ETAPA além dos controles (falta antes da rodada 5, 2026-12-22): as linhas EXTRAS — a fonte (o nome abre a lista), o vídeo (a barra
+  // com a agulha e a marca, ▶ ⏸ ⇄ ▶▶), o fundo da imagem, "recebe de" (as saídas que cabem ali) e, no MIX, "+ entrada". Ficam DEPOIS dos controles,
+  // no mesmo foco (foco.ci ≥ nº de controles = uma extra), só com a lente aberta. A ENTRADA do mix/saída segue sendo um controle (a opacidade), com
+  // liga/desliga, a mistura e o "recebe de" na mesma linha (Enter = a lista dela). O que muda é o dado de sempre (plug/unplug, layers, o.ini…).
+  let XL = [], ROT = {};   // as extras da lente aberta · uid da unidade -> o rótulo (A2, M…)
+  const focoDe = (id, ci = 0) => { const u = T.un[id]; return u ? {key: u.key, j: u.j, ci, id, rid: (u.row || {}).id || ''} : null; };
+  const nCs = id => G.nos[id] ? todos(G.nos[id]).length : 0;
+  const extraAtual = () => painel == 'lente' && foco && G.nos[foco.id] ? XL[foco.ci - nCs(foco.id)] || null : null;
+  const ehVideo = key => (lastMedia.find(m => m.file === (rowOf(key) || {}).file) || {}).kind === 'video';
+  function abaixo(uid){   // quem vem DEPOIS de uid (lê ele, direto ou por outros): ligar um desses na entrada dele = laço
+    const L = {}; for (const x of Object.values(T.un)) for (const a of [x.a, x.b, ...(x.L || []).map(l => l.a)]) if (a) (L[a] = L[a] || []).push(x.uid);
+    const v = new Set(), f = [uid]; while (f.length){ const x = f.pop(); for (const r of L[x] || []) if (!v.has(r)){ v.add(r); f.push(r); } } return v; }
+  // as SAÍDAS que cabem na entrada da etapa id: toda caixa que manda imagem (fonte, efeito, mix, também a solta), menos a SAÍDA e ela mesma; o que
+  // vem depois dela = laço (lê o quadro anterior): no fim da lista, marcado. A fonte com pilha antiga não entra (quem manda é o último átomo dela).
+  function saidasPara(id){
+    const u = T.un[id], dep = abaixo(u.uid);
+    return Object.entries(T.un).filter(([r, x]) => r !== id && x.kind !== 'out' && !(x.kind === 'src' && stackOf(x.key).length))
+      .map(([r, x]) => ({r, x, laco: dep.has(x.uid)})).sort((a, b) => a.laco - b.laco || a.r.localeCompare(b.r)); }
+  const refDe = x => { const row = rowOf(x.key), st = stackOf(x.key); if (!row) return null;   // o '@id' que lê o FIM daquela caixa
+    return x.kind === 'atom' && x.j < st.length - 1 ? '@' + ensureId(st[x.j]) : '@' + ensureRowId(row); };
+  const nomeR = r => r ? `${r} ${(G.nos[r] || {}).nm || (G.soltosNm || [])[G.soltos.indexOf(r)] || ''}`.trim() : '?';
+  function abreRecebe(id, tit, atual, set, antes = [], depois = []){   // a lista "recebe de" (na paleta): set(ref) liga · atual = o uid que chega hoje
+    const ops = saidasPara(id), i0 = ops.findIndex(o => o.x.uid === atual);
+    pal = {modo: 'opcao', tit, q: '', i: antes.length + Math.max(0, i0), its: [...antes, ...ops.map(o => ({tp: o.laco ? 'laço' : 'recebe de', t: nomeR(o.r), k: o.x.uid === atual ? 'agora' : o.laco ? 'lê o quadro anterior' : '',
+      run: () => { if (o.x.uid === atual) return; const ref = refDe(o.x); if (ref) set(ref); refaz(true); }})), ...depois]};
+    OV.innerHTML = ''; pintaOv(); }
+  function recebeA(id){   // a entrada A de um efeito que é NÓ (o fio de imagem que chega nele)
+    const u = T.un[id];
+    abreRecebe(id, `${id} recebe de`, u.a, ref => plug(ref, {key: u.key, port: 'a'}), [],
+      u.a ? [{tp: 'entrada', t: 'nada (fica sem entrada)', k: '', run: () => { unplug({key: u.key, port: 'a'}); refaz(true); }}] : []); }
+  function recebeOut(id){   // a SAÍDA = UMA entrada (a nova troca)
+    const u = T.un[id];
+    abreRecebe(id, `${id} recebe de`, ((u.L || [])[0] || {}).a, ref => plug(ref, {key: u.key, port: 'L', idx: 0}), [],
+      (u.L || []).length ? [{tp: 'entrada', t: 'nada (a saída fica sem imagem)', k: '', run: () => { unplug({key: u.key, port: 'L', idx: 0}); refaz(true); }}] : []); }
+  function maisEntrada(id){   // "+ entrada" do MIX: o que entra numa entrada livre (mixer = o 1º jack livre; mistura antiga = uma entrada nova)
+    const u = T.un[id], o = rowOf(u.key); if (!o) return;
+    if (o.jacks && freeSlot(o) < 0) return toast('mixer cheio: tire uma entrada antes (Enter na entrada › tirar)', 'err');
+    abreRecebe(id, `${id} ganha uma entrada`, null, ref => { const m = rowOf(u.key); if (m) plug(ref, {key: u.key, port: 'L', idx: m.jacks ? 900 + freeSlot(m) : (m.layers || []).length}); }); }
+  function entradaPal(id, ci){   // Enter (ou um botão) na ENTRADA de um mix/saída: liga/desliga, a mistura, de onde vem, tirar
+    const k = todos(G.nos[id] || {})[ci], E = k && k._o.ent, u = T.un[id]; if (!E || !u) return;
+    const Ls = () => (rowOf(E.key) || {}).layers || [], cur = () => Ls().find(L => L.from === E.from), idx = () => Ls().findIndex(L => L.from === E.from), x0 = cur() || {};
+    const de = (u.L || []).find(x => x.L && x.L.from === E.from);
+    const antes = [{tp: 'entrada', t: x0.off ? 'ligar esta entrada' : 'desligar esta entrada', k: '0', run: () => { toggleLayer(E.key, E.from); refaz(true); }},
+      ...LAYER_BLENDS.map(([v, t]) => ({tp: 'mistura', t, k: (x0.blend || 'normal') === v ? 'agora' : '', run: () => { const x = cur(); if (!x) return; if (v === 'normal') delete x.blend; else x.blend = v; mesa('o'); refaz(true); }}))];
+    abreRecebe(id, `entrada ← ${de ? ROT[de.a] || '?' : '?'}`, de && de.a, ref => plug(ref, {key: E.key, port: 'L', idx: idx()}), antes,
+      [{tp: 'entrada', t: u.kind === 'out' ? 'tirar a entrada (a saída fica sem imagem)' : 'tirar esta entrada do mix', k: '', run: () => { const i = idx(); if (i >= 0) unplug({key: E.key, port: 'L', idx: i}); refaz(true); }}]); }
+  function fundoPoe(key, i){ const o = rowOf(key); if (!o) return; const f = FUNDOS[i][0]; if (f) o.fundo = f; else delete o.fundo; mesa('o'); midiLeds(true); }
+  function vidAct(key, a){ if (a == 'go') vidGo(key); else if (a == 'pau') vidPau(key); else if (a == 'rev') vidRev(key); else if (a == 'next') srcNext(key); andaL(); }
+  function extras(id){
+    const u = T.un[id]; if (!u || !G.nos[id]) return [];
+    const R = [], key = u.key;
+    if (u.kind === 'src' && !isTapKey(u.row.file)){ const oid = u.row.id || key;   // (os ids do MIDI = os do canvas: vini:, fundo:)
+      R.push({t: 'lista', n: 'fonte', txt: () => srcLabel((rowOf(key) || {}).file), abre: () => abrePal('fonte'), sub: 'Enter ou clique: trocar (câmeras, telas, imagens, vídeos) · Ctrl+K também'});
+      if (ehVideo(key)) R.push({t: 'video', n: 'vídeo', key, id: 'vini:' + oid, lista: (u.row.lista || []).length,
+        sub: vidLock(key) || 'arraste: a MARCA do ▶ (perto da agulha: o lugar agora) · − + anda a marca · Enter = ▶ da marca'});
+      if (temFundo(key)) R.push({t: 'esc', n: 'fundo', os: FUNDOS.map(f => f[1]), get: () => fundoIx(key), set: i => fundoPoe(key, i), id: 'fundo:' + oid,
+        sub: 'onde a imagem é vazia (SVG, PNG com transparência) · − + troca'}); }
+    if (u.kind === 'atom' && !u.ant) R.push({t: 'lista', n: 'recebe de', txt: () => u.a ? nomeR(ROT[u.a]) : 'nada (sem entrada)', abre: () => recebeA(id), sub: 'Enter ou clique: as saídas que cabem aqui'});
+    if (u.kind === 'out' && (u.L || []).length <= 1) R.push({t: 'lista', n: 'recebe de', txt: () => (u.L || []).length ? nomeR(ROT[u.L[0].a]) : 'nada (sem imagem)', abre: () => recebeOut(id), sub: 'Enter ou clique: o que vai pro palco'});
+    if (u.kind === 'mix') R.push({t: 'lista', n: '+ entrada', txt: () => { const o = rowOf(key) || {}, n = (o.layers || []).length; return o.jacks ? `${n} de ${o.jacks} ligadas · ligar mais uma` : `${n} ligada${n == 1 ? '' : 's'} · ligar mais uma`; },
+      abre: () => maisEntrada(id), sub: 'Enter ou clique: o que entra numa entrada livre'});
+    return R; }
+  function passoX(x, d){   // − = numa extra
+    if (x.t == 'esc'){ const n = x.os.length; x.set((x.get() + Math.sign(d) + n) % n); return refaz(true); }
+    if (x.t == 'video'){ const lk = vidLock(x.key); if (lk) return toast(lk); vidIni(x.key, ((rowOf(x.key) || {}).ini || 0) + d / 100); IO_OVL.touch(); IO_OVL.live(); agenda(() => IO_OVL.commit()); return andaL(); }
+    toast('Enter abre a lista'); }
+  function enterL(){   // Enter na lente: a extra (lista abre · vídeo = ▶ da marca · escolha = a próxima) ou a ENTRADA do mix (a lista dela)
+    const x = extraAtual();
+    if (x){ if (x.t == 'lista') return x.abre(); if (x.t == 'video') return vidAct(x.key, 'go'); if (x.t == 'esc') return passoX(x, 1); return; }
+    const k = atual(); if (k && k._o.ent) entradaPal(foco.id, foco.ci); }
+  function andaL(){   // as extras da lente, NO LUGAR (a cada quadro): o texto das listas, a escolha acesa, a barra do vídeo
+    if (painel != 'lente') return; const pl = MAIN.querySelector('.painel.le'); if (!pl) return;
+    pl.querySelectorAll('[data-x]').forEach(e => { const x = XL[+e.dataset.x]; if (!x) return;
+      if (x.t == 'lista'){ const t = x.txt(), ls = e.querySelector('.ls'); if (ls && ls.textContent != t) ls.textContent = t; return; }
+      if (x.t == 'esc'){ const i = x.get(); e.querySelectorAll('.os span').forEach((s, j) => s.classList.toggle('on', j == i)); return; }
+      if (x.t == 'video'){ const o = rowOf(x.key) || {}, P = vidPos(o.file), p = P ? clamp01(P[0] / P[1]) : 0, ini = clamp01(o.ini || 0);
+        e.querySelector('.pg').style.width = (p * 100) + '%'; const ag = e.querySelector('.ag'); ag.style.left = (p * 100) + '%'; ag.style.display = P ? '' : 'none';
+        e.querySelector('.mk').style.left = (ini * 100) + '%';
+        const v = e.querySelector('.v'), t = P ? `${tFmt(P[0])} / ${tFmt(P[1])}` : '—'; if (v.textContent != t) v.textContent = t;
+        e.querySelector('[data-xa="pau"]').classList.toggle('on', !!o.pausa); e.querySelector('[data-xa="rev"]').classList.toggle('on', !!o.rev);
+        e.querySelector('[data-xa="go"]').classList.toggle('on', performance.now() - (VGO_FLASH[x.key] || 0) < 250);
+        const nx = e.querySelector('[data-xa="next"]'); if (nx) nx.classList.toggle('on', performance.now() - (VNEXT_FLASH[o.id || x.key] || 0) < 250); } }); }
+  // SOLTO da prateleira (clique) ou da paleta "ligar": entra DEPOIS da etapa em foco, no meio do fio que sai dela (= o Enter com um efeito novo)
+  function poeDepois(u, ov){   // ov passa a ler a etapa u; quem lia u passa a ler ov
+    const refs = new Set(['@' + ensureRowId(u.row)]); if (u.kind === 'atom' && u.it.id) refs.add('@' + u.it.id);
+    const ref0 = '@' + u.row.id, nr = '@' + ensureRowId(ov), meus = new Set(stackOf(chKey(ov)));
+    for (const o of [...lastOverlays]){ if (o === ov) continue;
+      if (refs.has(o.file)) renameRowKey(o, nr);
+      for (const L0 of o.layers || []) if (refs.has(L0.from)) L0.from = nr; }
+    for (const b of Object.values(lastBindings)) for (const x of b.shaders || []) if (!meus.has(x) && refs.has((x.ins || [])[0])) x.ins = [nr];
+    if (ov.file !== ref0) renameRowKey(ov, ref0);
+    sendOverlays(true); sendBindings(true); }
+  function religa(r){
+    const s = T.un[r], u = unid(), so = s && rowOf(s.key); if (!so) return;
+    if (s.kind !== 'atom' || !isTapKey(so.file)) return toast('este solto não é um nó de efeito: ligue pelo menu (direito)');
+    if (!u) return toast('escolha a etapa em que ele entra depois (clique numa caixa)');
+    if (u.kind === 'out') return toast('a SAÍDA é o fim: escolha uma etapa antes dela');
+    if ((u.kind === 'atom' && u.j < stackOf(u.key).length - 1) || (u.kind === 'src' && stackOf(u.key).length)) return toast('esta etapa está no meio de uma pilha antiga: escolha a última dela');
+    const de = foco.id; poeDepois(u, so); dados();
+    const nr = Object.keys(T.un).find(x => T.un[x].row === so); if (nr) focaEm(nr); else refaz(true);
+    toast(`${r} ligado depois de ${de} (Ctrl+Z volta)`); }
 
   // ── o desenho (as mesmas peças do clicável) ──
   const tagH = (k, big) => k.q == 'mao' ? (big ? '<span class="tg mao">só a mão</span>' : '') : `<span class="tg ${k.q} ${k.off ? 'oco' : ''}">${esc(LY.tagTxt(k, big))}</span>`;
@@ -9742,7 +9873,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     for (const [id, b] of Object.entries(L.caixas)) s += caixaH(id, b);
     if (L.sats.CENAS) s += cenasH(L.sats.CENAS);
     for (const t of L.tiras) s += `<div class="tira" data-tira="${t.lado}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"><b>${t.lado == 'cima' ? '▲' : '▼'} +${t.faixas.length} faixa${t.faixas.length > 1 ? 's' : ''} dobrada${t.faixas.length > 1 ? 's' : ''}</b><span>${t.resumo.slice(0, 6).map(r => `<b>${r.l}</b>·${r.n}`).join(' ')}</span></div>`;
-    if (L.shelf) s += `<div class="shelf" style="top:${L.shelf.y}px;height:${L.shelf.h}px"><b>SOLTOS ${G.soltos.length}</b><span class="dim">sem ligação, não vão pro ar</span>${(G.soltosNm || []).map(x => `<span class="s">${esc(x)}</span>`).join('')}</div>`;
+    if (L.shelf) s += `<div class="shelf" style="top:${L.shelf.y}px;height:${L.shelf.h}px"><b>SOLTOS ${G.soltos.length}</b><span class="dim">sem ligação, não vão pro ar · clique liga depois do foco</span>${G.soltos.map((r, i) => `<button class="s" data-solto="${esc(r)}" title="liga depois de ${esc(foco ? foco.id : 'a etapa em foco')} · direito = o menu">${esc(r)} ${esc((G.soltosNm || [])[i] || '')}</button>`).join('')}</div>`;
     s += fiosSVG();
     if (PRE.cena){ const u = L.X.length - 1; s += `<div class="preq" style="left:-4px;top:-2px;width:${L.X[u] - L.gut[u] + 11}px;height:${L.H + 4}px"><span class="rot">PRÉ · ${esc(PRE.cena)}</span></div>`; }
     return s;
@@ -9750,16 +9881,26 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function lenteH(hh){
     const id = foco && foco.id, no = id && G.nos[id]; if (!no) return '';
     const fc = focoCaixa(), b = fc && L.caixas[fc], ent_ = b ? `<i class="entalhe" style="left:${b.x + b.w / 2}px"></i>` : '';
-    const cs = todos(no), rb = Math.max(36, Math.min(50, Math.floor((hh - 34) / Math.max(1, cs.length))));
-    const linha = (k, ci, nome) => { const v = vivo(k);
-      return `<div class="r ${k.q} ${foco.ci == ci ? 'cf' : ''}" data-k="${id}|${ci}" style="height:${rb}px"><span class="n">${esc(nome || k.n)}</span>${k.os ? `<span class="os">${k.os.map((o, i) => `<span class="${i == v ? 'on' : ''}" data-op="${i}">${esc(o)}</span>`).join('')}</span>` : `${barH(k, v)}<span class="v">${esc(valTxt(k, v))}</span>`}<span class="q">${tagH(k, 1)}</span><span class="sb">${esc(sub(k))}</span></div>`; };
+    const cs = todos(no), rb = Math.max(36, Math.min(50, Math.floor((hh - 34) / Math.max(1, cs.length + XL.length))));
+    const entSb = k => { const E = k._o.ent, L0 = ((rowOf(E.key) || {}).layers || []).find(L => L.from === E.from) || {}, bl = (LAYER_BLENDS.find(([v]) => v === (L0.blend || 'normal')) || [0, 'normal'])[1];
+      return `<button data-ea="olho" class="${L0.off ? '' : 'on'}" title="liga e desliga esta entrada (0)">${L0.off ? 'desligada' : 'ligada'}</button><button data-ea="mist" title="como junta com as outras (Enter)">mistura: ${esc(bl)} ▾</button><button data-ea="de" title="de onde vem (Enter)">recebe de ▾</button>${esc(k.q == 'mao' ? '' : sub(k))}`; };
+    const linha = (k, ci, nome) => { const v = vivo(k), E = k._o.ent;
+      if (E){ const d = (T.un[id].L || []).find(x => x.L && x.L.from === E.from); nome = '← ' + (d ? nomeR(ROT[d.a]) : '?'); }
+      return `<div class="r ${k.q} ${foco.ci == ci ? 'cf' : ''}" data-k="${id}|${ci}" style="height:${rb}px"><span class="n">${esc(nome || k.n)}</span>${k.os ? `<span class="os">${k.os.map((o, i) => `<span class="${i == v ? 'on' : ''}" data-op="${i}">${esc(o)}</span>`).join('')}</span>` : `${barH(k, v)}<span class="v">${esc(valTxt(k, v))}</span>`}<span class="q">${tagH(k, 1)}</span><span class="sb">${E ? entSb(k) : esc(sub(k))}</span></div>`; };
+    const linhaX = (x, i) => { const ci = cs.length + i; let mid = '', v = '', lx = '';
+      if (x.t == 'lista') mid = '<span class="ls" data-xl="1"></span>';
+      else if (x.t == 'esc') mid = `<span class="os">${x.os.map((o, j) => `<span data-xo="${j}">${esc(o)}</span>`).join('')}</span>`;
+      else if (x.t == 'video'){ mid = '<span class="vb"><i class="pg"></i><i class="mk"></i><i class="ag"></i></span>'; v = '<span class="v"></span>';
+        lx = `<span class="lx"><button data-xa="go" title="toca da marca (Enter)">▶</button><button data-xa="pau" title="pausa">‖</button><button data-xa="rev" title="inverter (de trás pra frente)">⇄</button>${x.lista ? '<button data-xa="next" title="a próxima da lista da fonte">▶▶</button>' : ''}</span>`; }
+      return `<div class="r ex ${foco.ci == ci ? 'cf' : ''}" data-x="${i}" style="height:${rb}px"><span class="n">${esc(x.n)}</span>${mid}${v}${lx}<span class="sb">${esc(x.sub || '')}</span></div>`; };
     const f = G.faixas.find(f => f.etapas.includes(id)), i = f ? f.etapas.indexOf(id) : -1;
     const recebe = no.de || (no.en || []).map(e => e.de).join(', ') || (f && i > 0 ? f.etapas[i - 1] : f && f.de) || '—';
     const manda = Object.entries(G.nos).filter(([, n]) => n.de == id || (n.en || []).some(e => e.de == id)).map(([k]) => k).join(', ') || (f && f.etapas[i + 1]) || '—';
     const info = `<div style="font-size:12px;line-height:1.5;white-space:nowrap;width:150px;flex:none"><span class="dim">nível</span><br><b>${no.nv} ${NIVEL[no.nv]}</b><br><span class="dim">recebe</span><br><b>${esc(recebe)}</b><br><span class="dim">manda pro</span><br><b>${esc(manda)}</b>${no.ref ? `<br><span class="dim">lê</span><br><b>${esc(no.ref)}</b>` : ''}</div>`;
-    const lin = no.en ? [...(no.cs || []).map((k, ci) => linha(k, ci)), ...no.en.map((e, j) => linha(e.c, (no.cs || []).length + j, `${e.nm} ${e.md}`))].join('') : (no.cs || []).map((k, ci) => linha(k, ci)).join('');
+    const lin = (no.en ? [...(no.cs || []).map((k, ci) => linha(k, ci)), ...no.en.map((e, j) => linha(e.c, (no.cs || []).length + j, `${e.nm} ${e.md}`))].join('') : (no.cs || []).map((k, ci) => linha(k, ci)).join(''))
+      + (XL.length ? (cs.length ? '<div class="sep"></div>' : '') + XL.map(linhaX).join('') : '');
     const iw = Math.round((hh - 34) * 16 / 9);
-    return `<div class="painel" style="height:${hh}px">${ent_}<h3><b>${id}</b><span>${esc(no.nm)}</span><span>· ${no.nv} ${NIVEL[no.nv]}</span><span class="lg">arraste a barra · 2 cliques numa caixa abre a dela</span></h3>
+    return `<div class="painel le" style="height:${hh}px">${ent_}<h3><b>${id}</b><span>${esc(no.nm)}</span><span>· ${no.nv} ${NIVEL[no.nv]}</span><span class="lg">arraste a barra · 2 cliques numa caixa abre a dela</span></h3>
       <div style="display:flex;gap:16px;padding:6px 9px"><div class="th" data-pv="${esc(pvKey(id))}" style="position:relative;width:${iw}px;height:${hh - 34}px;flex:none"></div>
       <div class="big" style="flex:1;min-width:0;max-height:${hh - 34}px;overflow-y:auto">${lin || (no.inf || []).map(x => `<div style="height:30px;font-size:14px;display:flex;align-items:center">${x}</div>`).join('')}</div>${info}</div></div>`;
   }
@@ -9861,7 +10002,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const no = G && foco && G.nos[foco.id], bq = noQ() && blocoSel();
     if (bq) t = `${tagH({q: bq.q, r: bq.r}, 1)} <b>${esc(nomeB(bq))}</b> <span class="dim">${bq.tipo == 'ev' ? 'faz' : 'move'}</span> ${bq.alvos.map((a, i) => `<i class="nb" style="--c:var(--${bq.q})">${i + 1}</i><span style="color:var(--${bq.q})">${a.id} ${esc((G.nos[a.id] || {}).nm || '')}${a.k ? ' › ' + esc(a.k.n) : a.e ? ' › ' + esc(a.e.nome) : ''}</span>`).join(' ') || '<span class="dim">nada no mapa</span>'}`;
     else if (no){ const f = G.faixas.find(f => f.etapas.includes(foco.id)), k = todos(no)[foco.ci];
-      t = `<span class="dim">${f ? `faixa ${f.l} › ` : ''}${no.nv} ${NIVEL[no.nv]} ›</span> <b>${esc(no.nm)}${k ? ` › ${esc(k.n)} <span class="vf">${esc(valTxt(k, vivo(k)))}</span>` : ''}</b>`;
+      const xa = !k && extraAtual();
+      t = `<span class="dim">${f ? `faixa ${f.l} › ` : ''}${no.nv} ${NIVEL[no.nv]} ›</span> <b>${esc(no.nm)}${k ? ` › ${esc(k.n)} <span class="vf">${esc(valTxt(k, vivo(k)))}</span>` : xa ? ' › ' + esc(xa.n) : ''}</b>`;
       if (k) t += ` <span class="dim">←</span> ${tagH(k, 1)} <span style="color:var(--${k.q})">${esc(k.q == 'mao' ? '' : sub(k))}</span>`; }
     return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' || painel == 'qml' ? 'on' : ''}"><kbd>Z</kbd>lente</button><button data-a="qm" class="${noQ() ? 'on' : ''}"><kbd>Q</kbd>quem mexe</button><button data-a="pal"><kbd>Ctrl K</kbd>tudo</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
   }
@@ -9872,7 +10014,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     dados();
     const Wm = MAIN.clientWidth, hm = MAIN.clientHeight; if (!Wm || !hm) return;
     const bq = noQ() ? [BQ.map(b => [b.chave, b.q, b.r, b.alvos.length, (b.ligas || []).length, tipoTxt(b)]), painel == 'qml' ? [qlCi, linhasQ(blocoSel()).map(r => [r.t, r.n, (r.os || []).length, r.volta, temCurva(blocoSel())])] : 0] : 0;
-    const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue, bq], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
+    const xs = painel == 'lente' ? XL.map(x => [x.t, x.n, (x.os || []).length, x.lista, x.sub]) : 0;   // (as extras da lente: a forma)
+    const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue, bq, xs], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
     if (sig === sigD && !force) return;
     sigD = sig;
     // cabe? o painel na altura dele; senão o painel mais baixo; senão o mapa ganha a altura que precisa e ROLA (o painel fica embaixo, parado)
@@ -9894,7 +10037,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (rola && fb && (fb.y < rola.scrollTop || fb.y + fb.h > rola.scrollTop + rola.clientHeight)) rola.scrollTop = Math.max(0, fb.y + fb.h - rola.clientHeight + 8);
     const lc = MAIN.querySelector('.painel .r.cf'); if (lc) lc.scrollIntoView({block: 'nearest'});
     const nk = MAIN.querySelector('.qb .nq.pk'); if (nk) nk.scrollIntoView({block: 'nearest', inline: 'nearest'});
-    andaQ();
+    andaQ(); andaL();
   }
   function anda(){
     for (const [e, id, ci] of VIVOS){
@@ -9907,7 +10050,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       else fx.style.width = v + '%';
     }
     const vf = VIS.querySelector('.vf'); if (vf && foco && G.nos[foco.id]){ const k = todos(G.nos[foco.id])[foco.ci]; if (k){ const t = String(valTxt(k, vivo(k))); if (vf.textContent != t) vf.textContent = t; } }
-    andaQ();
+    andaQ(); andaL();
   }
   // as PRÉVIAS: um pedido só (o atlas do motor), recortado pra cada caixa ("cover": a célula é 16:9, a caixa mini é mais larga)
   function pedeAtlas(t){
@@ -9935,12 +10078,25 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
 
   // ── o mouse ──
   const alvoK = e => { const r = e.target.closest('[data-k]'); if (!r) return null; const [id, ci] = r.dataset.k.split('|'), no = G.nos[id]; return no ? {id, ci: +ci, k: todos(no)[+ci], r} : null; };
-  function focaEm(id, ci = 0){ const u = T.un[id]; if (!u) return; foco = {key: u.key, j: u.j, ci, id}; refaz(true); }
+  function focaEm(id, ci = 0){ const f = focoDe(id, ci); if (!f) return; foco = f; refaz(true); }
   sh.addEventListener('click', e => {
     if (segura && segura.moveu) return;
     const a = e.target.closest('[data-a]'); if (a) return act(a.dataset.a);
     const pi = e.target.closest('[data-pi]'); if (pi) return execPal(+pi.dataset.pi);
     if (e.target.closest('.pal, .aj')) return;
+    const so = e.target.closest('[data-solto]'); if (so) return religa(so.dataset.solto);
+    const xr = e.target.closest('.le [data-x]');
+    if (xr){ const i = +xr.dataset.x, x = XL[i]; if (!x || !foco) return; foco.ci = nCs(foco.id) + i;
+      if (MIDI.learn){ if (x.id && CTRL[x.id]) learnArm(x.id); return refaz(true); }
+      const xo = e.target.closest('[data-xo]'), xa = e.target.closest('[data-xa]');
+      if (xo && x.t == 'esc') x.set(+xo.dataset.xo);
+      else if (x.t == 'lista' && e.target.closest('[data-xl]')){ refaz(true); return x.abre(); }
+      else if (xa && x.t == 'video') vidAct(x.key, xa.dataset.xa);
+      return refaz(true); }
+    const ea = !MIDI.learn && e.target.closest('[data-ea]');
+    if (ea){ const x = alvoK(e); if (!x || !x.k._o.ent) return; foco = focoDe(x.id, x.ci); const E = x.k._o.ent;
+      if (ea.dataset.ea == 'olho'){ toggleLayer(E.key, E.from); return refaz(true); }
+      refaz(true); return entradaPal(x.id, x.ci); }
     const nv = e.target.closest('[data-niv]'); if (nv) return nivel(+nv.dataset.niv);
     const c = e.target.closest('[data-cena]'); if (c) return cueScene(c.dataset.cena);
     const mv = e.target.closest('[data-mv]'); if (mv){ escolhe(+mv.dataset.mv, true); if (e.detail >= 2) painel = 'qml'; return refaz(true); }
@@ -9955,7 +10111,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const op = e.target.closest('[data-op]'), x = alvoK(e);
     if (x){ if (MIDI.learn && x.k._o.id) return learnArm(x.k._o.id);   // learn aberto: o clique escolhe o alvo (= o canvas)
       if (op) muda(x.k, +op.dataset.op); else if (x.k.os) muda(x.k, (x.k.v + (e.shiftKey ? -1 : 1) + x.k.os.length) % x.k.os.length);
-      foco = Object.assign({}, foco, {key: T.un[x.id].key, j: T.un[x.id].j, ci: x.ci, id: x.id}); return refaz(true); }
+      foco = focoDe(x.id, x.ci); return refaz(true); }
     const bx = e.target.closest('[data-id]'); if (!bx) return;
     if (e.detail >= 2){ painel = 'lente'; return refaz(true); }   // 2 cliques = a lente da caixa do 1º (pelo contador do clique: o 1º refaz o HTML e o foco pode
     focaEm(bx.dataset.id);                                          // mudar o layout, então o 2º cai noutra caixa — e o dblclick nem chega)
@@ -9965,6 +10121,20 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     k._o.set((i + 0.5) / k.os.length); k._o.io.touch(); k._o.io.commit();
   }
   sh.addEventListener('pointerdown', e => {
+    const vb = e.target.closest('.le [data-x] .vb');
+    if (vb){ const x = XL[+vb.closest('[data-x]').dataset.x]; if (!x || e.button !== 0 || MIDI.learn) return;
+      const lk = vidLock(x.key); if (lk) return toast(lk);
+      e.preventDefault(); vb.setPointerCapture(e.pointerId); foco.ci = nCs(foco.id) + XL.indexOf(x);
+      const rc = vb.getBoundingClientRect(), fx = ev => clamp01((ev.clientX - rc.left) / rc.width), P = vidPos((rowOf(x.key) || {}).file);
+      const agulha = !!P && Math.abs(fx(e) - P[0] / P[1]) * rc.width <= 8;   // pegou a AGULHA = o lugar agora (o motor vai pra lá e segue)
+      let v = fx(e); segura = {moveu: false};
+      const em = () => { if (agulha) vidSeek(x.key, v); else { vidIni(x.key, v); IO_OVL.touch(); IO_OVL.live(); } andaL(); };
+      const mv_ = ev => { segura.moveu = true; v = fx(ev); em(); };
+      em();
+      const up = () => { vb.removeEventListener('pointermove', mv_); vb.removeEventListener('pointerup', up); vb.removeEventListener('pointercancel', up);
+        if (agulha) vidSeek(x.key, v, true); else IO_OVL.commit(); setTimeout(() => { segura = null; refaz(true); }, 0); };
+      vb.addEventListener('pointermove', mv_); vb.addEventListener('pointerup', up); vb.addEventListener('pointercancel', up);
+      return; }
     const qr = e.target.closest('.ql [data-q]');
     if (qr){ const r = QL[+qr.dataset.q]; if (!r || e.button !== 0 || MIDI.learn) return;
       if (e.target.closest('[data-qp]')){ e.preventDefault(); qlCi = +qr.dataset.q; r.aperta(true); if (r.ev) evVisto[r.ev] = performance.now(); return; }
@@ -10000,7 +10170,20 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const up = () => { bar.removeEventListener('pointermove', em); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
       o.io.commit(); setTimeout(() => { segura = null; refaz(true); }, 0); };
     bar.addEventListener('pointermove', em); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
-    foco = {key: T.un[x.id].key, j: T.un[x.id].j, ci: x.ci, id: x.id};
+    foco = focoDe(x.id, x.ci);
+  });
+  sh.addEventListener('contextmenu', e => {
+    e.preventDefault(); if (!G || !T || segura) return;
+    const so = e.target.closest('[data-solto]'), x = so ? null : alvoK(e), bx = e.target.closest('[data-id]');
+    const id = so ? so.dataset.solto : x ? x.id : bx ? bx.dataset.id : e.target.closest('.painel.le') && foco ? foco.id : null, u = id && T.un[id]; if (!u) return;
+    if (!so){ foco = focoDe(id, x ? x.ci : 0); refaz(true); }
+    const t = {key: u.key, j: u.kind === 'atom' ? u.j : -1, lente: so ? () => toast(`${id} está solto: clique nele na prateleira pra ligar depois da etapa em foco`) : () => { foco = focoDe(id, x ? x.ci : 0); painel = 'lente'; refaz(true); }};
+    if (x && x.k){ const o = x.k._o, E = o.ent, li = E ? ((rowOf(E.key) || {}).layers || []).findIndex(L => L.from === E.from) : -1;
+      const kt = E ? (li >= 0 ? {layer: true, key: E.key, i: li, n: 'opacity'} : null) : o.kn ? {key: u.key, j: u.j, n: o.kn} : null;
+      t.ctrlItems = [['quem mexe aqui', 'L · um movimento, um evento (kick, caixa…) ou o MIDI', () => { foco = focoDe(id, x.ci); refaz(true); abrePal('mexe'); }],
+        ...ctrlMenuItems(kt, o.id).filter(it => !(Array.isArray(it) && /^movimento/.test(it[0])))];   // (o movimento do canvas = o popover; aqui é o L)
+      t.ctrlHead = {t: E ? `entrada ${li + 1} de ${(G.nos[id] || {}).nm || id}` : `${x.k.n} · ${(G.nos[id] || {}).nm || id}`, d: ''}; }
+    moduleMenu(e, t);
   });
   new ResizeObserver(() => { if (on) refaz(true); }).observe(MAIN);
 
@@ -10009,21 +10192,21 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   // também na captura da janela, segue contando). Espaço, ponto, Ctrl+Z, P, Shift+M, M (o alvo = o controle em foco: alvoMidi) e as letras de cena
   // seguem no teclado de sempre. Letra do mapa que também é de uma cena: TOCAR = a função, SEGURAR = a cena (armHold, como o P).
   const TECLAS = [['← →', 'etapa (no Q: escolhe o movimento)'], ['↑ ↓', 'controle; no fim da caixa, a caixa de cima/de baixo (na lente do bloco: a linha)'], ['−  = (+)', 'muda o valor; Shift = passo de 10; em escolha, troca'],
-    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco'], ['Z', 'abre e fecha a lente na etapa em foco (no Q: a lente do bloco escolhido)'], ['Q', 'abre e fecha quem mexe'],
+    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco (numa entrada do mix ou da saída: só a entrada)'], ['Z', 'abre e fecha a lente na etapa em foco (no Q: a lente do bloco escolhido)'], ['Q', 'abre e fecha quem mexe'],
     ['[  ]', 'na lente de um bloco: fecha e abre a faixa do alvo em foco (Shift = 10)'],
-    ['Enter', 'liga um efeito depois desta etapa (no Q: vai até o alvo; na lente do bloco: até o alvo da linha, ou abre a lista)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento, um evento (kick, caixa…) ou o MIDI no controle em foco (sem controle: na etapa)'], ['X', 'pausa o movimento do controle (no Q: o escolhido)'],
+    ['Enter', 'liga um efeito depois desta etapa (com a lente: abre a lista da linha — recebe de, a fonte, a entrada do mix —, no vídeo = ▶; no Q: vai até o alvo; na lente do bloco: até o alvo da linha, ou abre a lista)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento, um evento (kick, caixa…) ou o MIDI no controle em foco (sem controle: na etapa)'], ['X', 'pausa o movimento do controle (no Q: o escolhido)'],
     ['Del', 'solta o movimento do controle (no Q: o escolhido)'], ['Shift+Del', 'apaga a etapa em foco (no Q: tira o bloco) · Ctrl+Z volta'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'aperta o botão do controle em foco (no Q: o escolhido)'],
-    ['Menu', 'o menu da etapa (ou Shift+F10)'], ['M', 'learn de um tiro no controle em foco; de novo = desiste'], ['Shift+M', 'sessão de learn (Esc ou SAIR saem)'],
+    ['Menu', 'o menu da etapa (ou Shift+F10, ou o direito do mouse na caixa; numa linha: o do controle)'], ['M', 'learn de um tiro no controle em foco; de novo = desiste'], ['Shift+M', 'sessão de learn (Esc ou SAIR saem)'],
     ['P', 'PRÉ: o mapa mostra e edita a PRÓXIMA; a SAÍDA segue no ar'], ['Espaço', 'GO: a PRÓXIMA vai pro ar'], ['.', 'blackout'], ['segurar letra', 'a cena daquela letra; tocar = a função da letra, se tiver'],
     ['Ctrl+K', 'paleta: ações, etapas, cenas e mídia'], ['Ctrl+Z', 'desfaz'], ['?', 'esta lista'], ['Esc', 'fecha o que está aberto (paleta, lista, lente, quem mexe)']];
   const donoRepetido = () => { const v = {}; for (const [k] of TECLAS) for (const x of k.split(/\s+ou\s+|,/)) { const t = x.trim(); if (v[t]) return t; v[t] = 1; } return null; };
   let pal = null, aj = false, comT = 0, btnK = null;   // pal = {modo: tudo | ligar | paralelo | fonte, q, i}
   const atual = () => { const no = foco && G && G.nos[foco.id]; return no ? todos(no)[foco.ci] || null : null; };
   const unid = () => foco && T && T.un[foco.id] || null;
-  const alvo = () => { if (!on) return ''; const id = painel == 'qml' ? (QL[qlCi] || {}).id : (atual() || {_o: {}})._o.id; return id && CTRL[id] && midiAlvoExiste(id) ? id : ''; };
+  const alvo = () => { if (!on) return ''; const id = painel == 'qml' ? (QL[qlCi] || {}).id : (extraAtual() || {}).id || (atual() || {_o: {}})._o.id; return id && CTRL[id] && midiAlvoExiste(id) ? id : ''; };
   function vaiPara(dir){   // ← → ↑ ↓: o controle de cima/de baixo; senão a caixa mais perto naquela direção (a faixa dobrada abre)
     if (!G || !L) return;
-    const no = foco && G.nos[foco.id], n = no ? todos(no).length : 0;
+    const no = foco && G.nos[foco.id], n = no ? todos(no).length + (painel == 'lente' ? XL.length : 0) : 0;   // (lente aberta: as extras depois dos controles)
     if ((dir == 'cima' || dir == 'baixo') && no){ const ci = foco.ci + (dir == 'cima' ? -1 : 1); if (ci >= 0 && ci < n){ foco.ci = ci; return refaz(true); } }
     const ret = k => k.startsWith('tira:') ? L.tiras.find(t => 'tira:' + t.lado == k) : L.caixas[k];
     const cur = focoCaixa(), a = cur && L.caixas[cur]; if (!a) return;
@@ -10048,6 +10231,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (melhor) focaEm(melhor); else toast(`nesta cena não há ${NIVEL[n]}`);
   }
   function passo(d){   // − = : o valor (com movimento andando: a FAIXA anda, a largura fica — como arrastar a barra)
+    const xx = extraAtual(); if (xx) return passoX(xx, d);
     const k = atual(); if (!k) return toast('escolha um controle (↑ ↓)');
     if (k.os) return muda(k, (k.v + Math.sign(d) + k.os.length) % k.os.length);
     const o = k._o, md = o.md(), dd = d / 100;
@@ -10129,7 +10313,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   }
   function faixaBotao(r, a){ if (r.t != 'faixa') return; if (a == 'inv') ctlInvert(r.cid, r.i); else if (a == 'gira') ctlGira(r.cid, r.i); }
   function abreLista(r){ const os = r.osF ? r.osF() : r.os, i0 = r.get();
-    pal = {modo: 'opcao', q: '', i: Math.max(0, i0), its: os.map((t, i) => ({tp: r.n, t, k: i == i0 ? 'agora' : '', run: () => { r.set(i); refaz(true); }}))}; OV.innerHTML = ''; pintaOv(); }
+    pal = {modo: 'opcao', tit: r.n, q: '', i: Math.max(0, i0), its: os.map((t, i) => ({tp: r.n, t, k: i == i0 ? 'agora' : '', run: () => { r.set(i); refaz(true); }}))}; OV.innerHTML = ''; pintaOv(); }
   const xyDe = o => o && o.xy ? [o.xy[0] + 60, o.xy[1] + 60] : [0, 0];
   function liga_(file, paralelo){   // Enter: o efeito novo DEPOIS da etapa (no meio do fio que sai dela: quem lia ela passa a ler o novo) | Shift: um irmão (lê o mesmo que ela)
     const u = unid(); if (!u) return toast('escolha uma etapa');
@@ -10141,23 +10325,17 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       newNode(ref, xyDe(u.row), item);
     } else if (u.kind === 'atom' && u.j < st.length - 1) insertItems(u.key, u.j + 1, [item]);   // (nó antigo com vários átomos: fica na pilha dele)
     else if (u.kind === 'src' && st.length) insertItems(u.key, 0, [item]);
-    else {
-      const refs = new Set(['@' + ensureRowId(u.row)]); if (u.kind === 'atom' && u.it.id) refs.add('@' + u.it.id);
-      const ov = newNode('@' + u.row.id, xyDe(u.row), item), nr = '@' + ov.id;
-      for (const o of [...lastOverlays]){ if (o === ov) continue;
-        if (refs.has(o.file)) renameRowKey(o, nr);
-        for (const L0 of o.layers || []) if (refs.has(L0.from)) L0.from = nr; }
-      for (const b of Object.values(lastBindings)) for (const x of b.shaders || []) if (x !== item && refs.has((x.ins || [])[0])) x.ins = [nr];
-      sendOverlays(true); sendBindings(true);
-    }
+    else poeDepois(u, newNode('@' + ensureRowId(u.row), xyDe(u.row), item));   // (o nó novo lê a etapa; quem lia ela passa a ler o novo)
     dados(); const r = Object.keys(T.un).find(r => T.un[r].it === item); if (r) focaEm(r); else refaz(true);
     toast(`${fxName(file)} ${paralelo ? 'em paralelo' : 'ligado depois'} (Ctrl+Z volta)`);
   }
   function apaga(){ const u = unid(); if (!u) return; delModule({key: u.key, j: u.kind === 'atom' ? u.j : -1}); refaz(true); }
   function duplica(){ const u = unid(); if (!u) return; setSel(u.key, u.kind === 'atom' ? u.j : -1, true); dupSel(); refaz(true); }
-  function liga0(){ const u = unid(); if (!u) return; if (u.kind === 'atom') toggleAtom(u.key, u.j); else toggleRow(u.key); refaz(true); }
+  function liga0(){ const u = unid(); if (!u) return; const k = atual();
+    if (k && k._o.ent){ toggleLayer(k._o.ent.key, k._o.ent.from); return refaz(true); }   // numa ENTRADA do mix/saída: a entrada (não o nó inteiro)
+    if (u.kind === 'atom') toggleAtom(u.key, u.j); else toggleRow(u.key); refaz(true); }
   function menu(){ const u = unid(), el = foco && MAIN.querySelector(`.bx[data-id="${foco.id}"]`); if (!u) return;
-    const r = el ? el.getBoundingClientRect() : MAIN.getBoundingClientRect(); moduleMenu({clientX: r.right - 4, clientY: r.top + 20, preventDefault(){}}, {key: u.key, j: u.kind === 'atom' ? u.j : -1}); }
+    const r = el ? el.getBoundingClientRect() : MAIN.getBoundingClientRect(); moduleMenu({clientX: r.right - 4, clientY: r.top + 20, preventDefault(){}}, {key: u.key, j: u.kind === 'atom' ? u.j : -1, lente: () => { painel = 'lente'; refaz(true); }}); }
   const ACOES = () => [['lente', painel == 'lente' ? 'fechar a lente' : 'abrir a lente', 'Z'], ['qm', painel == 'qm' ? 'fechar quem mexe' : 'quem mexe', 'Q'], ['ligar', 'ligar um efeito depois desta etapa', 'Enter'],
     ['paralelo', 'ligar um efeito em paralelo', 'Shift+Enter'], ['liga0', 'ligar/desligar esta etapa', '0'], ['apaga', 'apagar esta etapa', 'Shift+Del'], ['duplica', 'duplicar esta etapa', 'Ctrl+D'], ['menu', 'menu desta etapa', 'Menu'],
     ['mexe', 'ligar um movimento neste controle', 'L'], ['pausa', 'pausar o movimento do controle', 'X'], ['solta', 'soltar o movimento do controle', 'Del'], ['learn', 'learn de um tiro', 'M'], ['learnS', MIDI.learn ? 'sair do learn' : 'sessão de learn', 'Shift+M'],
@@ -10170,14 +10348,15 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (a == 'aj'){ aj = !aj; return pintaOv(); }
     if (a == 'mao'){ if (!maoStore().length){ newMao([40, 40], true); toast('MÃO na cena: L num controle liga um fader nele · os pads disparam eventos'); } dados(); const i = BQ.findIndex(b => b.tipo == 'mao'); if (i >= 0){ escolhe(i, true); painel = 'qml'; } return refaz(true); }
     const F = {liga0, apaga, apagaB, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
-      proxima: () => { const u = unid(); if (u && u.kind === 'src') srcNext(u.key); }, fonte: () => abrePal('fonte')};
+      proxima: () => { const u = unid(); if (u && u.kind === 'src') srcNext(u.key); }, fonte: () => abrePal('fonte'), lista: enterL};
     if (F[a]) F[a]();
   }
   function itensPal(modo){
     const u = unid();
     if (modo == 'opcao') return pal.its || [];
-    if (modo == 'ligar' || modo == 'paralelo') return lastShaderList.filter(f => isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
-      .map(f => ({tp: CAT_NAME[catOf(f)] || 'efeito', t: fxName(f), k: '', run: () => liga_(f, modo == 'paralelo')})).sort((a, b) => a.t.localeCompare(b.t));
+    if (modo == 'ligar' || modo == 'paralelo') return [...(modo == 'ligar' && G ? G.soltos.filter(r => T.un[r] && T.un[r].kind === 'atom').map(r => ({tp: 'solto', t: nomeR(r), k: 'da prateleira', run: () => religa(r)})) : []),
+      ...lastShaderList.filter(f => isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
+      .map(f => ({tp: CAT_NAME[catOf(f)] || 'efeito', t: fxName(f), k: '', run: () => liga_(f, modo == 'paralelo')})).sort((a, b) => a.t.localeCompare(b.t))];
     if (modo == 'mexe'){ const k = atual(), o = k && k._o, ja = o && o.md() ? o.md().id : '';
       const xy = () => { const r = u && rowOf(u.key); return xyDe(r); }, nomeMv = id => (m => m ? quem(Object.assign({id}, m)).r : 'o movimento')(sinalDe(id));
       const liga1 = id => { o.liga(id); refaz(true); toast(`${k.n} segue ${isMaoId(id) ? 'o fader M' + (MAO_IDS.indexOf(id) + 1) + ' da MÃO' : nomeMv(id)}`); };
@@ -10194,10 +10373,29 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       const tem = o.liga ? ctlStore().filter(c => c.mod && c.mod.sinal && c.id !== ja).map(c => ({tp: 'já na cena', t: isMaoId(c.id) ? `MÃO · fader M${MAO_IDS.indexOf(c.id) + 1}` : `${quem(Object.assign({id: c.id}, c.mod.sinal)).r} · ${ctlName(c.mod.sinal)}`, k: '', run: () => liga1(c.id)})) : [];
       const novo = o.liga ? ctlItems().map(i => ({tp: 'novo', t: i.name, k: i.desc || '', run: () => { newCtl(i.spec, xy()); const c = ctlStore()[ctlStore().length - 1]; if (c) liga1(c.id); }})) : [];
       return [...tem, ...novo, {tp: 'MIDI', t: 'aprender do aparelho (learn de um tiro)', k: 'M', run: () => umTiro(o.id)}, ...(o.evLiga ? evIt(o.evFaz, o.evLiga) : []), ...etapa]; }
-    if (modo == 'fonte') return lastMedia.map(m => ({tp: 'mídia', t: m.file, k: '', run: () => { if (u && u.kind === 'src'){ srcGo(u.key, m.file); refaz(true); } }}));
+    if (modo == 'fonte'){ const cur = u && (rowOf(u.key) || {}).file;   // TODA fonte (câmeras, telas, mídia: = o "trocar" do canvas); à direita o arquivo (digitar acha)
+      return srcItems().map(([f, , n, tp]) => ({tp, t: n, k: (f === cur ? 'agora · ' : '') + f, run: () => { if (u && u.kind === 'src'){ srcGo(u.key, f); refaz(true); } }})); }
     const ac = ACOES().map(([a, t, k]) => ({tp: 'ação', t, k, run: () => act(a)}));
     if (u && u.kind === 'src' && !isTapKey(u.row.file)){ ac.push({tp: 'ação', t: 'trocar a fonte desta etapa', k: '', run: () => act('fonte')});
-      if ((u.row.lista || []).length) ac.push({tp: 'ação', t: 'a próxima da lista desta fonte', k: '▶▶', run: () => act('proxima')}); }
+      if ((u.row.lista || []).length) ac.push({tp: 'ação', t: 'a próxima da lista desta fonte', k: '▶▶', run: () => act('proxima')});
+      if (ehVideo(u.key)) ac.push({tp: 'vídeo', t: 'tocar da marca', k: '▶', run: () => vidAct(u.key, 'go')}, {tp: 'vídeo', t: (u.row.pausa ? 'tirar a pausa' : 'pausar'), k: '⏸', run: () => vidAct(u.key, 'pau')},
+        {tp: 'vídeo', t: (u.row.rev ? 'desinverter' : 'inverter (de trás pra frente)'), k: '⇄', run: () => vidAct(u.key, 'rev')});
+      if (temFundo(u.key)) FUNDOS.forEach(([f, t], i) => ac.push({tp: 'fundo', t, k: fundoIx(u.key) === i ? 'agora' : '', run: () => { fundoPoe(u.key, i); refaz(true); }})); }
+    if (u && u.kind === 'atom' && !u.ant) ac.push({tp: 'ação', t: 'de onde vem esta etapa (recebe de)', k: '', run: () => recebeA(foco.id)});
+    if (u && u.kind === 'out' && (u.L || []).length <= 1) ac.push({tp: 'ação', t: 'o que vai pra esta saída (recebe de)', k: '', run: () => recebeOut(foco.id)});
+    if (u && u.kind === 'mix') ac.push({tp: 'ação', t: 'mais uma entrada neste mix', k: '', run: () => maisEntrada(foco.id)});
+    // o que era gesto do canvas e virou item do menu: também aqui
+    if (u && u.kind === 'atom' && atomNode(u.key) && (nodeKeyOfRef(u.row.file) || Object.values(T.un).some(x => x.a === u.uid || (x.L || []).some(l => l.a === u.uid))))
+      ac.push({tp: 'ação', t: 'soltar esta etapa da corrente', k: '', run: () => { soltaDaCorrente(u.key); refaz(true); }});
+    const mixes = lastOverlays.filter(x => x.kind === 'mix' && u && x !== u.row);
+    if (u && u.kind !== 'out' && mixes.length) ac.push({tp: 'ação', t: 'entrar no mix', k: '', run: () => {
+      pal = {modo: 'opcao', tit: `${foco.id} entra no mix`, q: '', i: 0, its: mixes.map(m => { const cheio = !!m.jacks && freeSlot(m) < 0, dentro = (m.layers || []).some(L => nodeKeyOfRef(L.from) === u.key);
+        return {tp: 'mix', t: mixName(m), k: dentro ? 'já entra' : cheio ? 'cheio' : '', run: () => { if (dentro || cheio) return toast(dentro ? 'já entra neste mix' : 'mixer cheio', 'err'); entraNoMix(u.key, u.kind === 'atom' ? u.j : -1, m); refaz(true); }}; })};
+      OV.innerHTML = ''; pintaOv(); }});
+    if (u && (u.kind === 'src' || u.kind === 'atom')) ac.push({tp: 'ação', t: 'máscara: só onde ela acha', k: '', run: () => {
+      pal = {modo: 'opcao', tit: `máscara de ${foco.id}`, q: '', i: 0, its: lastShaderList.filter(f => isMaskFile(f) && isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
+        .map(f => ({tp: 'máscara', t: fxName(f), k: '', run: () => { const x = rowOf(u.key); if (!x) return; ensureRowId(x); if (!x.xy) x.xy = [0, 0]; maskNode(u.key, f); refaz(true); }}))};
+      OV.innerHTML = ''; pintaOv(); }});
     const et = Object.entries(G ? G.nos : {}).map(([id, n]) => ({tp: 'etapa', t: `${id} ${n.nm}`, k: NIVEL[n.nv], run: () => focaEm(id)}));
     const bl = BQ.map((b, i) => ({tp: 'quem mexe', t: nomeB(b), k: tipoTxt(b), run: () => { escolhe(i, true); painel = 'qml'; refaz(true); }}));
     if (!maoStore().length) ac.push({tp: 'ação', t: 'pôr a MÃO nesta cena (4 faders e 4 pads no Q)', k: '', run: () => act('mao')});
@@ -10214,7 +10412,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function pintaOv(){
     if (pal){
       if (!OV.querySelector('.pal')){
-        const ph = pal.modo == 'opcao' ? `${(QL[qlCi] || {}).n || ''}: escolha (Enter)` : pal.modo == 'ligar' ? `ligar depois de ${foco.id}: digite o efeito` : pal.modo == 'paralelo' ? `em paralelo a ${foco.id}: digite o efeito` : pal.modo == 'fonte' ? `a fonte ${foco.id} passa a mostrar…` : pal.modo == 'mexe' ? `quem mexe em ${(atual() || {}).n || (G.nos[foco.id] || {}).nm || '?'} (${foco.id}): movimento, evento (kick, caixa…) ou MIDI` : 'ação, etapa ou cena…';
+        const ph = pal.modo == 'opcao' ? `${pal.tit || (QL[qlCi] || {}).n || ''}: escolha (Enter)` : pal.modo == 'ligar' ? `ligar depois de ${foco.id}: digite o efeito` : pal.modo == 'paralelo' ? `em paralelo a ${foco.id}: digite o efeito` : pal.modo == 'fonte' ? `a fonte ${foco.id} passa a mostrar…` : pal.modo == 'mexe' ? `quem mexe em ${(atual() || {}).n || (G.nos[foco.id] || {}).nm || '?'} (${foco.id}): movimento, evento (kick, caixa…) ou MIDI` : 'ação, etapa ou cena…';
         OV.innerHTML = `<div class="pal"><input value="" placeholder="${esc(ph)}" aria-label="paleta"><div class="ls"></div></div>`;
         const inp = OV.querySelector('input');
         inp.addEventListener('input', () => { pal.q = inp.value; pal.i = 0; pintaOv(); });
@@ -10231,11 +10429,12 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (aj && !a0){ const rep = donoRepetido();
       OV.insertAdjacentHTML('beforeend', `<div class="aj"><div style="display:flex;justify-content:space-between"><b style="font-size:14px">TECLAS DO MAPA · cada uma com um dono só${rep ? ` <span style="color:var(--mal)">· REPETIDA: ${esc(rep)}</span>` : ''}</b><button data-a="aj">? fecha</button></div>
         <table><tr><th>tecla</th><th>faz</th></tr>${TECLAS.map(([k, t]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(t)}</td></tr>`).join('')}</table>
-        <p class="dim" style="margin-top:10px">O mouse faz tudo também: clique na caixa ou no controle, arraste a barra, 2 cliques abrem a lente, direito = o menu (no mapa de antes), as teclas aqui embaixo, o número do nível.</p></div>`); }
+        <p class="dim" style="margin-top:10px">O mouse faz tudo também: clique na caixa ou no controle, arraste a barra, 2 cliques abrem a lente, direito = o menu da etapa (numa linha: o do controle), clique num solto = liga depois do foco, as teclas aqui embaixo, o número do nível.</p></div>`); }
   }
   const TK = () => painel == 'qml' ? [['← →', 'bloco', ''], ['↑ ↓', 'linha', ''], ['− +', 'muda', ''], ['[ ]', 'faixa', ''], ['Enter', 'vai até o alvo', ''], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['B', 'aperta', ''], ['Z', 'volta pro Q', 'lente'], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
     : painel == 'qm' ? [['← →', 'bloco', ''], ['Z', 'abre o bloco', 'lente'], ['Enter', 'vai até o alvo', 'qmVai'], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['Shift+Del', 'tira', 'apagaB'], ['B', 'aperta', ''], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
-    : [['← →', 'etapa', ''], ['↑ ↓', 'controle', ''], ['− +', 'valor', ''], ['Z', painel == 'lente' ? 'fecha a lente' : 'lente', 'lente'], ['Q', 'quem mexe', 'qm'], ['L', 'mexe aqui', 'mexe'], ['Enter', 'ligar', 'ligar'], ['0', 'liga', 'liga0'],
+    : [['← →', 'etapa', ''], ['↑ ↓', 'controle', ''], ['− +', 'valor', ''], ['Z', painel == 'lente' ? 'fecha a lente' : 'lente', 'lente'], ['Q', 'quem mexe', 'qm'], ['L', 'mexe aqui', 'mexe'],
+      ...(painel == 'lente' && (extraAtual() || (atual() && atual()._o.ent)) ? [['Enter', (extraAtual() || {}).t == 'video' ? '▶ da marca' : 'abre a lista', 'lista']] : [['Enter', 'ligar', 'ligar']]), ['0', 'liga', 'liga0'],
       ['M', MIDI.um ? 'desiste' : 'learn', 'learn'], ['P', PRE.quer ? 'sai do PRÉ' : 'PRÉ', 'pre'], ['Espaço', 'GO', 'go'], ['.', 'blackout', 'blk'], ['1–5', 'nível', ''], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']];
   const tkH = () => TK().map(([k, t, a]) => `<button ${a ? `data-a="${a}"` : 'tabindex="-1" class="so"'}><kbd>${esc(k)}</kbd>${esc(t)}</button>`).join('');
   const LETRA = {z: () => act('lente'), q: () => act('qm'), x: () => act('pausa'), l: () => act('mexe')};
@@ -10256,7 +10455,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (k == '-' || k == '=' || k == '+' || k == '_' || e.code == 'NumpadAdd' || e.code == 'NumpadSubtract'){ ok(); const d = (k == '-' || k == '_' || e.code == 'NumpadSubtract' ? -1 : 1) * (e.shiftKey ? 10 : 1); return painel == 'qml' ? passoQ(d) : passo(d); }
     if ((e.code == 'BracketLeft' || e.code == 'BracketRight') && painel == 'qml'){ ok(); return larguraQ((e.code == 'BracketLeft' ? -2 : 2) * (e.shiftKey ? 5 : 1)); }
     if (/^Digit[0-9]$/.test(e.code) && !e.shiftKey){ ok(); if (e.repeat) return; const n = +e.code.slice(5); return n == 0 ? liga0() : n <= 5 ? nivel(n) : toast('no mapa, 1 a 5 = o nível; 0 liga e desliga a etapa'); }
-    if (k == 'Enter'){ ok(); if (e.repeat) return; return painel == 'qml' && !e.shiftKey ? enterQ() : painel == 'qm' && !e.shiftKey ? qmVai() : act(e.shiftKey ? 'paralelo' : 'ligar'); }
+    if (k == 'Enter'){ ok(); if (e.repeat) return; return painel == 'qml' && !e.shiftKey ? enterQ() : painel == 'qm' && !e.shiftKey ? qmVai()
+      : painel == 'lente' && !e.shiftKey && (extraAtual() || (atual() && atual()._o.ent)) ? enterL() : act(e.shiftKey ? 'paralelo' : 'ligar'); }
     if (k == 'Delete' || k == 'Backspace'){ ok(); if (e.repeat) return; return e.shiftKey ? (noQ() ? apagaB() : apaga()) : solta(); }
     if (e.repeat || e.shiftKey) return;
     const sc = lastScenes.find(x => x.key === lk);
@@ -10275,6 +10475,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   }
   return {liga, frame, get on(){ return on; }, refaz, focaEm, alvo, act, TECLAS, donoRepetido, dados: () => (dados(), {T, G, L, foco, painel}), sh,
     estado: () => ({foco: foco && {id: foco.id, ci: foco.ci, key: foco.key, j: foco.j}, painel, qmSel, bloco: (b => b && {chave: b.chave, tipo: b.tipo, r: b.r, q: b.q, id: b.id || '', alvos: b.alvos.length, ligas: (b.ligas || []).length})(blocoSel()),
+      xl: painel == 'lente' ? {n0: foco ? nCs(foco.id) : 0, linhas: XL.map(x => x.t + ':' + x.n), em: (extraAtual() || {}).n || null} : null,
       blocos: BQ.map(b => b.chave), ql: painel == 'qml' ? {ci: qlCi, n: QL.length, linhas: QL.map(r => r.t + ':' + r.n)} : null, pal: pal && {modo: pal.modo, n: filtraPal().length, i: pal.i}, aj, k: (k => k && {n: k.n, v: k.v, q: k.q, r: k.r, id: k._o.id})(atual())})};
 })();
 

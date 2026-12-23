@@ -1,4 +1,4 @@
-ESTADO: rodada 4 + os 3 primeiros itens do "falta antes da rodada 5" FEITOS e commitados no `master` local (22/12/2026: o Q com os blocos, a MÃO no Q, o L com eventos e a entrada do mix), enviados ao GitHub em 22/12 (sem tag nem release: só quando ele pedir) · PRÓXIMO: o item **Lente** da lista "Falta" ("recebe de" escolhível primeiro), depois menu da etapa, medir, e só então a rodada 5 (com aprovação dele)
+ESTADO: rodada 4 + TODA a lista "falta antes da rodada 5" feita e COMMITADA no `master` local (22/12/2026: Q com os blocos, MÃO, L com eventos, a lente da etapa, o menu pelo direito, a medida), NÃO enviada (push/tag/release só quando ele pedir) · PRÓXIMO: (1) as conferências pendentes abaixo; (2) a rodada 5 (cortar o G6) SÓ com a aprovação dele
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
 ## Onde está
@@ -24,13 +24,22 @@ Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/pain
 7. **`L` com eventos e na entrada do mix** (opção, pula, entra e sai, liga e desliga, ▶ e ▶▶; os faders da MÃO como "MÃO · fader M2").
    Testes `t6_mapa_q_blocos` (com `FOTOQ=<pasta>` guarda as fotos) e `t6_mapa_l_eventos`.
 
-## Falta ANTES da rodada 5 (o mapa ainda não cobre o inventário)
-Cada um com teste em `tests/dash_gestos.py` (filtro `mapa`), decisão nova no `DECISOES.md`:
-- **Lente**: "recebe de" escolhível (as saídas que cabem ali); MIX com uma linha por entrada (liga/desliga, mistura, opacidade); vídeo (barra com agulha/marca, ▶ ⏸ ⇄ ▶▶);
-  fundo da imagem (sem/claro/escuro); nome da fonte abre a lista.
-- **Menu da etapa** no mapa pelo direito do mouse (hoje: `Menu`/`Shift+F10` abre o `moduleMenu`; o clique direito na caixa não) e os itens que viraram menu:
-  soltar da corrente, entrar no mix, máscara. Soltos: clicar na prateleira liga de volta.
-- **Medir** o fps com o mapa e 25 prévias no PC de mesa (`tests/medir_dash.py --mapa`, `tests/medir_previas.py`; números em `design/refatora/MEDIDAS.md`).
+## Feito em 22/12 (o resto da lista "falta antes da rodada 5") — DECISOES.md, "a lente da etapa…"
+8. **Lente da etapa**: linhas EXTRAS depois dos controles (`XL`, `extras(id)`, `extraAtual`; foco também pela fileira: `focoDe`/`foco.rid`): "recebe de"
+   (`saidasPara`, laço marcado; `recebeA`/`recebeOut`), a ENTRADA do mix com ligada/mistura/recebe de (`entradaPal`; `0` = só a entrada), "+ entrada"
+   (`maisEntrada`), a fonte (lista com câmeras/telas), o vídeo (barra: marca + agulha, ▶ ‖ ⇄ ▶▶; `vidAct`), o fundo (`fundoPoe`). Valores no lugar: `andaL`.
+9. **Direito no mapa** = `moduleMenu` com `t.lente` ("abrir na lente" no lugar de "enquadrar"); numa linha = o do controle ("quem mexe aqui" = L).
+   Itens novos no `nodeMenuItems` (valem no canvas também): entrar no mix (`entraNoMix`), máscara (`maskNode`), soltar da corrente (`soltaDaCorrente`).
+   Soltos = botões na prateleira: clique liga depois do foco (`religa` → `poeDepois`, o mesmo do `liga_`); na paleta "ligar" também.
+10. **Medida** no PC de mesa (MEDIDAS.md, 22/12): dash 60 fps (38 caixas, com e sem lente); prévias não custam; o motor faz 50 fps com 37 caixas (CPU), 60 com 14.
+   Testes `t6_mapa_lente`, `t6_mapa_menu` (`FOTOL=<pasta>` = fotos); ajudantes `_mapa_monta`/`_mapa_aj` (acham as caixas pela FILEIRA, `__mkId`).
+
+## PENDENTE de conferir (o chat anterior acabou com a suíte rodando)
+- `tests/tudo.sh --lento` foi disparado antes do commit e NÃO teve o resultado lido; no meio dele o `dash5.html` ganhou 2 acabamentos (o direito nas linhas
+  extras da lente abre o menu da etapa; a faixa de teclas mostra "Enter: abre a lista"/"▶ da marca" na lente). Rodar de novo: `tests/tudo.sh --lento`.
+- `.venv/bin/python tests/quadros.py --contra 8e7a83d` (pedido dele; ainda não rodou). Não rodar junto com o `tudo.sh` (os dois usam o motor e a porta dos gestos).
+- `.venv/bin/python tests/dash_gestos.py mapa` (8 testes: topo, desenho, teclado, q_blocos, l_eventos, lente, menu, midi_mapa) depois do acabamento.
+- O app já tem o `dash5.html` deste commit (`dist/prisma` e `~/.local/share/prisma`, conferido com `cmp`); se mudar algo, entregar de novo.
 
 ## Rodada 5 (só quando o de cima estiver feito e ele aprovar)
 Cortar o G6: os 143 testes conforme a tabela §9 do inventário (42 seguem, 28 trocam a consulta, 33 portar, 24 trocar o gesto, 4 viram conferência, 12 saem);

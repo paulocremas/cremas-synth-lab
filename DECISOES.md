@@ -1595,3 +1595,29 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - Testes `t6_mapa_q_blocos` e `t6_mapa_l_eventos` (com `FOTOQ=<pasta>`, o primeiro guarda as fotos de cada estado).
 - Fica pra depois (a lista do HANDOFF_PAINEL.md): "recebe de" escolhível, MIX com uma linha por entrada, vídeo e fundo na lente, o menu da etapa pelo
   direito do mouse no mapa, medir o fps no PC de mesa.
+
+### 2026-12-22 — painel novo: a lente da etapa (recebe de, mix, vídeo, fundo, a fonte), o menu pelo direito e a medida (pedido: "siga a seção Falta ANTES da rodada 5 a partir do item Lente")
+- **A lente (`Z`) ganha linhas DEPOIS dos controles**, no mesmo foco (`↑ ↓` descem até elas; o foco também acha a caixa pela FILEIRA, porque religar a
+  entrada ou trocar a fonte mudam a chave): `− =` mudam, `Enter` abre a lista da linha, `M` aprende a linha (os ids do canvas: `vini:`, `fundo:`).
+  - **"recebe de"** (efeito que é nó, e a SAÍDA): a lista com as saídas que cabem ali — toda caixa que manda imagem, também a solta; não a saída
+    nem ela mesma. O que vem DEPOIS dela aparece no fim, marcado "laço" ("lê o quadro anterior"), como o fio de laço do canvas (decidido pelo padrão:
+    oferecer e marcar, em vez de esconder). "nada" tira a entrada. É o `plug`/`unplug` de sempre.
+  - **MIX: uma linha por entrada** (a opacidade, que já era controle) com os botões "ligada/desligada", "mistura ▾" e "recebe de ▾"; `Enter` na entrada
+    = a lista dela (desligar, as 5 misturas, de onde vem, tirar). **`0` numa entrada liga e desliga SÓ a entrada** (decidido pelo padrão: o mix sempre
+    tem o foco numa entrada, então o `0` nunca desligaria o nó inteiro — o nó segue no menu "tirar do ar"). "+ entrada" no fim: o que entra numa
+    entrada livre (mixer cheio = avisa).
+  - **Fonte**: a linha "fonte" com o nome abre a lista (câmeras, telas, imagens e vídeos: o "trocar" do canvas; a paleta "trocar a fonte" também
+    passou a ter as câmeras e telas); **vídeo** = a barra com a agulha (o lugar agora, que anda) e a MARCA do ▶ (arrastar põe a marca; perto da agulha,
+    arrastar leva o vídeo pra lá), `− =` andam a marca, `Enter` = ▶ da marca, botões ▶ ‖ ⇄ (e ▶▶ com lista); **fundo** (imagem que pode ter vazio) =
+    sem | claro | escuro.
+- **Menu da etapa pelo direito** do mouse no mapa (antes só pela tecla Menu/Shift+F10): na caixa = o menu do módulo, com **"abrir na lente"** no lugar
+  de "enquadrar" (o mapa não tem vista); numa linha = o menu do controle — "quem mexe aqui" (o `L`) no lugar do popover de movimento, a mistura da
+  entrada, aprender/tirar o MIDI — com "o módulo ▸".
+- **Os gestos do canvas viraram itens do menu** (e da paleta, `Ctrl+K`), valendo também no canvas: **"entrar no mix"** (era soltar no mixer; numa
+  entrada livre), **"máscara"** (era soltar um átomo de máscara na zona: o nó de máscara de sempre, `maskNode`), **"soltar da corrente"** (era sacudir:
+  a corrente se fecha em volta e ele vai pros SOLTOS).
+- **Soltos**: a prateleira virou botões; **clicar num solto liga ele DEPOIS da etapa em foco** (no meio do fio que sai dela, como o `Enter` faz com um
+  efeito novo); na paleta "ligar" (`Enter`) os soltos vêm primeiro. Etapa no meio de uma pilha antiga = avisa (escolher a última dela).
+- **Medida** (PC de mesa, `design/refatora/MEDIDAS.md`): o dash fica em 60 fps com o mapa de 38 caixas, parado e com a lente; as 25 prévias não
+  custam nada no motor (atlas = sem prévia). O motor sozinho faz 50 fps com 37 caixas (CPU, ~0,7 ms por caixa; a GPU a 35%) e 60 com 14.
+- Testes `t6_mapa_lente` e `t6_mapa_menu` (com `FOTOL=<pasta>`, as fotos de cada estado).

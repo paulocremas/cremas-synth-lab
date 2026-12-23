@@ -1927,6 +1927,255 @@ def t6_mapa_l_eventos(c):
         c.js(f"if (window.__pf) padFire = __pf; MAPAV.liga(false); {'' if tinha_mao else 'if (maoStore().length) removeMao();'} return 1")
 
 
+def _mapa_monta(c, extra_js=''):   # (testes do mapa novo) Paleta e Contornar lendo a 1ª fonte, o Grão lendo o Contornar; o mapa ligado
+    c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src);
+      const f = n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'));
+      const antes = new Set(lastOverlays.map(chKey)), novo = (m, r) => { newNode(r || ref, [40 + 700 * Object.keys(window.__mk || {}).length, 1400], newModule(f(m)));
+        (window.__mk = window.__mk || {})[m] = lastOverlays.map(chKey).find(k => !antes.has(k) && !Object.values(window.__mk).includes(k)); };
+      window.__mk = {}; novo('Paleta'); novo('Contornar'); novo('Grao', '@' + ensureRowId(rowOf(__mk.Contornar))); window.__srcRef = ref;
+      window.__mkId = Object.fromEntries(Object.entries(__mk).map(([m, k]) => [m, ensureRowId(rowOf(k))]));   // (a chave muda quando o que ele lê muda; a fileira fica)
+      """ + extra_js + """
+      sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); MAPAV.liga(true); return 1""")
+    time.sleep(0.9)
+
+
+def _mapa_aj(c):   # os ajudantes dos testes do mapa novo
+    est = lambda: c.js("return MAPAV.estado()")
+    rot = lambda m: c.js(f"const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => (d.T.un[r].row || {{}}).id === __mkId['{m}'] && d.T.un[r].kind === 'atom') || null")
+    rid = lambda m: c.js(f"return __mkId['{m}']")
+    nome = lambda r: c.js(f"const d = MAPAV.dados(); return {json.dumps(r)} + ' ' + ((d.G.nos[{json.dumps(r)}] || {{}}).nm || '')")
+    def lente(r, ci=0):   # o foco na caixa r (o rótulo) e Z
+        c.js(f"MAPAV.focaEm({json.dumps(r)}, {ci}); return 1"); time.sleep(0.3)
+        if est()['painel'] != 'lente':
+            tecm(c, 'z'); time.sleep(0.4)
+        assert est()['painel'] == 'lente', f'Z devia abrir a lente: {est()}'
+    def extra(nm):   # ↓ (↑) até a linha extra nm da lente
+        for _ in range(40):
+            x = est()['xl']
+            assert x and any(t.split(':', 1)[1] == nm for t in x['linhas']), f'a lente devia ter a linha {nm}: {x}'
+            if x['em'] == nm:
+                return
+            nomes = [t.split(':', 1)[1] for t in x['linhas']]
+            tecm(c, 'ArrowUp' if x['em'] in nomes and nomes.index(x['em']) > nomes.index(nm) else 'ArrowDown')
+        raise AssertionError(f'não cheguei na linha {nm}: {est()}')
+    def escolhe(txt):   # a lista aberta (paleta): digita e Enter
+        assert (est()['pal'] or {}).get('modo') in ('opcao', 'fonte'), f'devia abrir a lista: {est()}'
+        c.send('Input.insertText', text=txt); time.sleep(0.3)
+        assert est()['pal']['n'] >= 1, f'"{txt}" devia achar um item na lista'
+        tecm(c, 'Enter'); time.sleep(0.6)
+    def xy(sel):   # o meio de um elemento do mapa (Shadow DOM), rolado pra vista
+        r = c.js(f"const e = MAPAV.sh.querySelector({json.dumps(sel)}); if (!e) return null; e.scrollIntoView({{block: 'nearest'}}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
+        assert r, f'não achei {sel} no mapa'
+        return r
+    return est, rot, rid, nome, lente, extra, escolhe, xy
+
+
+@v6
+def t6_mapa_lente(c):
+    """(painel novo, falta antes da rodada 5, 2026-12-22) a LENTE da etapa com o que o canvas fazia por fios e teclas: "recebe de" escolhível
+    (Enter abre as saídas que cabem ali; o que vem DEPOIS = laço, marcado; escolher religa a entrada A e o foco segue a caixa); o MIX com uma linha
+    por entrada (0 e o botão ligam e desligam SÓ a entrada; Enter = a mistura, de onde vem, tirar; "+ entrada" liga mais uma); a SAÍDA com "recebe
+    de"; a fonte de VÍDEO com a barra (arrastar = a marca, Shift+= anda 10) e ▶ ⏸ ⇄; a fonte de IMAGEM com o fundo (sem, claro, escuro); a linha
+    "fonte" abre a lista (câmeras, telas, mídia; o clique também). Tudo conferido nos DADOS."""
+    img = 'default/zz-lente.svg'
+    def foto(nome):   # FOTOL=<pasta>: as fotos de cada estado (conferir o desenho a olho)
+        if os.environ.get('FOTOL'):
+            time.sleep(0.5); open(os.path.join(os.environ['FOTOL'], nome + '.png'), 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+    try:
+        _mapa_monta(c, f"""const vf = (lastMedia.find(m => m.kind === 'video') || {{}}).file; window.__vid = vf; window.__vidId = 'c' + rid(); window.__imgId = 'c' + rid();
+          lastMedia = [...lastMedia, {{ name: 'zz-lente', file: '{img}', kind: 'image', fit: 'fit', transition: '' }}]; mediaTouched = now();
+          entraNo({{ file: vf, opacity: 1, id: __vidId, n: nextNo(), xy: [40, 2600] }}); entraNo({{ file: '{img}', opacity: 1, id: __imgId, n: nextNo(), xy: [40, 3000] }});""")
+        est, rot, rid, nome, lente, extra, escolhe, xy = _mapa_aj(c)
+        assert c.js("return !!__vid"), 'a pasta de mídia dos gestos devia ter um vídeo'
+        cont, crid, prid = rot('Contornar'), rid('Contornar'), rid('Paleta')
+        # "recebe de" do Contornar: o Grão (que lê ele) aparece como laço; escolher a Paleta religa a entrada A
+        lente(cont)
+        extra('recebe de')
+        foto('1-recebe-de')
+        tecm(c, 'Enter'); time.sleep(0.3)
+        assert (est()['pal'] or {}).get('modo') == 'opcao', f'Enter em "recebe de" devia abrir a lista: {est()}'
+        foto('2-recebe-de-lista')
+        c.send('Input.insertText', text='quadro anterior'); time.sleep(0.3)
+        assert est()['pal']['n'] >= 1, 'o Grão (lê o Contornar) devia aparecer na lista marcado como laço'
+        tecm(c, 'Escape'); time.sleep(0.2)
+        assert not est()['pal'], 'Esc devia fechar a lista'
+        c.click(*xy('.le [data-x] .ls')); time.sleep(0.3)   # (o clique na linha também abre)
+        escolhe(nome(rot('Paleta')))
+        assert c.js(f"return lastOverlays.find(o => o.id === '{crid}').file") == '@' + prid, 'escolher a Paleta devia ligar a entrada A do Contornar nela'
+        assert c.js("const d = MAPAV.dados(); return (d.T.un[d.foco.id].row || {}).id") == crid and est()['painel'] == 'lente', 'o foco e a lente deviam seguir o Contornar (a chave mudou)'
+        # o MIX: uma linha por entrada
+        mx = c.js("""const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].kind === 'mix' && (d.G.nos[r].en || []).length); if (!r) return null;
+          return [r, d.T.un[r].key, (d.G.nos[r].cs || []).length, d.G.nos[r].en.length]""")
+        assert mx, 'a cena devia ter um mixer com entrada'
+        tecm(c, 'z'); time.sleep(0.3)
+        lente(mx[0], mx[2])
+        assert c.js("return MAPAV.sh.querySelectorAll('.le [data-ea=\"olho\"]').length") == mx[3], 'cada entrada do mix devia ter a linha dela com liga/desliga'
+        f0 = c.js(f"return rowOf({json.dumps(mx[1])}).layers[0].from")
+        foto('3-mix')
+        Lf = lambda: c.js(f"return rowOf({json.dumps(mx[1])}).layers.find(L => L.from === {json.dumps(f0)}) || null")
+        tecm(c, '0', 'Digit0', 48); time.sleep(0.3)
+        assert Lf().get('off') == 1, f'0 numa entrada devia desligar SÓ a entrada: {Lf()}'
+        tecm(c, '0', 'Digit0', 48); time.sleep(0.3)
+        assert not Lf().get('off'), '0 de novo devia ligar a entrada'
+        c.click(*xy('.le [data-ea="olho"]')); time.sleep(0.4)
+        assert Lf().get('off') == 1, 'o botão "ligada" devia desligar a entrada'
+        c.click(*xy('.le [data-ea="olho"]')); time.sleep(0.4)
+        assert not Lf().get('off'), 'o botão de novo devia ligar a entrada'
+        tecm(c, 'Enter'); time.sleep(0.3)
+        foto('4-entrada-lista')
+        escolhe('mistura soma')
+        assert Lf().get('blend') == 'soma', f'Enter na entrada › mistura soma: {Lf()}'
+        c.click(*xy('.le [data-ea="mist"]')); time.sleep(0.3)
+        escolhe('mistura normal')
+        assert 'blend' not in Lf(), 'mistura normal devia voltar ao padrão'
+        n0 = c.js(f"return rowOf({json.dumps(mx[1])}).layers.length")
+        tecm(c, 'Enter'); time.sleep(0.3)
+        escolhe('tirar esta entrada')
+        assert c.js(f"return rowOf({json.dumps(mx[1])}).layers.length") == n0 - 1 and not Lf(), 'tirar esta entrada devia tirar a entrada do mix'
+        extra('+ entrada')
+        tecm(c, 'Enter'); time.sleep(0.3)
+        escolhe(nome(rot('Contornar')))
+        assert c.js(f"return rowOf({json.dumps(mx[1])}).layers.some(L => L.from === '@{crid}')"), '"+ entrada" devia ligar o Contornar numa entrada livre do mix'
+        # a SAÍDA: "recebe de" troca o que vai pro palco (e volta)
+        tecm(c, 'z'); time.sleep(0.3)
+        so = c.js("""const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].kind === 'out' && (d.T.un[r].L || []).length === 1); if (!r) return null;
+          const u = d.T.un[r], a = Object.keys(d.T.un).find(x => d.T.un[x].uid === u.L[0].a); return [r, u.key, u.row.layers[0].from, a]""")
+        assert so, 'a cena devia ter uma saída com uma entrada'
+        lente(so[0])
+        extra('recebe de')
+        tecm(c, 'Enter'); time.sleep(0.3)
+        escolhe(nome(rot('Contornar')))
+        assert c.js(f"return rowOf({json.dumps(so[1])}).layers[0].from") == '@' + crid, '"recebe de" na saída devia pôr o Contornar no palco'
+        tecm(c, 'Enter'); time.sleep(0.3)
+        escolhe(nome(so[3]))
+        assert c.js(f"return rowOf({json.dumps(so[1])}).layers.length") == 1, 'a saída segue com UMA entrada'
+        # a fonte de VÍDEO: a barra (a marca), ▶ ⏸ ⇄
+        tecm(c, 'z'); time.sleep(0.3)
+        vr = c.js("const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => (d.T.un[r].row || {}).id === __vidId && d.T.un[r].kind === 'src')")
+        lente(vr)
+        assert est()['xl']['linhas'] == ['lista:fonte', 'video:vídeo'], f'a fonte de vídeo: a linha da fonte e a do vídeo (sem fundo): {est()["xl"]}'
+        V = lambda: c.js("return lastOverlays.find(o => o.id === __vidId)")
+        extra('vídeo')
+        tecm(c, '+', 'Equal', 187, mods=8); time.sleep(0.6)
+        foto('5-video')
+        assert abs((V().get('ini') or 0) - 0.10) < 0.011, f'Shift+= no vídeo devia andar a marca 10: {V().get("ini")}'
+        bx, by = xy('.le [data-x] .vb'); w = c.js("return MAPAV.sh.querySelector('.le [data-x] .vb').getBoundingClientRect().width")
+        c.drag([(bx - w * 0.3, by), (bx + w * 0.1, by)]); time.sleep(0.5)
+        assert abs((V().get('ini') or 0) - 0.6) < 0.04, f'arrastar na barra devia pôr a marca onde soltou (~0,6): {V().get("ini")}'
+        for b, campo in (('pau', 'pausa'), ('rev', 'rev')):
+            c.click(*xy(f'.le [data-xa="{b}"]')); time.sleep(0.4)
+            assert V().get(campo) == 1, f'o botão {b} devia ligar {campo}: {V()}'
+            c.click(*xy(f'.le [data-xa="{b}"]')); time.sleep(0.4)
+            assert not V().get(campo), f'o botão {b} de novo devia desligar {campo}'
+        c.js("window.__vg = 0; window.__vidGo0 = vidGo; vidGo = k => { __vg++; }; return 1")
+        try:
+            tecm(c, 'Enter'); time.sleep(0.3)
+            c.click(*xy('.le [data-xa="go"]')); time.sleep(0.3)
+            assert c.js("return __vg") == 2, f'Enter na linha do vídeo e o ▶ deviam tocar da marca: {c.js("return __vg")}'
+        finally:
+            c.js("vidGo = __vidGo0; return 1")
+        # a fonte de IMAGEM: o fundo (sem → claro → escuro), a linha "fonte" troca a imagem (o foco segue a fileira)
+        tecm(c, 'z'); time.sleep(0.3)
+        ir = c.js("const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => (d.T.un[r].row || {}).id === __imgId && d.T.un[r].kind === 'src')")
+        lente(ir)
+        I = lambda: c.js("return lastOverlays.find(o => o.id === __imgId)")
+        extra('fundo')
+        tecm(c, '=', 'Equal', 187); time.sleep(0.3)
+        assert I().get('fundo') == 'claro', f'= no fundo devia ir pra claro: {I()}'
+        foto('6-fundo')
+        tecm(c, '=', 'Equal', 187); time.sleep(0.3)
+        assert I().get('fundo') == 'escuro', '= de novo devia ir pra escuro'
+        c.click(*xy('.le [data-x] [data-xo="0"]')); time.sleep(0.4)
+        assert 'fundo' not in I(), 'clicar em "sem fundo" devia tirar o fundo'
+        extra('fonte')
+        tecm(c, 'Enter'); time.sleep(0.3)
+        assert (est()['pal'] or {}).get('modo') == 'fonte', f'Enter na linha da fonte devia abrir a lista de fontes: {est()}'
+        assert c.js("return MAPAV.estado().pal.n") >= c.js("return lastMedia.length"), 'a lista da fonte tem toda a mídia (e as câmeras e telas)'
+        escolhe(c.js("return __vid"))
+        assert I()['file'] == c.js("return __vid"), 'escolher o vídeo na lista devia trocar a fonte'
+        assert c.js("const d = MAPAV.dados(); return (d.T.un[d.foco.id].row || {}).id") == c.js("return __imgId"), 'o foco devia seguir a fonte trocada'
+    finally:
+        c.js(f"MAPAV.liga(false); lastMedia = lastMedia.filter(m => m.file !== '{img}'); for (const o of lastOverlays.filter(o => o.file === '{img}')) removeRow(chKey(o)); return 1")
+
+
+@v6
+def t6_mapa_menu(c):
+    """(painel novo, falta antes da rodada 5, 2026-12-22) o MENU DA ETAPA no mapa pelo direito do mouse (o canvas tinha; o mapa só pela tecla Menu):
+    direito na caixa = o menu dela, com "abrir na lente" no lugar de "enquadrar"; os itens que eram GESTO viraram menu: "entrar no mix" (era soltar
+    no mixer), "máscara" (era soltar na zona da máscara), "soltar da corrente" (era sacudir: a corrente se fecha e ele vai pros SOLTOS); clicar
+    num solto na prateleira liga ele de volta DEPOIS da etapa em foco; direito numa linha = o menu do controle ("quem mexe aqui", aprender MIDI,
+    o módulo ▸); Shift+F10 segue abrindo o da etapa em foco."""
+    try:
+        _mapa_monta(c)
+        est, rot, rid, nome, lente, extra, escolhe, xy = _mapa_aj(c)
+        menu = lambda: c.js("return [...document.querySelectorAll('.nmenu.ctxm .nm-it b')].map(b => b.textContent)")
+        def item(txt):
+            r = c.js(f"const b = [...document.querySelectorAll('.nmenu.ctxm .nm-it')].find(b => b.querySelector('b').textContent.startsWith({json.dumps(txt)})); if (!b) return null; const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]")
+            assert r, f'o menu devia ter "{txt}": {menu()}'
+            c.click(*r); time.sleep(0.5)
+        def direito(r, sel='h3'):
+            c.click(*xy(f'.bx[data-id="{r}"] {sel}'), button='right'); time.sleep(0.4)
+            assert menu(), f'o direito em {r} devia abrir o menu'
+        cont, crid, prid, grid_ = rot('Contornar'), rid('Contornar'), rid('Paleta'), rid('Grao')
+        k0 = c.js("return __mk.Contornar")
+        direito(cont)
+        m = menu()
+        if os.environ.get('FOTOL'):
+            time.sleep(0.4); open(os.path.join(os.environ['FOTOL'], '7-menu.png'), 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+        for t in ('abrir na lente', 'soltar da corrente', 'entrar no mix', 'máscara'):
+            assert any(x.startswith(t) for x in m), f'o menu da caixa devia ter "{t}": {m}'
+        assert not any(x.startswith('enquadrar') for x in m), f'no mapa não há vista: "enquadrar" vira "abrir na lente": {m}'
+        item('abrir na lente')
+        assert est()['painel'] == 'lente' and est()['foco']['id'] == cont, f'"abrir na lente" devia abrir a lente do Contornar: {est()}'
+        tecm(c, 'z'); time.sleep(0.3)
+        # entrar no mix (um mixer com entrada livre)
+        mx = c.js("""const m = lastOverlays.find(o => o.kind === 'mix'); if (!m) return null; if (m.jacks && freeSlot(m) < 0){ unplug({ key: chKey(m), port: 'L', idx: 0 }); }
+          return [chKey(m), mixName(m)]""")
+        assert mx, 'a cena devia ter um mixer'
+        time.sleep(0.4)
+        direito(cont); item('entrar no mix'); item(mx[1])
+        assert c.js(f"return rowOf({json.dumps(mx[0])}).layers.some(L => L.from === '@{crid}')"), '"entrar no mix" devia ligar o Contornar numa entrada do mixer'
+        # máscara
+        mk = c.js("return fxName(lastShaderList.find(f => isMaskFile(f) && isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto))")
+        assert mk, 'devia haver um átomo de máscara'
+        n0 = c.js("return lastOverlays.length")
+        direito(cont); item('máscara'); item(mk)
+        assert c.js("return lastOverlays.length") == n0 + 1, 'a máscara devia nascer como nó'
+        assert c.js(f"const o = lastOverlays.find(o => o.id === '{crid}'), nv = lastOverlays[lastOverlays.length - 1]; return ((matteOf(chKey(o)) || {{}}).items || []).some(x => (x.ins || [])[0] === '@' + nv.id)"), \
+            'o nó da máscara devia entrar na "másc" do Contornar'
+        # soltar da corrente: o Grão passa a ler o que o Contornar lia; ele vai pros SOLTOS
+        f0 = c.js(f"return lastOverlays.find(o => o.id === '{crid}').file")
+        direito(rot('Contornar')); item('soltar da corrente')
+        assert c.js(f"return lastOverlays.find(o => o.id === '{crid}').file") == '@-', 'soltar da corrente devia deixar o Contornar sem entrada'
+        assert c.js(f"return lastOverlays.find(o => o.id === '{grid_}').file") == f0, 'quem lia o Contornar (o Grão) devia passar a ler o que ele lia'
+        assert not c.js(f"return rowOf({json.dumps(mx[0])}).layers.some(L => L.from === '@{crid}')"), 'o mix que lia ele também passa a ler o de antes'
+        sol = c.js(f"const d = MAPAV.dados(); return d.G.soltos.find(r => (d.T.un[r].row || {{}}).id === '{crid}') || null")
+        assert sol, f'o Contornar devia aparecer nos SOLTOS: {c.js("return MAPAV.dados().G.soltos")}'
+        # clicar no solto (com o foco na Paleta) liga ele depois dela
+        c.js(f"MAPAV.focaEm({json.dumps(rot('Paleta'))}); return 1"); time.sleep(0.4)
+        if os.environ.get('FOTOL'):
+            xy(f'[data-solto="{sol}"]'); time.sleep(0.4); open(os.path.join(os.environ['FOTOL'], '8-soltos.png'), 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+        c.click(*xy(f'[data-solto="{sol}"]')); time.sleep(0.6)
+        assert c.js(f"return lastOverlays.find(o => o.id === '{crid}').file") == '@' + prid, 'clicar no solto devia ligar ele depois da Paleta'
+        assert c.js("const d = MAPAV.dados(); return (d.T.un[d.foco.id].row || {}).id") == crid, 'o foco devia ir pro que entrou'
+        # direito numa linha = o menu do controle
+        cont = rot('Contornar')
+        c.click(*xy(f'.bx[data-id="{cont}"] .r'), button='right'); time.sleep(0.4)
+        m = menu()
+        for t in ('quem mexe aqui', 'aprender MIDI', 'o módulo'):
+            assert any(x.startswith(t) for x in m), f'o menu do controle devia ter "{t}": {m}'
+        item('quem mexe aqui')
+        assert (est()['pal'] or {}).get('modo') == 'mexe', f'"quem mexe aqui" devia abrir o L: {est()}'
+        tecm(c, 'Escape'); time.sleep(0.2)
+        # Shift+F10 = o menu da etapa em foco
+        tecm(c, 'F10', 'F10', 121, mods=8); time.sleep(0.4)
+        assert any(x.startswith('abrir na lente') for x in menu()), f'Shift+F10 devia abrir o menu da etapa: {menu()}'
+        tecm(c, 'Escape'); time.sleep(0.2)
+        assert not menu(), 'Esc devia fechar o menu'
+    finally:
+        c.js("for (const x of document.querySelectorAll('.nmenu')) x.remove(); MAPAV.liga(false); return 1")
+
+
 def outra_aba(path, body, base):
     """um POST como se fosse OUTRA aba (id proprio + a base dela), direto no servidor dos gestos"""
     req = urllib.request.Request(f'http://127.0.0.1:{PORT}{path}', data=json.dumps(body).encode(), method='POST',
