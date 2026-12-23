@@ -119,7 +119,10 @@ origem a ele mora à parte, em `cremas-lab/cremas-synth-lab` (local, sem GitHub)
   ESCURAS. Segurando knob, `renderBoxes` espera (`knobHeld`). Nada que encha a tela a cada quadro (rasterização que o ms do JS não vê) — medir o fps, não só o ms.
 - **MAPA** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–5): bloco `MAPA` (layout puro, `MAPA.topo`/`MAPA.LY`; `tests/mapa_layout.py`, node do PATH ou `~/.local/node-*`) +
   `MAPAV` (desenho em Shadow DOM `#mapa`, depois do `#top`). Rodada 6a: o mapa é SOLTO (`LY.monta` com `livre`: toda caixa cheia, largura `K.WL`, nada dobra;
-  o foco não move caixa) e a vista rola/arrasta/zoom (`zoom`, `poeZoom`, `mostra`, `vistaInicial` = H); a lente é modal (`.veu`). Faixas na ordem das entradas do mix. Prévias de toda
+  o foco não move caixa) e a vista rola/arrasta/zoom (`zoom`, `poeZoom`, `mostra`, `vistaInicial` = H); a lente é modal (`.veu`). Faixas na ordem das entradas do mix.
+  Rodada 6b: a CAIXA LIVRE = `mp: [x, y]` (px do mapa, zoom 1) no ÁTOMO (bindings) ou na FILEIRA (fonte/mix/saída; `lugarDe`), o servidor guarda (`_mp`, ao lado do
+  `xy`, que é do G6 velho); o `LY.monta` põe a caixa lá (`b.solta`) e o `rota` acha caminho com `geral()`. Gestos no `MAPAV`: arrastar o título (`comecaMov`/`andaMov`/
+  `soltaMov`, `mov`), soltar no fio (`insereNoFio`: SÓ aquele fio), direito › mover (clique-clique), Alt+setas (`empurra`), lugar automático, paleta "arrumar o mapa". Prévias de toda
   etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py [--mapa]`, `tests/medir_previas.py`.
   TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`
   (`Ctrl+K` tem também fonte nova, mixer, saída, receitas, a gaveta das cenas e as peles),

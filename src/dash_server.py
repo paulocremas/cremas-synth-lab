@@ -1568,6 +1568,17 @@ def _acao_verb(k):   # (fase 3: EVENTO VIRA CABO) o que um evento faz no destino
 
 
 
+def _mp(v):
+    """(rodada 6b) o lugar escolhido de uma caixa no MAPA: [x, y] em px (zoom 1), 0..1e5 (o mapa comeca em 0) | None."""
+    try:
+        if not isinstance(v, (list, tuple)) or len(v) != 2 or any(isinstance(x, bool) for x in v):
+            return None
+        xy = [round(max(0, min(1e5, float(x)))) for x in v]
+        return xy if all(x == x for x in xy) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _norm_overlays(items, dedupe=True):
     """dedupe=False na pilha de shaders: o mesmo .frag pode entrar 2x na mesma fonte (cada entrada
     com as suas forcas em 'fx')."""
@@ -1651,6 +1662,8 @@ def _norm_overlays(items, dedupe=True):
                 del o['xy']
         except (KeyError, TypeError, ValueError):
             pass
+        if (mp := _mp(it.get('mp'))):   # (rodada 6b) o LUGAR que ele escolheu no MAPA (px, zoom 1); ausente = o lugar automatico; o native ignora
+            o['mp'] = mp
         ac = {k: v for k, v in (it.get('acao') or {}).items() if isinstance(it.get('acao'), dict) and _acao_verb(k) and _ev_ok(v)
               and not v.endswith('.on')}
         if ac:              # ACAO por EVENTO (native): {liga|desliga|alterna: ev} = o LIGA; {tocar: ev} = o ▶ do video; {'opcao:<knob>': ev} = o seletor
@@ -1726,6 +1739,8 @@ def _norm_node(it):
             del o['xy']
     except (KeyError, TypeError, ValueError):
         pass
+    if (mp := _mp(it.get('mp'))):   # (rodada 6b) o lugar escolhido no MAPA (= o das fileiras)
+        o['mp'] = mp
     if it.get('fold'):
         o['fold'] = 1
     if it['kind'] == 'mix' and isinstance(it.get('jacks'), int) and 2 <= it['jacks'] <= 16:   # MIXER de N jacks (versoes 2/4/8)
@@ -4721,6 +4736,11 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     am = _norm_mod1({'b': [], 'modo': 'adsr', 'adsr': {'a': 3, 's': 0.5}, 'ent': 'v2', 'id': 'v3', 'lo': 0.1})
     assert am == {'b': [], 'lo': 0.1, 'modo': 'adsr', 'adsr': {'a': 1.0, 'd': 0.3, 's': 0.5, 'r': 0.4}, 'ent': 'v2', 'id': 'v3'}, am   # ADSR no fio
     assert _norm_mod1({'b': [], 'modo': 'adsr', 'ent': 'x y'}) == {'b': [], 'modo': 'adsr', 'adsr': dict(dash_data.ADSR_PADRAO)}, 'ADSR sem entrada valida: fica (sem ent)'
+    mp6 = _norm_overlays([{'file': 'a.png', 'id': 'c1', 'mp': [310.6, '40']}, {'file': '@c1', 'mp': [1, 2, 3]}, {'file': 'b.png', 'mp': 'x'},
+                          {'kind': 'mix', 'id': 'm1', 'mp': [-5, 9]}, {'kind': 'out', 'id': 'o1', 'mp': [True, 1]}])
+    assert (mp6[0]['mp'], mp6[3]['mp']) == ([311, 40], [0, 9]) and not any('mp' in x for x in (mp6[1], mp6[2], mp6[4])), mp6
+    mb6 = _norm_bindings({'@c1': {'shaders': [{'file': 'blur.frag', 'id': 'a1', 'mp': [12, 34]}]}})
+    assert mb6['@c1']['shaders'][0]['mp'] == [12, 34], mb6   # (o atomo da pilha guarda o lugar dele: vai junto nas bindings)
     v5 = _norm_overlays([{'file': 'webcam:/dev/video0', 'id': 'c1', 'xy': [12.4, '30'], 'fold': 1, 'n': 3}, {'file': '@c1', 'xy': 'x', 'n': '2'}])
     assert (v5[0]['xy'], v5[0]['fold'], v5[0]['id'], v5[0]['n']) == ([12, 30], 1, 'c1', 3) and not {'xy', 'n'} & set(v5[1]), v5
     gn = _norm_overlays([{'file': 'a.png', 'id': 'c1'}, {'kind': 'out', 'id': 'o1', 'nome': ' saída 1 ', 'rect': [0.5, 0, 0.5, 1], 'xy': [9, 9],

@@ -7,7 +7,8 @@ Corta o bloco entre as linhas "// MAPA:início" e "// MAPA:fim" do dash5.html e 
   2. as CENAS DE VERDADE (src/tuning.py do repo e o da pasta de dados do app, se houver) passam pelo topo sem perder nada;
   3. cada vista do mapa SOLTO (rodada 6: cada etapa em foco, sem e com o Q; a janela e a lente não mudam o layout) MONTA, sem caixa sobre
      caixa, sem fio por dentro de caixa, sem etapa sumida, e o foco não move caixa nenhuma;
-  4. fio cruzando fio: o clicável, nenhuma vista; nas cenas de verdade, o número é o de hoje (CRUZA_REAIS): piorou = falha.
+  4. fio cruzando fio: o clicável, nenhuma vista; nas cenas de verdade, o número é o de hoje (CRUZA_REAIS): piorou = falha;
+  5. (rodada 6b) caixa com LUGAR ESCOLHIDO (mp): pra frente, pra trás, em cima de um vão, o mix embaixo: monta, fica onde ele pôs, fio com caminho.
 Uso: .venv/bin/python tests/mapa_layout.py [-v]   (precisa do node; sem ele, avisa e sai 0)"""
 import glob, json, os, re, shutil, subprocess, sys
 
@@ -199,7 +200,29 @@ caso('ramo do meio de uma pilha', [{file: 'cam', id: 'c'}, {file: '@i2', dup: 1,
 caso('laço sem fonte', [{file: '@y', dup: 1, id: 'x'}, {file: '@x', dup: 2, id: 'y'}, {kind: 'out', id: 'o', layers: [{from: '@y'}]}],
   {'@y#1': at('A'), '@x#2': at('B')}, G => !!G.nos.S1 || J(G));
 caso('cena antiga sem saída (migrate_graph)', entrada.antiga, {}, G => G.nos.S1 && G.nos.S1.en && G.nos.S1.en.length == 2 || J(G));
-process.stdout.write(JSON.stringify({volta, resultados, casos}));
+/* 4. (rodada 6b) a caixa com LUGAR ESCOLHIDO (mp, arrastada por ele): pra frente, pra trás, em cima de um vão, o MIX embaixo de tudo, duas juntas —
+   o mapa monta, a caixa fica onde ele pôs, sem caixa sobre caixa, sem fio por dentro de caixa, todo fio com caminho (também o que volta pra trás) */
+const movidos = [];
+{ const ov = [{file: 'cam', id: 'c'}, {file: 'vid', id: 'v'}, {file: '@c', dup: 1, id: 'e1'}, {file: '@e1', dup: 2, id: 'e2'}, {file: '@e2', dup: 3, id: 'e3'},
+    {file: '@v', dup: 4, id: 'f1'}, {kind: 'mix', id: 'm', layers: [{from: '@e3'}, {from: '@f1'}]}, {kind: 'out', id: 'o', layers: [{from: '@m'}]}];
+  const bd = {'@c#1': at('A', {id: 'a1'}), '@e1#2': at('B', {id: 'a2'}), '@e2#3': at('C', {id: 'a3'}), '@v#4': at('D', {id: 'a4'})};
+  const lugar = u => u.kind === 'atom' ? u.it : u.row;
+  const monta = () => { const T = topo(ov, bd, () => ''); return veste(T, (u, r) => ({nm: r, cs: [{n: 'força', v: 50, q: 'mao', r: ''}, {n: 'giro', v: 20, q: 'alt', r: 'LFO1'}],
+    ...(lugar(u).mp ? {mp: lugar(u).mp} : {})}), (u, x, de) => ({nm: de, md: 'normal', c: {n: 'opac.', v: 100, q: 'mao', r: ''}})); };
+  const L0 = LY.monta(monta(), {foco: null, livre: true, nCenas: 8});
+  const meio = bd['@e1#2'].shaders[0], mix = ov[6], fim = bd['@e2#3'].shaders[0];   // o 2º efeito da faixa A (o fio chega e sai), o MIX, o 3º efeito
+  for (const [nome, poe] of [['pra frente', [[meio, [L0.W + 40, 120]]]], ['pra trás', [[meio, [60, L0.H + 30]]]], ['em cima de um vão', [[meio, [L0.X[2] - 90, L0.H + 30]]]],
+                             ['o mix embaixo de tudo', [[mix, [L0.X[1], L0.H + 40]]]], ['duas juntas, trocadas', [[meio, [L0.X[3] + 40, L0.H + 30]], [fim, [L0.X[1], L0.H + 30]]]]]){
+    for (const [o, xy] of poe) o.mp = xy;
+    let erro = null;
+    try { const G = monta(), R = varre('movida ' + nome, G), L = LY.monta(G, {foco: null, livre: true, nCenas: 8});
+      erro = [...R.naoMonta, ...R.ruim].slice(0, 3).join(' | ') || null;
+      for (const [o, xy] of poe){ const r = Object.keys(G.nos).find(r => G.nos[r].mp === o.mp), b = r && L.caixas[r];
+        if (!b || b.x != xy[0] || b.y != xy[1]) erro = (erro ? erro + ' | ' : '') + `a caixa ${r} devia ficar em ${xy}: ${b && [b.x, b.y]}`; }
+    } catch (e){ erro = 'ERRO ' + e.message + ' ' + (e.stack || '').split('\n')[1]; }
+    movidos.push({nome, erro});
+    for (const [o] of poe) delete o.mp; } }
+process.stdout.write(JSON.stringify({volta, resultados, casos, movidos}));
 """
 
 
@@ -225,6 +248,10 @@ def main():
         if x['erro']:
             falhas.append(f"caso {x['nome']}: {x['erro'][:400]}")
     print(f"  {len(r['casos'])} casos raros do formato de verdade: {sum(not x['erro'] for x in r['casos'])} ok")
+    for x in r['movidos']:
+        if x['erro']:
+            falhas.append(f"caixa movida ({x['nome']}): {x['erro'][:500]}")
+    print(f"  {len(r['movidos'])} mapas com caixa movida (rodada 6b): {sum(not x['erro'] for x in r['movidos'])} ok")
     cruza_reais = 0
     for x in r['resultados']:
         cab = f"{x['nome']}: {x['vistas']} vistas, layout {x['msMed']:.1f} ms (pior {x['msMax']:.0f}), fio cruzando: {x['cruza']['solto']}"

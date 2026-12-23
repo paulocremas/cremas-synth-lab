@@ -1639,6 +1639,31 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
   "programa" guardado vai pro canto de cima à direita.
 
 
+## 2026-12-23 — rodada 6b: caixa livre + soltar no fio (pedido dele; as escolhas recomendadas)
+- **O dado**: `mp: [x, y]` (px do mapa no zoom 1). Mora no ÁTOMO (`u.it`, vai nas bindings: a pilha de uma fonte antiga tem uma caixa por átomo) ou
+  na FILEIRA (fonte, mix, saída). Sem `mp` = o lugar automático. NÃO é o `xy` (era do canvas G6: as cenas velhas têm coordenadas de lá, e o
+  canvas de antes punha `xy` em tudo). O servidor filtra chaves: `_mp` em `_norm_overlays` (fileiras e itens da pilha) e `_norm_node` (mix/saída),
+  0..1e5, com self-check. O motor ignora. A cópia (Ctrl+D) nasce sem `mp` (no lugar automático, não em cima da original).
+- **O layout**: depois de tudo posto, a caixa com `mp` vai pra lá (`b.solta`); o mapa cresce pra caber; a porta dela = o meio da prévia (a altura
+  da faixa não vale pra ela). O resto NÃO desvia dela (ele escolheu o lugar; o soltar procura um lugar livre, descendo de 10 em 10). Os fios:
+  quando os vãos das colunas não servem (caixa solta, fio que volta pra trás), `geral()` procura x nas bordas das caixas e, se precisar, um desvio
+  por uma altura rente às caixas (também pra trás). `mapa_layout`: 5 casos de caixa movida (pra frente, pra trás, em cima de um vão, o mix
+  embaixo, duas trocadas) montam sem caixa sobre caixa nem fio por dentro.
+- **Arrastar pelo TÍTULO** (botão 0; até 8 px é clique: a regra do touchpad): a caixa anda (`(dx, dy)/zoom`), um pouco transparente, com o título
+  neutro e os fios POR CIMA (senão ela cobre justo o fio que acende); na borda da vista a vista rola e o mapa cresce. A caixa arrastada fica em
+  FOCO (como em todo editor de nós). O soltar não vira clique.
+- **Soltar num FIO** (o ponteiro a ≤ 10 px de tela dele; só um efeito sozinho na caixa; o fio acende): `insereNoFio` muda SÓ aquele fio (o
+  `poeDepois` muda todos os leitores da origem: não serve). Se a caixa já estava ligada, sai da corrente dela antes (`spliceOut`: a corrente se
+  fecha). Origem = o fim daquela caixa (`refDe`); destino = a entrada do mix/saída, ou o efeito que lê pela fileira. Fio dentro de pilha antiga
+  não acende. Um Ctrl+Z volta o religar e o lugar juntos (`umPasso`). O aviso usa os NOMES (os rótulos mudam ao religar).
+- **Sem segurar o clique**: direito › **mover** (a caixa segue o mouse sem botão; o clique solta igual ao arrasto, também num fio; Esc ou o
+  direito desistem); **Alt+setas** = 20 px (Shift = 100), sem procurar lugar livre. Direito › **lugar automático** (só com `mp`) e, na paleta,
+  **arrumar o mapa** (tira todos). Os itens novos do menu estão no contrato `dash_data.MODULES` (fonte, átomo, mistura, saída).
+- Armadilha que pegou: escrever no átomo que o grafo guardou (até 100 ms velho) perde o lugar quando o eco do servidor acabou de trocar os objetos
+  da mesa → `empurra`/`lugarAuto` releem a mesa (`dados()`) antes de escrever (o `soltaMov` já relia).
+- Teste novo `t6_mapa_arrasta` (`FOTOA=<pasta>` = as fotos do arrasto em cima do fio). Os 3 testes que a 6a deixou velhos (`_vista_padrao_e_o_h`,
+  `_vista_centra_na_cena`, `_dentro_do_relevo`: mediam "fora" pela janela e acusavam o plugue da caixa cheia) medem pelo MAPA (commit da 6a).
+
 ## 2026-12-23 — rodada 6a: o mapa não comprime (pedido dele, depois da beta.20)
 Ele, olhando o mapa no app: "não gostei das dobradas, prefiro que dê pra arrastar a tela ao invés de comprimir"; "não gosto de como os knobs só
 expandem quando o módulo é selecionado"; "a lente pode ser um modal, quero evitar mexer no formato das coisas". Escolhas dele (as recomendadas):
