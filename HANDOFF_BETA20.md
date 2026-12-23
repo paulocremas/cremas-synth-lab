@@ -1,4 +1,10 @@
-ESTADO (23/12/2026, fim do 2º chat): PUSH E BETA.20 PEDIDOS por ele ("pode fazer push e lançar a beta.20"), ainda NÃO feitos. Este arquivo é o roteiro.
+ESTADO (23/12/2026, 3º chat): BETA.20 PUBLICADA. Push do master (`f1255ef..016a594`), tag `v0.1.0-beta.20` no `016a594`, workflow ok (linux, windows, release),
+pré-lançamento com os 3 arquivos (.deb 89 MB, -setup.exe 161 MB, -windows-portatil.zip 214 MB) e a nota abaixo (aprovada por ele) no lugar da lista automática.
+Conferido: o nome velho (`paulocremas/cremas-synth-lab`) redireciona (301) e o `fetch_releases`/`pick_release` da PRÓPRIA beta.19 escolhe a beta.20; a página leiga
+publicada lê `paulocremas/prisma` e os 3 `data-asset` batem com os nomes. Smoke do Windows parou no 1º OpenGL (esperado). App local (passo 8, ele escolheu
+"recompilar"): `dist/prisma` = build novo `v0.1.0-beta.20-1-g7bfbcd3` (o Ctrl+K que fecha a paleta), conferido abrindo com `PRISMA_HOME` de teste;
+o antigo ficou em `dist/prisma.antes-beta20-2026-12-23`. Próximo: a direção nova do mapa (HANDOFF_PAINEL.md, "Rodada 6").
+(o roteiro abaixo é histórico)
 Nada foi enviado: o `master` local está 23 commits à frente do `origin/master` (`f1255ef`); tudo conferido (ver `HANDOFF_PAINEL.md`, "Rodada 5 — o fim").
 
 ## Onde está

@@ -1,4 +1,18 @@
-ESTADO (23/12/2026, 2º chat): RODADA 5 (cortar o G6) TERMINADA no `master` local; falta só ele aprovar e pedir push/tag/release (`beta.20`).
+ESTADO (23/12/2026, 3º chat): beta.20 PUBLICADA (ver HANDOFF_BETA20.md). Ele olhou o mapa no app e pediu uma RODADA 6 (abaixo); feito só o Ctrl+K (`7bfbcd3`).
+
+## Rodada 6 — o que ele pediu em 23/12 (memória "mapa sem compressão"; as escolhas são as recomendadas)
+- SEM dobradas nem compressão: nada de nível cheia/mini/dob pra caber, sem CAP de 4 efeitos, sem tira de faixas dobradas. Toda caixa SEMPRE com todos os
+  controles em linhas com barra (como a caixa em foco era) e tamanho fixo; o mapa cresce sem limite.
+- Mover a tela: arrastar o fundo, dois dedos no touchpad (e zoom, pela visão do sintetizador).
+- Arrastar CAIXA = posição livre (volta ao reabrir: o `xy` da cena) + soltar em cima de um fio liga ali no meio; caixa nova nasce no lugar automático;
+  caminho sem segurar o clique (clique-clique).
+- Lente = MODAL por cima do mapa ("evitar mexer no formato das coisas"); painel nenhum encolhe o mapa.
+- Cabeçalho (SOBE, cena/PRÉ/GO, EQUIPAMENTO, EFEITOS, MASTER, BLACKOUT) não combina com o mapa: PROTÓTIPO com 2–3 versões num artefato ANTES de aplicar.
+- Bugs do print dele: o título das CENAS espremido ("clique = próxima" por cima do "CENAS ▾"); os fios do mix se cruzam (as entradas na ordem das camadas,
+  as faixas na ordem A–F).
+- Feito: Ctrl+K de novo fecha a paleta (o `input` da busca engolia a tecla; `act('pal')` reabria) — `t6_mapa_teclado` confere.
+
+(antes, 2º chat:) ESTADO (23/12/2026, 2º chat): RODADA 5 (cortar o G6) TERMINADA no `master` local; falta só ele aprovar e pedir push/tag/release (`beta.20`).
 O REPO VIROU `paulocremas/prisma` (GitHub renomeado, GPL-3.0, commit `a6adfc3`; a pasta local virou `cremas-lab/prisma`; o estudo GLSL/SC ficou em `cremas-lab/cremas-synth-lab`).
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
