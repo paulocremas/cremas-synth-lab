@@ -7401,7 +7401,7 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
       it.push(['semear agora', 'planta sementes na memória deste átomo', () => now_('semear')], ['limpar agora', 'apaga a memória deste átomo', () => now_('limpar')],
         ['semeia sozinho em', (s.estado || {}).semear ? evTxt(s.estado.semear) : 'nenhum evento', null, { sub: evSub('semear') }],
         ['limpa sozinho em', (s.estado || {}).limpar ? evTxt(s.estado.limpar) : 'nenhum evento', null, { sub: evSub('limpar') }]); }
-    if (!isMk(key)) it.push(['espelhar', 'nó novo com o MESMO átomo (mesmos knobs) · Alt+Shift+arrastar', () => { const ro = rowOf(key), oid = s.espelho || ensureId(s); if (!ro || !ro.xy) return; sendBindings(true);
+    if (!isMk(key)) it.push(['espelhar', 'nó novo com o MESMO átomo (mesmos knobs)', () => { const ro = rowOf(key), oid = s.espelho || ensureId(s); if (!ro || !ro.xy) return; sendBindings(true);
       newNode(isNodeKey(key) ? '@' + ro.id : ro.file, [ro.xy[0], ro.xy[1] + boxH(key) + 24], { file: s.file, opacity: 1, in: 'chain', id: rid(), espelho: oid }); }]);
     it.push(['variações', '4 sugestões deste átomo, fora do ar', () => { setSel(key, j, true); openVariants(); }]);
     // CENA ANTIGA (so' aparece se a cena tem): o painel velho tinha um botao pra cada; aqui = um verbo que conserta
@@ -7462,13 +7462,15 @@ function entraNoMix(key, j, m){   // o módulo entra no mix m (numa entrada livr
   plug(ref, { key: chKey(m), port: 'L', idx: m.jacks ? 900 + freeSlot(m) : (m.layers || []).length }); }
 function soltaDaCorrente(key){   // (= sacudir no canvas) a corrente se fecha em volta; ele fica sem entrada A (os fios B/máscara ficam) e vai pros SOLTOS
   const o = rowOf(key); if (!o) return; spliceOut(o); renameRowKey(o, NO_IN); mesa('ob'); toast('solto da corrente — a corrente se fechou (Ctrl+Z volta)'); }
-function moduleMenu(e, t){   // t (do G6): { key, j } no' | { ctl: j } alterador | { evm } | { mao } ; + frame() e, num CONTROLE, kt (knobTarget) / mid (MIDI)
-  const frame = t.lente ? ['abrir na lente', 'Z · 2 cliques na caixa fazem o mesmo', t.lente] : ['enquadrar', 'amplia este módulo · duplo clique faz o mesmo', () => t.frame && t.frame()];   // (do mapa novo: não há vista)
-  const tail = (sel_, title) => ['-', ['duplicar', 'cópia sem fios · Ctrl+D', () => { sel_(); dupSel(); }], ['apagar', 'Delete · Ctrl+Z volta', () => { sel_(); delModule(t); }, { danger: true }]];
+function moduleMenu(e, t){   // t: { key, j } no' | { ctl: j } alterador | { mao } ; + lente() e, num CONTROLE, kt (knobTarget) / mid (MIDI)
+  const lente = t.lente || (() => { const d = MAPAV.dados(), r = t.key != null && Object.keys(d.G.nos).find(r => d.T.un[r].key === t.key && (t.j == null || t.j < 0 || d.T.un[r].j === t.j));
+    if (r){ MAPAV.focaEm(r); MAPAV.act('lente'); } else if (t.ctl != null){ const c = ctlStore()[t.ctl]; if (c) MAPAV.abreBloco('c:' + c.id); } else MAPAV.act('mao'); });   // (rodada 5: o mapa é a vista; não há "enquadrar")
+  const frame = ['abrir na lente', 'Z · 2 cliques na caixa fazem o mesmo', lente];
+  const tail = (sel_, title) => ['-', ['duplicar', 'cópia sem fios · Ctrl+D', () => { sel_(); dupSel(); }], ['apagar', 'Shift+Del · Ctrl+Z volta', () => { sel_(); delModule(t); }, { danger: true }]];
   let items = [], head = null;
   if (t.ctl != null){ const c = ctlStore()[t.ctl]; if (!c) return; const m = (c.mod || {}).sinal || {};
-    head = { t: ctlName(m), d: m.modo === 'adsr' ? 'ADSR no fio: o sinal da entrada passando de ½ abre — sobe, assenta, fica, cai' : 'alterador: um sinal que mexe knobs (puxe o jack até um knob)' };
-    items = m.modo === 'adsr' ? [frame, ...tail(() => setSel(CTL_KEY, t.ctl, true))] : [['sinal', 'a receita: LFO, envelope, segue o som… · presets e ajuste', () => MAPAV.abreBloco('c:' + c.id)], frame, ...tail(() => setSel(CTL_KEY, t.ctl, true))]; }
+    head = { t: ctlName(m), d: m.modo === 'adsr' ? 'ADSR no fio: o sinal da entrada passando de ½ abre — sobe, assenta, fica, cai' : 'alterador: um sinal que mexe controles (L num controle liga nele)' };
+    items = [['sinal', m.modo === 'adsr' ? 'a forma (A D S R) e quem ele move · no Q' : 'a receita: LFO, envelope, segue o som… · presets e ajuste · no Q', () => MAPAV.abreBloco('c:' + c.id)], ...tail(() => setSel(CTL_KEY, t.ctl, true))]; }   // (rodada 5) o sinal = a lente do bloco no Q
   else if (t.key){ const o = rowOf(t.key); if (!o) return; const an = t.j >= 0 && stackOf(t.key)[t.j];
     head = { t: visName(t.key), d: an ? atomHead(an.file) : o.kind === 'out' ? 'saída: o que vai pro palco' : isNodeKey(t.key) ? 'mistura: junta as entradas' : 'fonte · ' + (srcInfo(t.key).kind || '') };
     items = [frame, ...nodeMenuItems(t.key, t.j), ...tail(() => setSel(t.key, t.j, true))]; }
@@ -7502,8 +7504,9 @@ function ctrlMenuItems(kt, mid){   // DIREITO num CONTROLE: movimento (popover) 
 }
 const TECLAS = [['no show', [['Espaço', 'GO: a próxima cena vai pro ar'], ['P', 'PRÉ: editar a PRÓXIMA sem tocar no telão; de novo = sai'], ['.', 'blackout'], ['a–z segurado', 'põe no ar a cena dessa letra'], ['B segurado', 'com um BOTÃO escolhido: aperta o botão (a cena com a letra B vem antes)'], ['Shift', 'com a grade ligada: na hora'], ['Esc segurado 2 s', 'fecha o PRISMA']]],
   ['MIDI', [['M', 'mapeia o controle embaixo do mouse (ou o último em que você mexeu): mexa no controlador e pronto'], ['Shift+M', 'mapear vários: abre e fecha (no MIDI Mix, também o SOLO)']]],
-  ['no canvas', [['2 cliques, Enter', 'módulo novo'], ['H', 'caber tudo; de novo = volta'], ['G', 'enquadra o escolhido; de novo = volta'], ['+  −', 'zoom'], ['Ctrl+F', 'ir até um módulo'], ['#num', 'escolhe o módulo do número; segurar = liga e desliga'], ['← → ↑ ↓', 'anda entre módulos'], ['Delete', 'tira o escolhido (com o mouse num fio: só o fio)'], ['Esc', 'fecha, cancela']]],
-  ['copiar e voltar', [['Ctrl+Z', 'desfazer (cada cena guarda o seu)'], ['Ctrl+Shift+Z', 'refazer'], ['Ctrl+X C V', 'recortar, copiar, colar'], ['Ctrl+arrastar', 'cópia solta'], ['Ctrl+Shift+arrastar', 'espelho']]]];   // os gestos de mouse estao na wiki
+  ['no mapa', [['setas', 'andam entre as etapas e os controles'], ['Z', 'a lente da etapa'], ['Q', 'quem mexe (os movimentos, o MIDI, a MÃO)'], ['L', 'quem mexe aqui: liga um movimento ou um evento no controle'],
+    ['Enter', 'liga um efeito depois da etapa'], ['0', 'liga e desliga a etapa'], ['−  =', 'o valor do controle'], ['Ctrl+K', 'tudo: fonte nova, mixer, saída, receitas, cenas, peles'], ['?', 'todas as teclas do mapa']]],
+  ['copiar e voltar', [['Ctrl+Z', 'desfazer (cada cena guarda o seu)'], ['Ctrl+Shift+Z', 'refazer'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['Shift+Del', 'apaga a etapa em foco']]]];   // (rodada 5: os atalhos do canvas G6 sairam com ele)
 function renderKeys(){
   const fam = MIX_FAMILIES[mixKeys.family];
   $('#keyhelp').replaceChildren(...TECLAS.map(([g, l]) => h('div', { class: 'box' }, h('div', { class: 'bh' }, h('b', { text: g })), h('div', { class: 'keyhelp' }, l.flatMap(([k, t]) => [h('b', { text: k === '#num' ? fam : k }), h('span', { text: t })])))));
@@ -7728,12 +7731,18 @@ function monta(G, V){
   const nFaixas = G.faixas.length;
   // ordem de tentativa: nível × R; depois a janela de faixas encolhe
   const NIV2 = [{foco: 'mini', mix: 'mini', resto: 'dob'}, {foco: 'dob', mix: 'mini', resto: 'dob'}];
+  // DESISTE CEDO (rodada 5, 2026-12-23, o stress de 150 nós: 0,9 s pra dizer que não cabe): depois de 20 tentativas sem caber, se nem o mais compacto
+  // cabe (2 efeitos por faixa, uma faixa à vista, o resto dobrado) nada cabe — mais dobra só encolhe. Quem chama tenta numa área maior (rola).
+  let falhas = 0;
+  const cabe = () => { const C = colunas(G, 2), f0 = Math.max(0, fLane), visF = G.faixas.slice(f0, f0 + 1), escF = G.faixas.filter(f => !visF.includes(f));
+    return !nFaixas || NIV2.some(nv => tenta(G, V, C, nv, 0, visF, escF, f0, shelf, 2)); };
   for (const NV of [NIV, NIV2]) for (const cap of [K.CAP, 3, 2]) for (let nf = nFaixas; nf >= Math.min(1, nFaixas); nf--){   // (dash) sem faixa nenhuma: tenta uma vez
     const C = colunas(G, cap);
     const ini = Math.max(0, Math.min(nFaixas - nf, (fLane < 0 ? 0 : fLane - Math.floor((nf - 1) / 2))));
     const visF = G.faixas.slice(ini, ini + nf), escF = G.faixas.filter(f => !visF.includes(f));
     for (let ni = 0; ni < NV.length; ni++) for (const R of (NV[ni].resto == 'cheia' || NV[ni].foco == 'cheia' ? [36, 34, 32, 30] : [0])){
       const r = tenta(G, V, C, NV[ni], R, visF, escF, ini, shelf, cap);
+      if (!r && ++falhas == 20 && !cabe()) return null;
       if (r){ r.nivel = ni; r.R = R; if (escF.length) r.avisos.push(`${escF.length} faixa${escF.length > 1 ? 's' : ''} dobrada${escF.length > 1 ? 's' : ''} numa tira: ↑ ↓ abre`); return rota(G, r); }
     }
   }
@@ -7741,7 +7750,7 @@ function monta(G, V){
 }
 
 function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
-  const {Wm, Hm} = V;
+  let {Wm, Hm} = V;
   const acima = G.faixas.slice(0, ini), abaixo = G.faixas.slice(ini + visF.length);
   const modo = id => G.nos[id].en ? (id == V.foco && niv.foco != 'dob' ? niv.foco : niv.mix) : id == V.foco ? niv.foco : niv.resto;   // MIX nunca dobra
   // itens de cada faixa visível (com dobra horizontal)
@@ -7779,7 +7788,8 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
     if (!mudou){ for (let i = 0; i < C.n; i++) w[i] = fixo.has(i) ? minC[i] : Math.floor(u * wt[i]); break; }
   }
   for (let i = 0; i < C.n; i++) w[i] = Math.min(w[i], Math.max(minC[i], Math.round(K.WMAX * wt[i])));   // (dash) mesa com poucas caixas: coluna até WMAX, o mapa no meio
-  const X = []; let x = Math.max(0, Math.floor((livre - w.reduce((a, b) => a + b, 0)) / 2)); for (let i = 0; i < C.n; i++){ x += gut[i]; X.push(x); x += w[i]; }
+  const X = []; let x = V.esq ? 0 : Math.max(0, Math.floor((livre - w.reduce((a, b) => a + b, 0)) / 2)); for (let i = 0; i < C.n; i++){ x += gut[i]; X.push(x); x += w[i]; }
+  if (V.esq) Wm = Math.min(Wm, x + 8);   // (o mapa que ROLA: começa na esquerda e tem a largura do que mostra)
   // alturas das faixas
   const cx = {};
   const tiraH = (acima.length ? K.TIRA + 6 : 0) + (abaixo.length ? K.TIRA + 6 : 0);
@@ -8790,13 +8800,16 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     // cabe? o painel na altura dele; senão o painel mais baixo; senão o mapa ganha a altura que precisa e ROLA (o painel fica embaixo, parado)
     let hp = 0, ha = 0; L = null;
     const grande = painel == 'lente' || painel == 'qml', h2 = grande ? 180 : painel == 'qm' ? 100 : 0;   // (a lente do bloco tem a altura da lente)
-    if (Object.keys(G.nos).length) for (const [p, k] of [[grande ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, 1], [h2, 1], [h2, 1.4], [h2, 2], [h2, 3]]){
+    // (rodada 5, 2026-12-23) mapa LARGO demais (muitos mixers em fila: o stress de 150 nós) = o mapa ganha a largura que precisa e rola PRO LADO
+    // também (era "a janela é pequena demais" e nada na tela)
+    if (Object.keys(G.nos).length) for (const [p, k, kx] of [[grande ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, 1, 1], [h2, 1, 1], [h2, 1.4, 1], [h2, 2, 1], [h2, 3, 1],
+        ...[[3, 1.25], [3, 1.6], [4, 2], [4, 2.5], [5, 3.2], [6, 4], [7, 5], [8, 6.5], [10, 8]].map(([k, kx]) => [h2, k, kx])]){   // (a MENOR área que cabe: a sobra se espalha pelas colunas)
       hp = p; ha = hm - hp - (hp ? 10 : 0);
-      L = LY.monta(G, {foco: foco && foco.id, Wm: Wm - (k > 1 ? 12 : 0), Hm: Math.round(ha * k), qm: noQ(), pre: !!PRE.cena});
+      L = LY.monta(G, {foco: foco && foco.id, Wm: Math.round((Wm - (k > 1 ? 12 : 0)) * kx), Hm: Math.round(ha * k), qm: noQ(), pre: !!PRE.cena, esq: kx > 1});
       if (L) break;
     }
     if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'a janela é pequena demais pra este mapa: aumente a janela' : 'mesa vazia: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
-    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
+    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}${L.W > Wm + 1 ? ';overflow-x:auto' : ''}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px${L.W > Wm + 1 ? `;width:${L.W}px` : ''}">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
     VIS.innerHTML = visH(); TKE.innerHTML = tkH();
     for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, big = !!th.closest('.painel');
       let c = PV.get(k + (big ? '|L' : '')); if (!c){ c = document.createElement('canvas'); PV.set(k + (big ? '|L' : ''), c); }
@@ -8804,6 +8817,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     VIVOS = [...MAIN.querySelectorAll('[data-k]')].map(e => { const [id, ci] = e.dataset.k.split('|'); return [e, id, +ci]; });
     const rola = MAIN.querySelector('.rola'), fb = focoCaixa() && (L.caixas[focoCaixa()] || L.sats[focoCaixa()]);   // o mapa ROLA: a caixa em foco à vista
     if (rola && fb && (fb.y < rola.scrollTop || fb.y + fb.h > rola.scrollTop + rola.clientHeight)) rola.scrollTop = Math.max(0, fb.y + fb.h - rola.clientHeight + 8);
+    if (rola && fb && fb.x != null && (fb.x < rola.scrollLeft || fb.x + fb.w > rola.scrollLeft + rola.clientWidth)) rola.scrollLeft = Math.max(0, fb.x + fb.w - rola.clientWidth + 8);   // (e pro lado)
     const lc = MAIN.querySelector('.painel .r.cf'); if (lc) lc.scrollIntoView({block: 'nearest'});
     const nk = MAIN.querySelector('.qb .nq.pk'); if (nk) nk.scrollIntoView({block: 'nearest', inline: 'nearest'});
     andaQ(); andaL();

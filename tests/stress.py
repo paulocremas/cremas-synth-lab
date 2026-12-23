@@ -18,7 +18,7 @@ O que cada um cobre (o detalhe está na docstring de cada função t_*):
   monkey        gestos aleatórios com semente: erro de JS, fps real, memória/DOM/ouvintes, arrasto que põe cena no ar
   abas          5 abas arrastando juntas + rede caindo + hot-reload no meio de um arrasto: convergem, nada se perde
   midi          1000 CC/s, rajadas de SEND ALL, BANK (página) e REC ARM martelados: pedidos/s, LEDs/s, GO por rajada, valor final
-  escala        150 nós, 40 alteradores, 200 cenas: abrir, fps parado/andando/arrastando, trocar, painel de cenas
+  escala        150 nós, 40 alteradores, 200 cenas: abrir, fps do mapa parado/knob andando/foco andando, refazer, trocar, painel de cenas
   motor         o native de verdade trocando de cena a cada 100 ms por 10 min: fps, memória, ffmpeg, caixa-preta, órfãos
 Precisa do hypothesis no .venv (só pros testes): uv pip install --python .venv/bin/python hypothesis
 """
@@ -891,7 +891,7 @@ def limpa_dash(c, D, cenas):
     import dash_gestos as T
     for _ in range(3):
         c.key('Escape')
-    c.js("""document.querySelectorAll('.nmenu').forEach(x => x.remove()); closeWheel(); closePop(); if (drawer) openDrawer('');
+    c.js("""document.querySelectorAll('.nmenu').forEach(x => x.remove()); if (drawer) openDrawer('');
       document.body.classList.remove('cn-open'); escCancel(); return 1""")
     if D._active_scene_name() not in cenas:
         post(D, '/scene', {'name': cenas[0]})
@@ -899,7 +899,6 @@ def limpa_dash(c, D, cenas):
         post(D, '/scene-del', {'name': n})
     time.sleep(1.0)
     T.fixture(c)
-    c.js("G6.fit(true); return 1")
     time.sleep(1.5)
     return memoria(c)
 
@@ -951,8 +950,8 @@ def t_monkey():
             n0 = len(poe_no_ar)   # (antes do arrasto de cena, que acontece na escolha do alvo)
             if 50 <= k % 100 < 80:   # o painel de cenas aberto em 30 de cada 100 gestos (pelo botão de verdade)
                 c.js("if (!document.body.classList.contains('cn-open')) document.getElementById('cn-btn').click(); return 1")
-            alvo = c.js("""const r = document.getElementById('gcv').getBoundingClientRect(), ns = (G6 && G6.scene ? G6.scene.nodes : []).map(n => {
-                const a = G6.scr(n.x, n.y), b = G6.scr(n.x + n.w, n.y + n.h); return [a[0], a[1], b[0], b[1]]; })
+            alvo = c.js("""const r = MAPAV.sh.getElementById('main').getBoundingClientRect(), ns = [...MAPAV.sh.querySelectorAll('.bx')].map(e => {   // (rodada 5) as caixas do MAPA
+                const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; })
                 .filter(q => q[2] > r.left && q[0] < r.right && q[3] > r.top && q[1] < r.bottom);
               const ps = document.body.classList.contains('cn-open') ? [...document.querySelectorAll('.pad[data-sc]')].map(e => e.getBoundingClientRect())
                 .filter(b => b.width > 4 && b.height > 4).map(b => [b.left, b.top, b.right, b.bottom]) : [];
@@ -996,11 +995,11 @@ def t_monkey():
                 c.send('Input.dispatchMouseEvent', type='mouseWheel', x=x, y=y, deltaX=rnd.uniform(-60, 60), deltaY=rnd.uniform(-240, 240),
                        modifiers=2 if g == 'pinca' else 0)
             elif g == 'tecla':
-                kk = rnd.choice(['h', 'g', 'Enter', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'z', 'y', 'a', 'm', '3', 'f'])
-                mods = 2 if kk in ('z', 'y', 'f') and rnd.random() < 0.6 else 0
+                kk = rnd.choice(['Enter', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'z', 'y', 'q', 'l', 'm', '0', '3', '-', '=', 'k'])   # (rodada 5) as teclas do mapa
+                mods = 2 if kk in ('z', 'y', 'k') and rnd.random() < 0.6 else 0
                 code = {'Enter': 'Enter', ' ': 'Space', 'ArrowLeft': 'ArrowLeft', 'ArrowRight': 'ArrowRight', 'ArrowUp': 'ArrowUp',
-                        'ArrowDown': 'ArrowDown', 'Delete': 'Delete'}.get(kk, ('Digit' if kk.isdigit() else 'Key') + kk.upper())
-                vk = {'Enter': 13, ' ': 32, 'ArrowLeft': 37, 'ArrowUp': 38, 'ArrowRight': 39, 'ArrowDown': 40, 'Delete': 46}.get(kk) or ord(kk.upper())
+                        'ArrowDown': 'ArrowDown', 'Delete': 'Delete', '-': 'Minus', '=': 'Equal'}.get(kk, ('Digit' if kk.isdigit() else 'Key') + kk.upper())
+                vk = {'Enter': 13, ' ': 32, 'ArrowLeft': 37, 'ArrowUp': 38, 'ArrowRight': 39, 'ArrowDown': 40, 'Delete': 46, '-': 189, '=': 187}.get(kk) or ord(kk.upper())
                 for tp in ('keyDown', 'keyUp'):
                     c.send('Input.dispatchKeyEvent', type=tp, key=kk, code=code, windowsVirtualKeyCode=vk, modifiers=mods,
                            **({'text': kk} if tp == 'keyDown' and len(kk) == 1 and not mods else {}))
@@ -1071,7 +1070,7 @@ def _aba_nova(c0, semente):
     for _ in range(100):
         time.sleep(0.15)
         try:
-            if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length && revBase.ov != null)"):
+            if c.js("return !!(MAPAV.on && Object.keys(MAPAV.dados().G.nos || {}).length && revBase.ov != null)"):
                 break
         except RuntimeError:
             pass
@@ -1143,12 +1142,16 @@ def t_abas():
         sem = os.environ.get('ABAS_SEM', '')   # (depuração: ABAS_SEM=rede,reload tira um dos sustos)
         if len(abas) > 1 and 'rede' not in sem:
             abas[1].send('Network.emulateNetworkConditions', offline=True, latency=0, downloadThroughput=-1, uploadThroughput=-1)
-        # a aba 1 arrasta um MÓDULO de verdade e o servidor recarrega no meio
+        # a aba 1 arrasta a BARRA de um controle de verdade (a opacidade do Matiz, na lente do mapa) e o servidor recarrega no meio
+        # (rodada 5: era arrastar o MÓDULO no canvas; o mapa não tem posição — o gesto de mouse que grava agora é a barra)
         c.send('Page.bringToFront')
-        no = c.js("const n = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)); const p = G6.scr(n.x + n.w / 2, n.y + 12); return [n.key, p[0], p[1]]")
-        xy0 = c.js(f"return rowOf({json.dumps(no[0])}).xy")
+        T.foca(c, T.RX('Matiz'), 0, 'lente')
+        no = c.js(f"""const r = {T.RX('Matiz')}, d = MAPAV.dados(), k = d.G.nos[r].cs[0], b = MAPAV.sh.querySelector(`.painel [data-k="${{r}}|0"] .bar`).getBoundingClientRect();
+          return [k._o.id, b.x + b.width * 0.15, b.y + b.height / 2, b.width, (stackOf(d.T.un[r].key)[d.T.un[r].j] || {{}}).id, k._o.kn]""")
+        val = lambda: c.js(f"return CTRL[{json.dumps(no[0])}].get()")
+        xy0 = val()
         rec = []
-        c.drag([(no[1], no[2]), (no[1] + 60, no[2] + 20), (no[1] + 140, no[2] + 50)],
+        c.drag([(no[1], no[2]), (no[1] + no[3] * 0.3, no[2]), (no[1] + no[3] * 0.55, no[2])],
                check=lambda i: rec.append(_recarrega_servidor()) if i == 0 and 'reload' not in sem else None)
         D = rec[0] if rec else D
         time.sleep(2.0)
@@ -1156,7 +1159,7 @@ def t_abas():
             abas[1].send('Network.emulateNetworkConditions', offline=False, latency=0, downloadThroughput=-1, uploadThroughput=-1)
         time.sleep(secs / 2)
         finais = [a.js(_SOLTA % json.dumps(donos[i])) for i, a in enumerate(abas)]
-        xy1 = c.js(f"return rowOf({json.dumps(no[0])}).xy")
+        xy1 = val()
         # convergência: toda aba = o servidor
         t0, conv = time.time(), []
         while time.time() - t0 < 8:
@@ -1177,7 +1180,8 @@ def t_abas():
                 v = (it.get('fx') or {}).get(d['n'])
             if v is None or abs(v - finais[i]) > 1e-3:
                 perdidos.append((i + 1, finais[i], v))
-        xy_sv = next((o.get('xy') for o in ov if dash_gestos_key(o) == no[0]), None)
+        it = next((x for b in bd.values() for x in b.get('shaders') or [] if x.get('id') == no[4]), {})
+        xy_sv = it.get('opacity', 1.0) if no[5] == 'opacity' else (it.get('fx') or {}).get(no[5])
         for a in abas:
             erros += js_erros(a)
         inv = [x for a in abas for x in (a.js("return typeof invariants === 'function' ? invariants(invState()) : []") or [])]
@@ -1192,12 +1196,13 @@ def t_abas():
                 pass
         nav_fim(c, br, tmp, pasta)
     print(f"      abas: {n_abas} abas ({len(set(tabs))} ids), {secs} s arrastando; convergiram em {res.get('conv_s')} s; revisão do servidor "
-          f"{res.get('rev')}, a das abas {res.get('revMine')}; módulo {xy0} -> aba {xy1}, servidor {xy_sv}", flush=True)
+          f"{res.get('rev')}, a das abas {res.get('revMine')}; a barra {xy0} -> aba {xy1}, servidor {xy_sv}", flush=True)
     for e in erros[:3]:
         print('      erro de JS:', e[:300], flush=True)
     medida('abas', f'abas que NÃO convergiram pra mesa do servidor em 8 s {conv}', len(conv), 0, not conv)
     medida('abas', f'valores finais PERDIDOS (aba, dela, servidor) {perdidos}', len(perdidos), 0, not perdidos)
-    medida('abas', 'módulo arrastado durante o hot-reload fora do lugar (1 = sim)', int(xy_sv != xy1 or xy1 == xy0), 0, xy_sv == xy1 and xy1 != xy0)
+    ok_b = xy_sv is not None and xy1 is not None and abs(xy_sv - xy1) < 1e-3 and abs(xy1 - xy0) > 0.05
+    medida('abas', 'barra arrastada durante o hot-reload perdida ou fora do valor (1 = sim)', int(not ok_b), 0, ok_b)
     medida('abas', 'erros de JS', len(erros), 0, not erros)
     medida('abas', f'invariantes (dash {inv[:2]}, servidor {hits[:2]})', len(inv) + len(hits), 0, not inv and not hits)
 
@@ -1422,44 +1427,43 @@ def t_escala():
         t0 = time.perf_counter()
         pl = json.dumps(D._payload())
         r['sse_ms'], r['sse_kb'] = round((time.perf_counter() - t0) * 1000, 1), round(len(pl) / 1024)
-        # o DASH
+        # o DASH (rodada 5: o MAPA — as caixas são os nós de imagem; o que não cabe vai pras faixas dobradas)
         c.send('Emulation.setDeviceMetricsOverride', width=1366, height=768, deviceScaleFactor=1, mobile=False)
         t0 = time.time()
         c.send('Page.navigate', url=f'http://127.0.0.1:{T.PORT}/v6')
         for _ in range(400):
             time.sleep(0.05)
             try:
-                if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length >= 150)"):
+                if c.js("return !!(MAPAV.on && lastOverlays.length >= 150 && Object.keys(MAPAV.dados().G.nos || {}).length >= 150)"):
                     break
             except RuntimeError:
                 pass
         r['abrir_ms'] = round((time.time() - t0) * 1000)
-        r['nos'] = c.js("return G6.scene.nodes.length")
+        r['nos'] = c.js("return lastOverlays.length")
+        r['caixas'] = c.js("return Object.keys(MAPAV.dados().G.nos || {}).length")
         time.sleep(1.5)
         js_erros(c)
-        c.js("G6.fit(true); return 1")
-        time.sleep(0.5)
-        r['tudo_fps'], r['tudo_ms'] = M.fps_ms(c, 3, False)   # os 150 à vista (de longe)
-        c.js("G6.frameBox(0, 0, 9 * 430 - 60, 5 * 320 - 60); return 1")   # a vista de TRABALHO: ~45 módulos (9 x 5 da grade)
-        time.sleep(0.8)
-        r['vista'] = c.js("return G6.stats ? G6.stats.vista : 0")
-        r['parado_fps'], r['parado_ms'] = M.fps_ms(c, 3, False)
-        r['andando_fps'], r['andando_ms'] = M.fps_ms(c, 3, True)
-        # arrastar um módulo de verdade (mouse), medindo o fps no meio
-        c.js("const n = G6.scene.nodes.find(n => n.an); G6.frameBox(n.x - 200, n.y - 200, n.x + n.w + 600, n.y + n.h + 400); return 1")
-        time.sleep(0.6)
-        p = c.js("const n = G6.scene.nodes.find(n => n.an); const q = G6.scr(n.x + n.w / 2, n.y + 12); return q")
+        r['parado_fps'], _ = M.fps_ms(c, 3, False)
+        r['vista'] = c.js("return MAPAV.sh.querySelectorAll('.bx:not(.dobra)').length")   # as caixas abertas (o resto dobrado)
+        r['refaz_ms'] = c.js("const t = performance.now(); for (let i = 0; i < 5; i++) MAPAV.refaz(true); return Math.round((performance.now() - t) / 5 * 10) / 10")
+        # um knob mudando a cada quadro (o alvo do MIDI): a barra e o envio ao vivo
+        k = c.js("const k = Object.keys(CTRL).find(id => id.startsWith('bar:')); return k || null")
+        r['andando_fps'] = c.js(f"""const C = CTRL[{json.dumps(k)}]; return new Promise(res => {{ let n = 0, t0 = performance.now();
+          const tick = t => {{ n++; if (C){{ C.set(0.5 + Math.sin(t / 300) * 0.4); if (C.io) C.io.live(); }}
+            if (t - t0 < 3000) requestAnimationFrame(tick); else res(Math.round(n / ((t - t0) / 1000) * 10) / 10); }}; requestAnimationFrame(tick); }})""") if k else 0
+        # o foco andando pelas caixas (seta pra direita/baixo, 40 vezes) com o fps no meio
         c.js("window.__fps = []; return 1")
-        c.drag([(p[0], p[1])] + [(p[0] + 30 * k, p[1] + 10 * (k % 3)) for k in range(1, 40)])
+        for kk in ['ArrowRight', 'ArrowDown'] * 20:
+            T.tecm(c, kk)
         time.sleep(1.1)
         fa = c.js("return window.__fps") or [0]
-        r['arrastando_fps'] = min(fa) if fa else 0
-        # trocar de cena (o GO de verdade) até o canvas mostrar a nova
+        r['foco_fps'] = min(fa) if fa else 0
+        # trocar de cena (o GO de verdade) até o mapa mostrar a nova
         r['trocar_ms'] = []
         for alvo, n in (('cena 001', 5), ('grande', 150)):
             ms = c.js("""const t0 = performance.now(); goScene(%s); return new Promise(ok => { const f = () => {
-                  if (G6.scene.nodes.length === %d && activeScene === %s) ok(Math.round(performance.now() - t0));
-                  else if (performance.now() - t0 > 8000) ok(-1); else requestAnimationFrame(f); }; f(); })""" % (json.dumps(alvo), n, json.dumps(alvo)))
+                  if (lastOverlays.length === %d && activeScene === %s && Object.keys(MAPAV.dados().G.nos || {}).length >= %d) ok(Math.round(performance.now() - t0));
+                  else if (performance.now() - t0 > 8000) ok(-1); else requestAnimationFrame(f); }; f(); })""" % (json.dumps(alvo), n, json.dumps(alvo), min(n, 5)))
             r['trocar_ms'].append(ms)
             time.sleep(0.8)
         # o painel de cenas com as 200 cenas
@@ -1476,28 +1480,26 @@ def t_escala():
         D._inv['hits'][:] = []
     finally:
         nav_fim(c, br, tmp, pasta)
-    print(f"      escala: {r.get('nos')} nós no canvas, tuning.py {r.get('tuning_kb')} KB; servidor: gravar {r.get('gravar_ms')} ms, trocar "
-          f"{r.get('trocar_srv_ms')} ms, SSE {r.get('sse_kb')} KB em {r.get('sse_ms')} ms; dash: abrir {r.get('abrir_ms')} ms, fps com os 150 à "
-          f"vista {r.get('tudo_fps')} ({r.get('tudo_ms')} ms de JS), com {r.get('vista')} à vista parado "
-          f"{r.get('parado_fps')} ({r.get('parado_ms')} ms), andando {r.get('andando_fps')} ({r.get('andando_ms')} ms), arrastando (mín) "
-          f"{r.get('arrastando_fps')}, trocar {r.get('trocar_ms')} ms, painel de cenas {r.get('painel_ms')} ms ({r.get('painel_fps')} fps), "
+    print(f"      escala: {r.get('nos')} nós ({r.get('caixas')} caixas no mapa, {r.get('vista')} abertas), tuning.py {r.get('tuning_kb')} KB; servidor: gravar "
+          f"{r.get('gravar_ms')} ms, trocar {r.get('trocar_srv_ms')} ms, SSE {r.get('sse_kb')} KB em {r.get('sse_ms')} ms; dash: abrir {r.get('abrir_ms')} ms, "
+          f"parado {r.get('parado_fps')} fps, refazer o mapa {r.get('refaz_ms')} ms, knob andando {r.get('andando_fps')} fps, foco andando (mín) "
+          f"{r.get('foco_fps')}, trocar {r.get('trocar_ms')} ms, painel de cenas {r.get('painel_ms')} ms ({r.get('painel_fps')} fps), "
           f"heap {r.get('heap_mb')} MB", flush=True)
     for e in erros[:3]:
         print('      erro de JS:', e[:300], flush=True)
-    medida('escala', 'nós no canvas', r.get('nos'), 150, r.get('nos') == 150)
+    medida('escala', 'nós na mesa', r.get('nos'), 150, r.get('nos') == 150)
+    medida('escala', 'caixas no mapa (toda unidade de imagem: fontes, átomos, mixers, saídas)', r.get('caixas'), '>= 150', (r.get('caixas') or 0) >= 150)
     medida('escala', 'gravar a cena no ar com 200 cenas (ms, auto-save)', r.get('gravar_ms'), '<= 150', (r.get('gravar_ms') or 1e9) <= 150)
     medida('escala', 'pacote do SSE (KB)', r.get('sse_kb'), '<= 1024', (r.get('sse_kb') or 1e9) <= 1024)
-    medida('escala', 'abrir o dash até o canvas ter os 150 (ms)', r.get('abrir_ms'), '<= 6000', (r.get('abrir_ms') or 1e9) <= 6000)
-    # (Chromium sem tela = pintura em SOFTWARE: 77% do quadro fica FORA do JS — perfil da fase 5. O fps cai com o que está à vista
-    # (um show de 40 módulos: 55 fps; de 60: 41) e, num show de 150, também o JS do quadro cresce (3,5 -> 11,6 ms: cabos, sprites,
-    # controles, alteradores; sem um ponto quente só). Estes limites são TRAVA CONTRA PIORA neste navegador (os números de 2026-12-05
-    # com margem); o número de verdade se mede no app, com GPU — DECISÃO DO USUÁRIO antes de otimizar.)
-    medida('escala', f"fps REAL parado com {r.get('vista')} módulos à vista (trava; era 22,9)", r.get('parado_fps'), '>= 18', (r.get('parado_fps') or 0) >= 18)
-    medida('escala', 'ms de JS por quadro na vista de trabalho (a parte do dash; era 11,6)', r.get('parado_ms'), '<= 16', (r.get('parado_ms') or 99) <= 16)
-    medida('escala', 'fps REAL com a câmera andando (trava; era 14,7)', r.get('andando_fps'), '>= 10', (r.get('andando_fps') or 0) >= 10)
-    medida('escala', 'fps REAL com os 150 à vista (trava; era 20,5)', r.get('tudo_fps'), '>= 15', (r.get('tudo_fps') or 0) >= 15)
-    medida('escala', 'fps REAL arrastando um módulo, o pior segundo (trava; era 39,7)', r.get('arrastando_fps'), '>= 30', (r.get('arrastando_fps') or 0) >= 30)
-    medida('escala', 'trocar de cena até o canvas mostrar (ms, pior)', max(r.get('trocar_ms') or [1e9]), '<= 1500',
+    medida('escala', 'abrir o dash até o mapa ter os 150 (ms)', r.get('abrir_ms'), '<= 6000', (r.get('abrir_ms') or 1e9) <= 6000)
+    # (rodada 5, 2026-12-23: o canvas G6 saiu; as travas do canvas — fps com N módulos à vista, ms do quadro, câmera andando, arrastar
+    # um módulo — saíram com ele. As do MAPA, novas: os números de 2026-12-23 neste navegador (Chromium sem tela, pintura em software)
+    # com margem. TRAVA CONTRA PIORA: não afrouxar sem dizer por quê.)
+    medida('escala', f"fps REAL parado com o mapa de {r.get('caixas')} caixas (trava)", r.get('parado_fps'), '>= 30', (r.get('parado_fps') or 0) >= 30)
+    medida('escala', 'refazer o mapa inteiro (ms, trava)', r.get('refaz_ms'), '<= 250', (r.get('refaz_ms') or 1e9) <= 250)
+    medida('escala', 'fps REAL com um knob mudando a cada quadro (trava)', r.get('andando_fps'), '>= 30', (r.get('andando_fps') or 0) >= 30)
+    medida('escala', 'fps REAL com o foco andando pelas caixas, o pior segundo (trava)', r.get('foco_fps'), '>= 20', (r.get('foco_fps') or 0) >= 20)
+    medida('escala', 'trocar de cena até o mapa mostrar (ms, pior)', max(r.get('trocar_ms') or [1e9]), '<= 1500',
            -1 not in (r.get('trocar_ms') or [-1]) and max(r.get('trocar_ms') or [1e9]) <= 1500)
     medida('escala', 'abrir o painel de cenas com 200 cenas na lista (ms)', r.get('painel_ms'), '<= 500', 0 <= (r.get('painel_ms') or -1) <= 500)
     medida('escala', 'erros de JS', len(erros), 0, not erros)
@@ -1708,11 +1710,6 @@ def t_motor():
     medida('motor', 'erros/invariantes no log do motor', len(err), 0, not err)
     medida('motor', f'ffmpeg ÓRFÃOS depois de fechar {orfaos}', len(orfaos), 0, not orfaos)
     medida('motor', f'processos da cópia vivos depois de fechar {vivos}', len(vivos), 0, not vivos)
-
-
-def dash_gestos_key(o):
-    import dash_data
-    return dash_data.node_key(o)
 
 
 # ======================================================================== principal

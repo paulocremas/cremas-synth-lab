@@ -1,6 +1,5 @@
-"""FOTO DA TELA INTEIRA do /v6 (barra, canvas, painel, aviso) com a cena fixa dos testes — o antes/depois da pele (plano fase 4).
-    .venv/bin/python tests/tela_foto.py design/fase4/depois.png [painel] [perto]   # painel = com o painel de um modulo aberto
-    perto = a 100% em volta do Contornar e do Matiz (o acabamento dos modulos de perto)"""
+"""FOTO DA TELA INTEIRA do painel (barra, mapa, aviso) com a cena fixa dos testes — o antes/depois da pele.
+    .venv/bin/python tests/tela_foto.py design/fase4/depois.png [lente]   # lente = com a lente do Contornar aberta (rodada 5: era o painel do modulo)"""
 import base64
 import os
 import sys
@@ -10,24 +9,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import dash_gestos as T
 
 
-def main(out, painel=False, perto=False):
+def main(out, lente=False):
     c, br, tmp, _ = T.boot()
     try:
         c.send('Emulation.setDeviceMetricsOverride', width=1366, height=768, deviceScaleFactor=1, mobile=False)
         T.v6_open(c)
-        c.js("const n = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)); applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return 1")
+        c.js(f"const k = {T.KX('Matiz')}; applyPreset(k, 0, knobsOf(stackOf(k)[0].file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return 1")
         time.sleep(0.6)
-        c.js("const m = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)), yb = Math.max(...G6.scene.nodes.map(n => n.y + n.h)); newEvm([m.x - 260, yb + 40]); return 1")
+        c.js(f"const k = {T.KX('Contornar')}; applyPreset(k, 0, knobsOf(stackOf(k)[0].file)[1], 'drop'); cvSig = ''; renderBoxes(); return 1")   # um envelope pela SECAO
         time.sleep(0.6)
-        c.js("const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)); applyPreset(n.key, 0, knobsOf(n.an.file)[1], 'drop'); cvSig = ''; renderBoxes(); return 1")   # um envelope pela SECAO (o evento sem modulo)
-        time.sleep(0.6)
-        if painel:
-            c.js("const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)); openPop({ kind: 'mov', key: n.key, j: 0, n: knobsOf(n.an.file)[0] }); return 1")
-        c.js("G6.fit(true); toast('exemplo de aviso no visor'); return 1")
-        if perto:
-            time.sleep(0.6)
-            c.js("const a = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)), b = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)), r = document.getElementById('gcv').getBoundingClientRect();"
-                 "G6.zoom(1); const cx = (a.x + b.x + b.w) / 2, cy = (a.y + b.y + b.h) / 2; G6.cam.x = cx - r.width / 2; G6.cam.y = cy - r.height / 2; G6.dirty(); return 1")
+        if lente:
+            T.foca(c, T.RX('Contornar'), 0, 'lente')
+        c.js("toast('exemplo de aviso no visor'); return 1")
         time.sleep(1.0)
         png = base64.b64decode(c.send('Page.captureScreenshot', format='png')['data'])
         open(out, 'wb').write(png)
@@ -37,4 +30,4 @@ def main(out, painel=False, perto=False):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], 'painel' in sys.argv[2:], 'perto' in sys.argv[2:])
+    main(sys.argv[1], 'lente' in sys.argv[2:] or 'painel' in sys.argv[2:])

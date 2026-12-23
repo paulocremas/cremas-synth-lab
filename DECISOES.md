@@ -1621,3 +1621,19 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - **Medida** (PC de mesa, `design/refatora/MEDIDAS.md`): o dash fica em 60 fps com o mapa de 38 caixas, parado e com a lente; as 25 prévias não
   custam nada no motor (atlas = sem prévia). O motor sozinho faz 50 fps com 37 caixas (CPU, ~0,7 ms por caixa; a GPU a 35%) e 60 com 14.
 - Testes `t6_mapa_lente` e `t6_mapa_menu` (com `FOTOL=<pasta>`, as fotos de cada estado).
+
+### 2026-12-23 — painel novo, rodada 5: o canvas G6 sai; o mapa é a única vista (pedido: "pode cortar o G6, nos 3 passos")
+- **O mapa ocupa a largura toda.** Saíram o canvas G6 e tudo que só morava nele: a roda, os cabos puxados, o arrasto da biblioteca com zonas, o
+  zoom/enquadrar, a seleção por retângulo, o inspetor, o popover de movimento, a coluna CONTROLES, o PROGRAMA flutuante e a coluna da PRÓXIMA.
+  Não ficou escondido como reserva (preferir tirar). O que eles faziam já tem lugar no mapa: o cabo virou a lente ("recebe de"), a paleta (`Ctrl+K`)
+  e o `Enter`; o movimento virou o `L` e o `Q`; a PRÓXIMA, o GO e o PRÉ moram na barra do topo.
+- **Gaveta Cenas** (escolhida entre as opções: "Gaveta Cenas (Recomendado)"): a coluna das cenas (a lista, arquivo, transição, cor da cena, criar e
+  renomear) e as VARIAÇÕES viram uma gaveta que flutua embaixo do nome da cena. Ela abre pelo título **CENAS ▾** do mapa, pelo nome da cena no topo e
+  pela paleta (`Ctrl+K` › "cenas").
+- **A paleta (`Ctrl+K`) ganha o que era da roda:** fonte nova (câmeras, telas, imagens, vídeos), mixer, saída, as receitas (soltas, ou em "ligar"
+  depois da etapa em foco), a gaveta das cenas e as peles. Com a mesa vazia, o aviso diz "Ctrl+K e escolha uma FONTE".
+- **Os alvos do MIDI saem dos DADOS** (`regAlvos`, com os mesmos ids do canvas: o MIDI aprendido segue). O "sinal" do menu do alterador abre a
+  lente do bloco no `Q` (`MAPAV.abreBloco`).
+- **A família de um efeito = a COR PLANA dela** (`FAMHUE`, na lista de efeitos e nos chips das famílias). A textura de material saiu com o G6.
+- **A janela fixada "por cima do PRISMA"** perdeu o lugar "PROGRAMA" (o painel saiu): fica num canto da janela do dash, e quem tinha
+  "programa" guardado vai pro canto de cima à direita.
