@@ -1167,30 +1167,29 @@ def graph_pull(overlays, bindings, extra=()):
 # img = imagem azul | cv = sinal laranja | ev = evento verde), os controles desenhados, os eventos que ele RECEBE (o cabo de evento mora
 # no DESTINO: o 'acao' dele) e os verbos do menu do botão direito. O dash lê daqui pelo /vocab (VOCAB.modules, nada copiado à mão) e o
 # teste t6_contrato_dos_modulos confere que o canvas de verdade não tem NADA fora do contrato (porta, controle ou item de menu novo =
-# entra aqui primeiro). Portas = as chaves do G6 (a/b/m/out; L = as camadas da mistura/saída; cv = o jack de cada knob/fader).
+# entra aqui primeiro). Portas = as do grafo (a/b/m/out; L = as camadas da mistura/saída; cv = o sinal de cada controle). (rodada 5: o canvas G6 saiu;
+# o 'evento' — relógio e som — saiu com ele: o evento mora no DESTINO, pelo L)
 _MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as máscaras', 'mandar pra uma saída']   # (12-05) saída nova lendo o módulo
 MODULES = {
     'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['addc', 'fundo', 'vbar', 'vgo', 'vpau', 'vrev', 'vnext'],   # vnext = ▶▶ o proximo da LISTA (12-20)   # fundo = sem | claro | escuro (12-17, so' imagem); addc = trocar a fonte (12-16: uma fonte = um arquivo; a bandeja saiu); (12-08) vbar = a barra do video (marca), vgo = ▶ da marca, vpau = pausa, vrev = inverter (a velocidade saiu)
               'recebe': ['tocar', 'proxima'],   # tocar = o EVENTO no ▶ (a cada kick recomeca na marca); proxima = o EVENTO no ▶▶ (12-20: o proximo da lista)
-              'menu': ['abrir na lente', 'enquadrar', 'lista da fonte'] + _MENU_FONTE + ['entrar no mix', 'máscara', 'preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
+              'menu': ['abrir na lente', 'lista da fonte'] + _MENU_FONTE + ['entrar no mix', 'máscara', 'preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
     'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
               'controles': ['knob', 'rot', 'notch', 'btn', 'fader', 'cvj', 'led'], 'recebe': ['alterna', 'opcao:<knob>'],
-              'menu': ['abrir na lente', 'enquadrar', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
+              'menu': ['abrir na lente', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
                        'espelhar', 'variações', 'ler o fio A (cena antiga)', 'tirar “só na batida” (cena antiga)',
                        'só no assunto → máscara (cena antiga)', 'só no fundo → máscara (cena antiga)'] + _MENU_FONTE
                       + ['entrar no mix', 'máscara', 'soltar da corrente', 'duplicar', 'apagar']},   # (12-22, painel novo) os gestos do canvas que viraram menu: entraNoMix, maskNode, soltaDaCorrente
     'mistura': {'fam': ['mistura'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'}, 'controles': ['fader', 'eye', 'cvj'],
-                'recebe': ['alterna'], 'menu': ['abrir na lente', 'enquadrar', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
+                'recebe': ['alterna'], 'menu': ['abrir na lente', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
     'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
-              'recebe': ['alterna'], 'menu': ['abrir na lente', 'enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
+              'recebe': ['alterna'], 'menu': ['abrir na lente', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
     'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia', 'adsr'], 'recebe': [],   # adsr = o BOTAO ADSR (12-20: sobe/assenta/nivel/cai no proprio botao)
-                  'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
+                  'menu': ['sinal', 'duplicar', 'apagar']},   # (rodada 5) sinal = a lente do bloco no Q
     'adsr': {'fam': ['alterador'], 'entra': {'in': 'cv'}, 'sai': {'out': 'cv'}, 'controles': ['adsr'], 'recebe': [],
-             'menu': ['enquadrar', 'duplicar', 'apagar']},   # ADSR NO FIO (12-06): entra o sinal de um alterador, sai o envelope
-    'evento': {'fam': ['evento'], 'entra': {}, 'sai': {e: 'ev' for e in ('kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase')},
-               'controles': [], 'recebe': [], 'menu': ['enquadrar']},
+             'menu': ['sinal', 'duplicar', 'apagar']},   # ADSR NO FIO (12-06): entra o sinal de um alterador, sai o envelope
     'mao': {'fam': ['mao'], 'entra': {}, 'sai': {'fader': 'cv', 'pad': 'ev'}, 'controles': ['fader', 'pad'], 'recebe': [],
-            'menu': ['enquadrar', 'apagar']},
+            'menu': ['abrir na lente', 'apagar']},
 }
 # o direito num CONTROLE (knob, fader da entrada, controle da MÃO): o movimento e o MIDI daquele controle + o menu do módulo dele
 # (rodada 5, 2026-12-23: 'abrir na lente' = o 1o item do direito numa caixa do mapa; 'enquadrar' fica no menuOf/alterador)
@@ -1823,10 +1822,9 @@ if __name__ == '__main__':  # self-check (roda: python dash_data.py)
     tb = {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.1, 'x': 0.2}}}, '@r2': {'shaders': []}}
     assert merge3(bb, mb, tb) == {'@r1': {'shaders': [{'id': 'k1', 'file': 'A.frag', 'off': 1}], 'fx': {'A.frag': {'giro': 0.9, 'x': 0.2}}},
                                  '@r2': {'shaders': []}}, 'pilhas: knob aqui, liga/desliga e outro knob la\', pilha nova la\''
-    # CONTRATO (fase 3): todo tipo tem tudo; tipo de cabo so' img/cv/ev; os eventos do 'relogio e som' = os do som + o relogio
+    # CONTRATO (fase 3): todo tipo tem tudo; tipo de cabo so' img/cv/ev
     for k_, m_ in MODULES.items():
         assert set(m_) == {'fam', 'entra', 'sai', 'controles', 'recebe', 'menu'}, (k_, set(m_))
         assert set(m_['entra'].values()) | set(m_['sai'].values()) <= {'img', 'cv', 'ev'}, k_
-        assert 'enquadrar' in m_['menu'], f'{k_}: todo modulo enquadra (2 cliques)'
-    assert set(MODULES['evento']['sai']) == set(SOUND_EVENTS) | {'batida', 'compasso', 'frase'}, MODULES['evento']['sai']
+        assert m_['menu'][0] in ('abrir na lente', 'sinal'), f'{k_}: todo modulo abre na lente (2 cliques; o alterador = o bloco no Q)'
     print('dash_data self-check ok')

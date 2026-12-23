@@ -49,7 +49,7 @@ Cada ferramenta isolada, depois comparar, só então compor.
   (última linha). Os gestos abrem com `localStorage` vazio; o perfil dele (`~/.config/prisma/dash-browser`) não.
 - **REABRIR = COMO ESTAVA** (regra do usuário, 18/12/2026): ajuste novo nasce gravado (cena, `tuning.py` ou `LS` do dash), nunca só em `state`. Saída =
   `SAIDA` (`_guarda_saida` ← `set_output`; `saida_ao_abrir`: monitor ausente = janela), som = `SOM_ENTRADA`, `TELA_ACESA`; a linha de comando manda.
-  Não voltam de propósito: congelar, TAP/BPM, PRÓXIMA, a vista do canvas (= sempre a do H, `G6` `segueH`). Teste `tests/reabrir_motor.py`.
+  Não voltam de propósito: congelar, TAP/BPM, PRÓXIMA. Teste `tests/reabrir_motor.py`.
 - Cena ativa **é** o estado vivo e auto-salva (`save_active_scene`); troca = `request_scene` → `apply_scene(defer=True)` no fim do
   frame GL (disco em `_persist_scene` numa thread: gravar no loop = frame perdido); a que SAI é fotografada em `_persist['sai']` (gesto ainda sem gravar não se perde); transição VIVA em `render_mix` (`lt['old']`):
   cena FORA do ar = texturas em `grafo_fora` e movimentos próprios (`mix_fora`); a que entra NASCE nos valores dela (`entra`, sem deslizar).
@@ -109,25 +109,26 @@ Cada ferramenta isolada, depois comparar, só então compor.
   FADER do módulo = a `forca` onde ela é o "quanto" (`dash_data.atom_quanto` → `meta.quanto` → `faderDe`), senão a opacidade (só mexe em luz/cor = `// fader: opacidade`); opacidade mexida numa
   cena antiga aparece como knob (`opVelha`).
   Átomo novo = desenhar o pictograma (`atomIcon`; teste `cards`). Receitas: `shaders/receitas/*.json`.
-- **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). Canvas = JOGO (bloco `G6`: `hzLayout`, `G6.pick`); o
-  que mexe nos dados é o código do dash5 (`plug`/`unplug`/`cableEnd`/`linkMv`/`dupNode`; `connect()` é o SSE!). OUT com cabo = pega a
-  ponta dele (num IN = mais um cabo, o antigo fica; canvas sem borda: `xy` negativo vale); Shift/Ctrl = cabo novo (`outDown`). Roda = painel `openWheel` + `listCtl`. MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); learn = SESSÃO (`setLearn`, Shift+M, SOLO = `learn` se livre) | UM TIRO (`umTiro`, M); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
+- **Dash** = `dash5.html` (único); DECISÕES em `DECISOES.md` (decisão nova = lá). A vista = o MAPA (rodada 5, 23/12/2026: o canvas G6 saiu de vez;
+  inventário do que cada gesto virou: `design/painel-novo/INVENTARIO.md`). O que mexe nos dados = `plug`/`unplug`/`linkMv`/`dupNode`/`entraNo`
+  (módulo novo: nunca `lastOverlays.push` + `binding`: a chave pode ter a pilha de um apagado); `connect()` é o SSE! A mesa mudou = `mesaMudou()`
+  (os alvos do MIDI dos módulos saem dos DADOS: `regAlvos`, os ids de sempre `bar:`/`row:`/`lay:`/`vini:`…). Cenas + variações = a gaveta
+  (`abreCenas`, `#left` com `cn-open`). Família = cor plana (`famCor` ← `FAMHUE`). MIDI (camadas em `midiMap`; tecla = UM alvo ou LISTA: `midiMapAll`/`midiAdd`/`midiDel`, `midiRun` age em todos): LEDs = `LEDCFG`/`midiLeds` (+ `ledSeq`; despedida ao fechar = `/luzes-fim` → `plat.midi_despedida`, processo solto; `midiAllOff`); learn = SESSÃO (`setLearn`, Shift+M, SOLO = `learn` se livre) | UM TIRO (`umTiro`, M); fixos por cima = `recAuto` (`recOn()`), `recModAuto`
   (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos` (BANK, SEND ALL, MUTE 8 = PRÉ); clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou` (REC ARM/limite), `pegaCena`/`pegouCena` (troca de cena: todos soltos, por tecla>alvo); módulo
-  apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`); a marca no canvas = `midiAlvos`. Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
-  ESCURAS, contraste por `skinContrast` (rótulo = `labelInk`). Arrasto: `follow()` (nunca `drawBoxWires` nem CSS `body.x *`); o stream trava no APERTO
-  (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Módulo novo entra por `entraNo` (nunca `lastOverlays.push` + `binding`: a chave pode ter a pilha de um apagado). Rolar a vista NÃO refaz fios; escolher nó/fio
-  não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização
-  que o `G6.stats.ms` não vê) — medir o fps, não só o ms.
-- **MAPA NOVO** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–4): bloco `MAPA` (layout puro, `MAPA.topo`; `tests/mapa_layout.py`) +
-  `MAPAV` (desenho em Shadow DOM `#mapa`, botão "mapa novo" = `LS.mapaNovo`; o G6 segue montando escondido até a rodada 5). Prévias de toda
-  etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py --mapa`, `tests/medir_previas.py`.
-  TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`,
+  apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`). Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
+  ESCURAS. Segurando knob, `renderBoxes` espera (`knobHeld`). Nada que encha a tela a cada quadro (rasterização que o ms do JS não vê) — medir o fps, não só o ms.
+- **MAPA** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–5): bloco `MAPA` (layout puro, `MAPA.topo`/`MAPA.LY`; `tests/mapa_layout.py`, precisa do node) +
+  `MAPAV` (desenho em Shadow DOM `#mapa`, depois do `#top`). Mapa que não cabe ROLA (pros dois lados: `refaz` tenta áreas maiores; `LY.monta` desiste cedo quando
+  nem o mais compacto cabe). Prévias de toda
+  etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py [--mapa]`, `tests/medir_previas.py`.
+  TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`
+  (`Ctrl+K` tem também fonte nova, mixer, saída, receitas, a gaveta das cenas e as peles),
   ligar = `liga_` (nó novo no meio do fio: NÓ = ÁTOMO); `alvoMidi` = o controle em foco. Teste `t6_mapa_teclado` (os caminhos do show).
-  Q = `blocos()` (um por FONTE: alterador, botão, ADSR, MIDI, evento por `acao` = `evLigas`, MÃO; escolhido por `qmCh`) → lente do bloco = painel `qml`
+  Q = `blocos()` (um por FONTE: alterador, botão, ADSR, MIDI, evento por `acao` = `evLigas`, MÃO; escolhido por `qmCh`; `MAPAV.abreBloco('c:<id>')`) → lente do bloco = painel `qml`
   (`linhasQ`: o objeto da mesa se busca NA HORA, o SSE troca os objetos); `L` = `itensPal('mexe')` (+ eventos, entrada do mix). Testes `t6_mapa_q_blocos`, `t6_mapa_l_eventos`.
   Lente da etapa = controles + EXTRAS (`extras(id)` → `XL`, foco.ci depois dos controles; recebe de = `saidasPara` + `plug`; entrada do mix = `entradaPal`; vídeo/fundo/fonte).
-  O foco acha a caixa também pela FILEIRA (`focoDe`, `foco.rid`: `renameRowKey` muda a chave). Direito = `moduleMenu` com `t.lente`; soltos religam (`religa` → `poeDepois`).
-  Testes `t6_mapa_lente`, `t6_mapa_menu` (ajudantes `_mapa_monta`/`_mapa_aj`: caixa pela fileira, `__mkId`).
+  O foco acha a caixa também pela FILEIRA (`focoDe`, `foco.rid`: `renameRowKey` muda a chave). Direito = `moduleMenu` (sem `t.lente` = abre a lente pela chave); soltos religam (`religa` → `poeDepois`).
+  Testes: os ajudantes do mapa em `tests/dash_gestos.py` (`KX`/`RX`/`RK`/`SRCK`/`OUTK`, `mx`/`caixa`/`foca`/`linha`/`ci_de`, `_mapa_monta`/`_mapa_aj`); `GESTOS_SLOT=k` = portas próprias.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:
   `/tela`, `/camera`); abrir já desdobrado = `abreDobra(parte, linha)`. Linha que dobra = `.eq-dob`, conferido = `.eq-ck`. LUGAR = `/lugar` (`tuning.LUGARES`; lê `CASAS`
   e `AUDIO_PERFIS` antigos). Chave que saiu da tela segue LIDA (inventário: `design/refatora/EQUIPAMENTO.md`).
