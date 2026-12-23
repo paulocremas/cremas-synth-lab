@@ -123,6 +123,8 @@ Cada ferramenta isolada, depois comparar, só então compor.
   etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py --mapa`, `tests/medir_previas.py`.
   TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`,
   ligar = `liga_` (nó novo no meio do fio: NÓ = ÁTOMO); `alvoMidi` = o controle em foco. Teste `t6_mapa_teclado` (os caminhos do show).
+  Q = `blocos()` (um por FONTE: alterador, botão, ADSR, MIDI, evento por `acao` = `evLigas`, MÃO; escolhido por `qmCh`) → lente do bloco = painel `qml`
+  (`linhasQ`: o objeto da mesa se busca NA HORA, o SSE troca os objetos); `L` = `itensPal('mexe')` (+ eventos, entrada do mix). Testes `t6_mapa_q_blocos`, `t6_mapa_l_eventos`.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:
   `/tela`, `/camera`); abrir já desdobrado = `abreDobra(parte, linha)`. Linha que dobra = `.eq-dob`, conferido = `.eq-ck`. LUGAR = `/lugar` (`tuning.LUGARES`; lê `CASAS`
   e `AUDIO_PERFIS` antigos). Chave que saiu da tela segue LIDA (inventário: `design/refatora/EQUIPAMENTO.md`).

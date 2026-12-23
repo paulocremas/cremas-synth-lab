@@ -1567,3 +1567,31 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - **`L` = quem mexe aqui** (recomendação aprovada no inventário): a paleta com os movimentos que já estão na cena, os novos da roda (LFO, envelopes, segue o som, imagem…)
   e o learn do aparelho; escolher liga no controle em foco pelo `linkMv` de sempre (o knob que já tinha outro SOMA, como o cabo). A entrada de um mix ainda não: avisa.
 - Fica pra depois: `L` na entrada do mix, "recebe de" escolhível na lente, a letra própria de cada botão.
+
+### 2026-12-22 — painel novo: o Q com os blocos de verdade, a MÃO no Q e o L com eventos (pedido: "comece pela seção Falta ANTES da rodada 5, na ordem")
+- **O Q = um bloco por FONTE de movimento**, lido dos dados (não mais só das etiquetas dos controles do mapa): cada alterador da cena (também o
+  que não move nada), o botão, o ADSR no fio, cada aparelho MIDI, cada EVENTO (kick, caixa… com as ações que ele dispara: moram no destino, `acao`)
+  e a MÃO. Os blocos ficam numa fila que rola de lado; o escolhido segue pela identidade (a ordem muda quando a mesa muda). O bloco mostra o que é
+  ("LFO seno · 1 compasso", "botão ADSR · segurar"), quantos alvos e o sinal vivo.
+- **A lente do bloco** (`Z` no Q, ou 2 cliques no bloco) = as LINHAS dele, embaixo, na largura toda; o mapa segue em cima com os alvos numerados.
+  `← →` troca de bloco sem fechar, `↑ ↓` a linha, `− =` muda, `Enter` vai até o alvo da linha (ou abre a lista), `Z`/`Esc` voltam pro Q.
+  - alterador: o que faz (LFO, envelope, segue), a forma, a FREQUÊNCIA (as paradas de sempre; "conta em" batidas ↔ Hz), segura/sobe/cai do envelope,
+    o que ele segue e a resposta, a quantidade; à esquerda, o TRAÇO do sinal (2,2 s).
+  - botão: APERTA (ou `B` segurado), o jeito (segurar | disparar), a forma (só o aperto | com ADSR), quanto e sobe/assenta/nível/cai; à esquerda, a
+    CURVA (a do clicável) com o ponto andando. ADSR no fio: a ENTRADA (lista com os alteradores que não fazem laço) e os quatro knobs, com a curva.
+  - uma linha de FAIXA por alvo (todas as ligações, também as de etapas soltas ou dobradas): `− =` anda a faixa, **`[ ]` fecha e abre** em volta
+    do meio (tecla nova; Shift = 10), ⇅ inverte só ela, ∞ (knob que fecha a volta), `X` pausa só ela, `Del` solta só ela. No mouse: perto de uma
+    ponta arrasta aquela ponta; no meio, a faixa inteira.
+  - evento: uma linha por ação ("C2 Contornar › LIGA"); a lista troca o evento (o bloco escolhido vai junto) e `Del` solta. MIDI: uma linha por alvo.
+  - O MIDI learn (`M`) na lente pega a linha em foco (os ids de sempre: `frq:`, `hold:`, `bk:`, `btn:`, `macro:`, `pad:`).
+- **A MÃO** (recomendação 3) = um bloco do Q: os 4 faders e os 4 pads como linhas (o pad BATE no clique ou no `Enter`) e a faixa de cada alvo dos
+  faders; à esquerda, os faders e os pads acesos. Sem MÃO na cena, a paleta tem "pôr a MÃO nesta cena" (o `newMao` de sempre, sem o aviso do jack).
+- **`Shift+Del` no Q tira o BLOCO** (decidido pelo padrão, reverter se pedido): o alterador e as ligações dele (`removeCtl`), ou a MÃO inteira; evento
+  e MIDI = soltar tudo. No mapa segue apagando a etapa.
+- **O `L` ganhou os EVENTOS e a entrada do mix**: kick, caixa, chimbal, golpe, batida, compasso, frase (e os pads, com a MÃO) → a ação de quem recebe:
+  seletor = a próxima opção (`acao.opcao:<knob>`), knob = pula (o "pulsa" do cabo de evento), entrada do mix = entra e sai, a etapa sem controle =
+  liga e desliga (`acao.alterna`), a fonte de arquivo = volta pra marca (▶) e a próxima da lista (▶▶). Na entrada de um mix/saída, o `L` liga um
+  movimento na opacidade dela (`linkLayerMv`). Os faders da MÃO aparecem como "MÃO · fader M2".
+- Testes `t6_mapa_q_blocos` e `t6_mapa_l_eventos` (com `FOTOQ=<pasta>`, o primeiro guarda as fotos de cada estado).
+- Fica pra depois (a lista do HANDOFF_PAINEL.md): "recebe de" escolhível, MIX com uma linha por entrada, vídeo e fundo na lente, o menu da etapa pelo
+  direito do mouse no mapa, medir o fps no PC de mesa.

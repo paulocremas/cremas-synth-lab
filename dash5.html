@@ -3678,13 +3678,13 @@ function newEvm(xy){ binding(EV_KEY, true).shaders.push({ file: 'ev', opacity: 1
 // dentro do modulo MAO. Assim o cabo, a faixa, o desfazer e o motor sao os mesmos de um alterador.
 const MAO_KEY = '~mao', MAO_IDS = ['mao-m1', 'mao-m2', 'mao-m3', 'mao-m4'], isMaoId = id => MAO_IDS.includes(id);
 const maoStore = () => stackOf(MAO_KEY);
-function newMao(xy){
+function newMao(xy, quieto){
   if (maoStore().length){ toast('a MÃO já está no patch (uma por cena)'); return; }
   binding(MAO_KEY, true).shaders.push({ file: 'mao', opacity: 1, id: 'h' + rid(), xy: snapXY(xy) });
   const cs = binding(CTL_KEY, true).shaders;
   MAO_IDS.forEach((id, i) => { if (!cs.some(c => c.id === id)) cs.push({ file: 'ctl', opacity: 1, id, mod: { sinal: { b: ['m' + (i + 1)], id, nome: 'M' + (i + 1) } } }); });
   mesa('b');
-  toast('MÃO: puxe o jack redondo de um fader até um knob · os pads disparam eventos (jack quadrado)');
+  if (!quieto) toast('MÃO: puxe o jack redondo de um fader até um knob · os pads disparam eventos (jack quadrado)');
 }
 function removeMao(){   // tira o modulo, os 4 corpos e as ligacoes deles (os knobs voltam a girar)
   forEachMod((m, w) => { if (isMaoId(m.id) && !w.ctl && (!w.row || w.layer != null)) dropMod(w); });
@@ -8840,7 +8840,7 @@ const cw = px => px * 0.602;   // DejaVu Sans Mono: avanço = 0,602 em
 
 /* ── texto que o layout precisa medir (o desenho usa as mesmas funções) ── */
 const sinal = k => k.off ? '‖' : k.fis != null && !k.p ? (k.fis < k.v ? '↑' : '↓') : k.p ? '●' : k.g || '';
-const tagTxt = (k, big) => k.q == 'mao' ? '' : big ? ({midi: 'MIDI ', tec: 'TECLA ', som: 'SOM ', alt: ''}[k.q] + k.r + ' ' + sinal(k) + (k.mais ? ' +1' : ''))
+const tagTxt = (k, big) => k.q == 'mao' ? '' : big ? (({midi: 'MIDI ', tec: 'TECLA ', som: 'SOM ', alt: '', ev: 'EVENTO '}[k.q] ?? '') + k.r + ' ' + sinal(k) + (k.mais ? ' +1' : ''))
   : k.r + sinal(k) + (k.mais ? '+1' : '');
 const tagW = (k, px = 10) => k.q == 'mao' ? 0 : Math.ceil(cw(px) * [...tagTxt(k)].length + 6);
 const valW = k => k.os ? 0 : [...String(k.tx || (k.lista ? `${k.li + 1}/${k.lista} ▶▶` : '100'))].length;
@@ -9435,7 +9435,18 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
 .pal .li{display:flex;gap:10px;align-items:center;height:26px;padding:0 10px;white-space:nowrap;cursor:pointer;overflow:hidden}.pal .li.on{background:var(--sel);color:#000}.pal .li.on b,.pal .li.on .dim,.pal .li.on .tp{color:#000}
 .pal .li .k{margin-left:auto}.pal .tp{width:84px;flex:none;color:var(--dim);overflow:hidden}
 .aj{position:absolute;left:40px;right:40px;top:30px;bottom:30px;border:1px solid #fff;background:#0c0c0c;pointer-events:auto;padding:10px 14px;overflow:auto;font-size:12px}
-.aj button{border:1px solid #666;padding:0 10px;height:24px}.aj table{border-collapse:collapse;width:100%;margin-top:8px}.aj td,.aj th{border-bottom:1px solid #2a2a2a;padding:3px 8px;text-align:left;vertical-align:top}.aj th{color:#fff}`;
+.aj button{border:1px solid #666;padding:0 10px;height:24px}.aj table{border-collapse:collapse;width:100%;margin-top:8px}.aj td,.aj th{border-bottom:1px solid #2a2a2a;padding:3px 8px;text-align:left;vertical-align:top}.aj th{color:#fff}
+:host{--ev:#46c98a}.ev{--c:var(--ev)}
+.qb{position:absolute;left:4px;right:4px;top:28px;bottom:4px;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden}.qb .nq{position:relative;flex:none;height:100%}
+.nq .d{overflow:hidden;text-overflow:ellipsis}.nq .tg{max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
+.ql .big .r{grid-template-columns:240px 1fr auto 150px}.ql .big.nomes .r{grid-template-columns:360px 1fr auto 60px}.ql .r .nb{margin-right:6px}
+.ql .r .x{grid-column:4;grid-row:1;display:flex;gap:4px;justify-content:flex-end;align-items:center}
+.ql .r .x button,.ql .ap{border:1px solid #555;padding:0 7px;line-height:20px;font-size:12px;color:var(--tx)}.ql .r .x button.on,.ql .ap.on{background:var(--c);color:#000;border-color:var(--c)}
+.ql .ap{grid-column:2/4;grid-row:1;text-align:center;touch-action:none}
+.ql .ls{grid-column:2/4;grid-row:1;border:1px solid #555;padding:0 8px;line-height:20px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;font-size:13px}.ql .ls:after{content:" ▾";color:var(--dim)}
+.ql .r.al .n{color:var(--c)}.qv{position:relative;flex:none;border:1px solid var(--ln2);background:#000}.qv canvas,.qv svg{display:block}
+.qv .pt{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;background:#fff;border:2px solid #000;outline:2px solid var(--c);display:none}
+.qv .cels{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:11px;line-height:13px;padding-top:2px;white-space:nowrap;overflow:hidden}.ql .r.pz .bar{opacity:.4}.qm>h3 kbd{color:#000;border-color:#000}`;
   const host = h('div', {id: 'mapa'}), sh = host.attachShadow({mode: 'open'});
   document.getElementById('grid').after(host);
   sh.innerHTML = `<style>${CSS}</style><div id="vis"></div><div id="main"></div><div id="tk"></div><div id="ov"></div>`;
@@ -9478,13 +9489,20 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       get: () => { const x = cur(); return x ? knobV(key, x, n) : fxDefault(file, n); },
       set: v => { const x = cur(); if (!x) return; if (n === 'opacity') x.opacity = r3(v); else setFxVal(key, x, n, v); },
       solta: () => { const x = cur(); if (!x || !x.mod || !x.mod[n]) return false; delete x.mod[n]; if (!Object.keys(x.mod).length) delete x.mod; return true; },
-      liga: id => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj >= 0) linkMv(key, jj, n, id); }}));
+      liga: id => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj >= 0) linkMv(key, jj, n, id); },
+      evFaz: `${knobLabel(n)} ${isChoice(file, n) || isSwitch(file, n) ? 'vai pra próxima opção' : 'pula (de → até)'}`,
+      evLiga: ev => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj < 0) return '';
+        if (isChoice(file, n) || isSwitch(file, n)){ x.acao = Object.assign({}, x.acao, {['opcao:' + n]: ev}); return 'b'; }
+        applyPreset(key, jj, n, 'pulsa'); const m = ((stackOf(key)[jj] || {}).mod || {})[n];   // (= o cabo de evento num knob do canvas: um alterador "pulsa" nesse evento)
+        if (m) editMod(key, jj, mm => { mm[n] = Object.assign({}, m, {ev: Object.assign({}, m.ev, {src: ev})}); }); return ''; }}));
   }
   function ctlCamada(u, L0){   // a entrada de um MIX/SAÍDA: a opacidade da camada (id = o do canvas)
     const key = u.key, from = L0.from, src = nodeKeyOfRef(from), cur = () => ((rowOf(key) || {}).layers || []).find(L => L.from === from);
     return ctl({id: u.row.id === 'o1' && src ? 'row:' + src : `lay:${key}:${from}`, n: 'entrada', io: IO_OVL,
       md: () => ((cur() || {}).mod || {}).opacity, get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = r3(v); },
-      solta: () => { const x = cur(); if (!x || !x.mod || !x.mod.opacity) return false; delete x.mod.opacity; if (!Object.keys(x.mod).length) delete x.mod; return true; }});
+      solta: () => { const x = cur(); if (!x || !x.mod || !x.mod.opacity) return false; delete x.mod.opacity; if (!Object.keys(x.mod).length) delete x.mod; return true; },
+      liga: id => { const i = ((rowOf(key) || {}).layers || []).findIndex(L => L.from === from); if (i >= 0) linkLayerMv(key, i, id); },
+      evFaz: 'a entrada entra e sai', evLiga: ev => { const x = cur(); if (!x) return ''; x.acao = {alterna: ev}; return 'o'; }});
   }
   function roupa(u){
     if (!u) return {nm: '?'};
@@ -9501,6 +9519,9 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (foco) foco.id = achar(foco) || null;
     if (!foco || !foco.id){ const r = (G.faixas[0] || {}).etapas?.[0] || Object.keys(G.nos)[0]; foco = r ? {key: T.un[r].key, j: T.un[r].j, ci: 0, id: r} : null; }
     if (foco) foco.ci = Math.max(0, Math.min(foco.ci, todos(G.nos[foco.id]).length - 1));
+    BQ = blocos(); const iq = BQ.findIndex(b => b.chave === qmCh);   // o bloco escolhido pela IDENTIDADE (a ordem muda quando a mesa muda)
+    qmSel = iq >= 0 ? iq : Math.max(0, Math.min(qmSel, BQ.length - 1)); qmCh = (BQ[qmSel] || {}).chave || '';
+    if (painel == 'qml' && !BQ.length) painel = 'qm';
   }
   const pvKey = id => { const u = T.un[id]; return (PRE.cena && !(G.nos[id] && G.nos[id].nv === 5) ? 'pre~' : '') + u.key; };   // no PRÉ a SAÍDA é a do ar
 
@@ -9530,14 +9551,152 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     return `<div class="r ${k.q} ${o.cf ? 'cf' : ''} ${o.nb ? 'alvo' : ''}" data-k="${id}|${ci}" style="top:${o.y}px;height:${o.h}px">${pl}<span class="n">${o.nb ? `<i class="nb">${o.nb}</i>` : ''}${esc(o.nome || k.n)}</span><span class="v">${esc(valTxt(k, v))}</span>${modo == 'mini' ? '' : barH(k, v)}${q}</div>`;
   }
   const focoCaixa = () => !foco || !L ? null : L.caixas[foco.id] ? foco.id : (L.rep || {})[foco.id] || null;
-  function movers(){
-    const m = new Map();
-    for (const id of Object.keys(G.nos)) todos(G.nos[id]).forEach((k, ci) => { if (k.q == 'mao') return; const key = k.q + ':' + k.r;
-      if (!m.has(key)) m.set(key, {q: k.q, r: k.r, alvos: [], k}); m.get(key).alvos.push({id, ci, k}); });
-    const ord = {midi: 0, alt: 1, som: 2, tec: 3};
-    return [...m.values()].sort((a, b) => ord[a.q] - ord[b.q]);
+  // ── Q = OS BLOCOS DE VERDADE (falta antes da rodada 5, 2026-12-22): um bloco por FONTE de movimento — cada alterador da cena (com ou sem alvo:
+  // o que não move nada também aparece), o botão, o ADSR no fio, cada aparelho MIDI, cada EVENTO com as ações dele (moram no destino: acao) e a MÃO
+  // (faders M1–M4 + pads). A lente (Z) num bloco = painel 'qml': as linhas DELE (sinal, frequência, faixa por alvo com ⇅ e ∞, a curva do botão/ADSR,
+  // a entrada do ADSR, as ações do evento). Os dados são os de sempre (~ctl, acao, macros): o bloco é casca.
+  let BQ = [], qmCh = '', qlCi = 0;
+  const EVQ = ['kick', 'caixa', 'chimbal', 'golpe', 'batida', 'compasso', 'frase'];
+  const evCurto = ev => { ev = String(ev); return ev.startsWith('cmp:') ? '≥½' : ev.startsWith('pad:') ? 'PAD' + ev.slice(4) : ev.startsWith('secao:') ? ev.slice(6).toUpperCase()
+    : String(evTxt(ev)).split(/[\s(]/)[0].toUpperCase().slice(0, 8); };
+  const rotDe = (key, j) => Object.keys(T.un).find(r => T.un[r].key === key && (j == null || T.un[r].j === j)) || null;
+  function evLigas(){   // as ligações de evento da mesa: {ev, r (o rótulo da etapa), nome (o que recebe), faz, onde ('b' | 'o'), poe(ev), tira()}
+    // (poe/tira buscam o objeto NA HORA: o SSE troca os objetos da mesa sem mudar a forma, e um objeto guardado seria o velho)
+    const L = [], limpa = o => { if (o && o.acao && !Object.keys(o.acao).length) delete o.acao; };
+    const VERBO = {alterna: 'liga e desliga', liga: 'liga', desliga: 'desliga'};
+    const mexe = (pega, v) => ({poe: e2 => { const o = pega(); if (o) o.acao = Object.assign({}, o.acao, {[v]: e2}); }, tira: () => { const o = pega(); if (o && o.acao){ delete o.acao[v]; limpa(o); } }});
+    for (const [r, u] of Object.entries(T.un)){
+      if (u.kind === 'atom'){ const key = u.key, id = u.it.id, j0 = u.j, pega = () => { const st = stackOf(key); return (id && st.find(x => x.id === id)) || st[j0]; };
+        for (const [v, ev] of Object.entries(u.it.acao || {})){ if (!ev) continue; const op = v.startsWith('opcao:');
+          L.push(Object.assign({ev, r, nome: op ? knobLabel(v.slice(6)) : 'LIGA', faz: op ? 'a próxima opção' : VERBO[v] || v, onde: 'b'}, mexe(pega, v))); } }
+      else if (u.kind === 'src'){ const key = u.key; for (const [v, t] of [['tocar', 'volta pra marca (▶)'], ['proxima', 'a próxima da lista (▶▶)']]){ const ev = (u.row.acao || {})[v]; if (!ev) continue;
+        L.push(Object.assign({ev, r, nome: v === 'tocar' ? '▶ do vídeo' : '▶▶ da lista', faz: t, onde: 'o'}, mexe(() => rowOf(key), v))); } }
+      else if (u.kind === 'mix' || u.kind === 'out'){ const key = u.key; (u.row.layers || []).forEach((Ly, i) => { const from = Ly.from, pega = () => ((rowOf(key) || {}).layers || []).find(x => x.from === from);
+        for (const [v, ev] of Object.entries(Ly.acao || {})){ if (!ev || !VERBO[v]) continue; const de = rotDe(nodeKeyOfRef(from) || '') || '?';
+          L.push(Object.assign({ev, r, nome: 'entrada ' + de, faz: v === 'alterna' ? 'entra e sai' : v === 'liga' ? 'entra' : 'sai', onde: 'o'}, mexe(pega, v))); } }); }
+    }
+    return L;
   }
-  const alvosQm = () => painel == 'qm' ? (movers()[qmSel] || {alvos: []}).alvos : [];
+  function blocos(){
+    const by = new Map(), add = (ch, o) => by.get(ch) || by.set(ch, Object.assign({chave: ch, alvos: []}, o)).get(ch);
+    const mao = maoStore().length > 0;
+    if (mao) add('mao', {q: 'alt', r: 'MÃO', tipo: 'mao'});
+    for (const c of ctlStore()){ const m = (c.mod || {}).sinal; if (!m || (mao && isMaoId(c.id))) continue; const t = quem(m);
+      add('c:' + c.id, {q: t.q, r: t.r, tipo: m.modo === 'botao' ? 'botao' : m.modo === 'adsr' ? 'adsr' : 'alt', id: c.id}); }
+    for (const id of Object.keys(G.nos)) todos(G.nos[id]).forEach((k, ci) => { if (k.q == 'mao') return; const md = k._o.md(), mid = md && md.id;
+      const ch = k.q == 'midi' ? 'midi:' + k.r : mid && by.has('c:' + mid) ? 'c:' + mid : mid && mao && isMaoId(mid) ? 'mao' : k.q + ':' + k.r;
+      add(ch, {q: k.q, r: k.r, tipo: k.q == 'midi' ? 'midi' : 'alt'}).alvos.push({id, ci, k}); });
+    for (const e of evLigas()){ const b = add('ev:' + e.ev, {q: 'ev', r: evCurto(e.ev), tipo: 'ev', ev: e.ev, ligas: []}); b.ligas.push(e); if (G.nos[e.r]) b.alvos.push({id: e.r, ci: -1, e}); }
+    const ord = b => b.q == 'midi' ? 0 : b.tipo == 'mao' ? 1 : b.q == 'alt' ? 2 : b.q == 'som' ? 3 : b.q == 'tec' ? 4 : 5;
+    return [...by.values()].map(b => Object.assign(b, {k: (b.alvos.find(a => a.k) || {}).k || {q: b.q, r: b.r}})).sort((a, b) => ord(a) - ord(b));
+  }
+  const movers = () => BQ;
+  const blocoSel = () => BQ[qmSel] || null;
+  const noQ = () => painel == 'qm' || painel == 'qml';
+  const alvosQm = () => noQ() ? (blocoSel() || {alvos: []}).alvos : [];
+  const sinalDe = id => ((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || null;
+  function nivelB(b){   // o sinal do bloco AGORA (0..1): a barra no Q e o traço na lente
+    const m = b && b.id && sinalDe(b.id);
+    if (m) return modLevel(m, lastAudio);
+    if (!b) return 0;
+    if (b.tipo == 'mao') return Math.max(...macroV);
+    if (b.tipo == 'ev') return Math.max(0, 1 - (performance.now() - (evVisto[b.ev] || -1e9)) / 350);
+    const md = b.k._o && b.k._o.md(); return md && !md.pausa ? modLevel(md, lastAudio) : (b.k.v || 0) / 100;
+  }
+  const evVisto = {}, evCont = {};   // a hora em que cada evento bateu (os contadores do motor: lastEvc)
+  function tipoTxt(b){
+    if (b.tipo == 'mao') return `4 faders · 4 pads`;
+    if (b.tipo == 'ev') return `${b.ligas.length} aç${b.ligas.length > 1 ? 'ões' : 'ão'} · ${evTxt(b.ev)}`;
+    if (b.tipo == 'midi') return 'aparelho';
+    const m = b.id && sinalDe(b.id); return m ? modShort(m) : b.q == 'som' ? 'som' : 'alterador';
+  }
+  // as LINHAS da lente de um bloco: {t: num | passos | esc | lista | faixa | apertar | alvo, n, get, set, fmt, os, id (MIDI), sub, alvo: {id, ci}, …}
+  function faixaLinha(cid, u, i, pre){
+    const a = BQ.flatMap(b => b.alvos).find(x => x.k && x.k._o.md() === mvUseMod(u)), no = a && G.nos[a.id];
+    const s = u.layer == null ? stackOf(u.key)[u.j ?? 0] : null;
+    const nome = (pre || '') + (no ? `${a.id} ${no.nm} › ${a.k.n}` : u.layer != null ? `entrada ${u.layer + 1} de ${mixShow(rowOf(u.row) || {})}` : `${knobLabel(u.n)} de ${fxName((s || {}).file || '')} (dobrado)`);
+    return {t: 'faixa', n: nome, u, cid, i, alvo: a ? {id: a.id, ci: a.ci} : null, io: u.layer != null ? IO_OVL : KNOB_BIND, volta: useVolta(u),
+      get: () => mvUseLoHi(u), set: (lo, hi) => faixaPoe(u, lo, hi), md: () => mvUseMod(u)};
+  }
+  function faixaPoe(u, lo, hi){ lo = r3(lo); hi = r3(hi);   // (= o rgSet do canvas)
+    if (u.layer != null){ const L0 = ((rowOf(u.row) || {}).layers || [])[u.layer]; if (L0 && L0.mod && L0.mod.opacity) L0.mod.opacity = Object.assign({}, L0.mod.opacity, {lo, hi}); return; }
+    const x = stackOf(u.key)[u.j ?? 0]; if (x && x.mod && x.mod[u.n]) x.mod[u.n] = Object.assign({}, x.mod[u.n], {lo, hi}); }
+  function sinalPoe(id, fn, save){   // muda a RECEITA do alterador e de toda ligação dele (mesmo id = o mesmo movimento; a faixa de cada um fica)
+    const m = sinalDe(id); if (!m) return; if (fn) fn(m);
+    const rows = shareMv(m);
+    if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', {ctl: 1, mv: 1}); } else { sendBindingsLive(); if (rows) sendOverlaysLive(); }
+    if (G6) G6.dirty(); }
+  const passosL = (n, L, fmt, get, poe, o = {}) => Object.assign({t: 'passos', n, L, fmt, get, set: (v, save) => poe(v, save)}, o);
+  const escL = (n, os, get, set, o = {}) => Object.assign({t: os.length > 5 ? 'lista' : 'esc', n, os, get, set}, o);
+  function linhasSinal(id){
+    const R = [], m = sinalDe(id); if (!m) return R;
+    const vivo = (fn, nome) => (v, save) => sinalPoe(id, mm => { fn(mm, v); if (nome) delete mm.nome; }, save);
+    const MODOS = ['loop', 'disparo', 'segue'], modo = modeOf(m);
+    R.push(escL('faz', ['LFO (volta)', 'envelope (dispara)', 'segue um sinal'], () => MODOS.indexOf(modeOf(sinalDe(id) || {})), i => vivo((mm, v) => {
+      mm.modo = v; delete mm.nome;
+      if (v === 'loop'){ mm.b = ['lfo']; mm.lfo = mm.lfo || {f: 'sin', r: 4, ph: 0}; delete mm.ev; delete mm.env; delete mm.seg; }
+      if (v === 'disparo'){ mm.b = []; mm.ev = mm.ev || {src: 'kick'}; mm.env = mm.env || {a: 0, d: 0.5}; delete mm.lfo; delete mm.seg; }
+      if (v === 'segue'){ mm.b = (mm.b || []).filter(x => x !== 'lfo'); if (!mm.b.length) mm.b = ['subbass']; mm.seg = mm.seg || {a: 10, r: 200}; delete mm.ev; delete mm.env; delete mm.lfo; } })(MODOS[i], true),
+      {sub: 'o que faz o sinal: dá voltas no tempo, dispara num evento ou segue o som/a imagem'}));
+    if (modo === 'loop') R.push(escL('forma', LFO_SHAPES.map(x => x[1]), () => Math.max(0, LFO_SHAPES.findIndex(x => x[0] === (((sinalDe(id) || {}).lfo || {}).f || 'sin'))),
+      i => vivo((mm, f) => { mm.lfo = Object.assign({r: 4, ph: 0}, mm.lfo, {f}); if (f === 'passos' && !mm.lfo.st) mm.lfo.st = [1, 0, 0.5, 0, 0.75, 0, 0.25, 0]; }, 1)(LFO_SHAPES[i][0], true)));
+    if (modo === 'disparo'){ const evs = [...new Set([...EVQ, ...(VOCAB.events || []), (m.ev || {}).src].filter(Boolean))];
+      R.push(escL('quando', evs.map(evTxt), () => evs.indexOf(((sinalDe(id) || {}).ev || {}).src), i => vivo((mm, v) => { mm.ev = Object.assign({}, mm.ev, {src: v}); }, 1)(evs[i], true), {sub: 'o evento que dispara o envelope'})); }
+    if (frqField(m)){ const E = EK.frq, L = () => ekL('frq', sinalDe(id) || {});
+      R.push(passosL('frequência', null, v => E.fmt(v, sinalDe(id) || {}), () => E.get(sinalDe(id) || {}), (v, save) => frqSet(id, v, save), {Lf: L, id: 'frq:' + id, sub: '− + mais lenta / mais rápida'}));
+      R.push(escL('conta em', ['batidas (segue o BPM)', 'segundos (Hz)'], () => ekHz(sinalDe(id) || {}) ? 1 : 0, i => frqUnid(id, !!i))); }
+    if (modo === 'disparo'){
+      if (m.ev) R.push(passosL('segura', SEGURA_L, holdFmt, () => +(((sinalDe(id) || {}).env || {}).h || 0), (v, save) => ekSet(id, 'h', v, save), {id: 'hold:' + id, sub: 'quanto fica no topo antes de cair'}));
+      const BO = BEAT_OPTS.map(x => x[0]), bfmt = v => (BEAT_OPTS.find(x => x[0] === v) || [0, v])[1] + ' bat';
+      R.push(passosL('sobe', BO, bfmt, () => +(((sinalDe(id) || {}).env || {}).a || 0), vivo((mm, v) => { mm.env = Object.assign({d: 0.5}, mm.env, {a: v}); }), {sub: 'quanto demora pra subir'}));
+      R.push(passosL('cai', BO.slice(1), bfmt, () => +(((sinalDe(id) || {}).env || {}).d || 0.5), vivo((mm, v) => { mm.env = Object.assign({a: 0}, mm.env, {d: v}); }), {sub: 'quanto demora pra cair'})); }
+    if (modo === 'segue'){ const S = [...SOUND_GRP, ['kick', 'kick'], ...MUSIC_SRC, ...FINE_BANDS, ...IMG_MODS.map(([k, t]) => [k, 'imagem: ' + t]), ...TRACK_SRC, ...MACROS];
+      R.push(escL('segue', S.map(x => x[1]), () => S.findIndex(x => ((sinalDe(id) || {}).b || [])[0] === x[0]), i => vivo((mm, v) => { mm.b = [v]; }, 1)(S[i][0], true), {sub: 'de onde vem o sinal (som, imagem, corpo, mão)'}));
+      const MO = MS_OPTS.map(x => x[0]), mfmt = v => (MS_OPTS.find(x => x[0] === v) || [0, v + ' ms'])[1];
+      R.push(passosL('ataque', MO, mfmt, () => +(((sinalDe(id) || {}).seg || {}).a ?? 10), vivo((mm, v) => { mm.modo = 'segue'; mm.seg = Object.assign({r: 200}, mm.seg, {a: v}); })));
+      R.push(passosL('soltura', MO, mfmt, () => +(((sinalDe(id) || {}).seg || {}).r ?? 200), vivo((mm, v) => { mm.modo = 'segue'; mm.seg = Object.assign({a: 10}, mm.seg, {r: v}); }))); }
+    R.push(escL('quantidade', QTY_OPTS.map(x => x[1]), () => Math.max(0, QTY_OPTS.findIndex(x => x[0] === ((sinalDe(id) || {}).q || ''))), i => vivo((mm, v) => { if (v) mm.q = v; else delete mm.q; })(QTY_OPTS[i][0], true),
+      {sub: 'um sinal que dá a profundidade (energia: quase nada na intro, fundo no drop)'}));
+    return R;
+  }
+  function linhasForma(id, tipo){   // o botão (com ou sem a forma) e o ADSR no fio: os knobs viram linhas
+    const R = [], bt = tipo == 'botao', ad = bt ? !!(btnOf(id) || {}).adsr : true;
+    const get = k => () => (bt ? btnOf(id) || BTN_PADRAO : adsrOf(id) || ADSR_PADRAO)[k], poe = k => (v, save) => (bt ? btnSet : adsrSet)(id, b => { b[k] = r3(clamp01(v)); }, save);
+    if (bt){
+      R.push({t: 'apertar', n: 'aperto', id: 'btn:' + id, sub: 'segure B (ou aqui) · solta = cai', aperta: on => btnPress(id, on, on)});
+      R.push(escL('jeito', ['segurar', 'disparar'], () => (btnOf(id) || BTN_PADRAO).g ? 0 : 1, i => btnSet(id, b => { b.g = i ? 0 : 1; }, true), {sub: 'segurar = fica enquanto segura · disparar = a forma inteira a cada aperto'}));
+      R.push(escL('forma', ['só o aperto', 'com ADSR'], () => ad ? 1 : 0, i => btnSet(id, b => { if (i){ b.adsr = 1; if (!b.a && !b.d && b.s === 1 && !b.r) Object.assign(b, ADSR_PADRAO); } else delete b.adsr; }, true)));
+      R.push({t: 'num', n: 'quanto', id: `bk:${id}:q`, get: get('q'), set: poe('q'), fmt: v => btnFmt('q', v), sub: 'o tamanho do movimento'});
+    } else {
+      const outros = () => ctlStore().filter(c => c.id !== id && (c.mod || {}).sinal && !adsrLoop(c.id, id));
+      R.push({t: 'lista', n: 'entrada', os: null, osF: () => ['nenhuma', ...outros().map(c => `${quem(c.mod.sinal).r} · ${ctlName(c.mod.sinal)}`)],
+        get: () => { const e = (sinalDe(id) || {}).ent; return e ? 1 + outros().findIndex(c => c.id === e) : 0; },
+        set: i => i ? linkAdsr(id, outros()[i - 1].id) : unlinkAdsr(id), sub: 'abre quando o sinal dela passa de ½'});
+    }
+    if (ad) AK.forEach((k, i) => R.push({t: 'num', n: AK_NOME[i], id: `bk:${id}:${k}`, get: get(k), set: poe(k), fmt: v => btnFmt(k, v), forma: 1}));
+    return R;
+  }
+  function linhasQ(b){
+    if (!b) return [];
+    const faixas = (cid, pre) => ctlRowsOf(cid).map((u, i) => faixaLinha(cid, u, i, pre));
+    if (b.tipo == 'mao'){
+      const R = MAO_IDS.map((mid, i) => ({t: 'num', n: 'fader M' + (i + 1), id: 'macro:' + (i + 1), io: IO_MACRO, get: () => macroV[i], set: v => { macroV[i] = r3(v); }, fmt: v => Math.round(v * 100),
+        sub: (n => n ? `move ${n}` : 'não move nada ainda: L num controle liga ele')(ctlRowsOf(mid).length)}));
+      for (let i = 1; i <= 4; i++) R.push({t: 'apertar', n: 'pad ' + i, id: 'pad:' + i, aperta: on => { if (on) padFire(i); }, ev: 'pad:' + i,
+        sub: (n => n ? `dispara o evento pad ${i} · ${n} aç${n > 1 ? 'ões' : 'ão'}` : `dispara o evento pad ${i}`)(BQ.filter(x => x.tipo == 'ev' && x.ev === 'pad:' + i).reduce((s, x) => s + x.ligas.length, 0))});
+      MAO_IDS.forEach((mid, i) => R.push(...faixas(mid, `M${i + 1} → `)));
+      return R;
+    }
+    if (b.tipo == 'ev'){ const evs = [...new Set([...EVQ, ...(maoStore().length ? ['pad:1', 'pad:2', 'pad:3', 'pad:4'] : []), b.ev])];
+      return b.ligas.map(e => ({t: 'lista', n: `${e.r} ${(G.nos[e.r] || {}).nm || ''} › ${e.nome}`, os: evs.map(evTxt), get: () => evs.indexOf(e.ev), set: i => evMuda(e, evs[i]), liga: e,
+        alvo: G.nos[e.r] ? {id: e.r, ci: -1} : null, sub: `${e.faz} a cada ${evTxt(e.ev)} · Del solta · a lista troca o evento`})); }
+    if (b.tipo == 'midi') return b.alvos.map(a => ({t: 'alvo', n: `${a.id} ${G.nos[a.id].nm} › ${a.k.n}`, alvo: {id: a.id, ci: a.ci}, k: a.k, sub: `MIDI ${b.r} manda direto · Enter vai até ele · Del solta`}));
+    if (!b.id) return b.alvos.map(a => ({t: 'alvo', n: `${a.id} ${G.nos[a.id].nm} › ${a.k.n}`, alvo: {id: a.id, ci: a.ci}, k: a.k, sub: 'Enter vai até ele'}));
+    const R = b.tipo == 'alt' ? linhasSinal(b.id) : linhasForma(b.id, b.tipo);
+    return [...R, ...faixas(b.id)];
+  }
+  function evMuda(e, ev){ if (ev === e.ev) return; e.poe(ev); mesa(e.onde, {ctl: 1}); qmCh = 'ev:' + ev; toast(`${e.nome}: agora a cada ${evTxt(ev)} (Ctrl+Z volta)`); refaz(true); }
+  function evTira(es){ const o = new Set(); for (const e of es){ e.tira(); o.add(e.onde); } mesa([...o].join(''), {ctl: 1}); toast(`${es.length > 1 ? es.length + ' ações tiradas' : 'ação tirada'} (Ctrl+Z volta)`); refaz(true); }
   function caixaH(id, b){
     const fc = focoCaixa() == id, sty = `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`;
     if (b.dobra){
@@ -9547,7 +9706,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const no = G.nos[id], g = b.geo, m = b.modo, sai = no.nv == 5, al = alvosQm(), cs = no.cs || [];
     const nbDe = ci => { const i = al.findIndex(a => a.id == id && a.ci == ci); return i < 0 ? 0 : i + 1; };
     let s = `<section class="bx ${m} ${fc ? 'foco' : ''} ${sai ? 'sai' : ''} ${no.off ? 'off' : ''} ${al.some(a => a.id == id) ? 'temalvo' : ''}" data-id="${id}" style="${sty}">`;
-    s += `<h3>${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : '● NO AR') : no.off ? '‖' : no.ref ? esc(no.ref) : '■'}</span>`}</h3>`;
+    const nbC = nbDe(-1), bq = nbC ? (blocoSel() || {}).q : '';
+    s += `<h3>${nbC ? `<i class="nb ${bq}" style="--c:var(--${bq})">${nbC}</i>` : ''}${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : '● NO AR') : no.off ? '‖' : no.ref ? esc(no.ref) : '■'}</span>`}</h3>`;
     s += `<div class="th" data-pv="${esc(pvKey(id))}" style="top:${g.th.y}px;height:${g.th.h}px;${m == 'dob' ? 'left:4px;right:4px' : ''}"></div>`;
     if (m == 'dob'){
       s += `<div class="dl" style="top:${g.th.y + g.th.h + 2}px">${g.itens.map(t => t.k ? `<span class="x">${tagH(t.k)}<span class="dv">${esc(valTxt(t.k, vivo(t.k)))}</span></span>` : `<span class="${t.mao ? 'm' : ''}">${esc(t.txt)}</span>`).join('')}</div>`;
@@ -9604,21 +9764,106 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       <div class="big" style="flex:1;min-width:0;max-height:${hh - 34}px;overflow-y:auto">${lin || (no.inf || []).map(x => `<div style="height:30px;font-size:14px;display:flex;align-items:center">${x}</div>`).join('')}</div>${info}</div></div>`;
   }
   function qmH(hh){
-    const ms = movers(), w = MAIN.clientWidth, n = Math.max(1, ms.length), bw = Math.max(110, Math.floor((w - (n - 1) * 6) / n));
-    if (!ms.length) return `<div class="painel qm" style="height:${hh}px"><h3><b>QUEM MEXE</b><span>· nada mexe nesta cena além da mão</span></h3></div>`;
-    return `<div class="painel qm" style="height:${hh}px"><h3><b>QUEM MEXE</b><span>· ${ms.length} movimento${ms.length > 1 ? 's' : ''} nesta cena</span><span class="lg">clique escolhe: os alvos acendem com o número</span></h3>
-    ${ms.map((m, i) => { const pa = m.alvos.every(a => a.k.off);
-      return `<div class="nq ${m.q} ${i == qmSel ? 'pk' : ''} ${pa ? 'pausa' : ''}" data-mv="${i}" style="left:${i * (bw + 6)}px;top:28px;width:${bw}px;height:${hh - 32}px">
-      <span class="tg ${m.q} ${pa ? 'oco' : ''}">${esc(LY.tagTxt(pa ? {...m.k, off: 1} : m.k))}</span><div style="height:16px;margin:5px 0 3px"><span class="bar" style="cursor:default" data-mvb="${i}"><i class="fx" style="width:0%"></i></span></div>
-      <div class="d">move <b>${m.alvos.length}</b></div><div class="d">${pa ? 'pausado' : m.q == 'midi' ? 'aparelho' : m.q == 'som' ? 'som' : m.q == 'tec' ? 'botão' : 'alterador'}</div></div>`; }).join('')}</div>`;
+    const ms = BQ;
+    if (!ms.length) return `<div class="painel qm" style="height:${hh}px"><h3><b>QUEM MEXE</b><span>· nada mexe nesta cena além da mão · L num controle liga um movimento</span></h3></div>`;
+    const w = MAIN.clientWidth - 8, n = ms.length, bw = Math.max(130, Math.floor((w - (n - 1) * 6) / n));
+    return `<div class="painel qm" style="height:${hh}px"><h3><b>QUEM MEXE</b><span>· ${n} bloco${n > 1 ? 's' : ''} nesta cena</span><span class="lg"><kbd>Z</kbd>abre o bloco · 2 cliques também · os alvos acendem com o número</span></h3><div class="qb">
+    ${ms.map((m, i) => { const pa = m.alvos.length > 0 && m.alvos.every(a => a.k && a.k.off), nA = m.tipo == 'ev' ? m.ligas.length : m.alvos.length;
+      return `<div class="nq ${m.q} ${i == qmSel ? 'pk' : ''} ${pa ? 'pausa' : ''}" data-mv="${i}" style="width:${bw}px">
+      <span class="tg ${m.q} ${pa ? 'oco' : ''}">${esc(LY.tagTxt({q: m.q, r: m.r, off: pa ? 1 : 0}))}</span><div style="height:10px;margin:3px 0 1px"><span class="bar" style="cursor:default;height:6px" data-mvb="${i}"><i class="fx" style="width:0%"></i></span></div>
+      <div class="d">${m.tipo == 'ev' ? 'faz' : 'move'} <b>${nA}</b>${pa ? ' · pausado' : ''}</div><div class="d">${esc(tipoTxt(m))}</div></div>`; }).join('')}</div></div>`;
+  }
+  // a LENTE DO BLOCO (Z no Q): as linhas dele embaixo, na largura toda (o mapa segue em cima, com os alvos numerados); à esquerda, a CURVA (botão com
+  // ADSR, ADSR no fio) ou o TRAÇO do sinal nos últimos 2,2 s
+  let QL = [];
+  const QST = {}, QHIST = [];   // o estado do envelope daqui (a curva: não mexe no do motor nem no da tela antiga) · o traço do bloco aberto
+  const nomeB = b => b.tipo == 'mao' ? 'MÃO' : b.tipo == 'ev' ? 'EVENTO ' + evTxt(b.ev) : b.tipo == 'midi' ? 'MIDI ' + b.r : b.id && sinalDe(b.id) ? `${b.r} · ${ctlName(sinalDe(b.id))}` : b.r;
+  const temCurva = b => !!b && (b.tipo == 'adsr' || (b.tipo == 'botao' && !!(btnOf(b.id) || {}).adsr));
+  const formaDe = b => b.tipo == 'adsr' ? adsrOf(b.id) || ADSR_PADRAO : btnOf(b.id) || BTN_PADRAO;
+  function curvaQ(p, w, hh){   // a curva em blocos (a do clicável aprovado); P = onde cada fase começa (0..1)
+    const a = p.a ?? 0, d = p.d ?? 0, s = clamp01(p.s ?? 1), r = p.r ?? 0;
+    const wa = .10 + .22 * a, wd = .12 + .25 * d, wr = .12 + .25 * r, ws = 1 - wa - wd - wr, n = Math.max(8, Math.round(w / 8)), cw_ = w / n;
+    const y = x => x < wa ? x / wa : x < wa + wd ? 1 - (1 - s) * (x - wa) / wd : x < wa + wd + ws ? s : s * (1 - (x - wa - wd - ws) / wr);
+    let g = '';
+    for (let i = 0; i < n; i++){ const v = y((i + .5) / n), bh = Math.max(1, Math.round(v * (hh - 4))), x = (i * cw_).toFixed(1), ww = (cw_ - 1).toFixed(1);
+      g += `<rect x="${x}" y="${hh - bh}" width="${ww}" height="${bh}" fill="var(--c)" opacity=".45"/><rect x="${x}" y="${hh - bh}" width="${ww}" height="2" fill="var(--c)"/>`; }
+    for (const x of [wa, wa + wd, wa + wd + ws]) g += `<path d="M${(x * w).toFixed(1)} 0V${hh}" stroke="#777" stroke-dasharray="2 3"/>`;
+    return {svg: `<svg width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}">${g}</svg>`, P: [0, wa, wa + wd, wa + wd + ws, 1], s};
+  }
+  function lenteQH(hh){
+    const b = blocoSel(); if (!b) return qmH(hh);
+    QL = linhasQ(b); qlCi = Math.max(0, Math.min(qlCi, QL.length - 1));
+    const ch = hh - 34, gw = b.tipo == 'midi' || !b.id && b.tipo != 'mao' && b.tipo != 'ev' ? 0 : Math.round(Math.min(MAIN.clientWidth * .34, ch * 16 / 9));
+    const rb = Math.max(36, Math.min(50, Math.floor(ch / Math.max(1, QL.length)))), al = b.alvos;
+    const nbQ = a => { const i = al.findIndex(x => x.id == a.id && x.ci == a.ci); return i < 0 ? 0 : i + 1; };
+    const linha = (r, ci) => { let mid = '', v = '', x = '';
+      if (r.t == 'esc') mid = `<span class="os">${r.os.map((o, j) => `<span data-qo="${j}">${esc(o)}</span>`).join('')}</span>`;
+      else if (r.t == 'lista') mid = `<span class="ls" data-ql="1"></span>`;
+      else if (r.t == 'apertar') mid = `<button class="ap" data-qp="1">${r.ev ? 'BATE' : 'APERTA'}</button>`;
+      else if (r.t == 'faixa'){ mid = `<span class="bar" data-qb="1"><i class="fa"></i><i class="fx"></i><i class="vv"></i></span>`; v = '<span class="v"></span>';
+        x = `<span class="x"><button data-qa="inv" title="inverter: o que sobe passa a descer">⇅</button>${r.volta ? '<button data-qa="gira" title="sem fim: o sinal vira a velocidade (faixa cheia = 1 volta/s)">∞</button>' : ''}</span>`; }
+      else if (r.t == 'alvo'){ mid = `<span class="bar" style="cursor:default"><i class="fx"></i></span>`; v = '<span class="v"></span>'; }
+      else { mid = `<span class="bar" data-qb="1"><i class="fx"></i></span>`; v = '<span class="v"></span>'; }
+      const nb = r.alvo ? nbQ(r.alvo) : 0;
+      return `<div class="r ${b.q} ${qlCi == ci ? 'cf' : ''} ${r.alvo ? 'al' : ''}" data-q="${ci}" style="height:${rb}px"><span class="n">${nb ? `<i class="nb">${nb}</i>` : ''}${esc(r.n)}</span>${mid}${v}${x}<span class="sb">${esc(r.sub || '')}</span></div>`; };
+    let vis = '';
+    if (gw){ const cu = temCurva(b);
+      vis = `<div class="qv" style="width:${gw}px;height:${ch}px">${cu ? `<div class="cv" style="position:absolute;left:0;right:0;top:20px;bottom:30px"></div><i class="pt"></i><div class="cels" style="position:absolute;left:0;right:0;bottom:0;height:30px;border-top:1px solid #777"></div>` : `<canvas width="${gw - 2}" height="${ch - 22}" style="margin-top:20px"></canvas>`}
+        <span style="position:absolute;left:6px;top:3px;font-size:12px"><span class="dim">agora</span> <b class="qy">0</b></span></div>`; }
+    const lg = b.tipo == 'ev' ? 'Z volta · ← → bloco · ↑ ↓ ação · − + troca o evento · Enter vai até lá · Del solta' : b.tipo == 'midi' ? 'Z volta · ← → bloco · ↑ ↓ alvo · Enter vai até lá · Del solta'
+      : 'Z volta · ← → bloco · ↑ ↓ linha · − + muda · [ ] abre/fecha a faixa · Enter vai até o alvo';
+    return `<div class="painel ql ${b.q}" style="height:${hh}px;border-color:var(--c)"><h3 style="background:var(--c)"><b>${esc(nomeB(b))}</b><span>· ${esc(tipoTxt(b))}</span><span>· ${b.tipo == 'ev' ? 'faz' : 'move'} ${b.tipo == 'ev' ? b.ligas.length : al.length}</span><span class="lg">${lg}</span></h3>
+      <div style="display:flex;gap:16px;padding:6px 9px">${vis}<div class="big ${b.tipo == 'ev' || b.tipo == 'midi' || !b.id && b.tipo != 'mao' ? 'nomes' : ''}" style="flex:1;min-width:0;max-height:${ch}px;overflow-y:auto">${QL.map(linha).join('') || '<div class="dim" style="padding:10px;font-size:13px">este bloco não move nada: L num controle liga ele</div>'}</div></div></div>`;
+  }
+  function andaQ(){   // os valores da lente do bloco e as barras do Q, NO LUGAR (a cada quadro)
+    const t0 = performance.now(); for (const [ev, n] of Object.entries(lastEvc || {})){ if (evCont[ev] != null && evCont[ev] !== n) evVisto[ev] = t0; evCont[ev] = n; }
+    if (painel == 'qm') MAIN.querySelectorAll('[data-mvb]').forEach(e => { const m = BQ[+e.dataset.mvb]; if (m) e.firstChild.style.width = Math.round(100 * nivelB(m)) + '%'; });
+    if (painel != 'qml') return;
+    const b = blocoSel(), pq = MAIN.querySelector('.painel.ql'); if (!b || !pq) return;
+    const now_ = performance.now(), y0 = nivelB(b), qy = pq.querySelector('.qy'); if (qy) qy.textContent = Math.round(y0 * 100);
+    QHIST.push([now_, y0]); while (QHIST.length > 2 && now_ - QHIST[0][0] > SCOPE_MS) QHIST.shift();
+    const cv = pq.querySelector('.qv canvas');
+    if (cv){ const g = cv.getContext('2d'), W_ = cv.width, H_ = cv.height, col = pq._col || (pq._col = getComputedStyle(pq).getPropertyValue('--c').trim() || '#fff');
+      g.clearRect(0, 0, W_, H_); g.strokeStyle = '#333'; g.beginPath(); g.moveTo(0, H_ / 2); g.lineTo(W_, H_ / 2); g.stroke();
+      if (b.tipo == 'mao'){ for (let i = 0; i < 4; i++){ const x = 12 + i * (W_ - 24) / 6, bw_ = (W_ - 24) / 8, v = macroV[i], fl = Math.max(0, 1 - (now_ - (evVisto['pad:' + (i + 1)] || -1e9)) / 300);
+          g.fillStyle = '#222'; g.fillRect(x, 6, bw_, H_ - 30); g.fillStyle = col; g.fillRect(x, 6 + (H_ - 30) * (1 - v), bw_, (H_ - 30) * v);
+          g.fillStyle = fl > 0 ? col : '#222'; g.globalAlpha = .25 + .75 * fl; g.fillRect(W_ * .62 + (i % 2) * W_ * .18, 8 + (i >> 1) * (H_ / 2 - 6), W_ * .15, H_ / 2 - 18); g.globalAlpha = 1;
+          g.fillStyle = '#aaa'; g.font = '11px monospace'; g.fillText('M' + (i + 1), x, H_ - 8); g.fillText('pad ' + (i + 1), W_ * .62 + (i % 2) * W_ * .18 + 4, 22 + (i >> 1) * (H_ / 2 - 6)); } }
+      else { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); QHIST.forEach(([t, v], i) => { const x = W_ - (now_ - t) / SCOPE_MS * W_, y = H_ - 3 - v * (H_ - 6); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); g.lineWidth = 1; } }
+    if (temCurva(b)){ const box = pq.querySelector('.qv .cv'), p = formaDe(b), pk = JSON.stringify(p);
+      if (box && box.dataset.pk !== pk){ box.dataset.pk = pk; const cu = curvaQ(p, box.clientWidth, box.clientHeight); box.innerHTML = cu.svg; box._P = cu.P;
+        const cel = (t, v) => `<span><span class="dim">${t}</span><br><b>${v}</b></span>`;
+        pq.querySelector('.cels').innerHTML = cel('sobe', btnFmt('a', p.a ?? 0)) + cel('assenta', btnFmt('d', p.d ?? 0)) + cel('nível', btnFmt('s', p.s ?? 1)) + cel('cai', btnFmt('r', p.r ?? 0)); }
+      const pt = pq.querySelector('.qv .pt'), P = box && box._P; let x = null, yy = 0;
+      if (P){ const st = QST[b.id] || (QST[b.id] = {}), t = now_ / 1000;
+        if (b.tipo == 'botao'){ const H = btnHeld(b.id); yy = btnStepJs(p, st, t, H.on, H.n) / (clamp01(p.q ?? 1) || 1); }
+        else { const up = ctlRec((sinalDe(b.id) || {}).ent); adsrStepJs(p, st, t, up ? modLevel(up, lastAudio) : 0); yy = (st.e || {}).y || 0; }
+        const e = b.tipo == 'botao' ? st : st.e || {}, s = clamp01(p.s ?? 1);
+        if (yy > .002 && e.ph) x = e.ph == 'a' ? P[1] * yy : e.ph == 'd' ? P[1] + (P[2] - P[1]) * (s < 1 ? (1 - yy) / (1 - s) : 1) : e.ph == 's' ? P[2] + (P[3] - P[2]) * .5 : P[3] + (P[4] - P[3]) * (1 - yy / Math.max(e.yr || s || 1, 1e-6)); }
+      if (pt){ pt.style.display = x == null ? 'none' : 'block'; if (x != null){ pt.style.left = (x * box.clientWidth) + 'px'; pt.style.top = (20 + (1 - Math.min(1, yy)) * (box.clientHeight - 4)) + 'px'; } } }
+    pq.querySelectorAll('[data-q]').forEach(e => { const r = QL[+e.dataset.q]; if (!r) return; const ve = e.querySelector('.v'), put = t => { if (ve && ve.textContent != t) ve.textContent = t; };
+      if (r.t == 'esc'){ const i = r.get(); e.querySelectorAll('.os span').forEach((s_, j) => s_.classList.toggle('on', j == i)); return; }
+      if (r.t == 'lista'){ const os = r.osF ? r.osF() : r.os, t = os[r.get()] ?? '—', ls = e.querySelector('.ls'); if (ls && ls.textContent != t) ls.textContent = t; return; }
+      if (r.t == 'apertar'){ const on_ = r.id && r.id.startsWith('btn:') ? btnHeld(r.id.slice(4)).on : Math.max(0, 1 - (now_ - (evVisto[r.ev] || -1e9)) / 200) > 0; e.querySelector('.ap').classList.toggle('on', !!on_); return; }
+      const fx = e.querySelector('.bar .fx');
+      if (r.t == 'faixa'){ const [lo, hi] = r.get(), md = r.md() || {}, a = Math.min(lo, hi) * 100, z = Math.max(lo, hi) * 100, lv = lo + (hi - lo) * (md.pausa ? 0 : modLevel(md, lastAudio)), fa = e.querySelector('.fa'), vv = e.querySelector('.vv');
+        fa.style.left = a + '%'; fa.style.width = (z - a) + '%'; fx.style.left = a + '%'; fx.style.width = Math.max(0, lv * 100 - a) + '%'; vv.style.left = (lv * 100) + '%';
+        put(md.gira ? `até ${voltaVel(lo, hi)}${lo > hi ? ' ↺' : ''}` : `de ${Math.round(lo * 100)} a ${Math.round(hi * 100)}`);
+        const bi = e.querySelector('[data-qa="inv"]'), bg = e.querySelector('[data-qa="gira"]'); if (bi) bi.classList.toggle('on', lo > hi); if (bg) bg.classList.toggle('on', !!md.gira);
+        e.classList.toggle('pz', !!md.pausa); return; }
+      if (r.t == 'alvo'){ const k = r.k; acerta(k); const v = vivo(k); fx.style.width = (k.os ? 100 * (v + 1) / k.os.length : v) + '%'; put(String(valTxt(k, v))); return; }
+      const L0 = r.Lf ? r.Lf() : r.L, v = r.get();
+      if (L0){ fx.style.width = (100 * stopK(L0, v)) + '%'; put(r.fmt(v)); } else { fx.style.width = (100 * clamp01(v)) + '%'; put(String(r.fmt ? r.fmt(v) : Math.round(v * 100))); }
+    });
   }
   function visH(){
     let t = '<span class="dim">clique numa caixa</span>';
-    const no = G && foco && G.nos[foco.id];
-    if (no){ const f = G.faixas.find(f => f.etapas.includes(foco.id)), k = todos(no)[foco.ci];
+    const no = G && foco && G.nos[foco.id], bq = noQ() && blocoSel();
+    if (bq) t = `${tagH({q: bq.q, r: bq.r}, 1)} <b>${esc(nomeB(bq))}</b> <span class="dim">${bq.tipo == 'ev' ? 'faz' : 'move'}</span> ${bq.alvos.map((a, i) => `<i class="nb" style="--c:var(--${bq.q})">${i + 1}</i><span style="color:var(--${bq.q})">${a.id} ${esc((G.nos[a.id] || {}).nm || '')}${a.k ? ' › ' + esc(a.k.n) : a.e ? ' › ' + esc(a.e.nome) : ''}</span>`).join(' ') || '<span class="dim">nada no mapa</span>'}`;
+    else if (no){ const f = G.faixas.find(f => f.etapas.includes(foco.id)), k = todos(no)[foco.ci];
       t = `<span class="dim">${f ? `faixa ${f.l} › ` : ''}${no.nv} ${NIVEL[no.nv]} ›</span> <b>${esc(no.nm)}${k ? ` › ${esc(k.n)} <span class="vf">${esc(valTxt(k, vivo(k)))}</span>` : ''}</b>`;
       if (k) t += ` <span class="dim">←</span> ${tagH(k, 1)} <span style="color:var(--${k.q})">${esc(k.q == 'mao' ? '' : sub(k))}</span>`; }
-    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' ? 'on' : ''}"><kbd>Z</kbd>lente</button><button data-a="qm" class="${painel == 'qm' ? 'on' : ''}"><kbd>Q</kbd>quem mexe</button><button data-a="pal"><kbd>Ctrl K</kbd>tudo</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
+    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' || painel == 'qml' ? 'on' : ''}"><kbd>Z</kbd>lente</button><button data-a="qm" class="${noQ() ? 'on' : ''}"><kbd>Q</kbd>quem mexe</button><button data-a="pal"><kbd>Ctrl K</kbd>tudo</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
   }
 
   // ── refaz (forma mudou) e o que anda (cada quadro) ──
@@ -9626,20 +9871,20 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (!on || segura) return;
     dados();
     const Wm = MAIN.clientWidth, hm = MAIN.clientHeight; if (!Wm || !hm) return;
-    const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
+    const bq = noQ() ? [BQ.map(b => [b.chave, b.q, b.r, b.alvos.length, (b.ligas || []).length, tipoTxt(b)]), painel == 'qml' ? [qlCi, linhasQ(blocoSel()).map(r => [r.t, r.n, (r.os || []).length, r.volta, temCurva(blocoSel())])] : 0] : 0;
+    const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue, bq], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
     if (sig === sigD && !force) return;
     sigD = sig;
     // cabe? o painel na altura dele; senão o painel mais baixo; senão o mapa ganha a altura que precisa e ROLA (o painel fica embaixo, parado)
     let hp = 0, ha = 0; L = null;
-    if (Object.keys(G.nos).length) for (const [p, k] of [[painel == 'lente' ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, 1],
-      [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 1], [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 1.4], [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 2],
-      [painel == 'lente' ? 180 : painel == 'qm' ? 100 : 0, 3]]){
+    const grande = painel == 'lente' || painel == 'qml', h2 = grande ? 180 : painel == 'qm' ? 100 : 0;   // (a lente do bloco tem a altura da lente)
+    if (Object.keys(G.nos).length) for (const [p, k] of [[grande ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, 1], [h2, 1], [h2, 1.4], [h2, 2], [h2, 3]]){
       hp = p; ha = hm - hp - (hp ? 10 : 0);
-      L = LY.monta(G, {foco: foco && foco.id, Wm: Wm - (k > 1 ? 12 : 0), Hm: Math.round(ha * k), qm: painel == 'qm', pre: !!PRE.cena});
+      L = LY.monta(G, {foco: foco && foco.id, Wm: Wm - (k > 1 ? 12 : 0), Hm: Math.round(ha * k), qm: noQ(), pre: !!PRE.cena});
       if (L) break;
     }
     if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'a janela é pequena demais pra este mapa: aumente a janela' : 'mesa vazia: monte pelo mapa de antes (botão “mapa novo” na barra)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
-    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}"><div class="mapa ${painel == 'qm' ? 'esc' : ''}" style="height:${L.H}px">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : ''}`;
+    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
     VIS.innerHTML = visH(); TKE.innerHTML = tkH();
     for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, big = !!th.closest('.painel');
       let c = PV.get(k + (big ? '|L' : '')); if (!c){ c = document.createElement('canvas'); PV.set(k + (big ? '|L' : ''), c); }
@@ -9648,6 +9893,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const rola = MAIN.querySelector('.rola'), fb = focoCaixa() && (L.caixas[focoCaixa()] || L.sats[focoCaixa()]);   // o mapa ROLA: a caixa em foco à vista
     if (rola && fb && (fb.y < rola.scrollTop || fb.y + fb.h > rola.scrollTop + rola.clientHeight)) rola.scrollTop = Math.max(0, fb.y + fb.h - rola.clientHeight + 8);
     const lc = MAIN.querySelector('.painel .r.cf'); if (lc) lc.scrollIntoView({block: 'nearest'});
+    const nk = MAIN.querySelector('.qb .nq.pk'); if (nk) nk.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    andaQ();
   }
   function anda(){
     for (const [e, id, ci] of VIVOS){
@@ -9660,8 +9907,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       else fx.style.width = v + '%';
     }
     const vf = VIS.querySelector('.vf'); if (vf && foco && G.nos[foco.id]){ const k = todos(G.nos[foco.id])[foco.ci]; if (k){ const t = String(valTxt(k, vivo(k))); if (vf.textContent != t) vf.textContent = t; } }
-    if (painel == 'qm'){ const ms = movers(); MAIN.querySelectorAll('[data-mvb]').forEach(e => { const m = ms[+e.dataset.mvb]; if (!m) return;
-      const md = m.k._o.md(); e.firstChild.style.width = Math.round(100 * (md && !md.pausa ? modLevel(md, lastAudio) : m.k.v / 100)) + '%'; }); }
+    andaQ();
   }
   // as PRÉVIAS: um pedido só (o atlas do motor), recortado pra cada caixa ("cover": a célula é 16:9, a caixa mini é mais larga)
   function pedeAtlas(t){
@@ -9697,7 +9943,15 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (e.target.closest('.pal, .aj')) return;
     const nv = e.target.closest('[data-niv]'); if (nv) return nivel(+nv.dataset.niv);
     const c = e.target.closest('[data-cena]'); if (c) return cueScene(c.dataset.cena);
-    const mv = e.target.closest('[data-mv]'); if (mv){ qmSel = +mv.dataset.mv; return refaz(true); }
+    const mv = e.target.closest('[data-mv]'); if (mv){ escolhe(+mv.dataset.mv, true); if (e.detail >= 2) painel = 'qml'; return refaz(true); }
+    const qr = e.target.closest('.ql [data-q]');
+    if (qr){ const ci = +qr.dataset.q, r = QL[ci]; if (!r) return; qlCi = ci;
+      if (MIDI.learn){ if (r.id && CTRL[r.id]) learnArm(r.id); return refaz(true); }
+      const qo = e.target.closest('[data-qo]'), qa = e.target.closest('[data-qa]');
+      if (qo && r.t == 'esc') r.set(+qo.dataset.qo);
+      else if (e.target.closest('[data-ql]')) return abreLista(r);
+      else if (qa) faixaBotao(r, qa.dataset.qa);
+      return refaz(true); }
     const op = e.target.closest('[data-op]'), x = alvoK(e);
     if (x){ if (MIDI.learn && x.k._o.id) return learnArm(x.k._o.id);   // learn aberto: o clique escolhe o alvo (= o canvas)
       if (op) muda(x.k, +op.dataset.op); else if (x.k.os) muda(x.k, (x.k.v + (e.shiftKey ? -1 : 1) + x.k.os.length) % x.k.os.length);
@@ -9711,6 +9965,28 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     k._o.set((i + 0.5) / k.os.length); k._o.io.touch(); k._o.io.commit();
   }
   sh.addEventListener('pointerdown', e => {
+    const qr = e.target.closest('.ql [data-q]');
+    if (qr){ const r = QL[+qr.dataset.q]; if (!r || e.button !== 0 || MIDI.learn) return;
+      if (e.target.closest('[data-qp]')){ e.preventDefault(); qlCi = +qr.dataset.q; r.aperta(true); if (r.ev) evVisto[r.ev] = performance.now(); return; }
+      const bar = e.target.closest('.bar[data-qb]'); if (!bar) return;
+      e.preventDefault(); bar.setPointerCapture(e.pointerId); qlCi = +qr.dataset.q;
+      const rc = bar.getBoundingClientRect(), x0 = clamp01((e.clientX - rc.left) / rc.width);
+      let em, fim;
+      if (r.t == 'faixa'){ const [lo0, hi0] = r.get(), dl = Math.abs(x0 - lo0), dh = Math.abs(x0 - hi0), qual = Math.min(dl, dh) <= 10 / rc.width ? (dl <= dh ? 'lo' : 'hi') : 'meio', w = hi0 - lo0;
+        em = ev => { const v = clamp01((ev.clientX - rc.left) / rc.width); let [lo, hi] = r.get();
+          if (qual == 'lo') lo = v; else if (qual == 'hi') hi = v; else { lo = Math.max(-Math.min(0, w), Math.min(1 - Math.max(0, w), lo0 + v - x0)); hi = lo + w; }
+          r.set(lo, hi); r.io.touch(); r.io.live(); };
+        fim = () => r.io.commit(); }
+      else if (r.t == 'num' || r.t == 'passos'){ em = ev => { const v = clamp01((ev.clientX - rc.left) / rc.width), L0 = r.Lf ? r.Lf() : r.L; poeQ(r, L0 ? stopOf(L0, v) : v, false); };
+        fim = () => poeQ(r, r.get(), true); }
+      else return;
+      segura = {moveu: false};
+      const mv_ = ev => { segura.moveu = true; em(ev); andaQ(); };
+      em(e); andaQ();
+      const up = () => { bar.removeEventListener('pointermove', mv_); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up);
+        fim(); setTimeout(() => { segura = null; refaz(true); }, 0); };
+      bar.addEventListener('pointermove', mv_); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+      return; }
     const bar = e.target.closest('.bar'); if (!bar || e.button !== 0) return;
     const x = alvoK(e); if (!x || x.k.os || MIDI.learn) return;
     e.preventDefault(); bar.setPointerCapture(e.pointerId);
@@ -9732,10 +10008,11 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   // (que tinham + − = zoom, Enter = roda, 1–9 = fileira, Delete = apagar, H/G = vista): o que é do mapa para aqui (stopPropagation: o Esc segurado,
   // também na captura da janela, segue contando). Espaço, ponto, Ctrl+Z, P, Shift+M, M (o alvo = o controle em foco: alvoMidi) e as letras de cena
   // seguem no teclado de sempre. Letra do mapa que também é de uma cena: TOCAR = a função, SEGURAR = a cena (armHold, como o P).
-  const TECLAS = [['← →', 'etapa (no Q: escolhe o movimento)'], ['↑ ↓', 'controle; no fim da caixa, a caixa de cima/de baixo'], ['−  = (+)', 'muda o valor; Shift = passo de 10; em escolha, troca'],
-    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco'], ['Z', 'abre e fecha a lente na etapa em foco'], ['Q', 'abre e fecha quem mexe'],
-    ['Enter', 'liga um efeito depois desta etapa (no Q: vai até o alvo)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento no controle em foco'], ['X', 'pausa o movimento do controle (no Q: o escolhido)'],
-    ['Del', 'solta o movimento do controle (no Q: o escolhido)'], ['Shift+Del', 'apaga a etapa em foco (Ctrl+Z volta)'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'aperta o botão do controle em foco (no Q: o escolhido)'],
+  const TECLAS = [['← →', 'etapa (no Q: escolhe o movimento)'], ['↑ ↓', 'controle; no fim da caixa, a caixa de cima/de baixo (na lente do bloco: a linha)'], ['−  = (+)', 'muda o valor; Shift = passo de 10; em escolha, troca'],
+    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco'], ['Z', 'abre e fecha a lente na etapa em foco (no Q: a lente do bloco escolhido)'], ['Q', 'abre e fecha quem mexe'],
+    ['[  ]', 'na lente de um bloco: fecha e abre a faixa do alvo em foco (Shift = 10)'],
+    ['Enter', 'liga um efeito depois desta etapa (no Q: vai até o alvo; na lente do bloco: até o alvo da linha, ou abre a lista)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento, um evento (kick, caixa…) ou o MIDI no controle em foco (sem controle: na etapa)'], ['X', 'pausa o movimento do controle (no Q: o escolhido)'],
+    ['Del', 'solta o movimento do controle (no Q: o escolhido)'], ['Shift+Del', 'apaga a etapa em foco (no Q: tira o bloco) · Ctrl+Z volta'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'aperta o botão do controle em foco (no Q: o escolhido)'],
     ['Menu', 'o menu da etapa (ou Shift+F10)'], ['M', 'learn de um tiro no controle em foco; de novo = desiste'], ['Shift+M', 'sessão de learn (Esc ou SAIR saem)'],
     ['P', 'PRÉ: o mapa mostra e edita a PRÓXIMA; a SAÍDA segue no ar'], ['Espaço', 'GO: a PRÓXIMA vai pro ar'], ['.', 'blackout'], ['segurar letra', 'a cena daquela letra; tocar = a função da letra, se tiver'],
     ['Ctrl+K', 'paleta: ações, etapas, cenas e mídia'], ['Ctrl+Z', 'desfaz'], ['?', 'esta lista'], ['Esc', 'fecha o que está aberto (paleta, lista, lente, quem mexe)']];
@@ -9743,7 +10020,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   let pal = null, aj = false, comT = 0, btnK = null;   // pal = {modo: tudo | ligar | paralelo | fonte, q, i}
   const atual = () => { const no = foco && G && G.nos[foco.id]; return no ? todos(no)[foco.ci] || null : null; };
   const unid = () => foco && T && T.un[foco.id] || null;
-  const alvo = () => { const k = on && atual(); return k && k._o.id && CTRL[k._o.id] && midiAlvoExiste(k._o.id) ? k._o.id : ''; };
+  const alvo = () => { if (!on) return ''; const id = painel == 'qml' ? (QL[qlCi] || {}).id : (atual() || {_o: {}})._o.id; return id && CTRL[id] && midiAlvoExiste(id) ? id : ''; };
   function vaiPara(dir){   // ← → ↑ ↓: o controle de cima/de baixo; senão a caixa mais perto naquela direção (a faixa dobrada abre)
     if (!G || !L) return;
     const no = foco && G.nos[foco.id], n = no ? todos(no).length : 0;
@@ -9778,31 +10055,81 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     else o.set(clamp01(o.get() + dd));
     o.io.touch(); o.io.live(); anda(); clearTimeout(comT); comT = setTimeout(() => o.io.commit(), 250);
   }
-  function moverDe(k){ return k && k.q != 'mao' ? movers().find(m => m.q == k.q && m.r == k.r) : null; }
-  function pausa(){   // X: a pausa de cada ligação desse movimento (= o REC ARM: o motor segue calculando, o knob fica)
-    const m = painel == 'qm' ? movers()[qmSel] : moverDe(atual()); if (!m) return toast('este controle é só da mão');
+  function moverDe(k){ return k && k.q != 'mao' ? BQ.find(m => m.alvos.some(a => a.k === k)) || null : null; }
+  function escolhe(i, quieto){ if (!BQ.length) return; qmSel = (i + BQ.length) % BQ.length; qmCh = BQ[qmSel].chave; qlCi = 0; qmVai.i = -1; if (!quieto) refaz(true); }
+  const tiraLiga = u => { if (u.layer != null){ const L0 = ((rowOf(u.row) || {}).layers || [])[u.layer]; if (L0) dropMod({layer: u.layer, s: L0, n: 'opacity'}); return 'o'; } dropMod({key: u.key, j: u.j ?? 0, n: u.n}); return 'b'; };
+  const usosDe = m => m.tipo == 'mao' ? MAO_IDS.flatMap(i => ctlRowsOf(i)) : m.id ? ctlRowsOf(m.id) : null;   // TODAS as ligações (também as das etapas soltas e dobradas)
+  function pausa(){   // X: a pausa de cada ligação desse movimento (= o REC ARM: o motor segue calculando, o knob fica); na lente do bloco, a faixa em foco = só ela
+    const r = painel == 'qml' ? QL[qlCi] : null;
+    if (r && r.t == 'faixa'){ const md = r.md(); if (!md) return; if (md.pausa) delete md.pausa; else md.pausa = 1;
+      if (r.io === IO_OVL) sendOverlays(true); sendBindings(true); mesa('', {mv: 1}); midiLeds(true); toast(`${r.n}: ${md.pausa ? 'pausado (o valor fica)' : 'andando de novo'}`); return refaz(true); }
+    const m = noQ() ? blocoSel() : moverDe(atual()); if (!m) return toast('este controle é só da mão');
     if (m.q == 'midi') return toast('o MIDI manda direto: não há o que pausar');
-    const on_ = !m.alvos.every(a => (a.k._o.md() || {}).pausa); let row = false;
-    for (const a of m.alvos){ const md = a.k._o.md(); if (!md) continue; if (on_) md.pausa = 1; else delete md.pausa; if (a.k._o.io === IO_OVL) row = true; }
+    if (m.tipo == 'ev') return toast('evento: Del solta a ação (não há pausa)');
+    const us = usosDe(m), mds = (us ? us.map(mvUseMod) : m.alvos.map(a => a.k && a.k._o.md())).filter(Boolean); if (!mds.length) return toast(`${m.r} não move nada`);
+    const on_ = !mds.every(md => md.pausa), row = us ? us.some(u => u.layer != null) : m.alvos.some(a => a.k && a.k._o.io === IO_OVL);
+    for (const md of mds){ if (on_) md.pausa = 1; else delete md.pausa; }
     if (row) sendOverlays(true); sendBindings(true); mesa('', {mv: 1}); midiLeds(true);
     toast(`${m.r} ${on_ ? 'pausado: o valor fica' : 'andando de novo'}`); refaz(true);
   }
-  function solta(){   // Del: o movimento sai do controle (todos os ativadores dele); no Q, de todos os alvos do escolhido
-    const m = painel == 'qm' ? movers()[qmSel] : moverDe(atual()); if (!m) return toast('nada mexe neste controle');
-    if (m.q == 'midi'){ const id = m.alvos[0].k._o.id; for (const l of ['scene', 'global']){ const M = midiLayerMap(l); for (const kk of Object.keys(M)) if (asIds(M[kk]).includes(id)) midiDel(M, kk, id); }
-      saveMidi(); paintMidiMarks(); toast(`MIDI ${m.r} solto (Ctrl+Z não volta o MIDI)`); return refaz(true); }
-    const alvos = painel == 'qm' ? m.alvos : [{k: atual()}]; let row = false;
-    for (const a of alvos){ if (a.k._o.solta()) row = row || a.k._o.io === IO_OVL; }
-    if (row) sendOverlays(true); sendBindings(true); mesa('', {mv: 1});
-    toast(`${m.r} solto (Ctrl+Z volta)`); qmSel = Math.max(0, Math.min(qmSel, movers().length - 1)); refaz(true);
+  function soltaMidi(ids){ for (const id of ids) for (const l of ['scene', 'global']){ const M = midiLayerMap(l); for (const kk of Object.keys(M)) if (asIds(M[kk]).includes(id)) midiDel(M, kk, id); }
+    saveMidi(); paintMidiMarks(); }
+  function solta(){   // Del: o movimento sai do controle (todos os ativadores dele); no Q, de todos os alvos do escolhido; na lente do bloco, a linha em foco
+    const r = painel == 'qml' ? QL[qlCi] : null;
+    if (r && r.t == 'faixa'){ mesa(tiraLiga(r.u), {ctl: 1, mv: 1}); toast(`${r.n}: solto (Ctrl+Z volta)`); return refaz(true); }
+    if (r && r.liga) return evTira([r.liga]);
+    if (r && r.t == 'alvo' && blocoSel() && blocoSel().q == 'midi'){ soltaMidi([r.k._o.id]); toast(`MIDI ${blocoSel().r} solto de ${r.k.n} (Ctrl+Z não volta o MIDI)`); return refaz(true); }
+    const m = noQ() ? blocoSel() : moverDe(atual()); if (!m) return toast('nada mexe neste controle');
+    if (m.tipo == 'ev') return evTira(m.ligas);
+    if (m.q == 'midi'){ soltaMidi(noQ() ? m.alvos.map(a => a.k._o.id) : [atual()._o.id]); toast(`MIDI ${m.r} solto (Ctrl+Z não volta o MIDI)`); return refaz(true); }
+    const us = noQ() && usosDe(m);
+    if (us){ if (!us.length) return toast(`${m.r} não move nada`); const o = new Set(us.map(tiraLiga)); mesa([...o].join(''), {ctl: 1, mv: 1}); }
+    else { const alvos = noQ() ? m.alvos : [{k: atual()}]; let row = false;
+      for (const a of alvos){ if (a.k && a.k._o.solta()) row = row || a.k._o.io === IO_OVL; }
+      if (row) sendOverlays(true); sendBindings(true); mesa('', {mv: 1}); }
+    toast(`${m.r} solto (Ctrl+Z volta)`); refaz(true);
   }
-  function qmVai(){ const m = movers()[qmSel]; if (!m || !m.alvos.length) return; qmVai.i = ((qmVai.i ?? -1) + 1) % m.alvos.length; const a = m.alvos[qmVai.i]; focaEm(a.id, a.ci); }
+  function apagaB(){   // Shift+Del no Q: o BLOCO sai (o alterador e as ligações dele; a MÃO e os 4 corpos); evento e MIDI = soltar tudo
+    const m = blocoSel(); if (!m) return;
+    if (m.tipo == 'mao'){ removeMao(); toast('MÃO tirada da cena (Ctrl+Z volta)'); return refaz(true); }
+    const j = m.id ? ctlStore().findIndex(c => c.id === m.id) : -1;
+    if (j < 0) return solta();
+    removeCtl(j); refaz(true);
+  }
+  function qmVai(){ const m = blocoSel(); if (!m || !m.alvos.length) return toast('este bloco não tem alvo no mapa'); qmVai.i = ((qmVai.i ?? -1) + 1) % m.alvos.length; const a = m.alvos[qmVai.i]; focaEm(a.id, Math.max(0, a.ci)); }
   function botao(press){   // B segurado: o botão do controle em foco (ou o escolhido no Q)
     if (!press){ if (btnK){ btnPress(btnK, false); btnK = null; } return true; }
-    const m = painel == 'qm' ? movers()[qmSel] : moverDe(atual()), md = m && m.q == 'tec' && m.k._o.md();
-    if (!md || !md.id) return false;
-    btnK = md.id; btnPress(btnK, true); return true;
+    const m = noQ() ? blocoSel() : moverDe(atual()), id = m && (m.tipo == 'botao' ? m.id : m.q == 'tec' && m.k._o && (m.k._o.md() || {}).id);
+    if (!id) return false;
+    btnK = id; btnPress(btnK, true); return true;
   }
+  // a LENTE DO BLOCO pelo teclado: − = (o valor; na faixa, a faixa inteira anda), [ ] (a faixa fecha/abre em volta do meio), Enter (até o alvo; lista abre)
+  const poeQ = (r, v, save) => r.io ? (r.set(v), r.io.touch(), save ? r.io.commit() : r.io.live()) : r.set(v, save);
+  const agenda = f => { clearTimeout(comT); comT = setTimeout(f, 250); };
+  function passoQ(d){
+    const r = QL[qlCi]; if (!r) return;
+    if (r.t == 'esc' || r.t == 'lista'){ const n = (r.osF ? r.osF() : r.os).length, i = Math.max(0, r.get()); r.set((i + Math.sign(d) + n) % n); return refaz(true); }
+    if (r.t == 'faixa'){ const [lo0, hi0] = r.get(), w = hi0 - lo0, lo = Math.max(-Math.min(0, w), Math.min(1 - Math.max(0, w), lo0 + d / 100)); r.set(lo, lo + w); r.io.touch(); r.io.live(); agenda(() => r.io.commit()); return andaQ(); }
+    if (r.t == 'passos'){ const L0 = r.Lf ? r.Lf() : r.L, i = Math.round(stopK(L0, r.get()) * (L0.length - 1)), j = Math.max(0, Math.min(L0.length - 1, i + Math.sign(d) * (Math.abs(d) >= 10 ? 3 : 1)));
+      poeQ(r, L0[j], false); agenda(() => poeQ(r, r.get(), true)); return andaQ(); }
+    if (r.t == 'num'){ poeQ(r, clamp01(r.get() + d / 100), false); agenda(() => poeQ(r, r.get(), true)); return andaQ(); }
+    toast(r.t == 'alvo' ? 'o MIDI manda: mexa no aparelho' : 'segure B (ou clique em APERTA)');
+  }
+  function larguraQ(d){
+    const r = QL[qlCi]; if (!r || r.t != 'faixa') return toast('[ ] = a faixa de um alvo: escolha a linha dele (↑ ↓)');
+    const [lo, hi] = r.get(), a = Math.min(lo, hi), b = Math.max(lo, hi), c = (a + b) / 2, w = clamp01(b - a + d / 100);
+    let na = c - w / 2, nb = c + w / 2; if (na < 0){ nb -= na; na = 0; } if (nb > 1){ na -= nb - 1; nb = 1; }
+    if (lo > hi) r.set(nb, na); else r.set(na, nb); r.io.touch(); r.io.live(); agenda(() => r.io.commit()); andaQ();
+  }
+  function enterQ(){ const r = QL[qlCi]; if (!r) return;
+    if (r.alvo) return focaEm(r.alvo.id, Math.max(0, r.alvo.ci));
+    if (r.t == 'lista') return abreLista(r);
+    if (r.t == 'apertar'){ r.aperta(true); if (r.ev) evVisto[r.ev] = performance.now(); setTimeout(() => r.aperta(false), 150); return; }
+    if (r.t == 'faixa') return toast('este alvo está dobrado ou solto: não há onde ir');
+  }
+  function faixaBotao(r, a){ if (r.t != 'faixa') return; if (a == 'inv') ctlInvert(r.cid, r.i); else if (a == 'gira') ctlGira(r.cid, r.i); }
+  function abreLista(r){ const os = r.osF ? r.osF() : r.os, i0 = r.get();
+    pal = {modo: 'opcao', q: '', i: Math.max(0, i0), its: os.map((t, i) => ({tp: r.n, t, k: i == i0 ? 'agora' : '', run: () => { r.set(i); refaz(true); }}))}; OV.innerHTML = ''; pintaOv(); }
   const xyDe = o => o && o.xy ? [o.xy[0] + 60, o.xy[1] + 60] : [0, 0];
   function liga_(file, paralelo){   // Enter: o efeito novo DEPOIS da etapa (no meio do fio que sai dela: quem lia ela passa a ler o novo) | Shift: um irmão (lê o mesmo que ela)
     const u = unid(); if (!u) return toast('escolha uma etapa');
@@ -9836,41 +10163,58 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     ['mexe', 'ligar um movimento neste controle', 'L'], ['pausa', 'pausar o movimento do controle', 'X'], ['solta', 'soltar o movimento do controle', 'Del'], ['learn', 'learn de um tiro', 'M'], ['learnS', MIDI.learn ? 'sair do learn' : 'sessão de learn', 'Shift+M'],
     ['pre', PRE.quer ? 'sair do PRÉ' : 'PRÉ: editar a próxima', 'P'], ['go', 'GO: a próxima entra', 'Espaço'], ['blk', 'blackout', '.'], ['desfaz', 'desfazer', 'Ctrl+Z'], ['aj', 'todas as teclas', '?']];
   function act(a){
-    if (a == 'lente' || a == 'qm'){ painel = painel == a ? null : a; if (a == 'qm' && painel){ const i = movers().indexOf(moverDe(atual())); if (i >= 0) qmSel = i; } qmVai.i = -1; return refaz(true); }
+    if (a == 'lente' && noQ()){ if (!BQ.length) return toast('nada mexe nesta cena: L num controle liga um movimento'); painel = painel == 'qml' ? 'qm' : 'qml'; qlCi = 0; return refaz(true); }   // no Q, Z = a lente DO BLOCO
+    if (a == 'lente' || a == 'qm'){ painel = painel == a || (a == 'qm' && painel == 'qml') ? null : a; if (a == 'qm' && painel){ const i = BQ.indexOf(moverDe(atual())); if (i >= 0) escolhe(i, true); } qmVai.i = -1; return refaz(true); }
     if (a == 'ligar' || a == 'paralelo' || a == 'mexe') return abrePal(a);
     if (a == 'pal') return abrePal('tudo');
     if (a == 'aj'){ aj = !aj; return pintaOv(); }
-    const F = {liga0, apaga, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
+    if (a == 'mao'){ if (!maoStore().length){ newMao([40, 40], true); toast('MÃO na cena: L num controle liga um fader nele · os pads disparam eventos'); } dados(); const i = BQ.findIndex(b => b.tipo == 'mao'); if (i >= 0){ escolhe(i, true); painel = 'qml'; } return refaz(true); }
+    const F = {liga0, apaga, apagaB, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
       proxima: () => { const u = unid(); if (u && u.kind === 'src') srcNext(u.key); }, fonte: () => abrePal('fonte')};
     if (F[a]) F[a]();
   }
   function itensPal(modo){
     const u = unid();
+    if (modo == 'opcao') return pal.its || [];
     if (modo == 'ligar' || modo == 'paralelo') return lastShaderList.filter(f => isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
       .map(f => ({tp: CAT_NAME[catOf(f)] || 'efeito', t: fxName(f), k: '', run: () => liga_(f, modo == 'paralelo')})).sort((a, b) => a.t.localeCompare(b.t));
     if (modo == 'mexe'){ const k = atual(), o = k && k._o, ja = o && o.md() ? o.md().id : '';
-      const xy = () => { const r = u && rowOf(u.key); return xyDe(r); }, liga1 = id => { o.liga(id); refaz(true); toast(`${k.n} segue ${(movers().find(m => m.k._o.md() && m.k._o.md().id === id) || {r: 'o movimento'}).r}`); };
-      const tem = ctlStore().filter(c => c.mod && c.mod.sinal && c.id !== ja).map(c => ({tp: 'já na cena', t: `${quem(Object.assign({id: c.id}, c.mod.sinal)).r} · ${ctlName(c.mod.sinal)}`, k: '', run: () => liga1(c.id)}));
-      const novo = ctlItems().map(i => ({tp: 'novo', t: i.name, k: i.desc || '', run: () => { newCtl(i.spec, xy()); const c = ctlStore()[ctlStore().length - 1]; if (c) liga1(c.id); }}));
-      return [...tem, ...novo, {tp: 'MIDI', t: 'aprender do aparelho (learn de um tiro)', k: 'M', run: () => umTiro(o.id)}]; }
+      const xy = () => { const r = u && rowOf(u.key); return xyDe(r); }, nomeMv = id => (m => m ? quem(Object.assign({id}, m)).r : 'o movimento')(sinalDe(id));
+      const liga1 = id => { o.liga(id); refaz(true); toast(`${k.n} segue ${isMaoId(id) ? 'o fader M' + (MAO_IDS.indexOf(id) + 1) + ' da MÃO' : nomeMv(id)}`); };
+      // EVENTOS (o cabo de evento do canvas): kick, caixa… (e os pads, com a MÃO na cena) → a ação de quem recebe; mora no DESTINO (acao), como sempre
+      const evs = [...EVQ, ...(maoStore().length ? ['pad:1', 'pad:2', 'pad:3', 'pad:4'] : [])];
+      const evIt = (faz, fn) => evs.map(ev => ({tp: 'evento', t: `${evTxt(ev)} → ${faz}`, k: '', run: () => { const o_ = fn(ev); mesa(o_ || '', {ctl: 1, mv: 1}); refaz(true); toast(`${faz} a cada ${evTxt(ev)} (Ctrl+Z volta)`); }}));
+      const etapa = [];   // o que é da ETAPA, não de um controle: liga/desliga do efeito; ▶ e ▶▶ da fonte
+      if (u && u.kind === 'atom'){ const it = u.it, pega = () => { const st = stackOf(u.key); return st.includes(it) ? it : it.id && st.find(x => x.id === it.id); };
+        etapa.push(...evIt(`${fxName(u.file)} liga e desliga`, ev => { const x = pega(); if (!x) return ''; x.acao = Object.assign({}, x.acao, {alterna: ev}); delete x.acao.liga; delete x.acao.desliga; return 'b'; })); }
+      if (u && u.kind === 'src' && !isTapKey(u.row.file)){ const pega = () => rowOf(u.key);
+        etapa.push(...evIt('o vídeo volta pra marca (▶)', ev => { const x = pega(); if (!x) return ''; x.acao = Object.assign({}, x.acao, {tocar: ev}); return 'o'; }));
+        if ((u.row.lista || []).length) etapa.push(...evIt('a próxima da lista (▶▶)', ev => { const x = pega(); if (!x) return ''; x.acao = Object.assign({}, x.acao, {proxima: ev}); return 'o'; })); }
+      if (!o) return etapa;
+      const tem = o.liga ? ctlStore().filter(c => c.mod && c.mod.sinal && c.id !== ja).map(c => ({tp: 'já na cena', t: isMaoId(c.id) ? `MÃO · fader M${MAO_IDS.indexOf(c.id) + 1}` : `${quem(Object.assign({id: c.id}, c.mod.sinal)).r} · ${ctlName(c.mod.sinal)}`, k: '', run: () => liga1(c.id)})) : [];
+      const novo = o.liga ? ctlItems().map(i => ({tp: 'novo', t: i.name, k: i.desc || '', run: () => { newCtl(i.spec, xy()); const c = ctlStore()[ctlStore().length - 1]; if (c) liga1(c.id); }})) : [];
+      return [...tem, ...novo, {tp: 'MIDI', t: 'aprender do aparelho (learn de um tiro)', k: 'M', run: () => umTiro(o.id)}, ...(o.evLiga ? evIt(o.evFaz, o.evLiga) : []), ...etapa]; }
     if (modo == 'fonte') return lastMedia.map(m => ({tp: 'mídia', t: m.file, k: '', run: () => { if (u && u.kind === 'src'){ srcGo(u.key, m.file); refaz(true); } }}));
     const ac = ACOES().map(([a, t, k]) => ({tp: 'ação', t, k, run: () => act(a)}));
     if (u && u.kind === 'src' && !isTapKey(u.row.file)){ ac.push({tp: 'ação', t: 'trocar a fonte desta etapa', k: '', run: () => act('fonte')});
       if ((u.row.lista || []).length) ac.push({tp: 'ação', t: 'a próxima da lista desta fonte', k: '▶▶', run: () => act('proxima')}); }
     const et = Object.entries(G ? G.nos : {}).map(([id, n]) => ({tp: 'etapa', t: `${id} ${n.nm}`, k: NIVEL[n.nv], run: () => focaEm(id)}));
+    const bl = BQ.map((b, i) => ({tp: 'quem mexe', t: nomeB(b), k: tipoTxt(b), run: () => { escolhe(i, true); painel = 'qml'; refaz(true); }}));
+    if (!maoStore().length) ac.push({tp: 'ação', t: 'pôr a MÃO nesta cena (4 faders e 4 pads no Q)', k: '', run: () => act('mao')});
+    else ac.push({tp: 'ação', t: 'a MÃO (faders e pads)', k: 'Q', run: () => act('mao')});
     const ce = lastScenes.map(c => ({tp: 'cena', t: `${c.name} → PRÓXIMA`, k: c.key ? `segure ${c.key.toUpperCase()} = no ar` : '', run: () => cueScene(c.name)}));
-    return [...ac, ...et, ...ce];
+    return [...ac, ...et, ...bl, ...ce];
   }
   const filtraPal = () => { const ws = fold(pal.q).split(/\s+/).filter(Boolean); return itensPal(pal.modo).filter(x => ws.every(w => fold(x.tp + ' ' + x.t + ' ' + (x.k || '')).includes(w))); };
   function abrePal(modo){ if ((modo == 'ligar' || modo == 'paralelo' || modo == 'fonte') && !unid()) return toast('escolha uma etapa');
-    if (modo == 'mexe'){ const k = atual(); if (!k) return toast('escolha um controle (↑ ↓)'); if (!k._o.liga) return toast('a entrada do mix: ligue o movimento pelo mapa de antes (por enquanto)'); }
+    if (modo == 'mexe' && !atual() && !(unid() && (unid().kind === 'atom' || (unid().kind === 'src' && !isTapKey(unid().row.file))))) return toast('escolha um controle (↑ ↓)');
     if (modo == 'fonte' && !(unid().kind === 'src')) return toast('trocar a fonte: escolha a caixa de uma fonte (nível 1)');
     pal = {modo, q: '', i: 0}; OV.innerHTML = ''; pintaOv(); }
   function execPal(i){ const x = filtraPal()[i]; pal = null; pintaOv(); if (x) x.run(); }
   function pintaOv(){
     if (pal){
       if (!OV.querySelector('.pal')){
-        const ph = pal.modo == 'ligar' ? `ligar depois de ${foco.id}: digite o efeito` : pal.modo == 'paralelo' ? `em paralelo a ${foco.id}: digite o efeito` : pal.modo == 'fonte' ? `a fonte ${foco.id} passa a mostrar…` : pal.modo == 'mexe' ? `quem mexe em ${(atual() || {}).n || '?'} (${foco.id}): digite` : 'ação, etapa ou cena…';
+        const ph = pal.modo == 'opcao' ? `${(QL[qlCi] || {}).n || ''}: escolha (Enter)` : pal.modo == 'ligar' ? `ligar depois de ${foco.id}: digite o efeito` : pal.modo == 'paralelo' ? `em paralelo a ${foco.id}: digite o efeito` : pal.modo == 'fonte' ? `a fonte ${foco.id} passa a mostrar…` : pal.modo == 'mexe' ? `quem mexe em ${(atual() || {}).n || (G.nos[foco.id] || {}).nm || '?'} (${foco.id}): movimento, evento (kick, caixa…) ou MIDI` : 'ação, etapa ou cena…';
         OV.innerHTML = `<div class="pal"><input value="" placeholder="${esc(ph)}" aria-label="paleta"><div class="ls"></div></div>`;
         const inp = OV.querySelector('input');
         inp.addEventListener('input', () => { pal.q = inp.value; pal.i = 0; pintaOv(); });
@@ -9889,7 +10233,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
         <table><tr><th>tecla</th><th>faz</th></tr>${TECLAS.map(([k, t]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(t)}</td></tr>`).join('')}</table>
         <p class="dim" style="margin-top:10px">O mouse faz tudo também: clique na caixa ou no controle, arraste a barra, 2 cliques abrem a lente, direito = o menu (no mapa de antes), as teclas aqui embaixo, o número do nível.</p></div>`); }
   }
-  const TK = () => painel == 'qm' ? [['← →', 'movimento', ''], ['Enter', 'vai até o alvo', 'qmVai'], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['B', 'aperta', ''], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
+  const TK = () => painel == 'qml' ? [['← →', 'bloco', ''], ['↑ ↓', 'linha', ''], ['− +', 'muda', ''], ['[ ]', 'faixa', ''], ['Enter', 'vai até o alvo', ''], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['B', 'aperta', ''], ['Z', 'volta pro Q', 'lente'], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
+    : painel == 'qm' ? [['← →', 'bloco', ''], ['Z', 'abre o bloco', 'lente'], ['Enter', 'vai até o alvo', 'qmVai'], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['Shift+Del', 'tira', 'apagaB'], ['B', 'aperta', ''], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
     : [['← →', 'etapa', ''], ['↑ ↓', 'controle', ''], ['− +', 'valor', ''], ['Z', painel == 'lente' ? 'fecha a lente' : 'lente', 'lente'], ['Q', 'quem mexe', 'qm'], ['L', 'mexe aqui', 'mexe'], ['Enter', 'ligar', 'ligar'], ['0', 'liga', 'liga0'],
       ['M', MIDI.um ? 'desiste' : 'learn', 'learn'], ['P', PRE.quer ? 'sai do PRÉ' : 'PRÉ', 'pre'], ['Espaço', 'GO', 'go'], ['.', 'blackout', 'blk'], ['1–5', 'nível', ''], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']];
   const tkH = () => TK().map(([k, t, a]) => `<button ${a ? `data-a="${a}"` : 'tabindex="-1" class="so"'}><kbd>${esc(k)}</kbd>${esc(t)}</button>`).join('');
@@ -9903,15 +10248,16 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (ctrl && !e.shiftKey && lk == 'k'){ ok(); return act('pal'); }
     if (ctrl && !e.shiftKey && lk == 'd'){ ok(); return duplica(); }
     if (ctrl || e.altKey) return;
-    if (k == 'Escape'){ if (MIDI.learn) return; if (aj){ ok(); aj = false; return pintaOv(); } if (painel){ ok(); painel = null; return refaz(true); } return; }
+    if (k == 'Escape'){ if (MIDI.learn) return; if (aj){ ok(); aj = false; return pintaOv(); } if (painel){ ok(); painel = painel == 'qml' ? 'qm' : null; return refaz(true); } return; }
     if (k == '?'){ ok(); return act('aj'); }
     if (k == 'ContextMenu' || (k == 'F10' && e.shiftKey)){ ok(); return menu(); }
-    if (k == 'ArrowLeft' || k == 'ArrowRight'){ ok(); if (painel == 'qm'){ const n = movers().length; if (n){ qmSel = (qmSel + (k == 'ArrowLeft' ? -1 : 1) + n) % n; qmVai.i = -1; refaz(true); } return; } return vaiPara(k == 'ArrowLeft' ? 'esq' : 'dir'); }
-    if (k == 'ArrowUp' || k == 'ArrowDown'){ ok(); return vaiPara(k == 'ArrowUp' ? 'cima' : 'baixo'); }
-    if (k == '-' || k == '=' || k == '+' || k == '_' || e.code == 'NumpadAdd' || e.code == 'NumpadSubtract'){ ok(); return passo((k == '-' || k == '_' || e.code == 'NumpadSubtract' ? -1 : 1) * (e.shiftKey ? 10 : 1)); }
+    if (k == 'ArrowLeft' || k == 'ArrowRight'){ ok(); if (noQ()) return escolhe(qmSel + (k == 'ArrowLeft' ? -1 : 1)); return vaiPara(k == 'ArrowLeft' ? 'esq' : 'dir'); }
+    if (k == 'ArrowUp' || k == 'ArrowDown'){ ok(); if (painel == 'qml'){ qlCi = Math.max(0, Math.min(QL.length - 1, qlCi + (k == 'ArrowUp' ? -1 : 1))); return refaz(true); } return vaiPara(k == 'ArrowUp' ? 'cima' : 'baixo'); }
+    if (k == '-' || k == '=' || k == '+' || k == '_' || e.code == 'NumpadAdd' || e.code == 'NumpadSubtract'){ ok(); const d = (k == '-' || k == '_' || e.code == 'NumpadSubtract' ? -1 : 1) * (e.shiftKey ? 10 : 1); return painel == 'qml' ? passoQ(d) : passo(d); }
+    if ((e.code == 'BracketLeft' || e.code == 'BracketRight') && painel == 'qml'){ ok(); return larguraQ((e.code == 'BracketLeft' ? -2 : 2) * (e.shiftKey ? 5 : 1)); }
     if (/^Digit[0-9]$/.test(e.code) && !e.shiftKey){ ok(); if (e.repeat) return; const n = +e.code.slice(5); return n == 0 ? liga0() : n <= 5 ? nivel(n) : toast('no mapa, 1 a 5 = o nível; 0 liga e desliga a etapa'); }
-    if (k == 'Enter'){ ok(); if (e.repeat) return; return painel == 'qm' && !e.shiftKey ? qmVai() : act(e.shiftKey ? 'paralelo' : 'ligar'); }
-    if (k == 'Delete' || k == 'Backspace'){ ok(); if (e.repeat) return; return e.shiftKey ? apaga() : solta(); }
+    if (k == 'Enter'){ ok(); if (e.repeat) return; return painel == 'qml' && !e.shiftKey ? enterQ() : painel == 'qm' && !e.shiftKey ? qmVai() : act(e.shiftKey ? 'paralelo' : 'ligar'); }
+    if (k == 'Delete' || k == 'Backspace'){ ok(); if (e.repeat) return; return e.shiftKey ? (noQ() ? apagaB() : apaga()) : solta(); }
     if (e.repeat || e.shiftKey) return;
     const sc = lastScenes.find(x => x.key === lk);
     if (LETRA[lk]){ ok(); return sc ? armHold(e, () => goScene(sc.name), LETRA[lk]) : LETRA[lk](); }
@@ -9928,7 +10274,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     sigD = ''; if (on) requestAnimationFrame(() => refaz(true));
   }
   return {liga, frame, get on(){ return on; }, refaz, focaEm, alvo, act, TECLAS, donoRepetido, dados: () => (dados(), {T, G, L, foco, painel}), sh,
-    estado: () => ({foco: foco && {id: foco.id, ci: foco.ci, key: foco.key, j: foco.j}, painel, qmSel, pal: pal && {modo: pal.modo, n: filtraPal().length, i: pal.i}, aj, k: (k => k && {n: k.n, v: k.v, q: k.q, r: k.r, id: k._o.id})(atual())})};
+    estado: () => ({foco: foco && {id: foco.id, ci: foco.ci, key: foco.key, j: foco.j}, painel, qmSel, bloco: (b => b && {chave: b.chave, tipo: b.tipo, r: b.r, q: b.q, id: b.id || '', alvos: b.alvos.length, ligas: (b.ligas || []).length})(blocoSel()),
+      blocos: BQ.map(b => b.chave), ql: painel == 'qml' ? {ci: qlCi, n: QL.length, linhas: QL.map(r => r.t + ':' + r.n)} : null, pal: pal && {modo: pal.modo, n: filtraPal().length, i: pal.i}, aj, k: (k => k && {n: k.n, v: k.v, q: k.q, r: k.r, id: k._o.id})(atual())})};
 })();
 
 
