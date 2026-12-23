@@ -1427,6 +1427,49 @@ def t6_contrato_dos_modulos(c):
 
 
 @v6
+def t6_alvos_midi_dos_dados(c):
+    """(rodada 5, 2026-12-23) os ALVOS DO MIDI dos módulos saem dos DADOS (regAlvos; era o build do G6, que registrava enquanto desenhava): todo
+    controle que o mapa mostra tem alvo, a fonte de vídeo tem marca/agulha/▶/⇄/⏸ e o ▶▶ da lista, a imagem o fundo, o alterador a frequência,
+    o botão e o ADSR os knobs; mexer pelo alvo muda a mesa; a escolha anda pra próxima opção; módulo apagado perde os alvos"""
+    _mapa_monta(c, """const vf = (lastMedia.find(m => m.kind === 'video') || {}).file, ja = lastOverlays.find(o => o.file === vf);
+      window.__vidId = ja ? ensureRowId(ja) : 'c' + rid(); if (!ja) entraNo({ file: vf, opacity: 1, id: __vidId, n: nextNo(), xy: [40, 2600] });
+      rowOf(lastOverlays.find(o => o.id === __vidId).file).lista = [vf];
+      lastMedia = [...lastMedia, { name: 'zz-alvo', file: 'default/zz-alvo.svg', kind: 'image', fit: 'fit', transition: '' }]; mediaTouched = now();
+      window.__imgId = 'c' + rid(); entraNo({ file: 'default/zz-alvo.svg', opacity: 1, id: __imgId, n: nextNo(), xy: [40, 3000] });
+      window.__esc = lastShaderList.find(f => isAtomFile(f) && metaOf(f).atom && Object.keys(metaOf(f).escolha || {}).length);
+      newNode('@' + __mkId.Grao, [2800, 1400], newModule(__esc)); window.__escKey = chKey(lastOverlays[lastOverlays.length - 1]);
+      newCtl({ kind: 'lfo' }, [40, 2000]); window.__lfo = ctlStore()[ctlStore().length - 1].id;
+      newCtl({ kind: 'btn' }, [400, 2000]); window.__btn = ctlStore()[ctlStore().length - 1].id;
+      newCtl({ kind: 'adsr' }, [800, 2000]); window.__adsr = ctlStore()[ctlStore().length - 1].id;""")
+    try:
+        time.sleep(1.3)
+        r = c.js("""const d = MAPAV.dados(), falta = [];
+          for (const r of Object.keys(d.G.nos)) for (const k of [...(d.G.nos[r].cs || []), ...(d.G.nos[r].en || []).map(e => e.c)]) if (k._o.id && !CTRL[k._o.id]) falta.push(r + ' ' + k.n + ' ' + k._o.id);
+          const v = __vidId, quer = ['vini:' + v, 'vpos:' + v, 'vgo:' + v, 'vrev:' + v, 'vpau:' + v, 'vnext:' + v, 'fundo:' + __imgId, 'frq:' + __lfo, 'btn:' + __btn, 'bk:' + __btn + ':q',
+            ...['a', 'd', 's', 'r'].map(k => 'bk:' + __adsr + ':' + k)];
+          return { falta, semAlvo: quer.filter(id => !CTRL[id]), n: Object.keys(d.G.nos).length }""")
+        assert r['n'] >= 6, f'o mapa devia ter as caixas da cena: {r}'
+        assert not r['falta'], f"controle do mapa sem alvo MIDI: {r['falta'][:8]}"
+        assert not r['semAlvo'], f"alvos que faltam: {r['semAlvo']}"
+        # mexer pelo alvo muda a mesa: um knob (cont), a escolha (trig = a próxima), o ADSR
+        r = c.js("""const s = stackOf(__mk.Paleta)[0], n = nodeKnobList(s).knobs.find(n => n !== 'opacity'), id = `bar:${__mk.Paleta}:${s.id || 0}:${n}`;
+          CTRL[id].set(0.3); const k = Math.round(fxVal(__mk.Paleta, stackOf(__mk.Paleta)[0], n) * 100);
+          const e = stackOf(__escKey)[0], en = Object.keys(metaOf(__esc).escolha)[0], eid = `bar:${__escKey}:${e.id || 0}:${en}`, N = metaOf(__esc).escolha[en].length;
+          const i0 = Math.floor(fxVal(__escKey, e, en) * N); CTRL[eid].fire(); const i1 = Math.floor(fxVal(__escKey, stackOf(__escKey)[0], en) * N);
+          CTRL['bk:' + __adsr + ':a'].set(0.8); const a = adsrOf(__adsr).a;
+          return { k, kind: CTRL[eid].kind, i0, i1, N, a }""")
+        assert r['k'] == 30, f'o alvo do knob devia mudar o valor: {r}'
+        assert r['kind'] == 'trig' and r['i1'] == (r['i0'] + 1) % r['N'], f'a escolha pelo MIDI devia ir pra próxima opção: {r}'
+        assert abs(r['a'] - 0.8) < 1e-6, f'o alvo do ADSR devia mudar o "sobe": {r}'
+        # apagou o módulo = o alvo some (no máximo 1 s)
+        gone = c.js("const s = stackOf(__escKey)[0], id = `bar:${__escKey}:${s.id || 0}:${Object.keys(metaOf(__esc).escolha)[0]}`; removeRow(__escKey); renderBoxes(); return id")
+        time.sleep(1.3)
+        assert not c.js(f"return !!CTRL[{json.dumps(gone)}]"), 'o módulo apagado devia perder o alvo do MIDI'
+    finally:
+        c.js("MAPAV.liga(false); lastMedia = lastMedia.filter(m => m.file !== 'default/zz-alvo.svg'); for (const o of lastOverlays.filter(o => o.file === 'default/zz-alvo.svg')) removeRow(chKey(o)); return 1")
+
+
+@v6
 def t6_mapa_topo(c):
     """(painel novo, PROMPT 3 rodada 2, 2026-12-22) o MAPA.topo sobre a mesa VIVA do dash: todo módulo de imagem que o canvas de hoje
     desenha (fonte, átomo, mistura, saída) vira uma caixa do mapa ou um solto, com a mesma chave; os alteradores, eventos e a MÃO NÃO

@@ -2774,7 +2774,7 @@ function recModPress(i){
   pegaArma(i);
   if (!r.m.pausa) LED.ph[REC_ARM[i]] = performance.now() - ledOffAt(LEDCFG.alt);  delete LED.rb[REC_ARM[i]];   // (12-06: "comece a piscar ja' quando solta") o ciclo parte da hora do aperto, pela parte APAGADA
   if (r.row) sendOverlays(true); else sendBindings(true);
-  mesa('', { mv: 1 }); midiLeds(true); if (G6) G6.dirty();
+  mesa('', { mv: 1 }); midiLeds(true); mesaMudou();
   toast(r.m.pausa ? `fader ${i + 1} manda` : `alterador manda · fader ${i + 1} = ${faderLim(i) === 'lo' ? 'mínimo' : 'máximo'}`, 'midi'); }
 const ledOffAt = m => m === 'suave' ? LEDCFG.lento * 1.2 : m === 'lento' ? LEDCFG.lento / 2 : m === 'rapido' ? LEDCFG.rapido / 2 : m === 'duplo' ? LEDCFG.lento * 0.1 : 0;   // onde o jeito m APAGA
 // SEGURAR O REC ARM (12-06, pedido: "segurar o rec arm pra trocar o fader entre controlar o maximo e o minimo; segura um pouco e solta pra
@@ -3169,7 +3169,7 @@ function midiRun1(key, id, v, on, d2){
         if (!pegouCena(key, id, lv, v, ln) || !pegou(key, lv, v, ln)) return;
         io.touch(); r.m[lim] = r3(v); io.live();
         clearTimeout(MIDI.commitT['hi:' + id]); MIDI.commitT['hi:' + id] = setTimeout(() => io.commit(), 300);
-        if (G6) G6.dirty(); return; } } }
+        mesaMudou(); return; } } }
   if (!pegouCena(key, id, c.get(), v, c.label)) return;
   if (!pegou(key, c.get(), v, c.label)) return;   // (a troca de quem manda armou o takeover: o "ours" abaixo nao vale)
   const cur = c.get(), p = MIDI.pick[id] || (MIDI.pick[id] = { m: null, a: null });
@@ -4613,7 +4613,7 @@ function ekSet(id, t, v, save){   // um knob do envelope (frq | h) no alterador 
   if (v != null){ m.env = Object.assign({ a: 0, d: 0.5 }, m.env); if (v > 0) m.env.h = v; else delete m.env.h; }
   const rows = shareMv(m);
   if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
-  if (G6) G6.dirty(); }
+  mesaMudou(); }
 const frqField = m => !m ? null : (m.modo === 'loop' || !m.modo) && (m.b || []).includes('lfo') ? 'lfo' : m.modo === 'disparo' && ENV_BASE[(m.ev || {}).src] ? 'env' : null;
 const frqCtl = c => frqField(((c || {}).mod || {}).sinal);
 const frqR = m => frqField(m) === 'lfo' ? +((m.lfo || {}).r || 4) : +((m.env || {}).r || ENV_BASE[(m.ev || {}).src] || 1);
@@ -4628,7 +4628,7 @@ function frqSet(id, r, save){   // muda a frequencia do alterador e de TODA liga
   if (r != null){ const q = ekHz(m) ? { hz: r } : { r }; if (f === 'lfo') m.lfo = Object.assign({}, m.lfo, q); else m.env = Object.assign({ a: 0, d: 0.5 }, m.env, q); }
   const rows = shareMv(m);
   if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
-  if (G6) G6.dirty(); }
+  mesaMudou(); }
 function frqUnid(id, hz){   // a tecla bat|Hz: troca o relogio sem mudar a velocidade (o motor continua a onda de onde estava: fase_continua)
   const c = ctlStore().find(x => x.id === id), m = c && (c.mod || {}).sinal, f = frqField(m); if (!f || !!ekHz(m) === !!hz) return;
   const bps = (lastBpm || 120) / 60, q = Object.assign(f === 'env' ? { a: 0, d: 0.5 } : { f: 'sin', r: 4, ph: 0 }, m[f]);
@@ -4665,7 +4665,7 @@ function adsrSet(id, fn, save){   // muda os knobs do ADSR nele e em TODA ligaca
   m.adsr = Object.assign({}, ADSR_PADRAO, m.adsr); fn(m.adsr);
   const rows = shareMv(m);
   if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
-  if (G6) G6.dirty(); }
+  mesaMudou(); }
 // os knobs de envelope de um alterador (botao: quanto | ADSR: sobe/assenta/nivel/cai) — o mesmo gesto, o mesmo id de MIDI bk:<id>:<k>
 const ENVK = { btn: { K: BK, N: BK_NOME, get: id => btnOf(id) || BTN_PADRAO, set: (id, fn, sv) => btnSet(id, fn, sv) },
   btnadsr: { K: [...BK, ...AK], N: [...BK_NOME, ...AK_NOME], get: id => btnOf(id) || BTN_PADRAO, set: (id, fn, sv) => btnSet(id, fn, sv) },   // BOTAO ADSR: tudo em m.btn
@@ -4696,11 +4696,11 @@ function btnSet(id, fn, save){   // muda a receita do alterador e de TODA ligaca
   m.btn = Object.assign({}, BTN_PADRAO, m.btn); fn(m.btn);
   const rows = shareMv(m);
   if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', { ctl: 1, mv: 1 }); } else sendBindingsLive();
-  if (G6) G6.dirty(); }
+  mesaMudou(); }
 let btnPtr = null;   // o botao apertado pelo PONTEIRO: solta no pointerup/cancel/blur em qualquer lugar (nunca fica preso)
 function btnPress(id, on, ptr){
   const H = btnHeld(id); if (H.on === !!on) return; H.on = !!on; if (on) H.n++;
-  if (G6) G6.dirty();
+  mesaMudou();
   post('/btn', { id, on: on ? 1 : 0 }).catch(e => toast('botão: ' + e, 'err'));
   if (on && ptr){ btnPtr = id; const up = () => { window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); window.removeEventListener('blur', up);
       if (btnPtr === id){ btnPtr = null; btnPress(id, false); } };
@@ -4838,10 +4838,56 @@ function renderBoxes(){
               stackOf(k + MK).map(s => [s.file, s.off || 0, s.ins || []]), m.op || '', m.cut || 0]; }),
     postStore().map(x => [x.id, x.file, x.off || 0]), ctlStore().map(c => [c.id, c.xy, JSON.stringify(c.mod || {})]), openAt, lastMedia.length, lastVideoInputs.length, Object.keys(lastMeta).length, lastShaderList.length, tvAR().toFixed(3), tema.t, tema.leve]);   // + a proporcao da tela (palco) e o tema da mini TV
   const sp = JSON.stringify(sel), wp = JSON.stringify(selWire);
-  if (sig !== cvSig){ cvSig = sig; painted.sel = sp; painted.wire = wp; if (G6) G6.dirty(); return; }   // a ESTRUTURA mudou: o laco do jogo refaz a cena
+  if (sig !== cvSig){ cvSig = sig; painted.sel = sp; painted.wire = wp; mesaMudou(); return; }   // a ESTRUTURA mudou: o laco do jogo refaz a cena
   if (sp !== painted.sel || wp !== painted.wire){ painted.sel = sp; painted.wire = wp; placeInsp(); }   // so' a escolha: o painel acompanha
 }
 const painted = { sel: '', wire: '' };   // a escolha que o canvas mostra (renderBoxes)
+// OS ALVOS DO MIDI DOS MÓDULOS (rodada 5, 2026-12-23: era o build() do G6, que registrava enquanto desenhava): DOS DADOS da mesa, os MESMOS ids
+// (o MIDI aprendido segue). Fonte: ▶▶ da lista, fundo, vídeo (marca, agulha, ▶ ⇄ ⏸) · átomo (TODO átomo da pilha): fader, knobs (cont) e
+// escolhas/chaves (trig: a próxima opção) · entrada de mix/saída (a opacidade) · alterador: frequência/segura, botão + os knobs dele, ADSR.
+// Roda quando a mesa muda (mesaMudou, renderBoxes) e a cada 1 s (o laço): MIDI morto no show é pior que 1 ms.
+let alvosSujos = true, alvosT = 0;
+function mesaMudou(){ alvosSujos = true; if (G6) G6.dirty(); }
+const ALVO_MOD = /^(row|rowon|sel|bar|lay|vini|vpos|vgo|vrev|vpau|vnext|fundo|frq|hold|btn|bk):/;
+function regAlvos(){
+  alvosSujos = false; alvosT = performance.now();
+  for (const id of Object.keys(CTRL)) if (ALVO_MOD.test(id)) delete CTRL[id];
+  const cont = (id, get, set, io, label) => reg(id, { kind: 'cont', get, set: v => { set(clamp01(v)); if (io.touch) io.touch(); io.live(); }, commit: io.commit, label });
+  for (const o of lastOverlays){ const key = chKey(o);
+    if (o.kind){   // MIX / SAÍDA: a opacidade de cada entrada
+      for (const L of o.layers || []){ const from = L.from, src = nodeKeyOfRef(from), cur = () => ((rowOf(key) || {}).layers || []).find(x => x.from === from);
+        cont(o.id === 'o1' && src ? 'row:' + src : `lay:${key}:${from}`, () => (cur() || {}).opacity ?? 1, v => { const x = cur(); if (x) x.opacity = Math.round(v * 1000) / 1000; },
+          IO_OVL, `${mixName(o)} · ${src ? nodeTitle(src) : '?'}`); }
+      continue; }
+    if (tvSrcNode(key)){ const oid = o.id || key, nt = nodeTitle(key);
+      if ((o.lista || []).length) reg('vnext:' + oid, { kind: 'trig', fire: () => srcNextId(oid), get: () => 0, label: nt + ' · próxima da lista' });
+      if (temFundo(key)) reg('fundo:' + oid, { kind: 'trig', fire: () => fundoVai(key), get: () => fundoIx(key) ? 1 : 0, label: nt + ' · fundo (sem, claro, escuro)' });
+      if ((lastMedia.find(m => m.file === o.file) || {}).kind === 'video'){ const lock = () => vidLock(key);
+        reg('vini:' + oid, { kind: 'cont', get: () => (rowOf(key) || {}).ini || 0, set: k => { if (!lock()){ vidIni(key, k); IO_OVL.live(); } }, commit: () => IO_OVL.commit(), label: nt + ' · marca do ▶' });
+        reg('vpos:' + oid, { kind: 'cont', get: () => { const P = vidPos((rowOf(key) || {}).file); return P ? P[0] / P[1] : 0; }, set: k => vidSeek(key, k), label: nt + ' · lugar atual (arrasta o vídeo)' });
+        reg('vgo:' + oid, { kind: 'trig', fire: () => vidGo(key), get: () => 0, label: nt + ' · ▶ da marca' });
+        reg('vrev:' + oid, { kind: 'trig', fire: () => vidRev(key), get: () => (rowOf(key) || {}).rev ? 1 : 0, label: nt + ' · inverter (de trás pra frente)' });
+        reg('vpau:' + oid, { kind: 'trig', fire: () => vidPau(key), get: () => (rowOf(key) || {}).pausa ? 1 : 0, label: nt + ' · pausa' }); }
+      continue; }
+    if (!tvNode(key)) continue;
+    stackOf(key).forEach((s, j) => { const file = s.file, sid = s.id || 0, Lk = nodeKnobList(s), fd = faderDe(file), op = opVelha(key, s), wide = new Set(Lk.wide);
+      const cur = () => { const x = stackOf(key)[j]; return x && x.file === file ? x : null; };
+      for (const n of new Set([fd, ...Lk.knobs.filter(n => n !== fd && (n !== 'opacity' || op)), ...Lk.wide])){
+        const id = `bar:${key}:${sid}:${n}`, label = `${fxName(file)} · ${n === 'opacity' ? 'opacidade' : knobLabel(n)}`;
+        const get = () => { const x = cur(); return x ? knobV(key, x, n) : n === 'opacity' ? 1 : fxDefault(file, n); };
+        if (!wide.has(n)){ cont(id, get, v => { const x = cur(); if (!x) return; if (n === 'opacity') x.opacity = Math.round(v * 1000) / 1000; else setFxVal(key, x, n, v); }, KNOB_BIND, label); continue; }
+        const sp = filSpec(file, n), N = sp.N;   // ESCOLHA / CHAVE: o MIDI anda pra próxima opção (= a tecla do canvas)
+        reg(id, { kind: 'trig', get, label, fire: () => { const x = cur(); if (!x) return; if ((x.mod || {})[n]) return toast(`“${knobLabel(n)}” segue um alterador: a opção muda por ele`);
+          setFxVal(key, x, n, sp.ctl === 'tecla' ? (get() >= 0.5 ? 0 : 1) : ((Math.max(0, Math.min(N - 1, Math.floor(get() * N))) + 1) % N + 0.5) / N); KNOB_BIND.touch(); KNOB_BIND.commit(); } }); } }); }
+  for (const c of ctlStore()){ if (isMaoId(c.id)) continue; const id = c.id, nm = ctlName((c.mod || {}).sinal || {}), sm = () => ((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || {};
+    for (const t of ekList(c)){ const E = EK[t];   // FREQUÊNCIA / SEGURA
+      reg(E.mid + ':' + id, { kind: 'cont', get: () => stopK(ekL(t, sm()), E.get(sm())), set: v => ekSet(id, t, stopOf(ekL(t, sm()), v), false), commit: () => ekSet(id, t, null, true), label: nm + ' · ' + E.nome }); }
+    if (isBtnCtl(c)){ reg('btn:' + id, { kind: 'trig', fire: () => btnPress(id, true), up: () => btnPress(id, false), get: () => btnHeld(id).on, label: nm + ' · botão' });
+      const E = envkOf(c); E.K.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
+        commit: () => btnSet(id, () => {}, true), label: nm + ' · ' + E.N[i] })); }
+    if (isAdsrCtl(c)) AK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (adsrOf(id) || ADSR_PADRAO)[k], set: v => adsrSet(id, b => { b[k] = r3(clamp01(v)); }, false),
+      commit: () => adsrSet(id, () => {}, true), label: nm + ' · ' + AK_NOME[i] })); }
+}
 // cor da cat: = so' a linha fina no topo do no' de atomo (tons apagados: nao brigam com a cor dos cabos nem com os estados)
 const atomIcon = f => { const n = String(f || '').replace(/^.*\//, '').replace(/\.frag$/, ''); return document.getElementById('i-at-' + n) ? 'at-' + n : catIcon(catOf(f)); };
 const nodeTitle = key => { const o = rowOf(key); if (!o) return '?'; if (o.kind) return mixName(o);
@@ -5489,7 +5535,7 @@ function copyOut(key){   // COPIAR SAIDA (telao, pedido 2026-12-05): a MESMA ima
   return c;
 }
 $('#no-out').onclick = () => { const k = outPonta(), o = outFrom(k); if (o) revealSel(); if (!k) toast('saída nova — ligue nela o que vai pro telão'); };
-setInterval(() => { const b = $('#no-out'), want = !!G6 && !!G6.scene && lastOverlays.length > 0 && !outRows().length; if (b.hidden === want) b.hidden = !want; }, 400);
+setInterval(() => { const b = $('#no-out'), want = lastOverlays.length > 0 && !outRows().length; if (b.hidden === want) b.hidden = !want; }, 400);   // (rodada 5: dos dados, não da cena do G6)
 function newMix(kind, ref, xy, jacks){   // MIXER (jacks = 2/4/8 entradas) ou SAIDA nova (uma entrada); ref = a 1a entrada
   if (kind === 'mix' && !jacks) jacks = 4;
   const o = { kind, id: (kind === 'out' ? 'o' : 'm') + rid(), xy: snapXY(xy), layers: ref ? [kind === 'mix' ? { from: ref, slot: 0 } : { from: ref }] : [] };
@@ -5720,7 +5766,7 @@ function ctlInvert(id, only){   // only = o indice de UMA ligacao (a teclinha �
   for (const u of R){ const [lo, hi] = mvUseLoHi(u), a = r3(Math.min(lo, hi)), b = r3(Math.max(lo, hi)), nv = inv ? { lo: b, hi: a } : { lo: a, hi: b };
     if (u.layer != null){ const L = ((rowOf(u.row) || {}).layers || [])[u.layer]; if (L && L.mod && L.mod.opacity) L.mod.opacity = Object.assign({}, L.mod.opacity, nv); continue; }
     const x = stackOf(u.key)[u.j ?? 0]; if (x && x.mod && x.mod[u.n]) x.mod[u.n] = Object.assign({}, x.mod[u.n], nv); }
-  mesa('bo', { ctl: 1 }); if (G6) G6.dirty();
+  mesa('bo', { ctl: 1 }); mesaMudou();
   const who = only == null ? '' : `“${R[0].layer != null ? 'entr. ' + (R[0].layer + 1) : knobLabel(R[0].n)}”: `;
   toast(who + (inv ? 'invertido: o que subia agora desce' : 'normal: sobe junto com o sinal'));
 }
@@ -5735,7 +5781,7 @@ function ctlGira(id, i){
   const u = ctlRowsOf(id)[i], x = u && useVolta(u) ? stackOf(u.key)[u.j ?? 0] : null, m = x && (x.mod || {})[u.n]; if (!m) return;
   const [lo, hi] = mvUseLoHi(u), nv = Object.assign({}, m, { lo, hi }); if (m.gira) delete nv.gira; else nv.gira = 1;
   x.mod = Object.assign({}, x.mod, { [u.n]: nv });
-  mesa('b', { ctl: 1 }); if (G6) G6.dirty();
+  mesa('b', { ctl: 1 }); mesaMudou();
   toast(nv.gira ? `“${knobLabel(u.n)}” gira sem fim: até ${voltaVel(lo, hi)} · a faixa é a velocidade, ↗/↘ o lado` : `“${knobLabel(u.n)}”: de novo vai e volta na faixa`);
 }
 function linkMv(key, j, n, id){   // este knob passa a seguir um movimento que ja existe (mesmo id; a faixa e' dele)
@@ -8850,7 +8896,7 @@ function loop(t){
   requestAnimationFrame(loop);   // (fase 5) o PROXIMO quadro antes de tudo: um erro num quadro (que o console mostra) nao congela o dash pra sempre
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0.016; lastT = t;
   process(false);
-  animMeters(dt); pumpPreviews(); if (G6) G6.frame(t); if (MAPAV.on) MAPAV.frame(t);
+  animMeters(dt); pumpPreviews(); if (alvosSujos || t - alvosT > 1000) regAlvos(); if (G6) G6.frame(t); if (MAPAV.on) MAPAV.frame(t);
   if (eqOn('audio')) drawSpec(dt);
   if (modLive.length && t - (loop.modT || 0) > 40){ loop.modT = t; syncCtl(lastAudio); }   // o marcador do LFO anda liso
 }
@@ -9769,7 +9815,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const m = sinalDe(id); if (!m) return; if (fn) fn(m);
     const rows = shareMv(m);
     if (save){ sendBindings(true); if (rows) sendOverlays(true); mesa('', {ctl: 1, mv: 1}); } else { sendBindingsLive(); if (rows) sendOverlaysLive(); }
-    if (G6) G6.dirty(); }
+    mesaMudou(); }
   const passosL = (n, L, fmt, get, poe, o = {}) => Object.assign({t: 'passos', n, L, fmt, get, set: (v, save) => poe(v, save)}, o);
   const escL = (n, os, get, set, o = {}) => Object.assign({t: os.length > 5 ? 'lista' : 'esc', n, os, get, set}, o);
   function linhasSinal(id){
@@ -10483,7 +10529,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function liga(v){
     on = !!v; LS.set('mapaNovo', on); document.body.classList.toggle('mapa', on);
     const b = document.getElementById('mapa-btn'); if (b) b.classList.toggle('on', on);
-    if (G6 && G6.dirty) G6.dirty();   // o canvas volta com tudo refeito
+    mesaMudou();   // o canvas volta com tudo refeito
     sigD = ''; if (on) requestAnimationFrame(() => refaz(true));
   }
   return {liga, frame, get on(){ return on; }, refaz, focaEm, alvo, act, TECLAS, donoRepetido, dados: () => (dados(), {T, G, L, foco, painel}), sh,
@@ -10554,7 +10600,6 @@ G6 = (() => {
     const md = useMd(u) || {}, P = md.nome && (VOCAB.presets || {})[md.nome];
     const v = rgIsL(u) ? ((((rowOf(u.row) || {}).layers || [])[u.layer] || {}).opacity ?? 1) : (s => s ? knobV(u.key, s, u.n) : 0.5)(stackOf(u.key)[u.j ?? 0]);
     return P ? presetRange(md.nome, v) : u.n === 'opacity' ? [0, r3(v)] : [r3(v - 0.3), r3(v + 0.3)]; }
-  function regCtrl(c){ if (c.id) reg(c.id, { kind: 'cont', get: c.get, set: v => { c.set(clamp01(v)); if (c.io.touch) c.io.touch(); c.io.live(); }, commit: c.io.commit, label: c.label }); }   // (fase 5) o MIDI também TOCA
 
   // ---------- EVENTO VIRA CABO (fase 3): o modulo RELOGIO E SOM, os cabos de evento (clique pega, clique solta) e os alvos ----------
   const EVM = { W: 148, HEAD: 34, ROW: 24 }; EVM.H = EVM.HEAD + EV_JACKS.length * EVM.ROW + 12;
@@ -10723,7 +10768,6 @@ G6 = (() => {
     g.globalAlpha = 1; }
   // ---------- CENA: quem existe e onde (refeita so' quando a estrutura muda: o mesmo cvSig do dash5) ----------
   function build(){
-    for (const id of Object.keys(CTRL)) if (/^(row|rowon|sel|bar|lay):/.test(id)) delete CTRL[id];   // (= renderBoxes) os de agora entram abaixo
     const live = liveKeys(), nodes = [], by = {};
     for (const o of rowsTopDown()){
       const key = chKey(o); if (!o.xy) continue;
@@ -10737,26 +10781,18 @@ G6 = (() => {
         if (HL.out) n.ports.out = HL.out;
         if (n.kind === 'src' && HL.swap){ const T = HL.swap; n.ctrls.push({ kind: 'addc', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, fire: (sh, e) => srcPick(key, e) }); }   // TROCAR A FONTE (a lista ali)
         if (n.kind === 'src' && HL.prox){ const T = HL.prox, oid = o.id || key, lid = 'vnext:' + oid;   // (12-20) ▶▶ a LISTA da fonte
-          n.ctrls.push({ kind: 'vnext', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, lid, key, oid, fire: () => srcNext(key) });
-          reg(lid, { kind: 'trig', fire: () => srcNextId(oid), get: () => 0, label: nodeTitle(key) + ' · próxima da lista' }); }
+          n.ctrls.push({ kind: 'vnext', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, lid, key, oid, fire: () => srcNext(key) }); }
         if (n.kind === 'src' && HL.fundo){ const T = HL.fundo, lid = 'fundo:' + (o.id || key);   // FUNDO: sem -> claro -> escuro
-          n.ctrls.push({ kind: 'fundo', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, lid, key, fire: back => fundoVai(key, back === true) });
-          reg(lid, { kind: 'trig', fire: () => fundoVai(key), get: () => fundoIx(key) ? 1 : 0, label: nodeTitle(key) + ' · fundo (sem, claro, escuro)' }); }
+          n.ctrls.push({ kind: 'fundo', x: T.x + T.w / 2, y: T.y + T.h / 2, bw: T.w, bh: T.h, lid, key, fire: back => fundoVai(key, back === true) }); }
         if (n.kind === 'src' && HL.vbar){ const oid = o.id || key, B = HL.vbar, nt = nodeTitle(key), lock = () => vidLock(key);   // (12-08) VIDEO: a barra, ▶ da marca, ◀ inverter
           const get = () => (rowOf(key) || {}).ini || 0;
           n.ctrls.push({ kind: 'vbar', x: B.x + B.w / 2, y: B.y + B.h / 2, bw: B.w, bh: B.h, x0: B.x + 6, x1: B.x + B.w - 6, lid: 'vini:' + oid, key, lock, get });
-          reg('vini:' + oid, { kind: 'cont', get, set: k => { if (!lock()){ vidIni(key, k); IO_OVL.live(); } }, commit: () => IO_OVL.commit(), label: nt + ' · marca do ▶' });
           n.ctrls[n.ctrls.length - 1].plid = 'vpos:' + oid;   // (12-09) a AGULHA da barra = o lugar atual (MIDI learn clicando nela)
-          reg('vpos:' + oid, { kind: 'cont', get: () => { const P = vidPos((rowOf(key) || {}).file); return P ? P[0] / P[1] : 0; },
-            set: k => vidSeek(key, k), label: nt + ' · lugar atual (arrasta o vídeo)' });
           n.ctrls.push({ kind: 'vgo', x: HL.play[0], y: HL.play[1], bw: 28, bh: 28, lid: 'vgo:' + oid, key, lock, fire: () => vidGo(key) });
-          reg('vgo:' + oid, { kind: 'trig', fire: () => vidGo(key), get: () => 0, label: nt + ' · ▶ da marca' });
           const on = () => !!(rowOf(key) || {}).rev;
           n.ctrls.push({ kind: 'vrev', x: HL.play[0], y: HL.play[2], bw: 28, bh: 28, lid: 'vrev:' + oid, key, lock, on, fire: () => vidRev(key) });
-          reg('vrev:' + oid, { kind: 'trig', fire: () => vidRev(key), get: () => on() ? 1 : 0, label: nt + ' · inverter (de trás pra frente)' });
           const pon = () => !!(rowOf(key) || {}).pausa;   // (12-08) ⏸ PAUSA (toggle)
-          n.ctrls.push({ kind: 'vpau', x: HL.play[0], y: HL.play[3], bw: 28, bh: 28, lid: 'vpau:' + oid, key, lock, on: pon, fire: () => vidPau(key) });
-          reg('vpau:' + oid, { kind: 'trig', fire: () => vidPau(key), get: () => pon() ? 1 : 0, label: nt + ' · pausa' }); }
+          n.ctrls.push({ kind: 'vpau', x: HL.play[0], y: HL.play[3], bw: 28, bh: 28, lid: 'vpau:' + oid, key, lock, on: pon, fire: () => vidPau(key) }); }
         if (n.kind === 'atom'){
           n.knobs = HL.knobs;
           n.ctrls.push({ kind: 'led', x: HL.led[0], y: HL.led[1], r: 12, fire: () => toggleAtom(key, 0) });   // LIGA (o vidro vermelho), no canto
@@ -10782,8 +10818,6 @@ G6 = (() => {
               if (it.track){ const T = it.track; n.ctrls.push({ kind: 'notch', x: ax + (T.x0 + T.x1) / 2, y: ay + T.y, x0: ax + T.x0, x1: ax + T.x1, stops: T.stops.map(v => ax + v), N, kn, md, lid, live, pick, step, nn });
                 n.ctrls.push({ kind: 'cvj', x: kn.x, y: kn.y, r: 12, n: nn, md, kn }); }
               if (it.rot) n.ctrls.push({ kind: 'rot', x: kn.x, y: kn.y, r: SEL_R + 4, N, kn, md, lid, live, pick, step, nn, ang: it.btns.map(b => b.a) });
-              reg(lid, { kind: 'trig', get, label: `${fxName(file)} · ${knobLabel(nn)}`,   // o MESMO id da escolha de antes (MIDI: avanca)
-                fire: () => step(1) });
             } }
         } else if (HL.rows.length){   // mistura/mixer/saida: uma linha por entrada (jack, nome, fader, olho)
           for (const r_ of HL.rows){ n.ports.L.push(r_.jack); n.rows.push(r_.y); }
@@ -10800,22 +10834,13 @@ G6 = (() => {
             return src ? visName(src) : '?'; });
         }
       } else { n.ports.a = [0, 18]; n.ports.out = [w, 18]; }
-      for (const c of n.ctrls) regCtrl(c);
       nodes.push(n); by[key] = n;
     }
     const maoE = maoStore().find(e => e.xy), hasSrc = ev => !!ev && (EV_JACKS.some(j => j[0] === ev) || String(ev).startsWith('cmp:') || (!!maoE && /^pad:[1-4]$/.test(ev)));
     const trigOf = c => { const sm = (c.mod || {}).sinal || {}, src = sm.modo === 'disparo' && (sm.ev || {}).src; return src && !hasSrc(src) ? evName(src).replace(/^seção · /, '') : 'gatilho'; };
     const ctls = ctlStore().filter(c => !isMaoId(c.id)).map(c => { const L = ctlLay(c); return { id: c.id, c, L, x: (c.xy || [24, 24])[0], y: (c.xy || [24, 24])[1], w: L.W, h: L.H, col: nodeColor(c.id),
       name: ctlName((c.mod || {}).sinal || {}), sub: modWord((c.mod || {}).sinal || {}, ctlName((c.mod || {}).sinal || {})), out: L.out, rg: ctlRowsOf(c.id), trig: trigOf(c) }; });
-    for (const c of ctls) for (const e of c.L.ek || []){ const id = c.id, E = EK[e.t], sm = () => ((ctlStore().find(x => x.id === id) || {}).mod || {}).sinal || {};   // FREQUENCIA / SEGURA no MIDI learn
-      reg(E.mid + ':' + id, { kind: 'cont', get: () => stopK(ekL(e.t, sm()), E.get(sm())), set: v => ekSet(id, e.t, stopOf(ekL(e.t, sm()), v), false), commit: () => ekSet(id, e.t, null, true), label: c.name + ' · ' + E.nome }); }
-    for (const c of ctls) if (c.L.btn){ const id = c.id, nm = c.name;   // ENVELOPE DE BOTAO: o botao (solta = nota off) e os 3 knobs no MIDI learn
-      reg('btn:' + id, { kind: 'trig', fire: () => btnPress(id, true), up: () => btnPress(id, false), get: () => btnHeld(id).on, label: nm + ' · botão' });
-      const E = envkOf(c); E.K.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (btnOf(id) || BTN_PADRAO)[k], set: v => btnSet(id, b => { b[k] = r3(clamp01(v)); }, false),
-        commit: () => btnSet(id, () => {}, true), label: nm + ' · ' + E.N[i] })); }
-    for (const c of ctls) if (c.L.adsr){ const id = c.id, nm = c.name;   // ADSR NO FIO: os 4 knobs no MIDI learn
-      AK.forEach((k, i) => reg(`bk:${id}:${k}`, { kind: 'cont', get: () => (adsrOf(id) || ADSR_PADRAO)[k], set: v => adsrSet(id, b => { b[k] = r3(clamp01(v)); }, false),
-        commit: () => adsrSet(id, () => {}, true), label: nm + ' · ' + AK_NOME[i] })); }
+    // (os alvos do MIDI: regAlvos, fora daqui)
     const maos = [];
     if (maoE){ const rows = [], per = MAO_IDS.map((id, i) => { const c = ctlStore().find(x => x.id === id); const rg = c ? ctlRowsOf(id) : []; rg.forEach(u => rows.push({ i: i + 1, u })); return { c, rg }; });
       rows.forEach((r, k) => { r.y = MAO.R0 + k * MAO.ROW + MAO.ROW / 2; });
