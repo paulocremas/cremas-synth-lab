@@ -33,6 +33,8 @@ _HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _HERE)
 PARTE = next((tuple(map(int, a.split('/'))) for a in sys.argv[1:] if __name__ == '__main__' and re.fullmatch(r'[1-9]/[1-9]', a)), None)   # (i, n)
 PORT, CDP_PORT = (8799, 9333) if not PARTE or PARTE[0] == 1 else (8800 + PARTE[0], 9333 + PARTE[0])
+if os.environ.get('GESTOS_SLOT'):   # (rodada 5) portas PRÓPRIAS: varias rodadas ao mesmo tempo (worktrees) sem brigar pela 8799/9333
+    PORT, CDP_PORT = 8820 + int(os.environ['GESTOS_SLOT']), 9360 + int(os.environ['GESTOS_SLOT'])
 BROWSERS = ('chromium', 'chromium-browser', 'google-chrome', 'brave-browser', 'microsoft-edge')
 
 
@@ -330,6 +332,53 @@ def wire_pt(c, cond):
 
 NK = lambda f: f"G6.scene.nodes.find(n => n.an && /{f}/.test(n.an.file))"   # o no' do atomo f (Contornar | Matiz)
 SRC = "G6.scene.wires.find(w => (w.par || w.b).an && /Contornar/.test((w.par || w.b).an.file)).a"   # a fonte que alimenta a corrente
+
+
+# ---------------------------------------------------------------- rodada 5 (2026-12-23): o MAPA é a única vista (o G6 saiu). Os
+# ajudantes leem os DADOS da mesa e o DOM do mapa (Shadow DOM: MAPAV.sh). Caixa = `.bx[data-id=<rótulo>]` (A1, B2…), linha de controle =
+# `[data-k="<rótulo>|<ci>"]`, extra da lente = `.le [data-x]`, bloco do Q = `[data-q]`; MAPAV.dados() = {T, G, L, foco, painel},
+# MAPAV.estado() = o que o teclado vê; MAPAV.focaEm(rótulo, ci), MAPAV.act(ação). Mais: _mapa_monta / _mapa_aj (lá embaixo).
+KX = lambda f: f"Object.keys(lastBindings).find(k => atomNode(k) && rowOf(k) && /{f}/.test((stackOf(k)[0] || {{}}).file || ''))"   # a CHAVE do nó do átomo f
+RX = lambda f: (f"(d => Object.keys(d.G.nos).find(r => d.T.un[r].kind === 'atom' && /{f}/.test((stackOf(d.T.un[r].key)[d.T.un[r].j] || {{}}).file || '')))"
+                "(MAPAV.dados())")   # o RÓTULO da caixa do átomo f no mapa
+RK = lambda key: f"(d => Object.keys(d.G.nos).find(r => d.T.un[r].key === ({key})))(MAPAV.dados())"   # o rótulo da (1a) caixa da chave
+SRCK = f"chKey(lastOverlays.find(o => '@' + o.id === rowOf({KX('Contornar')}).file))"   # a chave da FONTE que alimenta a corrente
+OUTK = lambda src=SRCK: f"chKey(outRows().find(o => (o.layers || []).some(L => nodeKeyOfRef(L.from) === ({src}))))"   # a saída que lê src
+
+
+def mx(c, sel, i=0):
+    """o meio de um elemento do MAPA (Shadow DOM), rolado pra vista; None se não achou"""
+    return c.js(f"const e = MAPAV.sh.querySelectorAll({json.dumps(sel)})[{i}]; if (!e) return null; e.scrollIntoView({{block: 'nearest', inline: 'nearest'}});"
+                " const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
+
+
+def caixa(c, r):   # o meio do TÍTULO da caixa r (rótulo): clique escolhe, 2 cliques abrem a lente
+    p = mx(c, f'.bx[data-id="{r}"] h3')
+    assert p, f'não achei a caixa {r} no mapa'
+    return p
+
+
+def foca(c, r, ci=0, painel=None):
+    """o foco na caixa r (rótulo, ou expressão JS entre parênteses), controle ci; painel = 'lente' | 'qm' abre o painel"""
+    rr = r if r.startswith('(') else json.dumps(r)
+    c.js(f"MAPAV.focaEm({rr}, {ci}); return 1")
+    time.sleep(0.25)
+    if painel and c.js("return MAPAV.estado().painel") != painel:
+        c.js(f"MAPAV.act({json.dumps(painel)}); return 1")
+        time.sleep(0.3)
+    return c.js("return MAPAV.estado()")
+
+
+def linha(c, r, ci):   # o meio da LINHA do controle ci da caixa r (na caixa ou na lente aberta)
+    p = mx(c, f'.painel [data-k="{r}|{ci}"]') or mx(c, f'[data-k="{r}|{ci}"]')
+    assert p, f'não achei a linha {r}|{ci} no mapa'
+    return p
+
+
+def ci_de(c, r, nome):   # o índice do controle pelo NOME (o que a linha mostra: "limiar", "opac."…) na caixa r
+    rr = r if r.startswith('(') else json.dumps(r)
+    return c.js(f"const d = MAPAV.dados(), n = d.G.nos[{rr}]; if (!n) return null; const L = [...(n.cs || []), ...(n.en || []).map(e => e.c)];"
+                f" const i = L.findIndex(k => k.n === {json.dumps(nome)} || (k._o || {{}}).kn === {json.dumps(nome)}); return i < 0 ? null : i")
 
 
 @v6
