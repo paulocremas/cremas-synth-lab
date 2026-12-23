@@ -5193,6 +5193,9 @@ const IO_MACRO = { touch(){ macroTouched = now(); }, live(){ macroTouched = now(
 const macroEls = [0, 1, 2, 3].map(i => fader({ id: 'macro:' + (i + 1), label: 'M' + (i + 1), mlabel: 'macro M' + (i + 1), dflt: 0, io: IO_MACRO,
   get: () => macroV[i], set: v => { macroV[i] = Math.round(v * 1000) / 1000; },
   title: `macro M${i + 1}: move todo knob modulado por M${i + 1}, dentro da faixa de cada um · MIDI learn` }));
+// (rodada 5, 2026-12-23) o #macros saiu com o G6: os faders M1-M4 nao moram mais na pagina (a MAO aparece no Q). O midiRun1 pula alvo com
+// elemento SOLTO (= recriado, velho): sem o el no CTRL eles seguem alvos do MIDI de verdade (o stress midi pegou: CC no macro:N nao fazia nada)
+macroEls.forEach((_, i) => { delete CTRL['macro:' + (i + 1)].el; });
 // PADS 1-4 (o modulo MAO): um toque = um evento pad:N NA HORA (/grid op ev, now) — o mesmo do MIDI; MIDI learn = 'pad:N'
 function padFire(n){ post('/grid', { op: 'ev', name: 'pad:' + n, now: 1 }).catch(e => toast('pad: ' + e, 'err')); }
 for (const n of [1, 2, 3, 4]) reg('pad:' + n, { kind: 'trig', fire: () => padFire(n), label: 'pad ' + n + ' (MÃO)' });
@@ -8534,9 +8537,12 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const semFonte = !Object.values(T.un).some(u => u.kind === 'src' || u.kind === 'atom');   // (rodada 5) só saída/mix vazios: a dica da mesa vazia segue (era a do canvas)
     MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}${L.W > Wm + 1 ? ';overflow-x:auto' : ''}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px${L.W > Wm + 1 ? `;width:${L.W}px` : ''}">${mapaH()}${semFonte ? '<div class="msg" style="position:absolute;left:0;bottom:0;pointer-events:none">mesa sem fonte: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)</div>' : ''}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
     VIS.innerHTML = visH(); TKE.innerHTML = tkH();
-    for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, big = !!th.closest('.painel');
-      let c = PV.get(k + (big ? '|L' : '')); if (!c){ c = document.createElement('canvas'); PV.set(k + (big ? '|L' : ''), c); }
+    const usou = new Set();
+    for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, pk = k + (th.closest('.painel') ? '|L' : '');
+      let c = PV.get(pk); if (!c){ c = document.createElement('canvas'); PV.set(pk, c); } usou.add(pk);
       c.width = Math.max(2, th.clientWidth); c.height = Math.max(2, th.clientHeight); c.dataset.k = k; th.append(c); }
+    for (const pk of [...PV.keys()]) if (!usou.has(pk)) PV.delete(pk);   // (rodada 5, stress monkey) a prévia que saiu da vista (lente fechada, caixa
+    // apagada) ficava no PV pendurada na árvore VELHA: segurava o mapa e a lente inteiros de antes (+700 nós do DOM a cada 100 gestos)
     VIVOS = [...MAIN.querySelectorAll('[data-k]')].map(e => { const [id, ci] = e.dataset.k.split('|'); return [e, id, +ci]; });
     const rola = MAIN.querySelector('.rola'), fb = focoCaixa() && (L.caixas[focoCaixa()] || L.sats[focoCaixa()]);   // o mapa ROLA: a caixa em foco à vista
     if (rola && fb && (fb.y < rola.scrollTop || fb.y + fb.h > rola.scrollTop + rola.clientHeight)) rola.scrollTop = Math.max(0, fb.y + fb.h - rola.clientHeight + 8);

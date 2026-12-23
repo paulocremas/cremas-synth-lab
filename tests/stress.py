@@ -976,8 +976,12 @@ def t_monkey():
             gestos[g] = gestos.get(g, 0) + 1
             pad_ = c.js("const e = document.elementFromPoint(%f, %f), p = e && e.closest('.pad[data-sc]'); return p ? p.dataset.sc : null" % (x, y)) \
                 if q is not None and g in ('clique', 'curto') else None
-            duplo_ = g == 'curto' and pad_ is not None and pad_ == ult_pad[0] and time.monotonic() - ult_pad[1] < 0.45   # = o 2o clique
-            ult_pad = (pad_, time.monotonic()) if pad_ is not None else (None, -1e9)
+            # = o 2o clique. O dash conta o duplo POR TEMPO na mesma cena (padClick: < 450 ms, o que houver no meio — tecla, roda, clique fora —
+            # não zera; depois do duplo zera). (rodada 5: o modelo zerava numa tecla no meio e chamava de arrasto um 2o clique de verdade)
+            dbl_ = pad_ is not None and pad_ == ult_pad[0] and time.monotonic() - ult_pad[1] < 0.5   # (0,5: folga dos dois relógios)
+            duplo_ = g == 'curto' and dbl_
+            if pad_ is not None:
+                ult_pad = (pad_, -1e9 if dbl_ else time.monotonic())
             if g == 'longo_cena':
                 pass
             elif g == 'clique':

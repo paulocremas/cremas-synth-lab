@@ -1216,6 +1216,23 @@ def t6_contrato_dos_modulos(c):
 
 
 @v6
+def t6_midi_mao_sem_caixa(c):
+    """(rodada 5, 2026-12-23; o stress midi pegou) os faders M1-M4 da MÃO não moram mais na página (o #macros saiu com o G6) e o midiRun1 pula
+    alvo com elemento SOLTO: CC no macro:N não fazia nada. Nenhum alvo do MIDI pode ter elemento solto, e o CC no macro:1 move o M1 (e grava)"""
+    r = c.js("""const solto = Object.keys(CTRL).filter(k => CTRL[k].el && !CTRL[k].el.isConnected);
+      const tk = MIDI.takeover, m0 = macroV.slice(), g = midiLayerMap('global', true); MIDI.takeover = false;
+      g['cc/1/77'] = 'macro:1'; const posts = []; const F = window.fetch;
+      window.fetch = (u, o) => { if (String(u).includes('/macros')) posts.push(JSON.parse(o.body)); return F(u, o); };
+      try { midiMsg({ data: [0xB0, 77, 64] }); midiMsg({ data: [0xB0, 77, 96] }); }
+      finally { window.fetch = F; delete g['cc/1/77']; MIDI.takeover = tk; }
+      return { solto, m0, m1: macroV[0], posts: posts.length }""")
+    assert not r['solto'], f"alvos do MIDI com elemento fora da página (o MIDI ignora): {r['solto']}"
+    assert abs(r['m1'] - 96 / 127) < 0.01, f'o CC no macro:1 não moveu o M1: {r}'
+    time.sleep(0.5)
+    c.js("macroV[0] = 0; macroSend(true); return 1")
+
+
+@v6
 def t6_alvos_midi_dos_dados(c):
     """(rodada 5, 2026-12-23) os ALVOS DO MIDI dos módulos saem dos DADOS (regAlvos; era o build do G6, que registrava enquanto desenhava): todo
     controle que o mapa mostra tem alvo, a fonte de vídeo tem marca/agulha/▶/⇄/⏸ e o ▶▶ da lista, a imagem o fundo, o alterador a frequência,
@@ -1813,6 +1830,27 @@ def _mapa_aj(c):   # os ajudantes dos testes do mapa novo
         assert r, f'não achei {sel} no mapa'
         return r
     return est, rot, rid, nome, lente, extra, escolhe, xy
+
+
+@v6
+def t6_mapa_previa_nao_segura(c):
+    """(rodada 5, 2026-12-23; o stress monkey pegou: +700 nós do DOM a cada 100 gestos) a prévia de uma caixa que saiu da vista (a lente
+    fechada, a caixa de outra) ficava no PV do mapa pendurada na árvore VELHA e segurava o mapa e a lente inteiros de antes. Abrir e fechar a
+    lente de 3 caixas, refazer: nenhum painel nem mapa velho fica vivo depois do GC"""
+    _mapa_monta(c)
+    est, rot, rid, nome, lente, extra, escolhe, xy = _mapa_aj(c)
+    for m in ('Paleta', 'Contornar', 'Grao', 'Paleta'):
+        lente(rot(m)); time.sleep(0.3)
+        tecm(c, 'Escape'); time.sleep(0.3)
+    c.js("MAPAV.liga(false); MAPAV.liga(true); return 1"); time.sleep(0.6)
+    c.send('HeapProfiler.collectGarbage'); time.sleep(0.3)
+    soltos = []
+    for d in c.send('DOM.getDetachedDomNodes').get('detachedNodes', []):
+        at = (d.get('treeNode') or {}).get('attributes') or []
+        cl = dict(zip(at[::2], at[1::2])).get('class', '')
+        if cl.split(' ')[0] in ('painel', 'rola', 'mapa'):
+            soltos.append(cl)
+    assert not soltos, f'pedaços do mapa velho seguem vivos (presos pelas prévias?): {soltos}'
 
 
 @v6
