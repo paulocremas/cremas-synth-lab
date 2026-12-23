@@ -5,18 +5,17 @@ Corta o bloco entre as linhas "// MAPA:início" e "// MAPA:fim" do dash5.html e 
   1. VOLTA: as 3 mesas do clicável (design/prototipos-painel/clicavel/cena.js) viram OVERLAYS/BINDINGS de verdade e o MAPA.topo
      devolve as MESMAS faixas, ramos, níveis, entradas do MIX e marcas (▒ / ↺) — o rótulo de cada etapa = o do clicável;
   2. as CENAS DE VERDADE (src/tuning.py do repo e o da pasta de dados do app, se houver) passam pelo topo sem perder nada;
-  3. cada vista (cada etapa em foco × sem painel, lente, quem mexe × 1920×1080 e 1280×720, as medidas do clicável) MONTA, sem caixa
-     sobre caixa, sem fio por dentro de caixa e sem etapa sumida (o que não cabe vira dobra ou tira, nunca some calado);
-  4. fio cruzando fio: TRAVA nos números do clicável (DECISOES 12-21): 1920 = nenhuma vista; 1280 = no máximo 5 (mesas do clicável).
-     Nas cenas de verdade, o número é o de hoje (CRUZA_REAIS): piorou = falha.
+  3. cada vista do mapa SOLTO (rodada 6: cada etapa em foco, sem e com o Q; a janela e a lente não mudam o layout) MONTA, sem caixa sobre
+     caixa, sem fio por dentro de caixa, sem etapa sumida, e o foco não move caixa nenhuma;
+  4. fio cruzando fio: o clicável, nenhuma vista; nas cenas de verdade, o número é o de hoje (CRUZA_REAIS): piorou = falha.
 Uso: .venv/bin/python tests/mapa_layout.py [-v]   (precisa do node; sem ele, avisa e sai 0)"""
-import json, os, re, shutil, subprocess, sys
+import glob, json, os, re, shutil, subprocess, sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(RAIZ, 'src'))
 import dash_data as D   # noqa: E402
 
-CRUZA_REAIS = 0   # vistas com fio cruzando fio nas cenas de verdade, em 1920 (trava contra piora; baixar quando melhorar)
+CRUZA_REAIS = 116   # vistas com fio cruzando fio nas cenas de verdade do app (trava contra piora; baixar quando melhorar). Rodada 6: 309 → 116 (sobra a faixa que entra 2× no mix: a fonte direto e o fim)
 
 
 def bloco():
@@ -72,14 +71,11 @@ const {LY, topo, veste} = MAPA;
 const vm = require('vm'), fs = require('fs');
 const C = {}; vm.runInNewContext(fs.readFileSync(entrada.cena, 'utf8') + '\nObject.assign(C, {cenaPequena, cenaGrande, cenaLotada});', {C});
 
-/* as medidas do clicável (app.js: medidas, altMain, altPainel, calcula) */
+/* (rodada 6, 2026-12-23) o mapa SOLTO: o tamanho da janela e o painel (a lente é modal) não mudam o layout; cada foco, sem e com o Q (o Q põe o
+   número do alvo nas linhas: a caixa pode alargar) */
 function vistas(G, focos){
   const out = [];
-  for (const [w, h] of [[1920, 1080], [1280, 720]]){
-    const U = Math.max(1, 1 + (Math.min(w / 1280, h / 720) - 1) * .7), W = w / U, H = h / U, hm = H - 28 - 26 - 25 - 26 - 8;
-    for (const painel of [null, 'lente', 'qm']){ const hp = painel == 'lente' ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0;
-      for (const foco of focos) out.push({tam: w, painel, V: {foco, Wm: W - 16, Hm: hm - hp - (hp ? 10 : 0), qm: painel == 'qm', pre: false}}); }
-  }
+  for (const painel of [null, 'qm']) for (const foco of focos) out.push({tam: 'solto', painel, V: {foco, livre: true, qm: painel == 'qm', pre: false, nCenas: 8}});
   return out;
 }
 /* o que o layout promete, medido na geometria (o confere() do clicável mede o texto no DOM; isto é a parte pura) */
@@ -97,14 +93,17 @@ function confere(G, L){
   return ruim;
 }
 function varre(nome, G){
-  const r = {nome, vistas: 0, naoMonta: [], ruim: [], cruza: {1920: 0, 1280: 0}, ms: []};
+  const r = {nome, vistas: 0, naoMonta: [], ruim: [], cruza: {solto: 0}, ms: []}, lugar = {};
   for (const v of vistas(G, Object.keys(G.nos))){
     let L; const t0 = performance.now();
     try { L = LY.monta(G, v.V); } catch (e){ r.ruim.push(`${v.tam} ${v.painel || '-'} ${v.V.foco}: ERRO ${e.message} ${(e.stack || '').split('\n')[1] || ''}`); continue; }
     r.ms.push(performance.now() - t0); r.vistas++;
     if (!L){ r.naoMonta.push(`${v.tam} ${v.painel || '-'} ${v.V.foco}`); continue; }
     for (const x of confere(G, L)) r.ruim.push(`${v.tam} ${v.painel || '-'} ${v.V.foco}: ${x}`);
-    if (LY.cruzes(L.fios).length) r.cruza[v.tam]++;
+    const cz = LY.cruzes(L.fios); if (cz.length){ r.cruza[v.tam]++; if (!r.cruzaEx) r.cruzaEx = cz.slice(0, 4).map(([f, g]) => `${f.de}→${f.para} × ${g.de}→${g.para}`).join(' · '); }
+    // o FOCO não move caixa nenhuma (pedido dele: "evitar mexer no formato das coisas")
+    const sig = JSON.stringify(Object.entries(L.caixas).map(([id, b]) => [id, b.x, b.y, b.w, b.h])), pk = v.painel || '-';
+    if (lugar[pk] == null) lugar[pk] = sig; else if (lugar[pk] != sig && !r.ruim.some(x => /o foco mexeu/.test(x))) r.ruim.push(`${pk} ${v.V.foco}: o foco mexeu nas caixas`);
   }
   r.ms.sort((a, b) => a - b); r.msMed = r.ms[r.ms.length >> 1]; r.msMax = r.ms[r.ms.length - 1]; delete r.ms;
   return r;
@@ -206,7 +205,7 @@ process.stdout.write(JSON.stringify({volta, resultados, casos}));
 
 def main():
     v = '-v' in sys.argv
-    node = shutil.which('node')
+    node = shutil.which('node') or next(iter(sorted(glob.glob(os.path.expanduser('~/.local/node-*/bin/node')), reverse=True)), None)   # (rodada 6) o node fora do PATH também
     if not node:
         print('mapa_layout: sem node aqui — pulei (o layout do mapa precisa do node pra rodar fora do navegador)')
         return 0
@@ -228,10 +227,12 @@ def main():
     print(f"  {len(r['casos'])} casos raros do formato de verdade: {sum(not x['erro'] for x in r['casos'])} ok")
     cruza_reais = 0
     for x in r['resultados']:
-        cab = f"{x['nome']}: {x['vistas']} vistas, layout {x['msMed']:.1f} ms (pior {x['msMax']:.0f}), fio cruzando: 1920 = {x['cruza']['1920']}, 1280 = {x['cruza']['1280']}"
+        cab = f"{x['nome']}: {x['vistas']} vistas, layout {x['msMed']:.1f} ms (pior {x['msMax']:.0f}), fio cruzando: {x['cruza']['solto']}"
         if 'caixas' in x:
             cab += f" · {x['caixas']} caixas, {x['faixas']} faixas, {x['soltos']} soltos"
         print(' ', cab)
+        if x.get('cruzaEx'):
+            print('     cruzam:', x['cruzaEx'])
         if x['naoMonta']:
             falhas.append(f"{x['nome']}: {len(x['naoMonta'])} vistas não montam: {x['naoMonta'][:6]}")
         if x['ruim']:
@@ -239,16 +240,14 @@ def main():
         for q in x.get('perdidos') or []:
             falhas.append(f"{x['nome']}: {q}")
         if x.get('clicavel'):
-            if x['cruza']['1920']:
-                falhas.append(f"{x['nome']}: {x['cruza']['1920']} vistas com fio cruzando em 1920 (o clicável: 0)")
-            if x['cruza']['1280'] > 5:
-                falhas.append(f"{x['nome']}: {x['cruza']['1280']} vistas com fio cruzando em 1280 (o clicável: até 5)")
+            if x['cruza']['solto']:
+                falhas.append(f"{x['nome']}: {x['cruza']['solto']} vistas com fio cruzando (o clicável: 0)")
         else:
-            cruza_reais += x['cruza']['1920']
+            cruza_reais += x['cruza']['solto']
         if x['msMax'] > 250:
             falhas.append(f"{x['nome']}: o layout levou {x['msMax']:.0f} ms numa vista (o clicável: pior 57 ms)")
     if cruza_reais > CRUZA_REAIS:
-        falhas.append(f'cenas de verdade: {cruza_reais} vistas com fio cruzando em 1920 (trava: {CRUZA_REAIS})')
+        falhas.append(f'cenas de verdade: {cruza_reais} vistas com fio cruzando (trava: {CRUZA_REAIS})')
     elif cruza_reais < CRUZA_REAIS:
         print(f'  melhorou: {cruza_reais} vistas com fio cruzando nas cenas de verdade (trava {CRUZA_REAIS}): baixe o CRUZA_REAIS')
     if falhas:

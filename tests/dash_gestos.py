@@ -1312,22 +1312,23 @@ def t6_mapa_desenho(c):
     time.sleep(0.6)
     c.js("linkMv(__mk.Paleta, 0, 'matiz', ctlStore()[ctlStore().length - 1].id); return 1")
     time.sleep(0.8)
-    r = c.js(f"""const d = MAPAV.dados(), sh = {sh}, cx = [...sh.querySelectorAll('.bx')], m = sh.getElementById('main').getBoundingClientRect();
+    r = c.js(f"""const d = MAPAV.dados(), sh = {sh}, cx = [...sh.querySelectorAll('.bx')], m = sh.querySelector('#main .mapa').getBoundingClientRect();
       const R = e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }}, cai = cx.map(R), ruim = [];
       for (let i = 0; i < cai.length; i++){{ const a = cai[i]; if (a[0] < m.left - 1 || a[2] > m.right + 1 || a[1] < m.top - 1 || a[3] > m.bottom + 1) ruim.push('fora ' + cx[i].dataset.id);
         for (let j = i + 1; j < cai.length; j++){{ const b = cai[j]; if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) ruim.push(cx[i].dataset.id + ' x ' + cx[j].dataset.id); }} }}
       return {{ mapa: document.body.classList.contains('mapa') && MAPAV.on, grid: !!document.getElementById('grid'),
         faltam: Object.keys(d.G.nos).filter(r => !d.L.caixas[r] && !(d.L.rep || {{}})[r]), ruim, nos: Object.keys(d.G.nos).length,
         telas: sh.querySelectorAll('.bx:not(.dobra) .th canvas').length, cheias: sh.querySelectorAll('.bx:not(.dobra)').length,
-        lfo: [...sh.querySelectorAll('.tg.alt')].map(e => e.textContent) }}""")
+        lfo: [...sh.querySelectorAll('.tg.alt')].map(e => e.textContent), dobra: sh.querySelectorAll('.bx.dobra, .bx.dob, .bx.mini, .tira').length }}""")
     assert r['mapa'] and not r['grid'], f'o mapa devia ser a vista (sem as colunas antigas): {r}'
     assert r['nos'] >= 4 and not r['faltam'], f"caixa do grafo sem lugar no mapa: {r['faltam']}"
     assert not r['ruim'], f"caixa em cima de caixa / fora do mapa: {r['ruim'][:4]}"
+    assert not r['dobra'], f"(rodada 6) no mapa solto nada dobra nem encolhe: {r['dobra']} caixas dobradas/mini/tiras"
     assert r['telas'] == r['cheias'], f"toda caixa tem a tela da prévia: {r['telas']} de {r['cheias']}"
     assert any(t.startswith('LFO') for t in r['lfo']), f"o matiz ligado no LFO devia mostrar a etiqueta dele: {r['lfo']}"
     def dois(m):   # 2 cliques no título da caixa do módulo novo m (o rótulo dela pela chave)
         x, y = c.js(f"""const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk['{m}']);
-          const b = {sh}.querySelector(`.bx[data-id="${{r}}"] h3`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
+          const e = {sh}.querySelector(`.bx[data-id="${{r}}"] h3`); e.scrollIntoView({{block: 'nearest', inline: 'nearest'}}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
         c.click(x, y)
         c.click(x, y, clicks=2)
     dois('Contornar')
@@ -1830,10 +1831,74 @@ def _mapa_aj(c):   # os ajudantes dos testes do mapa novo
         assert est()['pal']['n'] >= 1, f'"{txt}" devia achar um item na lista'
         tecm(c, 'Enter'); time.sleep(0.6)
     def xy(sel):   # o meio de um elemento do mapa (Shadow DOM), rolado pra vista
-        r = c.js(f"const e = MAPAV.sh.querySelector({json.dumps(sel)}); if (!e) return null; e.scrollIntoView({{block: 'nearest'}}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
+        r = c.js(f"const e = MAPAV.sh.querySelector({json.dumps(sel)}); if (!e) return null; e.scrollIntoView({{block: 'nearest', inline: 'nearest'}}); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
         assert r, f'não achei {sel} no mapa'
         return r
     return est, rot, rid, nome, lente, extra, escolhe, xy
+
+
+@v6
+def t6_mapa_solto(c):
+    """(rodada 6, 2026-12-23, pedidos dele: "prefiro arrastar a tela ao invés de comprimir", "a lente pode ser um modal, quero evitar mexer no
+    formato das coisas") o mapa SOLTO: nada dobra nem encolhe (toda caixa cheia; o mapa passa da janela e ROLA); o foco não move caixa; a lente é
+    uma janela por cima (o mapa não encolhe; clique fora fecha); arrastar o FUNDO move a tela (menos de 8 px = clique) e o soltar não vira clique;
+    a roda sozinha não mexe em controle; Ctrl+roda (a pinça) = zoom em volta do mouse; H = a vista inicial; refazer o mapa não perde a rolagem."""
+    sh = "MAPAV.sh"
+    _mapa_monta(c, """let r = __mk.Grao; for (let i = 0; i < 4; i++){ const a = new Set(lastOverlays.map(chKey));
+        newNode('@' + ensureRowId(rowOf(r)), [0, 0], newModule(f('Paleta'))); r = lastOverlays.map(chKey).find(k => !a.has(k)); }""")
+    est, rot, rid, nome, lente, extra, escolhe, xy = _mapa_aj(c)
+    pos = lambda: c.js(f"return JSON.stringify([...{sh}.querySelectorAll('.bx')].map(e => [e.dataset.id, e.style.left, e.style.top, e.style.width, e.style.height]))")
+    v = est()['vista']
+    assert v['w'] > v['cw'] + 50, f'o mapa (10 caixas em fila) devia passar da janela e rolar, sem encolher: {v}'
+    r = c.js(f"const s = {sh}; return [s.querySelectorAll('.bx').length, s.querySelectorAll('.bx.cheia').length, s.querySelectorAll('.bx.dobra, .tira').length]")
+    assert r[0] >= 8 and r[0] == r[1] and not r[2], f'toda caixa cheia, nada dobrado: {r}'
+    # o foco não mexe em caixa
+    p0 = pos(); c.js(f"MAPAV.focaEm({json.dumps(rot('Paleta'))}); return 1"); time.sleep(0.3)
+    assert pos() == p0, 'mudar o foco moveu caixas'
+    # a lente é modal: o mapa não encolhe, as caixas ficam onde estavam, clique fora fecha
+    lente(rot('Contornar'))
+    r = c.js(f"""const s = {sh}, m = s.getElementById('main'), ro = s.querySelector('.rola'), le = s.querySelector('.painel.le'), b = le.getBoundingClientRect(), mb = m.getBoundingClientRect();
+      return [ro.offsetHeight, m.clientHeight, !!s.querySelector('.veu'), Math.abs((b.top + b.bottom) / 2 - (mb.top + mb.bottom) / 2), Math.abs((b.left + b.right) / 2 - (mb.left + mb.right) / 2)]""")
+    assert r[0] == r[1] and r[2], f'com a lente o mapa devia seguir com a altura toda e o véu por cima: {r}'
+    assert r[3] < 30 and r[4] < 30, f'a lente devia ficar no meio, por cima do mapa: {r}'
+    assert pos() == p0, 'abrir a lente moveu caixas'
+    mb = c.js(f"const b = {sh}.getElementById('main').getBoundingClientRect(); return [b.left + 12, b.top + 12]")
+    c.click(*mb); time.sleep(0.4)
+    assert est()['painel'] is None, f'clique fora da lente devia fechar: {est()}'
+    # arrastar o fundo move a tela
+    c.js(f"const r = {sh}.querySelector('.rola'); r.scrollLeft = 0; r.scrollTop = 0; return 1"); time.sleep(0.2)
+    pt = c.js(f"""const s = {sh}, ro = s.querySelector('.rola'), R = ro.getBoundingClientRect();
+      for (let y = R.top + ro.clientHeight - 12; y > R.top + 40; y -= 14) for (let x = R.left + 300; x < R.left + ro.clientWidth - 40; x += 20){{ const t = s.elementFromPoint(x, y);
+        if (t && t.closest('.rola') && !t.closest('.bx, .cenas, .shelf, .sat, .tira, .nv, button, [data-k], [data-id], [data-cena]')) return [x, y]; }}
+      return null""")
+    assert pt, 'não achei fundo vazio no mapa'
+    f0 = est()['foco']
+    c.drag([pt, (pt[0] - 240, pt[1])]); time.sleep(0.3)
+    v = est()['vista']
+    assert v['x'] >= 180, f'arrastar o fundo 240 px pra esquerda devia rolar a vista: {v}'
+    assert est()['foco'] == f0, 'soltar depois de arrastar a tela não é clique (o foco mudou)'
+    x1 = v['x']; c.drag([pt, (pt[0] - 4, pt[1] + 3)]); time.sleep(0.3)
+    assert est()['vista']['x'] == x1, f'menos de 8 px (o tremido do touchpad) não arrasta: {est()["vista"]}'
+    # refazer o mapa não perde a rolagem
+    c.js("MAPAV.refaz(true); return 1"); time.sleep(0.2)
+    assert est()['vista']['x'] == x1, f'refazer o mapa perdeu a rolagem: {est()["vista"]}'
+    # a roda sozinha nunca mexe em controle
+    bar = c.js(f"const r = {sh}.querySelector('.bx .r .bar'); if (!r) return null; r.scrollIntoView({{block: 'nearest', inline: 'nearest'}}); const b = r.getBoundingClientRect(), row = r.closest('.r'); return [b.x + b.width / 2, b.y + b.height / 2, row.dataset.k]")
+    assert bar, 'devia haver uma barra numa caixa'
+    v0 = c.js(f"return {sh}.querySelector('[data-k=\"{bar[2]}\"] .v').textContent")
+    c.send('Input.dispatchMouseEvent', type='mouseWheel', x=bar[0], y=bar[1], deltaX=0, deltaY=120); time.sleep(0.3)
+    assert c.js(f"return {sh}.querySelector('[data-k=\"{bar[2]}\"] .v').textContent") == v0, 'a roda em cima da barra mexeu no controle'
+    # Ctrl+roda (a pinça) = zoom; H = a vista inicial
+    c.send('Input.dispatchMouseEvent', type='mouseWheel', x=pt[0], y=pt[1], deltaX=0, deltaY=-200, modifiers=2); time.sleep(0.3)
+    z1 = est()['vista']['z']
+    assert z1 > 1.05, f'Ctrl+roda pra cima devia aproximar: {est()["vista"]}'
+    c.send('Input.dispatchMouseEvent', type='mouseWheel', x=pt[0], y=pt[1], deltaX=0, deltaY=600, modifiers=2); time.sleep(0.3)
+    assert est()['vista']['z'] < 1, f'Ctrl+roda pra baixo devia afastar: {est()["vista"]}'
+    assert c.js(f"return {sh}.getElementById('vis').textContent.includes('%')"), 'com zoom, a linha de cima mostra o zoom (e H volta)'
+    assert pos() == p0, 'o zoom moveu caixas (no mapa, não na tela)'
+    tecm(c, 'h', 'KeyH'); time.sleep(0.4)
+    v = est()['vista']
+    assert v['z'] == 1 and v['x'] == 0, f'H devia voltar à vista inicial (100%, o começo): {v}'
 
 
 @v6
@@ -2024,6 +2089,7 @@ def t6_mapa_menu(c):
         time.sleep(0.4)
         direito(cont); item('entrar no mix'); item(mx[1])
         assert c.js(f"return rowOf({json.dumps(mx[0])}).layers.some(L => L.from === '@{crid}')"), '"entrar no mix" devia ligar o Contornar numa entrada do mixer'
+        time.sleep(0.3); cont = rot('Contornar')   # (rodada 6) entrar no mix reordena as faixas (pela ordem das entradas): a letra pode mudar
         # máscara
         mk = c.js("return fxName(lastShaderList.find(f => isMaskFile(f) && isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto))")
         assert mk, 'devia haver um átomo de máscara'

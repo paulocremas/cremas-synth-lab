@@ -7340,7 +7340,7 @@ function loop(t){
 // MAPA:início
 const MAPA = (() => {
 const LY = (() => {
-const K = {HEAD: 20, HD: 18, ZH: 26, GAPL: 10, CAP: 4, RM: 16, RE: 29, REN: 31, INFO: 22, INFOM: 16, L1: 17, STUB: 5, WG: 24, SLOT: 6, TIRA: 24, SHELF: 28,
+const K = {WL: 184, RL: 32, VAOL: 26, HEAD: 20, HD: 18, ZH: 26, GAPL: 10, CAP: 4, RM: 16, RE: 29, REN: 31, INFO: 22, INFOM: 16, L1: 17, STUB: 5, WG: 24, SLOT: 6, TIRA: 24, SHELF: 28,
   SAT_J: 168, SAT_JM: 68, SAT_C: 136, WMAX: 320};
 const cw = px => px * 0.602;   // DejaVu Sans Mono: avanço = 0,602 em
 
@@ -7438,6 +7438,11 @@ function janela(ids, fi, cap){
 
 /* ── a vista inteira ── V = {foco, Wm, Hm, painel} ── */
 function monta(G, V){
+  // (rodada 6, 2026-12-23, pedido dele: "prefiro arrastar a tela ao invés de comprimir") SOLTO = toda caixa CHEIA com a largura WL, todas as faixas,
+  // sem janela nem tira: o mapa tem o tamanho do que mostra e a vista rola/arrasta. O foco não muda o lugar de nada.
+  if (V.livre){ const shelf = G.soltos && G.soltos.length ? K.SHELF : 0, C = colunas(G, 1e9);
+    const r = tenta(G, {...V, Wm: 1e6, Hm: 1e6, esq: true}, C, {foco: 'cheia', mix: 'cheia', resto: 'cheia'}, K.RL, G.faixas, [], 0, shelf, 1e9);
+    if (!r) return null; r.nivel = 0; r.R = K.RL; return rota(G, r); }
   const {Wm, Hm} = V;
   const focoNo = G.nos[V.foco] ? V.foco : null;
   const fLane = G.faixas.findIndex(f => f.etapas.includes(V.foco) || (G.nos[V.foco]?.nv >= 3 && false));
@@ -7505,7 +7510,7 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
     for (let i = 0; i < C.n; i++) if (!fixo.has(i) && u * wt[i] < minC[i]){ fixo.add(i); mudou = true; }
     if (!mudou){ for (let i = 0; i < C.n; i++) w[i] = fixo.has(i) ? minC[i] : Math.floor(u * wt[i]); break; }
   }
-  for (let i = 0; i < C.n; i++) w[i] = Math.min(w[i], Math.max(minC[i], Math.round(K.WMAX * wt[i])));   // (dash) mesa com poucas caixas: coluna até WMAX, o mapa no meio
+  for (let i = 0; i < C.n; i++) w[i] = V.livre ? Math.max(minC[i], K.WL) : Math.min(w[i], Math.max(minC[i], Math.round(K.WMAX * wt[i])));   // (dash) mesa com poucas caixas: coluna até WMAX, o mapa no meio; solto = WL
   const X = []; let x = V.esq ? 0 : Math.max(0, Math.floor((livre - w.reduce((a, b) => a + b, 0)) / 2)); for (let i = 0; i < C.n; i++){ x += gut[i]; X.push(x); x += w[i]; }
   if (V.esq) Wm = Math.min(Wm, x + 8);   // (o mapa que ROLA: começa na esquerda e tem a largura do que mostra)
   // alturas das faixas
@@ -7529,7 +7534,7 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
   for (const id of pos){ const m = modo(id), g = geo(G.nos[id], m, w[C.col[id]], R); porCol[C.col[id]] = (porCol[C.col[id]] || 0) + g.h + 10; cx[id] = {m, g}; }
   for (const c in porCol) if (porCol[c] > Hm - K.ZH - shelf) return null;
   // reparte o espaço que sobra entre as faixas (vão de até 48)
-  const sobra = util - hL - gaps * K.GAPL, vao = K.GAPL + (gaps ? Math.min(48, sobra / gaps) : 0);
+  const sobra = util - hL - gaps * K.GAPL, vao = V.livre ? K.VAOL : K.GAPL + (gaps ? Math.min(48, sobra / gaps) : 0);
   let y = K.ZH + (acima.length ? K.TIRA + 6 : 0);
   const out = {W: Wm, H: Hm, X, w, gut, Kc: C.Kc, caixas: {}, sats: {}, tiras: [], avisos: [], faixas: [], shelf: shelf ? {y: Hm - shelf, h: shelf} : null};
   const tira = (fs, yy, lado) => out.tiras.push({lado, x: 0, y: yy, w: X[C.Kc - 1] + w[C.Kc - 1], h: K.TIRA, faixas: fs.map(f => f.l),
@@ -7585,7 +7590,7 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
     if (h) out.sats[bid] = {x: X[c], y: y0, w: w[c], h, modo: h == K.SAT_J ? 'cheia' : 'mini', col: c};
     else out.avisos.push(`botão ${bid} sem lugar no mapa: Ctrl+K acha`);
   }
-  { const c = C.n - 1, y0 = fundo(c) + 10, cabe = Hm - shelf - y0; if (cabe >= K.SAT_C) out.sats.CENAS = {x: X[c], y: y0, w: w[c], h: Math.min(cabe, 170), col: c}; }
+  { const c = C.n - 1, y0 = fundo(c) + 10, cabe = Hm - shelf - y0; if (cabe >= K.SAT_C) out.sats.CENAS = {x: X[c], y: y0, w: w[c], h: V.livre ? Math.max(K.SAT_C, 27 + 18 * (V.nCenas || 0)) : Math.min(cabe, 170), col: c}; }
   // zonas (níveis)
   const nivCol = Array(C.n).fill(0).map((_, c) => c == 0 ? 1 : c < C.Kc ? 2 : Math.max(3, ...pos.filter(id => C.col[id] == c).map(id => G.nos[id].nv)));
   out.zonas = []; const NOME = {1: 'FONTE', 2: 'EFEITOS DA FAIXA', 3: 'MIX', 4: 'EFEITOS GERAIS', 5: 'SAÍDA'};
@@ -7595,6 +7600,8 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
     if (z && z.n == n) z.r = c + 1 < C.n ? X[c + 1] - gut[c + 1] / 2 : Wm; else out.zonas.push({n, t: NOME[n], x: c == 0 ? 0 : l, r: c + 1 < C.n ? X[c + 1] - gut[c + 1] / 2 : Wm});
   }
   out.col = C.col; out.entradas = C.entradas;
+  if (V.livre){ const fim = Math.max(K.ZH, ...[...Object.values(out.caixas), ...Object.values(out.sats)].map(b => b.y + b.h));
+    out.H = fim + 16 + (shelf ? shelf + 8 : 0); out.shelf = shelf ? {y: fim + 16, h: shelf} : null; }
   return out;
 }
 function dobraTags(G, ids){ const t = []; for (const id of ids) for (const k of G.nos[id].cs || []) if (k.q != 'mao') t.push(k); return t; }
@@ -7820,8 +7827,14 @@ function topo(overlays, bindings, cat = () => ''){
   // rótulos
   const LET = 'ABCDEFHIJKLNOPQTUVWXYZ', letra = i => (i >= LET.length ? letra(Math.floor(i / LET.length) - 1) : '') + LET[i % LET.length];   // sem G M R S: são de geral, mix, entre mix e saída
   const rot = new Map(), col = new Map();
-  faixas.forEach((f, i) => { f.l = letra(i); let c = f.de ? col.get(f.de) + 1 : 0;
-    f.et.forEach((u, j) => { if (j === 0 && !f.de) c = U.get(u).nv === 1 ? 0 : 1; col.set(u, c); rot.set(u, f.l + (c + 1)); c++; }); });
+  faixas.forEach(f => { let c = f.de ? col.get(f.de) + 1 : 0; f.et.forEach((u, j) => { if (j === 0 && !f.de) c = U.get(u).nv === 1 ? 0 : 1; col.set(u, c); c++; }); });
+  // (rodada 6, 2026-12-23: no print dele os fios do mix se cruzavam) as faixas descem na ORDEM DAS ENTRADAS do mix (depois a da saída): o fio
+  // de cada faixa chega reto na entrada dela; quem não entra em nada fica no fim, na ordem de antes (sort estável). As letras seguem essa ordem.
+  const ordem = new Map(); let ko = 0;
+  for (const kd of ['mix', 'out']) for (const [, u] of U) if (u.kind === kd) for (const x of u.L || []) if (!ordem.has(x.a)) ordem.set(x.a, ko++);
+  const chaveF = f => Math.min(...f.et.map(u => ordem.get(u) ?? 1e9));
+  faixas.sort((a, b) => chaveF(a) - chaveF(b));
+  faixas.forEach((f, i) => { f.l = letra(i); f.et.forEach(u => rot.set(u, f.l + (col.get(u) + 1))); });
   const conta = {}, pre = {3: 'R', 4: 'G', 5: 'S'}, mixes = [...U].filter(([, u]) => u.kind === 'mix');
   for (const [id, u] of U){
     if (u.kind === 'mix') rot.set(id, mixes.length === 1 ? 'M' : 'M' + (conta.M = (conta.M || 0) + 1));
@@ -7882,7 +7895,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 .msg{padding:20px;color:var(--dim)}
 .tg{display:inline-block;background:var(--c);color:#000;font-weight:bold;padding:0 3px;font-size:10px;line-height:14px;white-space:nowrap}
 .tg.oco{background:none;color:var(--c);box-shadow:inset 0 0 0 1px var(--c)}.tg.mao{background:none;color:var(--mao);font-weight:normal;padding:0}
-.rola{position:absolute;left:0;right:0;top:0;overflow-x:hidden}.mapa{position:relative}
+.rola{position:absolute;left:0;right:0;top:0;overflow:auto;overscroll-behavior:contain}.rola.arrasta{cursor:grabbing}.mapa{position:relative}
+.veu{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:9}
+.painel.le,.painel.ql{z-index:10;top:50%;bottom:auto;left:50%;right:auto;width:min(1260px,calc(100% - 40px));transform:translate(-50%,-50%);box-shadow:0 12px 48px #000}
+.painel.qm{z-index:10}
 .bx{position:absolute;border:1px solid var(--ln);background:var(--px);cursor:pointer}
 .bx>h3{position:absolute;left:0;right:0;top:0;font-weight:normal;font-size:12px;height:20px;display:flex;align-items:center;gap:6px;padding:0 5px;background:var(--hd);white-space:nowrap;overflow:hidden}
 .bx>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
@@ -7926,7 +7942,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
 .painel{position:absolute;left:0;right:0;bottom:0;border:1px solid var(--sel);background:var(--px)}
 .painel>h3{font-weight:normal;font-size:12px;height:22px;display:flex;align-items:center;gap:8px;padding:0 6px;background:var(--sel);color:#000;white-space:nowrap}.painel>h3 b{color:#000}
 .painel>h3 .lg{margin-left:auto}
-.entalhe{position:absolute;top:-9px;width:0;height:0;border:8px solid transparent;border-bottom:9px solid var(--sel);border-top:0;margin-left:-8px}
+
 .big .r{position:relative;left:auto;right:auto;grid-template-columns:120px 1fr auto 130px;column-gap:10px;font-size:15px;row-gap:1px}
 .big .r .n{grid-row:1}.big .r .bar,.big .r .seg{grid-column:2;grid-row:1;height:16px}.big .r .v{grid-column:3;grid-row:1;font-size:16px;min-width:44px}
 .big .r .q{grid-column:4;grid-row:1}.big .r .tg{font-size:12px;line-height:19px;padding:0 6px}
@@ -7975,6 +7991,10 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   const VIS = sh.getElementById('vis'), MAIN = sh.getElementById('main'), TKE = sh.getElementById('tk'), OV = sh.getElementById('ov');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   let on = false, T = null, G = null, L = null, sigD = '', tD = 0, segura = null, painel = null, qmSel = 0, midiRev = {}, VIVOS = [];
+  // (rodada 6) a VISTA: o zoom (Ctrl+roda, pinça no touchpad) e a rolagem (arrastar o fundo, dois dedos). Não volta ao reabrir (pedido dele, 18/12:
+  // abre sempre como na tecla H). Arrastar o fundo só começa depois de ARRASTO_PX (o clique do touchpad anda alguns px).
+  let zoom = 1, arrastou = false;
+  const ZMIN = 0.35, ZMAX = 1.6, ARRASTO_PX = 8;
   let foco = null;   // {key, j, ci, id}: a caixa pela IDENTIDADE (chave + átomo); id = o rótulo de agora (A2…), que muda quando o mapa muda
   const PV = new Map();   // chave pedida ('pre~…' no PRÉ) -> o canvas da prévia (sobrevive ao refazer: nada pisca)
   const atlas = {t: 0, busy: false, keys: [], cv: document.createElement('canvas')};
@@ -8384,7 +8404,6 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   }
   function lenteH(hh){
     const id = foco && foco.id, no = id && G.nos[id]; if (!no) return '';
-    const fc = focoCaixa(), b = fc && L.caixas[fc], ent_ = b ? `<i class="entalhe" style="left:${b.x + b.w / 2}px"></i>` : '';
     const cs = todos(no), rb = Math.max(36, Math.min(50, Math.floor((hh - 34) / Math.max(1, cs.length + XL.length))));
     const entSb = k => { const E = k._o.ent, L0 = ((rowOf(E.key) || {}).layers || []).find(L => L.from === E.from) || {}, bl = (LAYER_BLENDS.find(([v]) => v === (L0.blend || 'normal')) || [0, 'normal'])[1];
       return `<button data-ea="olho" class="${L0.off ? '' : 'on'}" title="liga e desliga esta entrada (0)">${L0.off ? 'desligada' : 'ligada'}</button><button data-ea="mist" title="como junta com as outras (Enter)">mistura: ${esc(bl)} ▾</button><button data-ea="de" title="de onde vem (Enter)">recebe de ▾</button>${esc(k.q == 'mao' ? '' : sub(k))}`; };
@@ -8404,7 +8423,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const lin = (no.en ? [...(no.cs || []).map((k, ci) => linha(k, ci)), ...no.en.map((e, j) => linha(e.c, (no.cs || []).length + j, `${e.nm} ${e.md}`))].join('') : (no.cs || []).map((k, ci) => linha(k, ci)).join(''))
       + (XL.length ? (cs.length ? '<div class="sep"></div>' : '') + XL.map(linhaX).join('') : '');
     const iw = Math.round((hh - 34) * 16 / 9);
-    return `<div class="painel le" style="height:${hh}px">${ent_}<h3><b>${id}</b><span>${esc(no.nm)}</span><span>· ${no.nv} ${NIVEL[no.nv]}</span><span class="lg">arraste a barra · 2 cliques numa caixa abre a dela</span></h3>
+    return `<div class="painel le" style="height:${hh}px"><h3><b>${id}</b><span>${esc(no.nm)}</span><span>· ${no.nv} ${NIVEL[no.nv]}</span><span class="lg">arraste a barra · Z, Esc ou clique fora fecha</span></h3>
       <div style="display:flex;gap:16px;padding:6px 9px"><div class="th" data-pv="${esc(pvKey(id))}" style="position:relative;width:${iw}px;height:${hh - 34}px;flex:none"></div>
       <div class="big" style="flex:1;min-width:0;max-height:${hh - 34}px;overflow-y:auto">${lin || (no.inf || []).map(x => `<div style="height:30px;font-size:14px;display:flex;align-items:center">${x}</div>`).join('')}</div>${info}</div></div>`;
   }
@@ -8509,7 +8528,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       const xa = !k && extraAtual();
       t = `<span class="dim">${f ? `faixa ${f.l} › ` : ''}${no.nv} ${NIVEL[no.nv]} ›</span> <b>${esc(no.nm)}${k ? ` › ${esc(k.n)} <span class="vf">${esc(valTxt(k, vivo(k)))}</span>` : xa ? ' › ' + esc(xa.n) : ''}</b>`;
       if (k) t += ` <span class="dim">←</span> ${tagH(k, 1)} <span style="color:var(--${k.q})">${esc(k.q == 'mao' ? '' : sub(k))}</span>`; }
-    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' || painel == 'qml' ? 'on' : ''}"><kbd>Z</kbd>lente</button><button data-a="qm" class="${noQ() ? 'on' : ''}"><kbd>Q</kbd>quem mexe</button><button data-a="pal"><kbd>Ctrl K</kbd>tudo</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
+    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' || painel == 'qml' ? 'on' : ''}"><kbd>Z</kbd>lente</button><button data-a="qm" class="${noQ() ? 'on' : ''}"><kbd>Q</kbd>quem mexe</button>${zoom != 1 ? `<button data-a="vista" title="volta ao zoom 100% e ao começo do mapa (H)"><kbd>H</kbd>${Math.round(zoom * 100)}%</button>` : ''}<button data-a="pal"><kbd>Ctrl K</kbd>tudo</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
   }
 
   // ── refaz (forma mudou) e o que anda (cada quadro) ──
@@ -8522,20 +8541,15 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const sig = JSON.stringify([G, foco, painel, qmSel, Wm, hm, PRE.cena, lastScenes.map(c => c.name), noAr, lastCue, bq, xs], (k, x) => k === 'v' || k === 'lo' || k === 'hi' || k[0] === '_' ? undefined : x);
     if (sig === sigD && !force) return;
     sigD = sig;
-    // cabe? o painel na altura dele; senão o painel mais baixo; senão o mapa ganha a altura que precisa e ROLA (o painel fica embaixo, parado)
-    let hp = 0, ha = 0; L = null;
-    const grande = painel == 'lente' || painel == 'qml', h2 = grande ? 180 : painel == 'qm' ? 100 : 0;   // (a lente do bloco tem a altura da lente)
-    // (rodada 5, 2026-12-23) mapa LARGO demais (muitos mixers em fila: o stress de 150 nós) = o mapa ganha a largura que precisa e rola PRO LADO
-    // também (era "a janela é pequena demais" e nada na tela)
-    if (Object.keys(G.nos).length) for (const [p, k, kx] of [[grande ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, 1, 1], [h2, 1, 1], [h2, 1.4, 1], [h2, 2, 1], [h2, 3, 1],
-        ...[[3, 1.25], [3, 1.6], [4, 2], [4, 2.5], [5, 3.2], [6, 4], [7, 5], [8, 6.5], [10, 8]].map(([k, kx]) => [h2, k, kx])]){   // (a MENOR área que cabe: a sobra se espalha pelas colunas)
-      hp = p; ha = hm - hp - (hp ? 10 : 0);
-      L = LY.monta(G, {foco: foco && foco.id, Wm: Math.round((Wm - (k > 1 ? 12 : 0)) * kx), Hm: Math.round(ha * k), qm: noQ(), pre: !!PRE.cena, esq: kx > 1});
-      if (L) break;
-    }
-    if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'a janela é pequena demais pra este mapa: aumente a janela' : 'mesa vazia: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
+    // (rodada 6, 2026-12-23, pedido dele) o mapa SOLTO: uma montagem só, toda caixa cheia, do tamanho que precisa; a vista ROLA e ARRASTA (e o zoom).
+    // Painel nenhum encolhe o mapa: a lente (e a do bloco do Q) é uma janela por cima (modal); o Q fica no rodapé, por cima, e o mapa ganha folga embaixo.
+    const grande = painel == 'lente' || painel == 'qml';
+    const hp = grande ? Math.round(Math.max(236, Math.min(330, hm * .44))) : painel == 'qm' ? 118 : 0, ha = hm;
+    L = Object.keys(G.nos).length ? LY.monta(G, {foco: foco && foco.id, livre: true, qm: noQ(), pre: !!PRE.cena, nCenas: lastScenes.length}) : null;
+    if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'o mapa não montou (avise: é bug)' : 'mesa vazia: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
     const semFonte = !Object.values(T.un).some(u => u.kind === 'src' || u.kind === 'atom');   // (rodada 5) só saída/mix vazios: a dica da mesa vazia segue (era a do canvas)
-    MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}${L.W > Wm + 1 ? ';overflow-x:auto' : ''}"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H}px${L.W > Wm + 1 ? `;width:${L.W}px` : ''}">${mapaH()}${semFonte ? '<div class="msg" style="position:absolute;left:0;bottom:0;pointer-events:none">mesa sem fonte: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)</div>' : ''}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
+    const r0 = MAIN.querySelector('.rola'), sx = r0 ? r0.scrollLeft : 0, sy = r0 ? r0.scrollTop : 0;   // (rodada 6) refazer não perde onde a vista estava
+    MAIN.innerHTML = `<div class="rola" style="height:${ha}px"><div class="mapa ${noQ() ? 'esc' : ''}" style="height:${L.H + (painel == 'qm' ? hp + 10 : 0)}px;width:${L.W}px;zoom:${zoom}">${mapaH()}${semFonte ? '<div class="msg" style="position:absolute;left:0;bottom:0;pointer-events:none">mesa sem fonte: Ctrl+K e escolha uma FONTE (câmera, vídeo, imagem)</div>' : ''}</div></div>${grande ? '<div class="veu" data-veu="1" title="clique fora = fecha (Esc)"></div>' : ''}${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : painel == 'qml' ? lenteQH(hp) : ''}`;
     VIS.innerHTML = visH(); TKE.innerHTML = tkH();
     const usou = new Set();
     for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, pk = k + (th.closest('.painel') ? '|L' : '');
@@ -8545,12 +8559,28 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     // apagada) ficava no PV pendurada na árvore VELHA: segurava o mapa e a lente inteiros de antes (+700 nós do DOM a cada 100 gestos)
     VIVOS = [...MAIN.querySelectorAll('[data-k]')].map(e => { const [id, ci] = e.dataset.k.split('|'); return [e, id, +ci]; });
     const rola = MAIN.querySelector('.rola'), fb = focoCaixa() && (L.caixas[focoCaixa()] || L.sats[focoCaixa()]);   // o mapa ROLA: a caixa em foco à vista
-    if (rola && fb && (fb.y < rola.scrollTop || fb.y + fb.h > rola.scrollTop + rola.clientHeight)) rola.scrollTop = Math.max(0, fb.y + fb.h - rola.clientHeight + 8);
-    if (rola && fb && fb.x != null && (fb.x < rola.scrollLeft || fb.x + fb.w > rola.scrollLeft + rola.clientWidth)) rola.scrollLeft = Math.max(0, fb.x + fb.w - rola.clientWidth + 8);   // (e pro lado)
+    if (rola){ rola.scrollLeft = sx; rola.scrollTop = sy; if (fb && focoMudou()) mostra(rola, fb, painel == 'qm' ? hp + 10 : 0); }
     const lc = MAIN.querySelector('.painel .r.cf'); if (lc) lc.scrollIntoView({block: 'nearest'});
     const nk = MAIN.querySelector('.qb .nq.pk'); if (nk) nk.scrollIntoView({block: 'nearest', inline: 'nearest'});
     andaQ(); andaL();
   }
+  // a caixa em foco à vista (com o zoom; emb = o que o Q cobre embaixo). Só quando o FOCO muda: arrastar a tela pra longe dele não é desfeito.
+  let focoVisto = '';
+  const focoMudou = () => { const k = foco ? foco.key + '|' + foco.j : ''; if (k === focoVisto) return false; focoVisto = k; return true; };
+  function mostra(rola, b, emb = 0){
+    const z = zoom, x0 = b.x * z, x1 = (b.x + b.w) * z, y0 = b.y * z, y1 = (b.y + b.h) * z, W = rola.clientWidth, H = rola.clientHeight - emb;
+    if (x0 < rola.scrollLeft || x1 > rola.scrollLeft + W) rola.scrollLeft = Math.max(0, x1 - W > x0 - 8 ? x0 - 8 : x1 - W + 8);
+    if (y0 < rola.scrollTop || y1 > rola.scrollTop + H) rola.scrollTop = Math.max(0, y1 - H > y0 - 8 ? y0 - 8 : y1 - H + 8);
+  }
+  function poeZoom(z, cx, cy){   // o ponto (cx, cy) da tela fica parado embaixo do mouse
+    const rola = MAIN.querySelector('.rola'), mp = rola && rola.querySelector('.mapa'); if (!mp) return;
+    z = Math.max(ZMIN, Math.min(ZMAX, Math.round(z * 100) / 100)); if (z === zoom) return;
+    const rc = rola.getBoundingClientRect(), px = cx == null ? rola.clientWidth / 2 : cx - rc.left, py = cy == null ? rola.clientHeight / 2 : cy - rc.top;
+    const mx = (rola.scrollLeft + px) / zoom, my = (rola.scrollTop + py) / zoom;
+    zoom = z; mp.style.zoom = z; rola.scrollLeft = mx * z - px; rola.scrollTop = my * z - py;
+    VIS.innerHTML = visH();
+  }
+  function vistaInicial(){ zoom = 1; focoVisto = ''; const rola = MAIN.querySelector('.rola'); if (rola){ rola.scrollLeft = 0; rola.scrollTop = 0; } refaz(true); }
   function anda(){
     for (const [e, id, ci] of VIVOS){
       const no = G.nos[id]; if (!no) continue; const k = todos(no)[ci]; if (!k) continue;
@@ -8593,6 +8623,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function focaEm(id, ci = 0){ const f = focoDe(id, ci); if (!f) return; foco = f; refaz(true); }
   sh.addEventListener('click', e => {
     if (segura && segura.moveu) return;
+    if (arrastou){ arrastou = false; return; }   // (rodada 6) soltar depois de arrastar a tela não é clique
+    if (e.target.closest('[data-veu]')){ painel = painel == 'qml' ? 'qm' : null; return refaz(true); }   // clique fora da lente = fecha (Esc também)
     const a = e.target.closest('[data-a]'); if (a) return act(a.dataset.a);
     const pi = e.target.closest('[data-pi]'); if (pi) return execPal(+pi.dataset.pi);
     if (e.target.closest('.pal, .aj')) return;
@@ -8628,8 +8660,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       if (op) muda(x.k, +op.dataset.op); else if (x.k.os) muda(x.k, (x.k.v + (e.shiftKey ? -1 : 1) + x.k.os.length) % x.k.os.length);
       foco = focoDe(x.id, x.ci); return refaz(true); }
     const bx = e.target.closest('[data-id]'); if (!bx) return;
-    if (e.detail >= 2){ painel = 'lente'; return refaz(true); }   // 2 cliques = a lente da caixa do 1º (pelo contador do clique: o 1º refaz o HTML e o foco pode
-    focaEm(bx.dataset.id);                                          // mudar o layout, então o 2º cai noutra caixa — e o dblclick nem chega)
+    if (e.detail >= 2){ focaEm(bx.dataset.id); painel = 'lente'; return refaz(true); }   // 2 cliques = a lente DESTA caixa (rodada 6: o foco não muda o layout; com a
+    focaEm(bx.dataset.id);                                                               // lente aberta, o 1º clique cai no véu e fecha, o 2º abre a desta)
   });
   function muda(k, i){   // a ESCOLHA: a opção i (com movimento: o movimento é quem escolhe)
     if (k._o.md() && !k._o.md().pausa) return toast(`“${k.n}” segue ${k.r}: a opção muda por ele`);
@@ -8689,6 +8721,28 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     bar.addEventListener('pointermove', em); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
     foco = focoDe(x.id, x.ci);
   });
+  // (rodada 6) ARRASTAR O FUNDO move a tela (botão do meio: em qualquer lugar); dois dedos no touchpad rolam sozinhos (a .rola tem overflow:auto)
+  MAIN.addEventListener('pointerdown', e => {
+    const rola = e.target.closest && e.target.closest('.rola'); if (!rola || MIDI.learn) return;
+    { const rc = rola.getBoundingClientRect(); if (e.clientX - rc.left >= rola.clientWidth || e.clientY - rc.top >= rola.clientHeight) return; }   // a barra de rolagem é do navegador
+    const meio = e.button === 1;
+    if (!meio && (e.button !== 0 || e.target.closest('.bx, .cenas, .shelf, .sat, .tira, .nv[data-niv], button, [data-k], [data-id], [data-cena], .rot'))) return;
+    const x0 = e.clientX, y0 = e.clientY, sx = rola.scrollLeft, sy = rola.scrollTop; let vai = meio;
+    if (meio) e.preventDefault();
+    const mv = ev => { const dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!vai && Math.hypot(dx, dy) < ARRASTO_PX) return;
+      if (!vai){ vai = true; try { rola.setPointerCapture(e.pointerId); } catch (_){} }
+      rola.classList.add('arrasta'); rola.scrollLeft = sx - dx; rola.scrollTop = sy - dy; };
+    const up = () => { window.removeEventListener('pointermove', mv, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true);
+      rola.classList.remove('arrasta'); if (vai){ arrastou = true; setTimeout(() => { arrastou = false; }, 0); } };
+    window.addEventListener('pointermove', mv, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+  });
+  MAIN.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });   // (o meio não abre a rolagem automática do navegador)
+  // Ctrl+roda e a PINÇA do touchpad (o navegador manda como roda com Ctrl) = zoom em volta do mouse; a roda sozinha rola (nunca mexe em controle)
+  MAIN.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return; if (!e.target.closest || !e.target.closest('.rola')) return;
+    e.preventDefault(); poeZoom(zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), e.clientX, e.clientY);
+  }, {passive: false});
   sh.addEventListener('contextmenu', e => {
     e.preventDefault(); if (!G || !T || segura) return;
     const so = e.target.closest('[data-solto]'), x = so ? null : alvoK(e), bx = e.target.closest('[data-id]');
@@ -8715,7 +8769,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     ['Del', 'solta o movimento do controle (no Q: o escolhido)'], ['Shift+Del', 'apaga a etapa em foco (no Q: tira o bloco) · Ctrl+Z volta'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'aperta o botão do controle em foco (no Q: o escolhido)'],
     ['Menu', 'o menu da etapa (ou Shift+F10, ou o direito do mouse na caixa; numa linha: o do controle)'], ['M', 'learn de um tiro no controle em foco; de novo = desiste'], ['Shift+M', 'sessão de learn (Esc ou SAIR saem)'],
     ['P', 'PRÉ: o mapa mostra e edita a PRÓXIMA; a SAÍDA segue no ar'], ['Espaço', 'GO: a PRÓXIMA vai pro ar'], ['.', 'blackout'], ['segurar letra', 'a cena daquela letra; tocar = a função da letra, se tiver'],
-    ['Ctrl+K', 'paleta: ações, etapas, cenas e mídia'], ['Ctrl+Z', 'desfaz'], ['?', 'esta lista'], ['Esc', 'fecha o que está aberto (paleta, lista, lente, quem mexe)']];
+    ['H', 'vista inicial: zoom 100% e o começo do mapa (o mapa não encolhe: arraste o fundo ou role com dois dedos; Ctrl+roda ou pinça = zoom)'], ['Ctrl+K', 'paleta: ações, etapas, cenas e mídia'], ['Ctrl+Z', 'desfaz'], ['?', 'esta lista'], ['Esc', 'fecha o que está aberto (paleta, lista, lente, quem mexe)']];
   const donoRepetido = () => { const v = {}; for (const [k] of TECLAS) for (const x of k.split(/\s+ou\s+|,/)) { const t = x.trim(); if (v[t]) return t; v[t] = 1; } return null; };
   let pal = null, aj = false, comT = 0, btnK = null, palCena = null;   // pal = {modo: tudo | ligar | paralelo | fonte, q, i}
   const atual = () => { const no = foco && G && G.nos[foco.id]; return no ? todos(no)[foco.ci] || null : null; };
@@ -8871,6 +8925,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (a == 'lente' && noQ()){ if (!BQ.length) return toast('nada mexe nesta cena: L num controle liga um movimento'); painel = painel == 'qml' ? 'qm' : 'qml'; qlCi = 0; return refaz(true); }   // no Q, Z = a lente DO BLOCO
     if (a == 'lente' || a == 'qm'){ painel = painel == a || (a == 'qm' && painel == 'qml') ? null : a; if (a == 'qm' && painel){ const i = BQ.indexOf(moverDe(atual())); if (i >= 0) escolhe(i, true); } qmVai.i = -1; return refaz(true); }
     if (a == 'ligar' || a == 'paralelo' || a == 'mexe') return abrePal(a);
+    if (a == 'vista') return vistaInicial();
     if (a == 'pal'){ if (pal){ pal = null; return pintaOv(); } return abrePal('tudo'); }   // (23/12) Ctrl+K de novo = fecha (era: reabria por cima)
     if (a == 'aj'){ aj = !aj; return pintaOv(); }
     if (a == 'mao'){ if (!maoStore().length){ newMao([40, 40], true); toast('MÃO na cena: L num controle liga um fader nele · os pads disparam eventos'); } dados(); const i = BQ.findIndex(b => b.tipo == 'mao'); if (i >= 0){ escolhe(i, true); painel = 'qml'; } return refaz(true); }
@@ -8959,7 +9014,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (aj && !a0){ const rep = donoRepetido();
       OV.insertAdjacentHTML('beforeend', `<div class="aj"><div style="display:flex;justify-content:space-between"><b style="font-size:14px">TECLAS DO MAPA · cada uma com um dono só${rep ? ` <span style="color:var(--mal)">· REPETIDA: ${esc(rep)}</span>` : ''}</b><button data-a="aj">? fecha</button></div>
         <table><tr><th>tecla</th><th>faz</th></tr>${TECLAS.map(([k, t]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(t)}</td></tr>`).join('')}</table>
-        <p class="dim" style="margin-top:10px">O mouse faz tudo também: clique na caixa ou no controle, arraste a barra, 2 cliques abrem a lente, direito = o menu da etapa (numa linha: o do controle), clique num solto = liga depois do foco, as teclas aqui embaixo, o número do nível.</p></div>`); }
+        <p class="dim" style="margin-top:10px">O mapa não encolhe: arraste o fundo (ou role com dois dedos) pra mover a tela; Ctrl+roda ou a pinça do touchpad = zoom; H volta ao começo. O mouse faz tudo também: clique na caixa ou no controle, arraste a barra, 2 cliques abrem a lente, direito = o menu da etapa (numa linha: o do controle), clique num solto = liga depois do foco, as teclas aqui embaixo, o número do nível.</p></div>`); }
   }
   const TK = () => painel == 'qml' ? [['← →', 'bloco', ''], ['↑ ↓', 'linha', ''], ['− +', 'muda', ''], ['[ ]', 'faixa', ''], ['Enter', 'vai até o alvo', ''], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['B', 'aperta', ''], ['Z', 'volta pro Q', 'lente'], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
     : painel == 'qm' ? [['← →', 'bloco', ''], ['Z', 'abre o bloco', 'lente'], ['Enter', 'vai até o alvo', 'qmVai'], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['Shift+Del', 'tira', 'apagaB'], ['B', 'aperta', ''], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
@@ -8992,7 +9047,8 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     const sc = lastScenes.find(x => x.key === lk);
     if (LETRA[lk]){ ok(); return sc ? armHold(e, () => goScene(sc.name), LETRA[lk]) : LETRA[lk](); }
     if (lk == 'b' && !sc && botao(true)){ ok(); return; }
-    if (lk == 'h' || lk == 'g'){ ok(); if (sc) armHold(e, () => goScene(sc.name), () => toast(`segure ${lk.toUpperCase()} pra pôr “${sc.name}” no ar`)); return; }   // (caber/enquadrar: o mapa não tem vista)
+    if (lk == 'h'){ ok(); return sc ? armHold(e, () => goScene(sc.name), vistaInicial) : vistaInicial(); }   // (rodada 6) a vista inicial: zoom 100%, o começo do mapa
+    if (lk == 'g'){ ok(); if (sc) armHold(e, () => goScene(sc.name), () => toast(`segure ${lk.toUpperCase()} pra pôr “${sc.name}” no ar`)); return; }
   }, true);
   window.addEventListener('keyup', e => { if (btnK && (e.key || '').toLowerCase() === 'b') botao(false); }, true);
   window.addEventListener('blur', () => botao(false));
@@ -9004,7 +9060,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function abreBloco(ch){ dados(); const i = BQ.findIndex(b => b.chave === ch); if (i < 0) return false; escolhe(i, true); painel = 'qml'; refaz(true); return true; }   // (o "sinal" do menu do alterador)
   const palItens = () => pal ? filtraPal().map(x => [x.tp, x.t, x.k || '']) : null;   // (testes) a lista aberta inteira: [tipo, nome, à direita]
   return {liga, frame, get on(){ return on; }, refaz, focaEm, alvo, act, abreBloco, palItens, TECLAS, donoRepetido, dados: () => (dados(), {T, G, L, foco, painel}), sh,
-    estado: () => ({foco: foco && {id: foco.id, ci: foco.ci, key: foco.key, j: foco.j}, painel, qmSel, bloco: (b => b && {chave: b.chave, tipo: b.tipo, r: b.r, q: b.q, id: b.id || '', alvos: b.alvos.length, ligas: (b.ligas || []).length})(blocoSel()),
+    estado: () => ({foco: foco && {id: foco.id, ci: foco.ci, key: foco.key, j: foco.j}, painel, qmSel, vista: (r => r ? {z: zoom, x: Math.round(r.scrollLeft), y: Math.round(r.scrollTop), w: r.scrollWidth, cw: r.clientWidth, h: r.clientHeight} : {z: zoom})(MAIN.querySelector('.rola')), bloco: (b => b && {chave: b.chave, tipo: b.tipo, r: b.r, q: b.q, id: b.id || '', alvos: b.alvos.length, ligas: (b.ligas || []).length})(blocoSel()),
       xl: painel == 'lente' ? {n0: foco ? nCs(foco.id) : 0, linhas: XL.map(x => x.t + ':' + x.n), em: (extraAtual() || {}).n || null} : null,
       blocos: BQ.map(b => b.chave), ql: painel == 'qml' ? {ci: qlCi, n: QL.length, linhas: QL.map(r => r.t + ':' + r.n)} : null, pal: pal && {modo: pal.modo, n: filtraPal().length, i: pal.i}, aj, k: (k => k && {n: k.n, v: k.v, q: k.q, r: k.r, id: k._o.id})(atual())})};
 })();

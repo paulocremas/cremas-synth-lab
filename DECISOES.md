@@ -1637,3 +1637,26 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - **A família de um efeito = a COR PLANA dela** (`FAMHUE`, na lista de efeitos e nos chips das famílias). A textura de material saiu com o G6.
 - **A janela fixada "por cima do PRISMA"** perdeu o lugar "PROGRAMA" (o painel saiu): fica num canto da janela do dash, e quem tinha
   "programa" guardado vai pro canto de cima à direita.
+
+
+## 2026-12-23 — rodada 6a: o mapa não comprime (pedido dele, depois da beta.20)
+Ele, olhando o mapa no app: "não gostei das dobradas, prefiro que dê pra arrastar a tela ao invés de comprimir"; "não gosto de como os knobs só
+expandem quando o módulo é selecionado"; "a lente pode ser um modal, quero evitar mexer no formato das coisas". Escolhas dele (as recomendadas):
+caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho por protótipo (6c, artefato TYyn8NP31adHyc8BAAkmr8).
+- **Mapa SOLTO** (`LY.monta` com `livre`): uma montagem só, toda caixa CHEIA com a largura `K.WL` (184), todas as faixas (sem janela de 4 efeitos,
+  sem tira de faixas dobradas), vão fixo entre faixas (`K.VAOL`). O mapa tem o tamanho do que mostra. O FOCO NÃO MOVE caixa (o layout não depende
+  dele; `mapa_layout` trava). O código do "caber" (níveis, janela, tiras, caixa dobrada) ainda está lá, sem uso: sai quando ele aprovar a 6a.
+- **A vista**: a `.rola` rola nos dois sentidos; arrastar o FUNDO move (só depois de 8 px: o tremido do touchpad; soltar não vira clique; a barra
+  de rolagem é do navegador); botão do meio arrasta em qualquer lugar; Ctrl+roda/pinça = zoom em volta do mouse (`zoom` CSS, 35–160%); a roda
+  sozinha só rola, nunca mexe em controle; `H` = vista inicial (100%, o começo); o zoom aparece na linha de cima. Refazer o mapa guarda a rolagem;
+  a caixa em foco só é trazida à vista quando o FOCO muda. A vista não volta ao reabrir (pedido dele de 18/12).
+- **Lente = modal**: janela no meio, por cima do mapa, com véu (clique fora fecha; `Z`/`Esc` também); a do bloco do Q também. O Q fica no rodapé,
+  por cima, e o mapa ganha folga embaixo. Nenhum painel encolhe o mapa. 2 cliques numa caixa com a lente aberta: o 1º cai no véu (fecha), o 2º
+  abre a lente daquela caixa (o duplo clique agora foca a caixa antes; podia, porque o foco não mexe no layout).
+- **Faixas na ordem das entradas do mix** (`MAPA.topo`, sort estável pela 1ª entrada de cada faixa; depois a da saída; as letras seguem):
+  fio cruzando nas cenas dele 309 → 116 vistas (sobra a faixa que entra 2× no mix, pela fonte direto e pelo fim). Ordenar pela entrada do FIM
+  da faixa piorou (fio por dentro de caixa na Zander): descartado. Efeito colateral: ligar algo no mix pode mudar a letra de uma faixa (as
+  letras sempre foram posicionais; os testes comparam pelo id do átomo).
+- **Ctrl+K de novo fecha a paleta** (`7bfbcd3`).
+- `tests/mapa_layout.py` acha o node também em `~/.local/node-*/bin` (estava pulando calado e FALHAVA desde antes: as vistas de 1280 da Garage
+  Fuzz com fio por dentro de caixa, 309 vistas cruzando). Vistas agora = cada foco × (sem painel, Q) no mapa solto. Teste novo `t6_mapa_solto`.

@@ -117,9 +117,9 @@ origem a ele mora à parte, em `cremas-lab/cremas-synth-lab` (local, sem GitHub)
   (REC ARM = mutador, `mod.pausa`: o motor segue calculando o sinal), `mixFixos` (BANK, SEND ALL, MUTE 8 = PRÉ); clique no learn = `learnArm` (`MIDI.pickFor`), REC ARM no learn = `recLearnPress`; pegada = `pegou` (REC ARM/limite), `pegaCena`/`pegouCena` (troca de cena: todos soltos, por tecla>alvo); módulo
   apagado tira o atalho (`midiPoda`; alvo que mora num módulo = camada da CENA, `midiLayer` + `midiAlvoExiste`). Fase de LFO/envelope ao mudar r = `dash_data.fase_continua`. Peles = `SKINS`, todas
   ESCURAS. Segurando knob, `renderBoxes` espera (`knobHeld`). Nada que encha a tela a cada quadro (rasterização que o ms do JS não vê) — medir o fps, não só o ms.
-- **MAPA** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–5): bloco `MAPA` (layout puro, `MAPA.topo`/`MAPA.LY`; `tests/mapa_layout.py`, precisa do node) +
-  `MAPAV` (desenho em Shadow DOM `#mapa`, depois do `#top`). Mapa que não cabe ROLA (pros dois lados: `refaz` tenta áreas maiores; `LY.monta` desiste cedo quando
-  nem o mais compacto cabe). Prévias de toda
+- **MAPA** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–5): bloco `MAPA` (layout puro, `MAPA.topo`/`MAPA.LY`; `tests/mapa_layout.py`, node do PATH ou `~/.local/node-*`) +
+  `MAPAV` (desenho em Shadow DOM `#mapa`, depois do `#top`). Rodada 6a: o mapa é SOLTO (`LY.monta` com `livre`: toda caixa cheia, largura `K.WL`, nada dobra;
+  o foco não move caixa) e a vista rola/arrasta/zoom (`zoom`, `poeZoom`, `mostra`, `vistaInicial` = H); a lente é modal (`.veu`). Faixas na ordem das entradas do mix. Prévias de toda
   etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py [--mapa]`, `tests/medir_previas.py`.
   TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`
   (`Ctrl+K` tem também fonte nova, mixer, saída, receitas, a gaveta das cenas e as peles),
