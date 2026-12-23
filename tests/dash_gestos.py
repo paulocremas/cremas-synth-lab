@@ -5322,11 +5322,46 @@ def t6_pre_midi_so_na_proxima(c):
         c.js(MIX_TIRA); tira_cenas(c, a0, 'pm-a', 'pm-b', 'pm-c')
 
 
+def _f4_k(c, f='Matiz'):
+    """(rodada 5) o 1o controle CONTÍNUO do átomo f no mapa (knob/fader, não escolha): [rótulo da caixa, ci, id do alvo MIDI]"""
+    return c.js(f"const d = MAPAV.dados(), r = {RX(f)}, cs = d.G.nos[r].cs, ci = cs.findIndex(k => !k.os && (k._o.id || '').startsWith('bar:')); return [r, ci, cs[ci]._o.id]")
+
+
+def _f4_barra(c, r, ci):
+    """a BARRA da linha do controle ci da caixa r (onde se arrasta o valor): na caixa; caixa miúda (sem barra) = abre a lente dela"""
+    p = mx(c, f'.painel [data-k="{r}|{ci}"] .bar') or mx(c, f'.bx [data-k="{r}|{ci}"] .bar')   # (a lente aberta primeiro: com ela a caixa em foco também ganha barra)
+    if not p:
+        foca(c, r, ci, 'lente')
+        p = mx(c, f'.painel [data-k="{r}|{ci}"] .bar')
+    assert p, f'não achei a barra {r}|{ci} no mapa'
+    return p
+
+
+_F4_BARRA_EL = lambda r, ci: f"""(MAPAV.sh.querySelector('.painel [data-k="{r}|{ci}"] .bar') || MAPAV.sh.querySelector('.bx [data-k="{r}|{ci}"] .bar'))"""   # (a MESMA ordem do _f4_barra)
+
+
+def _f4_vazio(c):
+    """(rodada 5) um ponto VAZIO do mapa (nada clicável embaixo): o "vazio do canvas" de antes"""
+    p = c.js("""const sh = MAPAV.sh, m = sh.getElementById('main').getBoundingClientRect();
+      for (let y = m.bottom - 12; y > m.top + 30; y -= 17) for (let x = m.left + 12; x < m.right - 12; x += 23){ const t = sh.elementFromPoint(x, y);
+        if (t && !t.closest('[data-id], [data-k], [data-x], [data-q], [data-solto], [data-cena], [data-gaveta], .painel, .pal, .shelf, .cenas, button')) return [x, y]; }
+      return null""")
+    assert p, 'o mapa sem um ponto vazio'
+    return p
+
+
+def _f4_q(c, nome, sel=''):
+    """(rodada 5) a linha `nome` da lente do bloco no Q (.ql [data-q]) — ou o elemento sel dentro dela: [x da esquerda, y do meio, largura]"""
+    return c.js(f"""const r = [...MAPAV.sh.querySelectorAll('.ql [data-q]')].find(r => r.querySelector('.n').lastChild.textContent === {json.dumps(nome)}); if (!r) return null;
+      const e = {json.dumps(sel)} ? r.querySelector({json.dumps(sel)}) : r; if (!e) return null; e.scrollIntoView({{block: 'nearest'}}); const b = e.getBoundingClientRect(); return [b.x, b.y + b.height / 2, b.width]""")
+
+
 @v6
 def t6_learn_sessao(c):
     """/v6 (2026-12-21, pedido: "associar várias coisas seguidas e sair quando quiser: faixa fixa MAPEANDO MIDI com botão de sair grande, e um botão do
     controlador que liga e desliga"): Shift+M ou o SOLO (ao soltar) abrem; três controles seguidos sem reabrir; cada alvo mostra a tecla que já
-    tem (canvas e HTML); o botão da faixa, o SOLO e o Esc saem; SOLO + outro botão não é toque; quem já usava o SOLO fica com o mapa dele"""
+    tem (canvas e HTML); o botão da faixa, o SOLO e o Esc saem; SOLO + outro botão não é toque; quem já usava o SOLO fica com o mapa dele.
+    (rodada 5) o 1º alvo = clicar na LINHA do controle no mapa"""
     c.js(MIX_FALSO)
     msg = lambda *b: c.js(f"midiMsg({{ data: {json.dumps(list(b))} }}); return 1")
     try:
@@ -5334,8 +5369,9 @@ def t6_learn_sessao(c):
         assert c.js("return [MIDI.learn, MIDI.um]") == [True, False] and 'MAPEANDO MIDI' in c.js('return ' + BARRA), 'Shift+M abre a sessão com a faixa'
         r = c.js("const b = document.getElementById('midi-bar').getBoundingClientRect(), s = document.querySelector('#midi-bar .mb-sai').getBoundingClientRect(), t = document.getElementById('top').getBoundingClientRect(); return [b.left, innerWidth - b.right, b.top - t.bottom, s.width, s.height]")
         assert r[0] == 0 and r[1] <= 1 and abs(r[2]) <= 2 and r[3] >= 90 and r[4] >= 40, f'faixa de lado a lado, colada na barra, e o SAIR grande: {r}'
-        kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
-        c.click(*scr(c, CTXY(NK('Matiz'), 'knob'))); time.sleep(0.2)
+        r0, ci, kid = _f4_k(c)
+        c.click(*_f4_barra(c, r0, ci)); time.sleep(0.2)
+        assert c.js("return MIDI.armed") == kid, f'clicar na linha do controle no mapa arma o alvo: {c.js("return MIDI.armed")} x {kid}'
         msg(0xB0, 19, 64); time.sleep(0.25)
         c.click(*center(c, '[data-midi="master"]')); time.sleep(0.2)
         assert c.js("return MIDI.armed") == 'master', 'a sessão segue: o 2º alvo é só clicar'
@@ -5367,21 +5403,23 @@ def t6_learn_sessao(c):
         c.js(MIX_TIRA)
 
 
+
 @v6
 def t6_learn_um_tiro(c):
     """/v6 (2026-12-21, pedido: "com um controle selecionado, uma tecla arma o learn só pra ele; mexeu no controlador, a atribuição é feita e o learn
     sai sozinho, com o toast fader 3 → força do Neon"): M sobre o knob; M de novo desiste; sem mouse em cima = o último em que mexeu; o toast não é
-    coberto pelo "passe por"; parado no knob, a etiqueta M = MIDI; cena com a letra M: tocar = learn, segurar = a cena"""
+    coberto pelo "passe por"; parado no knob, a etiqueta M = MIDI; cena com a letra M: tocar = learn, segurar = a cena.
+    (rodada 5) no mapa o alvo do M = o controle EM FOCO (MAPAV.alvo); a caixa da fonte (sem controle) = nada; mexer na barra = "o último em que mexeu\""""
     c.js(MIX_FALSO)
     msg = lambda *b: c.js(f"midiMsg({{ data: {json.dumps(list(b))} }}); return 1")
     try:
-        kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id"); K = json.dumps(kid)
-        xy, free = scr(c, CTXY(NK('Matiz'), 'knob')), c.js("return " + FREE)
-        c.mouse('mouseMoved', *free); time.sleep(0.2)
+        r0, ci, kid = _f4_k(c); K = json.dumps(kid)
+        src, free = c.js(f"return {RK(SRCK)}"), _f4_vazio(c)
+        c.mouse('mouseMoved', *free); foca(c, src); time.sleep(0.2)
         tecla(c, 'm', 'KeyM', 77)
-        assert c.js("return MIDI.learn") is False and 'toque M' in c.js("return document.getElementById('toast').textContent"), 'nada embaixo do mouse: diz o que fazer'
-        c.mouse('mouseMoved', *xy); time.sleep(0.2)
-        assert c.js("return G6.midiSob()") == kid, 'o controle embaixo do mouse'
+        assert c.js("return MIDI.learn") is False and 'toque M' in c.js("return document.getElementById('toast').textContent"), 'nada em foco nem embaixo do mouse: diz o que fazer'
+        foca(c, r0, ci)
+        assert c.js("return MAPAV.alvo()") == kid, 'o controle em foco no mapa = o alvo do M'
         tecla(c, 'm', 'KeyM', 77)
         r = c.js("return [MIDI.learn, MIDI.um, MIDI.armed]")
         assert r == [True, True, kid] and 'SÓ ESTE' in c.js('return ' + BARRA), f'M arma só esse: {r}'
@@ -5391,21 +5429,22 @@ def t6_learn_um_tiro(c):
         msg(0xB0, 27, 5); time.sleep(0.2); msg(0xB0, 27, 9); time.sleep(0.05)   # (o fader segue andando na mao)
         r = c.js(f"return [MIDI.learn, midiKeyOf({K}), document.getElementById('toast').textContent, alvoNome({K})]")
         assert r[:2] == [False, 'cc/1/27'] and r[2] == 'fader 3 → ' + r[3] and ' do Matiz' in r[3], f'atribuiu e saiu sozinho, com o aviso: {r}'
-        # sem nada embaixo: o ultimo em que mexeu; o Esc sai
-        c.drag([xy, (xy[0], xy[1] - 12)]); c.mouse('mouseMoved', *free); time.sleep(0.2)
+        # sem controle em foco: o ultimo em que mexeu (a barra do mapa); o Esc sai
+        b = _f4_barra(c, r0, ci)
+        c.drag([b, (b[0] + 12, b[1])]); c.mouse('mouseMoved', *free); foca(c, src); time.sleep(0.2)
         tecla(c, 'm', 'KeyM', 77)
         assert c.js("return [MIDI.um, MIDI.armed]") == [True, kid], 'fora de tudo: o último em que mexeu'
         tecla(c, 'Escape', 'Escape', 27)
         assert c.js("return MIDI.learn") is False, 'o Esc sai'
         tecla(c, 'm', 'KeyM', 77); c.click(*free); time.sleep(0.2)
-        assert c.js("return MIDI.learn") is False, 'clicar fora desiste'
+        assert c.js("return MIDI.learn") is False, 'clicar fora (o vazio do mapa) desiste'
         # HTML
         c.mouse('mouseMoved', *center(c, '[data-midi="master"]')); time.sleep(0.2)
         assert 'M = MIDI' in c.js("""return document.querySelector('[data-midi="master"]').title"""), 'a dica do controle diz a tecla'
         tecla(c, 'm', 'KeyM', 77); assert c.js("return MIDI.armed") == 'master', 'vale nos controles em HTML'
         tecla(c, 'm', 'KeyM', 77)
         # cena com a letra M: tocar = learn
-        c.mouse('mouseMoved', *xy); time.sleep(0.2)
+        c.mouse('mouseMoved', *free); foca(c, r0, ci); time.sleep(0.2)
         c.js("window._ls = lastScenes; lastScenes = [{ name: 'zz-m', key: 'm' }]; return 1")
         tecla(c, 'm', 'KeyM', 77)
         assert c.js("lastScenes = window._ls; return MIDI.armed") == kid, 'uma cena no M não tira o atalho (segurar = a cena)'
@@ -5416,14 +5455,14 @@ def t6_learn_um_tiro(c):
         c.js(MIX_TIRA)
 
 
+
 @v6
 def t6_rec_arm_quem_manda(c):
     """/v6 (2026-12-06, pedido: "o rec arm ser uma especie de mute no fader correspondente… ao clicar no rec arm o fader para de mandar e o
     envelope manda; a luz vermelha ligada"): MIDI Mix, REC ARM fora do modo cenas: REC ARM n alterna o alterador ligado no alvo do fader n —
     aceso = o alterador manda (o fader e' ignorado); apagado = pausa (o fader manda); a pausa e' da LIGACAO (nao viaja pro mesmo id)"""
-    k, kn = c.js(f"const n = {NK('Matiz')}; return [n.key, knobsOf(n.an.file)[0]]")
-    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
-    c.js(f"newCtl({{kind: 'preset', name: 'respira'}}, {json.dumps(xy)}); return 1"); time.sleep(0.6)
+    k, kn = c.js(f"const k = {KX('Matiz')}; return [k, knobsOf(stackOf(k)[0].file)[0]]")
+    c.js("newCtl({kind: 'preset', name: 'respira'}, [40, 2000]); return 1"); time.sleep(0.6)
     cid = c.js("return ctlStore()[ctlStore().length - 1].id")
     c.js(f"linkMv({json.dumps(k)}, 0, {json.dumps(kn)}, {json.dumps(cid)}); return 1"); time.sleep(0.6)
     bid = c.js(f"const s = stackOf({json.dumps(k)})[0]; return `bar:${{{json.dumps(k)}}}:${{s.id || 0}}:{kn}`")
@@ -5472,8 +5511,8 @@ def t6_rec_arm_quem_manda(c):
     c.js("MIDI.takeover = false; midiMsg({ data: [0xB0, 19, 100] }); return 1"); time.sleep(0.6)
     assert abs(c.js(f"return CTRL[{json.dumps(bid)}].get()") - 100 / 127) < 0.02, 'pausado: o fader manda no knob'
     time.sleep(0.4)
-    r = c.js(f"const n = G6.scene.nodes.find(n => n.key === {json.dumps(k)}), q = n && n.ctrls.find(q => q.kind === 'knob' && q.kn && q.kn.n === {json.dumps(kn)}); return q ? [!!q.md, q.get()] : null")
-    assert r and not r[0] and abs(r[1] - 100 / 127) < 0.02, f'pausado: o knob da TELA fica livre e mostra o valor do fader (12-06: "a animacao nao muda"): {r}'
+    r = c.js(f"const d = MAPAV.dados(), n = d.G.nos[{RX('Matiz')}], q = n && n.cs.find(q => q._o.kn === {json.dumps(kn)}); return q ? [q.q, q._o.get()] : null")
+    assert r and r[0] == 'midi' and abs(r[1] - 100 / 127) < 0.02, f'pausado: o controle no MAPA fica com o MIDI (nao o alterador) e mostra o valor do fader (12-06: "a animacao nao muda"): {r}'
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.8)
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.5)   # (12-06: o toque vale no SOLTAR)
     c.js("window._sent = []; midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.15)
@@ -5499,10 +5538,10 @@ def t6_rec_arm_quem_manda(c):
     assert c.js("return !!recModOf(0)"), 'de volta: o mutador segue o mapa DAQUELA cena'
     c.js("delete MIDI.scenes[activeScene]['cc/1/19']; saveMidi(); return 1"); time.sleep(0.2)
     c.js("midiMsg({ data: [0x90, 3, 127] }); midiMsg({ data: [0x80, 3, 0] }); return 1"); time.sleep(0.3)
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
-    c.click(*scr(c, CTXY(NK('Matiz'), 'knob'))); time.sleep(0.4)
+    r0, ci = c.js(f"const d = MAPAV.dados(), r = {RX('Matiz')}; return [r, d.G.nos[r].cs.findIndex(q => q._o.kn === {json.dumps(kn)})]")
+    c.click(*_f4_barra(c, r0, ci)); time.sleep(0.4)
     r = c.js("return [(MIDI.scenes[activeScene] || {})['cc/1/19'] || null, MIDI.learn, MIDI.pickFor]")
-    assert r == [kid, False, ''], f'clicar num knob da tela vincula o fader 1 a ele (camada da cena) e fecha: {r} ({kid})'
+    assert r == [bid, False, ''], f'clicar no controle no MAPA vincula o fader 1 a ele (camada da cena) e fecha: {r} ({bid})'
     c.js("scenePost('/scene-del', { name: 'rq-b' }).catch(() => 0); return 1"); time.sleep(0.4)
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
     c.js("MIDI.map = {}; MIDI.scenes = {}; saveMidi(); MIDI.access = null; return 1")
@@ -5512,8 +5551,8 @@ def t6_rec_arm_quem_manda(c):
 def t6_rec_arm_learn(c):
     """/v6 (2026-12-06, 3a, pedidos no aparelho): fader com alvo = REC ARM ACESO mesmo sem alterador; segurar o REC ARM = pisca RAPIDO
     depois do REC_SEGURA (ja' trocou); no learn: REC ARM de fader ligado = aceso fixo, livre = pisca; alvo BOTAO = todos acesos;
-    REC ARM com alvo continuo escolhido = liga o fader nele; clicar no VAZIO desfaz a escolha; o alvo sob o mouse acende"""
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    REC ARM com alvo continuo escolhido = liga o fader nele; clicar no VAZIO desfaz a escolha; (rodada 5) o alvo = o controle em foco no mapa"""
+    r0, ci, kid = _f4_k(c)
     c.js("window._sent = []; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),"
          "outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([performance.now(), ...m]) }]]), onstatechange: null };"
          f"LS.set('v6recCenas', false); MIDI.map = {{}}; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/19': {json.dumps(kid)} }} }}; saveMidi(); midiLeds(true); return 1")
@@ -5536,46 +5575,50 @@ def t6_rec_arm_learn(c):
     r = c.js("return [(MIDI.scenes[activeScene] || {})['cc/1/23'] || MIDI.map['cc/1/23'] || null, MIDI.armed, MIDI.learn]")
     assert r == [kid, '', True], f'alvo KNOB escolhido + REC ARM 2 = o fader 2 passa a mexer nele: {r}'
     c.js(f"midiArm({json.dumps(kid)}); return 1"); time.sleep(0.1)
-    free = c.js("return " + FREE)
+    free = _f4_vazio(c)
     c.click(*free); time.sleep(0.3)
-    assert c.js("return [MIDI.armed, MIDI.learn]") == ['', True], 'clicar no VAZIO do canvas desfaz a escolha (o learn segue aberto)'
+    assert c.js("return [MIDI.armed, MIDI.learn]") == ['', True], 'clicar no VAZIO do mapa desfaz a escolha (o learn segue aberto)'
     c.js("midiMsg({ data: [0x90, 9, 127] }); midiMsg({ data: [0x80, 9, 0] }); return 1"); time.sleep(0.2)
     assert c.js("return MIDI.pickFor") == 'cc/1/27', 'REC ARM 3 (fader livre) no learn = escolher o alvo do fader 3'
     c.click(*free); time.sleep(0.3)
     assert c.js("return [MIDI.pickFor, MIDI.learn]") == ['', True], 'clicar no VAZIO cancela o "escolha o alvo" do REC ARM; a SESSAO segue (12-21)'
-    xy = scr(c, CTXY(NK('Matiz'), 'knob'))
-    c.mouse('mouseMoved', *xy); time.sleep(0.3)
-    assert c.js("return learnHov") == kid, 'learn: o alvo sob o mouse acende (learnHov)'
+    foca(c, r0, ci)   # (rodada 5) o mapa não acende pelo mouse: o alvo é o controle em FOCO (o que o M e o clique pegam)
+    assert c.js("return MAPAV.alvo()") == kid, 'learn: o controle em foco no mapa é o alvo'
     c.js("setLearn(false); MIDI.map = {}; MIDI.scenes = {}; saveMidi(); MIDI.access = null; return 1")
 
 
 @v6
 def t6_frequencia_em_hz(c):
     """/v6 (2026-12-17, pedido: "não é possível fazer as coisas baseada em frequência mesmo?"): a tecla bat|Hz ao lado do knob FREQUENCIA
-    troca o relogio sem mudar a velocidade; o knob passa a andar em Hz; voltar tira o hz; o servidor guarda"""
-    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 40]")
+    troca o relogio sem mudar a velocidade; o knob passa a andar em Hz; voltar tira o hz; o servidor guarda.
+    (rodada 5) no mapa = a lente do bloco no Q: a linha "conta em" (batidas | segundos) e a barra da "frequência\""""
     for spec, f in (("{kind: 'preset', name: 'gatilho'}", 'lfo'), ("{kind: 'ev', src: 'batida'}", 'env')):
-        c.js(f"newCtl({spec}, {json.dumps(xy)}); return 1"); time.sleep(0.6)
-        I = json.dumps(c.js("return ctlStore()[ctlStore().length - 1].id")); xy[0] += 320
+        c.js(f"newCtl({spec}, [40, 2000]); return 1"); time.sleep(0.6)
+        I = json.dumps(c.js("return ctlStore()[ctlStore().length - 1].id"))
         S = f"ctlStore().find(x => x.id === {I}).mod.sinal.{f}"
-        CC = f"const c = G6.scene.ctls.find(c => c.id === {I}), e = c.L.ek.find(e => e.t === 'frq');"
-        c.js(CC + " G6.frameBox(c.x - 40, c.y - 40, c.x + c.w + 40, c.y + c.h + 40); return 1"); time.sleep(1.0)
-        U = lambda j: c.js(CC + f" const u = e.u[{j}]; return G6.scr(c.x + u[0] + u[2] / 2, c.y + u[1] + u[3] / 2)")
+        assert c.js(f"return MAPAV.abreBloco('c:' + {I})"), f'{f}: o Q devia abrir o bloco do alterador'
+        time.sleep(0.5)
         bps = c.js("return (lastBpm || 120) / 60")
-        c.click(*U(1)); time.sleep(0.6)
+        q = _f4_q(c, 'conta em', '[data-qo="1"]')
+        assert q, f'{f}: a lente do bloco devia ter "conta em" (batidas | segundos)'
+        c.click(q[0] + q[2] / 2, q[1]); time.sleep(0.6)
         hz = c.js(f"return {S}.hz")
         assert hz and abs(hz / bps - 1) < 0.1, f'{f}: em Hz devia manter a velocidade (1 ciclo por batida = {bps}): {hz}'
-        q = c.js(CC + " return G6.scr(c.x + e.k[0], c.y + e.k[1])")
-        c.drag([q, (q[0], q[1] - 30), (q[0], q[1] - 60)]); time.sleep(0.6)
+        b = _f4_q(c, 'frequência', '.bar')
+        assert b, f'{f}: a lente devia ter a barra da frequência'
+        x0 = b[0] + b[2] * (c.js(f"return stopK(HZ_L, {S}.hz)") + 0.02)
+        c.drag([(x0, b[1]), (x0 + b[2] * 0.1, b[1]), (x0 + b[2] * 0.2, b[1])]); time.sleep(0.6)
         h2 = c.js(f"return {S}.hz")
-        assert h2 > hz and h2 in c.js("return HZ_L"), f'{f}: arrastar pra cima = mais Hz, numa parada redonda: {hz} -> {h2}'
+        assert h2 > hz and h2 in c.js("return HZ_L"), f'{f}: arrastar pra direita = mais Hz, numa parada redonda: {hz} -> {h2}'
         c.js(f"CTRL['frq:' + {I}].set(0); CTRL['frq:' + {I}].commit(); return 1"); time.sleep(0.4)
         assert c.js(f"return {S}.hz") == 0.05, f'{f}: MIDI no minimo = 0,05 Hz'
-        c.click(*U(0)); time.sleep(0.6)
+        q = _f4_q(c, 'conta em', '[data-qo="0"]')
+        c.click(q[0] + q[2] / 2, q[1]); time.sleep(0.6)
         r = c.js(f"return [{S}.hz ?? null, {S}.r]")
         assert r == [None, 32], f'{f}: voltar pra batidas = a parada mais perto, sem hz: {r}'
     assert c.js("return invariants(invState())") == [], 'invariantes quebradas'
     assert not errors(c), errors(c)
+
 
 
 @v6
@@ -5587,11 +5630,10 @@ def t6_lfo_rapido_formula(c):
       const seen = new Set(); for (let t = 0; t < 1000; t += 20) seen.add(recBlink('note/1/98', m, t)); out.push([...seen].sort());
       lastBpm = bpm0; return out""")
     assert r == [True, 16, False, False, False, [False, True]], f'LFO puro: formula (16 Hz a 120 BPM em 1/8 de batida); REC ARM pisca: {r}'
-    xy = c.js(f"const n = {NK('Matiz')}; return [n.x, n.y + n.h + 60]")
-    c.js(f"newCtl({{kind: 'preset', name: 'respira'}}, {json.dumps(xy)}); return 1"); time.sleep(0.6)
-    c.js("const s = ctlStore()[ctlStore().length - 1]; s.mod.sinal = { b: ['lfo'], lfo: { f: 'sin', r: 0.125 }, id: s.mod.sinal.id }; lastBpm = 120; G6.dirty(); return 1")
+    c.js("newCtl({kind: 'preset', name: 'respira'}, [40, 2000]); return 1"); time.sleep(0.6)
+    c.js("const s = ctlStore()[ctlStore().length - 1]; s.mod.sinal = { b: ['lfo'], lfo: { f: 'sin', r: 0.125 }, id: s.mod.sinal.id }; lastBpm = 120; mesaMudou(); MAPAV.abreBloco('c:' + s.id); return 1")
     time.sleep(0.5)
-    assert not errors(c), f'desenhar o LFO pela formula deu erro: {errors(c)}'
+    assert not errors(c), f'desenhar o LFO pela formula (a lente do bloco no Q) deu erro: {errors(c)}'
 
 
 @v6
@@ -5599,7 +5641,7 @@ def t6_midi_some_com_o_modulo(c):
     """/v6 (2026-12-06, pedido: "quando um modulo vinculado e' deletado deve ser deletado o atalho do midi junto; se o atalho ja' foi
     reatribuido e a pessoa da' ctrl z o atalho permanece na nova atribuicao"): apagar o modulo tira o mapa; Ctrl+Z traz de volta;
     reatribuido antes do Ctrl+Z = fica o novo"""
-    k, kid = c.js(f"const n = {NK('Matiz')}; return [n.key, {CT(NK('Matiz'), 'knob')}.id]")
+    k, kid = c.js(f"return {KX('Matiz')}"), _f4_k(c)[2]
     K = json.dumps(k)
     c.js(f"MIDI.map = {{}}; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': {json.dumps(kid)} }} }}; MIDI.gone = []; saveMidi(); return 1")
     c.js(f"delModule({{ key: {K}, j: -1 }}); return 1"); time.sleep(0.8)
@@ -5621,27 +5663,35 @@ def t6_midi_some_com_o_modulo(c):
 def t6_midi_segue_o_modulo(c):
     """/v6 (2026-12-18, bug: "ao conectar um novo modulo os knobs do midi desconectaram"): o atalho guarda a chave do modulo (= o que ele LE);
     um modulo novo no meio do fio muda essa chave e a poda tomava por apagado. O atalho segue o modulo: no meio do fio, trocando a entrada,
-    no fader da mistura, e no Ctrl+Z/refazer"""
+    no fader da mistura, e no Ctrl+Z/refazer. (rodada 5) o módulo novo entra pelo mapa: foco na etapa, Enter, o efeito (= no meio do fio que sai dela)"""
     at = "lastShaderList.find(f => /atomos/.test(f) && fxName(f) === 'Matiz')"
     mapa = lambda: c.js("return MIDI.scenes[activeScene] || {}")
-    c.js(f"""const f = {at}, fonte = lastOverlays.find(o => !o.kind && !isTapKey(o.file)), ev = {{ clientX: 500, clientY: 400 }};
+    c.js(f"""const f = {at}, fonte = lastOverlays.find(o => !o.kind && !isTapKey(o.file));
       const a = looseNode([900, 900], prepItems([{{ file: f }}]), '@' + ensureRowId(fonte)), sid = stackOf(chKey(a))[0].id;
       const m = {{ kind: 'mix', id: 'mteste', n: nextNo(), xy: [1500, 900], layers: [{{ from: '@' + fonte.id, opacity: 1 }}, {{ from: '@' + a.id, opacity: 0.5 }}] }};
       lastOverlays.push(m); mesa('ob');
-      window._t = {{ a: a.id, sid, f, ev }};
+      window._t = {{ a: a.id, sid, f, fonte: fonte.id }};
       MIDI.map = {{}}; MIDI.gone = []; MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': `bar:${{chKey(a)}}:${{sid}}:giro`, 'cc/1/19': `lay:+mteste:@${{a.id}}` }} }}; saveMidi(); return 1""")
-    time.sleep(0.6)
+    time.sleep(1.5)   # (o preparo fecha o passo do desfazer dele: o eco do servidor, fora do TOUCH_MS)
+
+    def liga_depois(rid):   # foco na caixa da fileira rid, Enter, "Matiz", Enter
+        r = c.js(f"const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => (d.T.un[r].row || {{}}).id === {json.dumps(rid)} && d.T.un[r].kind !== 'mix') || null")
+        assert r, f'a fileira {rid} sem caixa no mapa'
+        foca(c, r)
+        tecm(c, 'Enter'); time.sleep(0.3)
+        assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'ligar', 'Enter devia abrir o "ligar depois"'
+        c.send('Input.insertText', text='matiz'); time.sleep(0.3)
+        tecm(c, 'Enter'); time.sleep(1.2)
     try:
         m0 = mapa()
         certo = lambda: c.js("""const a = lastOverlays.find(o => o.id === window._t.a), m = lastOverlays.find(o => o.id === 'mteste');
           return { 'cc/1/16': `bar:${chKey(a)}:${window._t.sid}:giro`, 'cc/1/19': `lay:+mteste:${m.layers[1].from}` }""")
         assert m0 == certo(), f'preparo: {m0}'
-        c.js("""const a = lastOverlays.find(o => o.id === window._t.a);
-          insertOnWire({ key: chKey(a), port: 'a', ref: a.file }, prepItems([{ file: window._t.f }]), window._t.ev); return 1"""); time.sleep(0.6)
+        liga_depois(c.js("return window._t.fonte"))   # um módulo novo ANTES dele: depois da fonte (quem lia a fonte passa a ler o novo)
+        time.sleep(1.0)   # (o passo do desfazer fecha quando o eco do servidor chega, fora do TOUCH_MS)
         m1 = mapa()
         assert m1 == certo() and m1['cc/1/16'] != m0['cc/1/16'], f'modulo novo ANTES dele: o knob tinha que seguir: {m0} -> {m1}'
-        c.js("""const m = lastOverlays.find(o => o.id === 'mteste');
-          insertOnWire({ key: '+mteste', port: 'L', idx: 1, ref: m.layers[1].from }, prepItems([{ file: window._t.f }]), window._t.ev); return 1"""); time.sleep(0.6)
+        liga_depois(c.js("return window._t.a"))   # um módulo novo antes da MISTURA: depois dele (a mistura passa a ler o novo)
         m2 = mapa()
         assert m2 == certo() and m2['cc/1/19'] != m1['cc/1/19'], f'modulo novo antes da MISTURA: o fader tinha que seguir: {m1} -> {m2}'
         assert c.js("return Object.values(MIDI.scenes[activeScene]).every(id => !!CTRL[id])"), 'o controle do atalho tem que estar vivo na tela'
@@ -5655,31 +5705,31 @@ def t6_midi_segue_o_modulo(c):
         c.js("MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; saveMidi(); return 1")
 
 
+
 @v6
 def t6_midi_marca_sempre(c):
     """/v6 (2026-12-18, pedido: "queria uma forma de identificar quais os elementos estao linkados no midi"): de perto e SEM o learn, o
-    controle ligado tem o contorno e o selo da peca (antes so' no learn ou de longe); sem mapa, nada"""
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    controle ligado tem o contorno e o selo da peca (antes so' no learn ou de longe); sem mapa, nada. (rodada 5) no mapa = a linha do controle
+    fica na cor do MIDI (classe midi) e diz a peça (fader 1, knob…)"""
+    r0, ci, kid = _f4_k(c)
     K = json.dumps(kid)
-    azul = f"""const q = G6.midiAlvos()[{K}], cv = document.getElementById('gcv'), d = cv.width / cv.getBoundingClientRect().width, z = G6.cam.z;
-      const X = Math.round((q.x0 - 10 - G6.cam.x) * z * d), Y = Math.round((q.y0 - 24 - G6.cam.y) * z * d), w = Math.round((q.x1 - q.x0 + 20) * z * d), h = Math.round((q.y1 - q.y0 + 40) * z * d);
-      const p = cv.getContext('2d').getImageData(X, Y, w, h).data; let n = 0; for (let i = 0; i < p.length; i += 4) if (Math.abs(p[i] - 94) < 14 && Math.abs(p[i + 1] - 176) < 14 && p[i + 2] > 235) n++; return n"""
-    c.js(f"""MIDI.err = ''; MIDI.access = {{ inputs: new Map([['i', {{ name: 'MIDI Mix MIDI 1' }}]]), outputs: new Map(), onstatechange: null }}; LEDCFG.intro = 0;
-      MIDI.map = {{}}; MIDI.scenes = {{}}; MIDI.gone = []; saveMidi(); setLearn(false);
-      const n = {NK('Matiz')}, r = document.getElementById('gcv').getBoundingClientRect(); G6.zoom(1); G6.cam.x = n.x + n.w / 2 - r.width / 2; G6.cam.y = n.y + n.h / 2 - r.height / 2; G6.dirty(); return 1""")
+    linha_ = lambda: c.js(f"""const e = MAPAV.sh.querySelector('.bx [data-k="{r0}|{ci}"]'); return e ? [e.classList.contains('midi'), e.textContent] : null""")
+    c.js("""MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]), outputs: new Map(), onstatechange: null }; LEDCFG.intro = 0;
+      MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; saveMidi(); setLearn(false); return 1""")
     time.sleep(0.8)
     try:
-        a = c.js(azul)
-        c.js(f"MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': {K} }} }}; saveMidi(); return 1"); time.sleep(0.5)
-        b = c.js(azul)
+        a = linha_()
+        c.js(f"MIDI.scenes = {{ [activeScene]: {{ 'cc/1/16': {K} }} }}; saveMidi(); return 1"); time.sleep(0.6)
+        b = linha_()
+        peca = c.js("return hwName('cc/1/16')")
         foto = os.environ.get('MIDI_FOTO')
         if foto:
-            c.js("const ids = Object.keys(G6.midiAlvos()), k = ids.filter(i => /^(bar|lay|row):/.test(i)); MIDI.scenes[activeScene] = Object.fromEntries(k.slice(0, 12).map((id, i) => ['cc/1/' + (16 + i), id])); saveMidi(); return 1")
-            time.sleep(0.5)
             open(foto, 'wb').write(__import__('base64').b64decode(c.send('Page.captureScreenshot', format='png')['data']))
-        assert c.js("return MIDI.learn") is False and b > a + 60, f'a marca no knob ligado, sem learn: {a} -> {b} pontos azuis'
+        assert a and not a[0] and peca not in a[1], f'sem mapa, a linha não tem a marca do MIDI: {a}'
+        assert c.js("return MIDI.learn") is False and b and b[0] and peca in b[1], f'a marca no controle ligado, sem learn ({peca}): {a} -> {b}'
     finally:
         c.js("MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 1; saveMidi(); return 1")
+
 
 
 @v6
@@ -5688,14 +5738,14 @@ def t6_midi_pega_na_troca_de_cena(c):
     anda quando passa pelo valor da cena nova. O caso que pulava: mexer o fader na OUTRA cena e voltar pra uma que ficou como o fader a
     deixou; e o teto (alterador manda). Fisico ja' no valor = segue direto; sem a mesa nova = nao mexe; chave desligada = salta"""
     import dash_server as DS
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    kid = _f4_k(c)[2]
     K = json.dumps(kid)
     cur = c.js("return activeScene")
     other = next((s['name'] for s in DS._read_scenes() if s.get('name') != cur), None)
     if not other:
         c.js("scenePost('/scene-new', { name: 'pega' }); return 1"); time.sleep(0.8)
         other, cur = cur, 'pega'
-        kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id"); K = json.dumps(kid)
+        kid = _f4_k(c)[2]; K = json.dumps(kid)
     val = lambda: c.js(f"return CTRL[{K}].get()")
     cc = lambda *v: (c.js(f"for (const v of {list(v)}) midiMsg({{ data: [0xB0, 21, v] }}); return 1"), time.sleep(0.5))
     vai = lambda nm: (DS.apply_scene(nm), time.sleep(1.4))
@@ -5739,7 +5789,7 @@ def t6_midi_pega_na_troca_de_cena(c):
 def t6_midi_botao_da_cena(c):
     """/v6 (2026-12-17, pedido: "limpei uma cena e removi uma conexao de um botao midi mas seguiu aceso"): o modulo BOTAO no MIDI e' DA CENA
     (ia pro global): apagar o modulo apaga a luz, Ctrl+Z volta; um mapa global velho de modulo que nao esta' nesta cena nao acende nem
-    manda. E a MARCA: uma caixa por controle (a escolha de varias teclas = uma so'), com o modulo BOTAO"""
+    manda. (rodada 5) a MARCA desenhada no canvas saiu com ele: o botão mora no Q e segue alvo (a marca do MIDI no mapa: midi_marca_sempre)"""
     c.js("""window._sent = []; LEDCFG.intro = 0; MIDI.err = ''; MIDI.access = { inputs: new Map([['i', { name: 'MIDI Mix MIDI 1' }]]),
       outputs: new Map([['o', { name: 'MIDI Mix MIDI 1', send: m => window._sent.push([...m]) }]]), onstatechange: null };
       MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LED.sent = {}; LED.intro = null; newCtl({ kind: 'btn' }, [900, 600]); return 1""")
@@ -5760,9 +5810,8 @@ def t6_midi_botao_da_cena(c):
         c.js(f"MIDI.scenes = {{}}; MIDI.map = {{ 'note/1/1': {B}, 'note/1/4': 'btn:naoexiste' }}; saveMidi(); return 1"); time.sleep(0.3)
         r = c.js("return [midiMap()['note/1/1'] || null, midiMap()['note/1/4'] || null, MIDI.map['note/1/4'], (window._sent.filter(m => m[1] === 4).pop() || [])[2]]")
         assert r == [bid, None, 'btn:naoexiste', 0], f'global velho: so\' vale com o modulo na cena: {r}'
-        r = c.js("""const A = G6.midiAlvos(), n = G6.scene.nodes.find(n => (n.ctrls || []).filter(x => x.kind === 'btn').length > 1), o = n && n.ctrls.find(x => x.kind === 'btn');
-          return [!!A[%s], !o || (A[o.lid].x1 - A[o.lid].x0 > o.bw + 10)]""" % B)
-        assert r == [True, True], f'a marca: o BOTAO tem, e a escolha de varias teclas e\' uma caixa so\': {r}'
+        r = c.js(f"return [!!CTRL[{B}], midiAlvoExiste({B}), MAPAV.estado().blocos.some(b => b.startsWith('botão') || b.includes('btn') || b.includes('bot'))]")
+        assert r[:2] == [True, True], f'(rodada 5) o BOTAO segue alvo do MIDI, com o módulo no Q: {r}'
     finally:
         c.js("setLearn(false); MIDI.access = null; MIDI.map = {}; MIDI.scenes = {}; MIDI.gone = []; LEDCFG.intro = 1; saveMidi(); return 1")
 
@@ -5840,50 +5889,36 @@ def t6_leds_intro(c):
     assert r == [False, 127, 0], f'mexer no controlador interrompe e mostra o estado na hora: {r}'
     assert c.js("LEDCFG.intro = 0; const r = ledIntro(5); LEDCFG.intro = 1; return r") is False, 'desligado na config: nao toca'
     assert c.js("setLearn(true); const r = ledIntro(5); setLearn(false); return r") is False, 'nao toca com o MIDI learn aberto'
-    # (12-06: "a animacao ao desligar o prisma tambem · a saida sempre o contrario da entrada") o Esc segurado chama ledOutro (aqui direto:
-    # sem o native o SSE manda output.esc = 0 e o outEscShow cancelaria): a de ligar AO CONTRARIO, termina APAGADA e travada
+    # (12-06: "a animacao ao desligar o prisma tambem · a saida sempre o contrario da entrada") a de fechar = a de ligar AO CONTRARIO (ledSeq
+    # 'apaga'); quem toca e' o servidor ao fechar (luzesFimRegistra -> /luzes-fim: luzes_fim_tudo). (rodada 5: o ledOutro do dash, sem quem chamasse, saiu)
     assert c.js("return LED.seed") == 99, 'a de ligar guarda a variacao (a de fechar toca a mesma)'
-    c.js("window._sent = []; window._t0 = performance.now(); ledOutro(); return 1")
-    assert c.js("return LED.intro && LED.intro.fim") == 'apaga', 'ledOutro devia comecar a animacao de fechar'
     q = c.js("""const a = ledSeq(99, 'acende'), b = ledSeq(99, 'apaga'), n = a.length - LED_FIM.length, J = JSON.stringify;
       return [J(a.slice(0, n).reverse()) === J(b), b.reduce((x, y) => x + y[1], 0)]""")
     assert q[0] and 2900 <= q[1] <= 3000, f'(12-06: "sem as piscadas finais pra fechar") fechar = SO os quadros de ligar de tras pra frente: {q}'
-    time.sleep(3.0)
-    for _ in range(40):   # (idem: espera acabar)
-        if not c.js("return !!LED.intro"):
-            break
-        time.sleep(0.1)
-    r = c.js("""const o = {}; for (const m of window._sent) o[m[2]] = m[3]; midiLeds(true);
-      return [window._sent.some(m => m[3] === 127), MIX_LEDS.every(k => o[+k.split('/')[2]] === 0), !!LED.intro, LED.test]""")
-    assert r == [True, True, False, 1], f'fechar: animacao, depois tudo apagado e travado (o laco nao reacende): {r}'
-    c.js("window._sent = []; ledOutroCancel(); return 1"); time.sleep(0.2)
-    r = c.js("const o = {}; for (const m of window._sent) o[m[2]] = m[3]; return [LED.test, o['1']]")
-    assert r == [0, 127], f'soltou o Esc antes de fechar: as luzes voltam ao estado: {r}'
     c.js("MIDI.map = {}; saveMidi(); MIDI.access = null; return 1")
 
 
 @v6
 def t6_sem_saida_mais_saida(c):
-    """/v6 (2026-12-05, pedido: "depois de deletar a saida nao consegui adicionar de novo"): sem saida, o aviso "nada vai pro ar · + saída"
-    aparece no canvas; o clique cria UMA saida ja' lendo a ponta da corrente; a roda abre com a saida no topo"""
+    """/v6 (2026-12-05, pedido: "depois de deletar a saida nao consegui adicionar de novo"): sem saida, da' pra criar UMA saida ja' lendo a
+    ponta da corrente. (rodada 5) no mapa: o menu da etapa (direito) "mandar pra uma saída", e a paleta (Ctrl+K) oferece a saída nova"""
     c.js("for (const o of [...outRows()]) healRemove(o); sendOverlays(true); setSel('', -1, true); return 1")
     time.sleep(0.8)
     assert c.js("return outRows().length") == 0, 'as saidas nao sairam'
-    assert c.js("return !document.getElementById('no-out').hidden"), 'sem saida e sem o aviso "+ saída"'
-    e = c.js(f"return {FREE}")
-    c.mouse('mouseMoved', *e)
-    c.key('Enter')
-    time.sleep(0.4)
-    r = c.js("const g = document.querySelector('.wheel .pgt'), a = document.querySelector('.wheel .wh-s.alert'); return [g && g.textContent, a && a.textContent]")
-    assert r[0] and 'sem saída' in r[0] and r[1], f'a roda sem saida nao pos a saida no topo: {r}'
-    c.key('Escape')
-    c.js("closeWheel(); return 1")
-    c.click(*center(c, '#no-out'))
-    time.sleep(0.8)
-    r = c.js("const o = outRows(); return [o.length, o[0] ? (o[0].layers || []).map(L => nodeKeyOfRef(L.from)).filter(Boolean).length : -1, document.getElementById('no-out').hidden]")
-    assert r[0] == 1 and r[1] == 1, f'"+ saída" nao criou uma saida lendo a ponta: {r}'
-    time.sleep(0.5)
-    assert c.js("return document.getElementById('no-out').hidden"), 'o aviso ficou depois de criar a saida'
+    tecm(c, 'k', mods=2); time.sleep(0.3)
+    c.send('Input.insertText', text='saída nova'); time.sleep(0.3)
+    n = c.js("return MAPAV.estado().pal.n")
+    tecm(c, 'Escape'); time.sleep(0.2)
+    assert n >= 1, 'sem saida: a paleta devia oferecer a saída nova'
+    r = c.js(f"return {RX('Matiz')}")
+    c.click(*caixa(c, r), button='right'); time.sleep(0.4)
+    its = c.js("return " + MENU)
+    assert 'mandar pra uma saída' in its, f'o menu da etapa sem "mandar pra uma saída": {its}'
+    menu_click(c, 'mandar pra uma saída'); time.sleep(0.8)
+    k = c.js(f"return {KX('Matiz')}")
+    r = c.js("const o = outRows(); return [o.length, o[0] ? (o[0].layers || []).map(L => nodeKeyOfRef(L.from)).filter(Boolean) : []]")
+    assert r[0] == 1 and r[1] == [k], f'"mandar pra uma saída" nao criou uma saida lendo a ponta (o Matiz): {r}'
+
 
 
 @v6
@@ -5908,7 +5943,7 @@ def t6_copiar_saida(c):
 def t6_efeito_antigo_sai(c):
     """/v6 (2026-12-05, pedido: "o que e' antigo de efeito pode remover"): a pilha lembrada de uma fonte com efeitos de antes dos atomos
     (image.frag, presets/default) nao vira no' solto ao abrir: o efeito antigo sai; o no' que era so' efeito antigo some e a corrente fecha"""
-    r = c.js("""const s = """ + SRC + """, k = s.key, b = binding(k, true); b.shaders.push({ file: 'image.frag', opacity: 1, fx: { wave: 1 } });
+    r = c.js("""const k = """ + SRCK + """, b = binding(k, true); b.shaders.push({ file: 'image.frag', opacity: 1, fx: { wave: 1 } });
       const ov = { file: '@' + ensureRowId(rowOf(k)), opacity: 1, id: 'cvelho1', xy: [0, 0], n: 99 }, same = lastOverlays.filter(o => o.file === ov.file); if (same.length) ov.dup = Math.max(...same.map(o => o.dup || 1)) + 1; lastOverlays.push(ov);
       lastBindings[chKey(ov)] = { shaders: [{ file: 'presets/default/Aura.frag', opacity: 1, fx: {} }], fx: {} };
       lastBindings['default/lembrada.mp4'] = { shaders: [{ file: 'presets/default/Pulso.frag', opacity: 1 }], fx: {} };
@@ -5929,116 +5964,73 @@ def t6_leds_configuraveis(c):
     assert r[2] == 0 and not r[3], f'REC ARM automatico ligado por padrao: {r}'
 
 
-def _wheel_pick(c, x, y, typed):
-    """abre a roda em (x, y) pelo Enter (o mouse la'), digita e clica no 1o item da lista"""
-    c.mouse('mouseMoved', x, y)
-    time.sleep(0.1)
-    c.key('Enter')
-    time.sleep(0.3)
-    mid = c.js("const m = document.querySelector('.wheel .wh-mid'); return m ? m.textContent : null")
-    c.send('Input.insertText', text=typed)   # (revisao geral B1-A) a lista ja' abre com o cursor no campo
-    time.sleep(0.4)
-    b = c.js("const b = document.querySelector('.wh-list .nm-it'); if (!b) return null; const r = b.getBoundingClientRect(); return [r.left + 30, r.top + r.height / 2]")
-    assert b, 'a lista da roda nao mostrou nada pra ' + typed
-    c.click(*b)
-    time.sleep(0.6)
-    return mid
-
 
 @v6
 def t6_ir_ate(c):
-    """/v6 (revisao geral C1): Ctrl+F abre o IR ATE'; digitar o nome + Enter escolhe o modulo e a vista VOA ate' ele (de longe ate' perto)"""
-    c.js("G6.zoomTo(0.25); return 1")
-    time.sleep(0.6)
-    c.key('f', 2)
-    time.sleep(0.3)
-    assert c.js("return !!document.querySelector('.cfind')"), 'Ctrl+F nao abriu o ir ate'
-    c.send('Input.insertText', text='matiz')
-    time.sleep(0.2)
-    assert c.js("return document.querySelectorAll('.cfind .nm-it').length") >= 1, 'a busca nao achou o Matiz'
-    c.key('Enter')
-    time.sleep(1.0)
-    r = c.js("""const n = G6.scene.by[mkBase(sel.key)], R = document.getElementById('gcv').getBoundingClientRect(), [sx, sy] = G6.scr(n.x + n.w / 2, n.y + n.h / 2);
-      return [visName(mkBase(sel.key)), Math.round(sx - (R.left + R.width / 2)), Math.round(sy - (R.top + R.height / 2)), G6.cam.z, !!document.querySelector('.cfind')]""")
-    assert r[0] == 'Matiz' and abs(r[1]) < 40 and abs(r[2]) < 40 and r[3] > 0.5 and not r[4], f'nao voou ate o Matiz: {r}'
-    c.js("selectNone(); G6.fit(true); return 1")
+    """/v6 (revisao geral C1): IR ATE' = digitar o nome + Enter escolhe o modulo e a vista vai ate' ele. (rodada 5) no mapa = a paleta
+    (Ctrl+K): "etapa matiz" + Enter põe o FOCO no Matiz e a caixa dele fica à vista"""
+    tecm(c, 'k', mods=2); time.sleep(0.3)
+    assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'tudo', 'Ctrl+K nao abriu a paleta'
+    c.send('Input.insertText', text='etapa matiz'); time.sleep(0.3)
+    assert c.js("return MAPAV.estado().pal.n") >= 1, 'a busca nao achou o Matiz'
+    tecm(c, 'Enter'); time.sleep(0.6)
+    r = c.js(f"""const r = {RX('Matiz')}, e = MAPAV.sh.querySelector(`.bx[data-id="${{r}}"]`), b = e && e.getBoundingClientRect(), m = MAPAV.sh.getElementById('main').getBoundingClientRect();
+      return [MAPAV.estado().foco.id === r, !!b && b.top >= m.top - 1 && b.bottom <= m.bottom + 1 && b.left >= m.left - 1 && b.right <= m.right + 1, MAPAV.estado().pal]""")
+    assert r == [True, True, None], f'nao foi ate o Matiz (foco nele, a caixa a vista, a paleta fechada): {r}'
+
 
 
 @v6
 def t6_roda_depois_do_escolhido(c):
-    """/v6 (revisao geral C2): com um modulo escolhido, o atomo da roda ENTRA DEPOIS dele (no fio que sai dele, se for um so'); antes nascia solto"""
-    k = c.js("const n = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)); setSel(n.key, 0, true); return n.key")
-    nw = c.js(f"return G6.outWires(mkBase({json.dumps(k)})).length")
-    e = c.js(f"return {FREE}")
-    mid = _wheel_pick(c, *e, 'desfocar')
-    r = c.js(f"""const o = rowOf(mkBase(sel.key)); return [visName(mkBase(sel.key)), o.file, '@' + rowOf(mkBase({json.dumps(k)})).id,
-      G6.outWires(mkBase({json.dumps(k)})).length, G6.outWires(mkBase(sel.key)).length]""")
-    assert r[0] != 'Matiz' and r[1] == r[2], f'o novo nao le o escolhido: {r}'
+    """/v6 (revisao geral C2): com um modulo escolhido, o atomo novo ENTRA DEPOIS dele (no fio que sai dele, se for um so'); antes nascia solto.
+    (rodada 5) no mapa: foco no Matiz, Enter ("ligar depois"), digitar e Enter"""
+    LE = "(k => lastOverlays.reduce((n, o) => n + (nodeKeyOfRef(o.file) === k ? 1 : 0) + (o.layers || []).filter(L => nodeKeyOfRef(L.from) === k).length, 0))"
+    k = c.js(f"return {KX('Matiz')}"); K = json.dumps(k)
+    nw = c.js(f"return {LE}({K})")
+    ids0 = c.js("return lastOverlays.map(o => o.id)")
+    foca(c, c.js(f"return {RX('Matiz')}"))
+    tecm(c, 'Enter'); time.sleep(0.3)
+    c.send('Input.insertText', text='desfocar'); time.sleep(0.3)
+    tecm(c, 'Enter'); time.sleep(0.7)
+    r = c.js(f"""const o = lastOverlays.find(o => !{json.dumps(ids0)}.includes(o.id)); if (!o) return null; const k = chKey(o);
+      return [visName(k), o.file, '@' + rowOf({K}).id, {LE}({K}), {LE}(k)]""")
+    assert r and r[0] != 'Matiz' and r[1] == r[2], f'o novo nao le o escolhido: {r}'
     if nw == 1:
         assert r[3] == 1 and r[4] == 1, f'com um fio saindo, o novo devia entrar NO fio (quem lia o Matiz le o novo): {r}'
-    c.js("undo(); selectNone(); return 1")
+    c.js("undo(); return 1")
     time.sleep(0.4)
+
 
 
 @v6
 def t6_alvo_24px(c):
-    """/v6 (revisao geral C6): na abertura (~60%) a area de pegar um JACK tem >= 24 px na tela (WCAG 2.5.8; antes ~18 px a 68%)"""
-    c.js("G6.zoomTo(0.58); return 1")
-    time.sleep(0.6)
-    r = c.js("""const n = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)), o = G6.outAt(n), [sx, sy] = G6.scr(o[0], o[1]);
-      const hit = dx => { const p = G6.pick({ clientX: sx + dx, clientY: sy }); return !!(p && p.kind === 'out'); }; return [hit(11), hit(-11), hit(0)]""")
-    c.js("G6.fit(true); return 1")
-    assert all(r), f'o jack OUT nao pega a 11 px do centro (alvo < 24 px): {r}'
+    """/v6 (revisao geral C6): o que se clica tem >= 24 px na tela (WCAG 2.5.8). (rodada 5) vira CONFERÊNCIA no mapa: onde se MEXE — a linha de
+    cada controle na LENTE e as linhas extras dela — tem >= 24 px. (As linhas das caixas miúdas são do desenho aprovado, ~16 px: lá se escolhe,
+    e o teclado/a lente fazem o resto.)"""
+    foca(c, c.js(f"return {RX('Matiz')}"), 0, 'lente')
+    r = c.js("""const sh = MAPAV.sh, h = s => [...sh.querySelectorAll(s)].filter(e => e.getClientRects().length).map(e => [s, Math.round(e.getBoundingClientRect().height), Math.round(e.getBoundingClientRect().width)]);
+      const L = [...h('.painel [data-k]'), ...h('.painel [data-x]')];
+      return [L.length, L.filter(([s, a, w]) => a < 24 || w < 24)]""")
+    assert r[0] >= 3 and not r[1], f'alvo com menos de 24 px na lente: {r[1][:6]} (de {r[0]})'
 
 
-@v6
-def t6_enquadrar_e_nome_longe(c):
-    """/v6 (revisao geral C7, C8): G enquadra o ESCOLHIDO (de novo = volta); de longe (< 42%) o nome do modulo continua escrito (plaqueta fixa)"""
-    c.js("G6.fit(true); const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)); setSel(n.key, 0, true); return 1")
-    z0 = c.js("return G6.cam.z")
-    c.key('g')
-    time.sleep(0.9)
-    z1 = c.js("return G6.cam.z")
-    assert z1 > z0 * 1.2, f'G nao enquadrou o escolhido: {z0} -> {z1}'
-    c.key('g')
-    time.sleep(0.9)
-    assert abs(c.js("return G6.cam.z") - z0) < 0.02, 'G de novo nao voltou pra vista de antes'
-    c.js("selectNone(); G6.zoomTo(0.25); return 1")
-    time.sleep(0.8)
-    # a plaqueta: um pixel CLARO no topo do modulo (texto branco sobre fundo escuro)
-    r = c.js("""const n = G6.scene.nodes.find(n => n.an && /Contornar/.test(n.an.file)), [sx, sy] = G6.scr(n.x + n.w / 2, n.y), cv = document.getElementById('gcv'),
-      R = cv.getBoundingClientRect(), d = devicePixelRatio, px = cv.getContext('2d').getImageData(Math.round((sx - R.left - 30) * d), Math.round((sy - R.top + 4) * d), Math.round(60 * d), Math.round(14 * d)).data;
-      let hi = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 220 && px[i + 1] > 220 && px[i + 2] > 220) hi++; return hi""")
-    c.js("G6.fit(true); return 1")
-    assert r > 8, f'de longe o nome do modulo sumiu (pixels de texto: {r})'
 
 
 @v6
 def t6_menu_direito(c):
-    """/v6 (revisao geral C9, C10): DIREITO num fio = ir a' origem / ao destino / tirar; DIREITO num knob = aprender MIDI ali mesmo"""
-    p = wire_pt(c, "w.b.an && /Matiz/.test(w.b.an.file)")
-    assert p, 'sem um ponto exposto do fio que chega no Matiz'
-    c.click(*p, button='right')
+    """/v6 (revisao geral C9, C10): DIREITO num knob = aprender MIDI ali mesmo. (rodada 5) no mapa = o direito na LINHA do controle; o direito
+    no FIO (ir à origem / ao destino / tirar) saiu com o canvas: o fio do mapa não se clica (← → andam pela corrente, "recebe de" na lente troca e tira)"""
+    r0, ci, kid = _f4_k(c, 'Contornar')
+    c.click(*linha(c, r0, ci), button='right')
     time.sleep(0.3)
     its = c.js("return [...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent)")
-    assert its == ['ir à origem', 'ir ao destino', 'tirar o fio'], f'o menu do fio veio errado: {its}'
-    c.js("[...document.querySelectorAll('.ctxm .nm-it')][1].click(); return 1")
-    time.sleep(0.9)
-    r = c.js("""const n = G6.scene.nodes.find(n => n.an && /Matiz/.test(n.an.file)), R = document.getElementById('gcv').getBoundingClientRect(), [sx, sy] = G6.scr(n.x + n.w / 2, n.y + n.h / 2);
-      return [Math.round(sx - (R.left + R.width / 2)), Math.round(sy - (R.top + R.height / 2))]""")
-    assert abs(r[0]) < 40 and abs(r[1]) < 40, f'"ir ao destino" nao levou a vista ate o Matiz: {r}'
-    c.js("G6.fit(true); return 1")
-    time.sleep(0.4)
-    k = scr(c, "(() => { const n = " + NK('Contornar') + ", kn = n.ctrls.find(q => q.kind === 'knob' || q.kind === 'rot'); return [n.x + kn.x, n.y + kn.y]; })()")
-    c.click(*k, button='right')
-    time.sleep(0.3)
-    its = c.js("return [...document.querySelectorAll('.ctxm .nm-it b')].map(b => b.textContent)")
-    assert its and 'aprender MIDI' in its, f'o menu do knob nao oferece aprender MIDI: {its}'
+    assert its and 'aprender MIDI' in its, f'o menu do controle nao oferece aprender MIDI: {its}'
     c.js(f"[...document.querySelectorAll('.ctxm .nm-it')][{its.index('aprender MIDI')}].click(); return 1")
     time.sleep(0.2)
     r = c.js("return [MIDI.learn, MIDI.armed]")
     c.js("setLearn(false); return 1")
-    assert r[0] and r[1], f'aprender MIDI nao armou o knob: {r}'
+    assert r[0] and r[1] == kid, f'aprender MIDI nao armou o controle: {r} ({kid})'
+
 
 
 @v6
@@ -6109,26 +6101,26 @@ def t6_cenas_lista(c):
 
 @v6
 def t6_lista_unica(c):
-    """/v6 (revisao geral B1-A, B3, B5): a roda abre JA' com a lista "procurar em tudo" e o cursor no campo; a ★ fixa o item no topo
-    (favoritos) e o usado entra em recentes; sem o Fundo (= Assunto invertido, oculto) e sem alterador de nome repetido"""
-    c.js("libFav = []; libRec = []; LS.set('v6fav', []); LS.set('v6rec', []); return 1")
-    e = c.js(f"return {FREE}")
-    c.mouse('mouseMoved', *e)
-    c.key('Enter')
-    time.sleep(0.4)
-    r = c.js("const q = document.querySelector('.wh-list input'); return [!!q, document.activeElement === q]")
-    assert r == [True, True], f'a roda nao abriu com a busca em foco: {r}'
-    c.js("const st = [...document.querySelectorAll('.wh-list .nm-it')].find(b => b.querySelector('.nm-t').textContent === 'Matiz').querySelector('.star'); st.click(); return 1")
-    time.sleep(0.2)
-    top = c.js("const g = document.querySelector('.wh-list .pgt'), b = document.querySelector('.wh-list .nm-it .nm-t'); return [g && g.textContent, b && b.textContent]")
-    assert top == ['★ favoritos', 'Matiz'], f'a estrela nao pos o Matiz no topo: {top}'
-    c.key('Escape')
-    c.js("closeWheel(); return 1")
-    names = c.js("return wheelSectors().flatMap(s => s.items().map(i => i.t))")
-    assert 'Fundo' not in names and 'Assunto' in names, 'o Fundo (oculto) ainda aparece pra montar'
+    """/v6 (revisao geral B1-A, B3, B5): a lista abre JA' com a busca e o cursor no campo; sem o Fundo (= Assunto invertido, oculto) e sem
+    alterador de nome repetido. (rodada 5) a roda virou a paleta do mapa (Ctrl+K / Enter = "ligar depois"); os favoritos (★) e recentes da roda
+    nao foram pra paleta"""
+    tecm(c, 'k', mods=2); time.sleep(0.4)
+    r = c.js("const q = MAPAV.sh.querySelector('.pal input'); return [!!q, MAPAV.sh.activeElement === q]")
+    assert r == [True, True], f'a paleta nao abriu com a busca em foco: {r}'
+    tecm(c, 'Escape'); time.sleep(0.2)
+    foca(c, c.js(f"return {RX('Matiz')}"))
+    tecm(c, 'Enter'); time.sleep(0.3)
+    def n(t):
+        c.send('Input.insertText', text=t); time.sleep(0.3)
+        return c.js("return [...MAPAV.sh.querySelectorAll('.pal .li b')].map(b => b.textContent)")
+    a = n('assunto')
+    c.js("const i = MAPAV.sh.querySelector('.pal input'); i.value = ''; i.dispatchEvent(new Event('input')); return 1")
+    f = n('fundo')
+    tecm(c, 'Escape'); time.sleep(0.2)
+    assert 'Assunto' in a and 'Fundo' not in f, f'o Fundo (oculto) ainda aparece pra montar: {a} / {f}'
     ct = c.js("return ctlItems().map(c => c.name)")
     assert len(ct) == len(set(ct)), f'alterador com nome repetido: {sorted(ct)}'
-    c.js("libFav = []; LS.set('v6fav', []); return 1")
+
 
 
 @v6
@@ -6239,9 +6231,8 @@ def t6_js_python_concordam(c):
     flat = lambda v: [round(float(x), 6) for p in v for x in (p if isinstance(p, (list, tuple)) else [p['x'] if isinstance(p, dict) else p])]
     jsf = [round(float(x), 6) for p in ax for x in (p if isinstance(p, list) else [p[k] for k in ('x', 'y')] if isinstance(p, dict) else [p])]
     assert jsf == flat(py), f'shapeAxes != screen_axes: {ax} x {py}'
-    r = c.js("return [BAND_NAMES, SOUND_EV, LFO_SHAPES.map(x => x[0]), Object.keys(PRESET_TXT), LAYER_BLENDS.map(x => x[0]), GRP_BANDS]")
+    r = c.js("return [BAND_NAMES, null, LFO_SHAPES.map(x => x[0]), Object.keys(PRESET_TXT), LAYER_BLENDS.map(x => x[0]), GRP_BANDS]")   # (rodada 5: o SOUND_EV era do canvas e saiu)
     assert r[0] == list(D.BAND_NAMES), f'faixas: {r[0]}'
-    assert r[1] == list(D.SOUND_EVENTS), f'eventos do som: {r[1]}'
     assert r[2] == list(D.LFO_SHAPES), f'formas de LFO: {r[2]}'
     ps = [k / 7 + 0.01 for k in range(-20, 600)]   # a conta de cada forma, igual nos dois lados (GATILHO ao acaso incluido)
     for f in D.LFO_SHAPES:
@@ -6261,18 +6252,18 @@ def t6_js_python_concordam(c):
 
 @v6
 def t6_canvas_vazio(c):
-    """/v6 (revisao geral R1): canvas VAZIO diz por onde comecar (antes: preto, sem dica; a 1a abertura do app vinha com a webcam e um video
-    que nao existiam); a gaveta do Equipamento deixa o canvas a' vista (<= 640 px)"""
-    c.js("lastOverlays = []; for (const k of Object.keys(lastBindings)) delete lastBindings[k]; sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); G6.dirty(); return 1")
+    """/v6 (revisao geral R1): a mesa VAZIA diz por onde comecar (antes: preto, sem dica; a 1a abertura do app vinha com a webcam e um video
+    que nao existiam); a gaveta do Equipamento deixa a mesa a' vista (<= 640 px). (rodada 5) a dica e' a do mapa"""
+    c.js("lastOverlays = []; for (const k of Object.keys(lastBindings)) delete lastBindings[k]; sendOverlays(true); sendBindings(true); cvSig = ''; renderBoxes(); mesaMudou(); MAPAV.refaz(true); return 1")
     time.sleep(1.2)
-    r = c.js("""const cv = document.getElementById('gcv'), d = devicePixelRatio, R = cv.getBoundingClientRect(), px = cv.getContext('2d').getImageData(Math.round(R.width / 2 * d - 150 * d), Math.round(R.height / 2 * d - 26 * d), Math.round(300 * d), Math.round(20 * d)).data;
-      let hi = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 200 && px[i + 1] > 200 && px[i + 2] > 200) hi++; return [G6.scene.nodes.filter(n => n.an || (n.L && n.L.kind === 'src')).length, hi]""")
-    assert r[0] == 0 and r[1] > 40, f'o canvas vazio nao mostrou a dica: {r}'
+    r = c.js("const d = MAPAV.dados(), m = MAPAV.sh.querySelector('.msg'); return [Object.values(d.T.un).filter(u => u.kind === 'src' || u.kind === 'atom').length, m ? m.textContent : '']")
+    assert r[0] == 0 and 'Ctrl+K' in r[1] and 'FONTE' in r[1], f'a mesa vazia (sem fonte nem efeito; a saída vazia pode ficar) nao mostrou a dica: {r}'
     c.js("openDrawer('eq', 'entrada'); return 1")
     time.sleep(0.4)
     w = c.js("return Math.round(document.getElementById('eq').getBoundingClientRect().width)")
     c.js("openDrawer(''); return 1")
-    assert w <= 640, f'a gaveta do Equipamento cobre o canvas: {w} px'
+    assert w <= 640, f'a gaveta do Equipamento cobre o mapa: {w} px'
+
 
 
 @v6
@@ -6284,63 +6275,54 @@ def t6_hud_motor(c):
 
 
 LIDOS = "JSON.stringify(Object.fromEntries(lastOverlays.map(o => [o.id, inputsOf(o).map(w => [w.port, w.i ?? null, w.ref])])))"
-NA_TELA = "Object.fromEntries(G6.scene.nodes.map(n => [(rowOf(n.key) || {}).id, G6.scr(n.x, n.y).map(Math.round)]))"
-DESVIO = """(() => { const O = [...G6.scene.nodes, ...G6.scene.ctls, ...G6.scene.evms, ...G6.scene.maos], R = document.getElementById('gcv').getBoundingClientRect();
-  const a = G6.scr(Math.min(...O.map(o => o.x)), Math.min(...O.map(o => o.y))), b = G6.scr(Math.max(...O.map(o => o.x + o.w)), Math.max(...O.map(o => o.y + o.h)));
-  return [(a[0] + b[0]) / 2 - (R.left + R.right) / 2, (a[1] + b[1]) / 2 - (R.top + R.bottom) / 2, Math.min(a[0] - R.left, a[1] - R.top, R.right - b[0], R.bottom - b[1])]; })()"""   # quanto o patch esta' fora do centro (px) e a folga ate' a beirada
+
+_F4_CABE = """(() => { const d = MAPAV.dados(), sh = MAPAV.sh, m = sh.getElementById('main').getBoundingClientRect(), cx = [...sh.querySelectorAll('.bx')];
+  const R = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, cai = cx.map(R), ruim = [];
+  for (let i = 0; i < cai.length; i++){ const a = cai[i]; if (a[0] < m.left - 1 || a[2] > m.right + 1 || a[1] < m.top - 1 || a[3] > m.bottom + 1) ruim.push('fora ' + cx[i].dataset.id);
+    for (let j = i + 1; j < cai.length; j++){ const b = cai[j]; if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) ruim.push(cx[i].dataset.id + ' x ' + cx[j].dataset.id); } }
+  const faltam = Object.keys(d.G.nos).filter(r => !d.L.caixas[r] && !(d.L.rep || {})[r]);
+  return { ruim, faltam, caixas: cx.length }; })()"""   # (rodada 5) a mesa inteira a' vista no mapa: cada caixa no lugar (ou dobrada), nenhuma fora nem em cima de outra
 
 
 @v6
 def t6_vista_padrao_e_o_h(c):
     """/v6 (2026-12-18, pedido: "os quadros nunca aparecem centralizados (...) que o centro fosse por padrão o resultado da tecla H"): abrir, trocar de
-    cena e mudar a janela = a vista do H; o que nasce fora dela recentra; mexer na vista com a mao solta"""
-    def no_centro(quando):
+    cena e mudar a janela = a vista do H; o que nasce fora dela recentra. (rodada 5) o mapa NÃO tem câmera: a vista é sempre a mesa inteira —
+    abrir, um módulo novo, desfazer e mudar a janela = toda caixa à vista (ou dobrada), nenhuma fora nem em cima de outra"""
+    def cabe(quando):
         for _ in range(25):
             time.sleep(0.15)
-            d = c.js(f"return G6.flying() ? null : {DESVIO}")
-            if d and abs(d[0]) < 3 and abs(d[1]) < 3 and 0 < d[2] < 60:
+            d = c.js(f"return {_F4_CABE}")
+            if d and not d['ruim'] and not d['faltam'] and d['caixas'] >= 3:
                 return
-        raise AssertionError(f'{quando}: o patch nao esta no centro (dx, dy, folga) = {d}')
-    anda = lambda: c.js("G6.zoom(1.3); G6.cam.x += 2500; G6.cam.y -= 900; return 1")
-    time.sleep(0.8)
-    anda()
+        raise AssertionError(f'{quando}: a mesa nao cabe a vista no mapa: {d}')
     c.send('Page.reload')
     time.sleep(1.0)
     for _ in range(60):
         time.sleep(0.15)
         try:
-            if c.js("return !!(G6 && G6.scene && G6.scene.nodes.length > 2)"):
+            if c.js("return !!(MAPAV.on && Object.keys(MAPAV.dados().G.nos || {}).length > 2)"):
                 break
         except RuntimeError:
             pass
-    no_centro('abrir')
-    c.js("looseNode([G6.scene.nodes[0].x - 900, G6.scene.nodes[0].y - 700], prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }])); return 1")
-    no_centro('modulo novo fora da vista')
+    cabe('abrir')
+    c.js("looseNode([-900, -700], prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }]), '@' + ensureRowId(lastOverlays.find(o => !o.kind && !isTapKey(o.file)))); return 1")
+    cabe('modulo novo (lugar fora de tudo)')
     c.js("undo(); return 1")
-    no_centro('desfazer')
-    c.send('Emulation.setDeviceMetricsOverride', width=1240, height=560, deviceScaleFactor=1, mobile=False)
+    cabe('desfazer')
+    c.send('Emulation.setDeviceMetricsOverride', width=1240, height=600, deviceScaleFactor=1, mobile=False)
     try:
-        no_centro('janela menor')
+        cabe('janela menor')
     finally:
         c.send('Emulation.clearDeviceMetricsOverride')
-    no_centro('janela de volta')
-    g = c.js("const r = document.getElementById('gcv').getBoundingClientRect(); return [r.left + r.width / 2, r.top + 30]")
-    c.drag([g, (g[0] + 300, g[1] + 200)], button='right')   # andou com a mao: a vista e' dela
-    time.sleep(0.3)
-    v = c.js("return [G6.cam.x, G6.cam.y]")
-    c.js("looseNode(G6.viewPt(0.5, 0.5), prepItems([{ file: lastShaderList.find(f => /Lente/.test(f)) }])); return 1")
-    time.sleep(0.8)
-    assert c.js("return [G6.cam.x, G6.cam.y]") == v, 'mexi na vista e ela andou sozinha'
-    c.key('h')
-    no_centro('H')
-    c.drag([g, (g[0] + 300, g[1] + 200)], button='right')
-    c.key('h')
-    no_centro('H, andar, H (antes o 2o H voltava pra vista velha)')
+    cabe('janela de volta')
+
 
 
 @v6
 def t6_vista_centra_na_cena(c):
-    """/v6: trocar de cena com a vista longe = a cena nova no centro; e o cabo que estava na mao cai sem mudar a cena nova"""
+    """/v6: trocar de cena = a cena nova inteira a' vista; e o que estava na mao cai sem mudar a cena nova. (rodada 5) no mapa: a cena volta igual
+    e cabe; a paleta aberta ("ligar depois", o cabo na mão de antes) fecha na troca e não liga nada na cena nova"""
     import dash_server as DS
     cur, ini = c.js("return activeScene"), json.loads(c.js(f"return {LIDOS}"))
     c.js("scenePost('/scene-new', { name: 'vista x' }); return 1")
@@ -6348,142 +6330,140 @@ def t6_vista_centra_na_cena(c):
     assert c.js("return activeScene") == 'vista x', 'a cena do teste nao nasceu'
 
     def vai(nm):
-        c.js("G6.zoom(1.4); G6.cam.x += 3000; return 1")
         DS.apply_scene(nm)
         for _ in range(40):
             time.sleep(0.15)
             if c.js(f"return activeScene === {json.dumps(nm)} && !revHold.ov && !revHold.b"):
                 break
         time.sleep(0.4)
-    vai(cur)
-    assert json.loads(c.js(f"return {LIDOS}")) == ini, 'a cena voltou diferente'
-    d = c.js(f"return {DESVIO}")
-    assert abs(d[0]) < 3 and abs(d[1]) < 3, f'a cena nova nao veio pro centro: {d}'
-    c.click(*scr(c, f"G6.outAt({NK('Matiz')})"))
-    time.sleep(0.2)
-    assert c.js("return !!cable"), 'o cabo nao ficou na mao'
-    vai('vista x')
-    assert not c.js("return !!cable"), 'o cabo da cena velha ficou na mao'
-    vai(cur)
-    assert json.loads(c.js(f"return {LIDOS}")) == ini, 'trocar de cena com o cabo na mao mudou a cena'
+    try:
+        vai(cur)
+        assert json.loads(c.js(f"return {LIDOS}")) == ini, 'a cena voltou diferente'
+        d = c.js(f"return {_F4_CABE}")
+        assert not d['ruim'] and not d['faltam'], f'a cena nova nao coube a vista: {d}'
+        foca(c, c.js(f"return {RX('Matiz')}"))
+        tecm(c, 'Enter'); time.sleep(0.3)
+        assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'ligar', 'Enter devia abrir o "ligar depois"'
+        vai('vista x')
+        l2 = c.js(f"return {LIDOS}")
+        assert not c.js("return MAPAV.estado().pal"), 'a paleta da cena velha ficou aberta na cena nova'
+        tecm(c, 'Enter'); time.sleep(0.4)
+        tecm(c, 'Escape'); time.sleep(0.2)
+        assert c.js(f"return {LIDOS}") == l2, 'o Enter depois da troca ligou algo na cena nova'
+        vai(cur)
+        assert json.loads(c.js(f"return {LIDOS}")) == ini, 'trocar de cena com a paleta aberta mudou a cena'
+    finally:
+        if c.js("return activeScene") != cur:
+            vai(cur)
+        c.js("scenePost('/scene-del', { name: 'vista x' }).catch(() => 0); return 1"); time.sleep(0.4)
+
 
 
 @v6
 def t6_novo_nasce_onde_cliquei(c):
-    """/v6 (2026-12-18, bug: "na hora de adicionar coisa nova"): perto da beirada de cima/esquerda (posicao negativa no mundo) o modulo nasce ONDE o
-    mouse esta'; antes ia pra posicao 0 e empurrava o patch inteiro. E arrastar pra la' nao desloca os outros (a MAO ficava pra tras)"""
-    c.js("G6.zoom(0.35); return 1")
-    c.js("const s = G6.scene.nodes, x = Math.min(...s.map(n => n.x)), y = Math.min(...s.map(n => n.y)); G6.cam.x = x - 900; G6.cam.y = y - 800; return 1")
-    time.sleep(0.2)
-    x, y = c.js("const r = document.getElementById('gcv').getBoundingClientRect(); return [r.left + 130, r.top + 60]")
-    w = c.js(f"return G6.world({{ clientX: {x}, clientY: {y} }})")
-    assert w[0] < 0 and w[1] < 0, f'o teste precisa de um ponto negativo: {w}'
-    t0 = c.js(f"return {NA_TELA}")
-    _wheel_pick(c, x, y, 'lente')
-    t1 = c.js(f"return {NA_TELA}")
+    """/v6 (2026-12-18, bug: "na hora de adicionar coisa nova"): o modulo novo nasce sem empurrar o patch (antes ia pra posicao 0 e empurrava
+    tudo; a MAO ficava pra tras). (rodada 5) no mapa o lugar no canvas não se vê: o que nasce pela paleta, a MÃO e um alterador não mudam o
+    lugar guardado (xy) de ninguém, e o novo ganha a caixa dele"""
+    XY = "JSON.stringify(Object.fromEntries(lastOverlays.map(o => [o.id, o.xy])))"
+    t0 = json.loads(c.js(f"return {XY}"))
+    tecm(c, 'k', mods=2); time.sleep(0.3)
+    c.send('Input.insertText', text='mixer de 2'); time.sleep(0.3)
+    tecm(c, 'Enter'); time.sleep(0.7)
+    t1 = json.loads(c.js(f"return {XY}"))
     novo = [k for k in t1 if k not in t0]
     assert len(novo) == 1, f'devia nascer 1: {novo}'
-    p = c.js(f"const n = G6.scene.nodes.find(n => rowOf(n.key).id === {json.dumps(novo[0])}); return [n.x, n.y, n.w, n.h]")
-    assert p[0] <= w[0] <= p[0] + p[2] and p[1] - 12 <= w[1] <= p[1] + p[3], f'nasceu longe do mouse: {p} x {w}'
     assert all(t1[k] == t0[k] for k in t0), f'os outros andaram: {t0} -> {t1}'
-    c.js("newMao([300, 1500]); return 1")
-    time.sleep(0.5)
-    lug = "const m = G6.scene.maos[0]; return [G6.scr(m.x, m.y).map(Math.round), G6.scr(" + SRC + ".x, " + SRC + ".y).map(Math.round)]"
-    a0 = c.js(lug)
-    a = scr(c, f"[{NK('Matiz')}.x + 120, {NK('Matiz')}.y + 60]")
-    c.drag([a, (x + 250, y + 40)])
+    assert c.js(f"const d = MAPAV.dados(); return Object.keys(d.G.nos).some(r => (d.T.un[r].row || {{}}).id === {json.dumps(novo[0])}) || (d.G.soltos || []).some(r => (d.T.un[r].row || {{}}).id === {json.dumps(novo[0])})"), 'o novo nao apareceu no mapa'
+    c.js("newMao([300, 1500]); newCtl({ kind: 'lfo' }, [lastOverlays[0].xy[0] + 20, lastOverlays[0].xy[1] + 20]); return 1")
     time.sleep(0.6)
-    assert c.js(lug) == a0, f'arrastar um modulo pra zona negativa deslocou os outros: {a0} -> {c.js(lug)}'
-    # alterador solto em cima de um modulo: nasce ao lado, sem empurrar ninguem
-    c.js(f"window._p0 = JSON.stringify(lastOverlays.map(o => o.xy)); newCtl({{ kind: 'lfo' }}, [{SRC}.x + 20, {SRC}.y + 20]); return 1")
-    time.sleep(0.5)
-    r = c.js("const k = G6.scene.ctls.filter(c => !c.mao).pop(); return [JSON.stringify(lastOverlays.map(o => o.xy)) === _p0, G6.scene.nodes.filter(n => k.x < n.x + n.w && k.x + k.w > n.x && k.y < n.y + n.h && k.y + k.h > n.y).length]")
-    assert r == [True, 0], f'alterador novo: [ninguem andou, quantos ele cobre] = {r}'
+    t2 = json.loads(c.js(f"return {XY}"))
+    assert all(t2[k] == t1[k] for k in t1), f'a MÃO / o alterador novo deslocaram os outros: {t1} -> {t2}'
+
 
 
 @v6
 def t6_efeito_solto_no_vazio(c):
-    """/v6 (2026-12-18): um efeito ARRASTADO da lista e solto no VAZIO nasce ali (antes: nada acontecia, sem aviso)"""
-    e = c.js(f"return {FREE}")
-    c.click(*e)
-    c.click(*e)
-    time.sleep(0.4)
-    open_sector(c)
-    x, y = c.js("const r = document.querySelectorAll('.wh-list .nm-it')[0].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
-    n0 = c.js("return lastOverlays.length")
-    c.drag([(x, y), ((x + e[0]) / 2, (y + e[1]) / 2 + 20), e])
-    time.sleep(0.5)
-    w = c.js(f"return G6.world({{ clientX: {e[0]}, clientY: {e[1]} }})")
-    r = c.js("const o = lastOverlays.find(o => atomNode(chKey(o)) && o.file.startsWith('@-')); return [lastOverlays.length, o && o.xy]")
-    assert r[0] == n0 + 1 and r[1], f'o efeito solto no vazio nao nasceu: {r}'
-    assert abs(r[1][0] + 116 - w[0]) < 40 and abs(r[1][1] + 18 - w[1]) < 40, f'nasceu longe de onde soltei: {r[1]} x {w}'
+    """/v6 (2026-12-18): um efeito solto no VAZIO nasce (antes: nada acontecia, sem aviso). (rodada 5) no mapa: a paleta (Ctrl+K) "receita solta" =
+    nasce SEM ENTRADA (uma faixa nova no mapa, que não vai pro ar até ligar: "recebe de" na lente)"""
+    ids0 = c.js("return lastOverlays.map(o => o.id)")
+    tecm(c, 'k', mods=2); time.sleep(0.3)
+    c.send('Input.insertText', text='receita solta'); time.sleep(0.3)
+    assert c.js("return MAPAV.estado().pal.n") >= 1, 'a paleta sem receita solta'
+    tecm(c, 'Enter'); time.sleep(0.8)
+    r = c.js(f"""const d = MAPAV.dados(), novos = lastOverlays.filter(o => !{json.dumps(ids0)}.includes(o.id));
+      return [novos.length, novos.map(o => Object.keys(d.G.nos).some(r => (d.T.un[r].row || {{}}).id === o.id) || (d.G.soltos || []).some(r => (d.T.un[r].row || {{}}).id === o.id)), novos.map(o => o.file)]""")
+    assert r[0] >= 1 and all(r[1]) and all(f.startswith('@') for f in r[2]), f'a receita solta nao nasceu no mapa (sem entrada): {r}'
+
 
 
 @v6
 def t6_out_com_cabo_ate_um_in(c):
-    """/v6 (2026-12-18, bug: "uns bugs na hora de soltar a cordinha"): o cabo puxado de um OUT que JA' tem cabo, solto no IN (ou no corpo) de outro
-    modulo = esse OUT entra ali e o cabo antigo fica. Antes ligava a saida do modulo de destino no lugar da nossa, e a ligacao antiga sumia"""
-    c.js("const f = lastShaderList.find(f => /Lente/.test(f)), y = Math.max(...G6.scene.nodes.map(n => n.y + n.h)) + 120; window.LID = looseNode([400, y], prepItems([{ file: f }])).id; window.MID = newMix('mix', null, [1300, y], 4).id; return 1")
+    """/v6 (2026-12-18, bug: "uns bugs na hora de soltar a cordinha"): o OUT que JA' tem cabo, ligado no IN de outro modulo = esse OUT entra ali e o
+    cabo antigo fica. (rodada 5) no mapa (sem cabo): a lente do efeito "recebe de" o Matiz; o Matiz "entrar no mix" (menu da etapa); o cabo
+    antigo (Matiz -> saída) fica; um Ctrl+Z desfaz cada um"""
+    c.js("""const f = lastShaderList.find(f => /Lente/.test(f)), src = lastOverlays.find(o => !o.kind && !isTapKey(o.file));
+      window.LID = looseNode([400, 3000], prepItems([{ file: f }]), '@' + ensureRowId(src)).id; window.MID = newMix('mix', null, [1300, 3000], 4).id; return 1""")
     time.sleep(0.7)
-    c.js("window.ND = id => G6.scene.nodes.find(n => (rowOf(n.key) || {}).id === id); G6.fit(true); return 1")
-    time.sleep(0.3)
     le = lambda: json.loads(c.js(f"return {LIDOS}"))
-    mat, lid, mix = c.js(f"return [rowOf({NK('Matiz')}.key).id, LID, MID]")
+    mat, lid, mix = c.js(f"return [rowOf({KX('Matiz')}).id, LID, MID]")
     ini = le()
-    def puxa(js, clique):
-        a, b = scr(c, f"G6.outAt({NK('Matiz')})"), scr(c, js)
-        if clique:
-            c.click(*a); time.sleep(0.25); c.click(*b)
-        else:
-            c.drag([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 40), b])
-        time.sleep(0.6)
-    for clique in (False, True):
-        for onde, js, quem, quer in (('IN', "G6.inAt(ND(LID), 'a', 0)", lid, [['a', None, '@' + mat]]), ('corpo', "[ND(LID).x + 120, ND(LID).y + 70]", lid, [['a', None, '@' + mat]]),
-                                     ('jack do mixer', "(n => [n.x + n.ports.L[2][0], n.y + n.ports.L[2][1]])(ND(MID))", mix, [['L', 0, '@' + mat]])):
-            puxa(js, clique)
-            r = le()
-            assert r[quem] == quer, f'{onde} (clique={clique}): devia ler o OUT de onde puxei: {r[quem]}'
-            assert all(r[k] == ini[k] for k in ini if k != quem), f'{onde} (clique={clique}): mexeu noutra ligacao: {ini} -> {r}'
-            c.js("undo(); return 1")
-            time.sleep(0.5)
-            assert le() == ini, f'{onde}: um Ctrl+Z devia desfazer'
-        puxa(f"[{NK('Matiz')}.x + 120, {NK('Matiz')}.y + 70]", clique)   # o proprio corpo: volta
-        assert le() == ini, f'solto no proprio corpo tirou o cabo (clique={clique})'
+    rot = lambda rid: c.js(f"const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => (d.T.un[r].row || {{}}).id === {json.dumps(rid)}) || null")
+    def pal(r, acao, item):
+        foca(c, r)
+        tecm(c, 'k', mods=2); time.sleep(0.3)
+        c.send('Input.insertText', text=acao); time.sleep(0.3)
+        tecm(c, 'Enter'); time.sleep(0.4)
+        assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'opcao', f'"{acao}" devia abrir a lista: {c.js("return MAPAV.estado()")}'
+        c.send('Input.insertText', text=item); time.sleep(0.3)
+        tecm(c, 'Enter'); time.sleep(0.7)
+    # 1) o efeito LID recebe do Matiz (no lugar da fonte)
+    assert rot(lid), 'o efeito novo sem caixa no mapa'
+    pal(rot(lid), 'recebe de', 'matiz')
+    r = le()
+    assert r[lid] == [['a', None, '@' + mat]], f'a lente "recebe de": devia ler o Matiz: {r[lid]}'
+    assert all(r[k] == ini[k] for k in ini if k != lid), f'"recebe de" mexeu noutra ligacao (o cabo antigo do Matiz fica): {ini} -> {r}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert le() == ini, '"recebe de": um Ctrl+Z devia desfazer'
+    # 2) o Matiz entra no mix MID (e segue indo pra saida)
+    pal(c.js(f"return {RX('Matiz')}"), 'entrar no mix', c.js(f"return mixName(rowById({json.dumps(mix)}))"))
+    r = le()
+    assert any(x[2] == '@' + mat for x in r[mix]), f'"entrar no mix": o mix devia ler o Matiz: {r[mix]}'
+    assert all(r[k] == ini[k] for k in ini if k != mix), f'"entrar no mix" mexeu noutra ligacao: {ini} -> {r}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert le() == ini, '"entrar no mix": um Ctrl+Z devia desfazer'
+
 
 
 @v6
 def t6_cabo_volta_pro_lugar(c):
-    """/v6 (2026-12-18): o gesto cortado pelo sistema (pointercancel), o Ctrl+Z com o cabo na mao e soltar em cima do MONITOR = o cabo volta; antes saia"""
+    """/v6 (2026-12-18): o gesto cortado pelo sistema (pointercancel) não deixa nada torto; antes o cabo saia. (rodada 5) no mapa (sem cabo): a
+    BARRA do controle arrastada e cortada pelo sistema = o valor fica onde estava no corte, gravado, um Ctrl+Z volta, e o mapa segue respondendo
+    (o clique seguinte escolhe outra caixa); as ligações não mudam"""
     le = lambda: json.loads(c.js(f"return {LIDOS}"))
     ini = le()
-    IN = "(n => G6.inAt(n, 'L', 0))(G6.scene.nodes.find(n => (rowOf(n.key) || {}).kind === 'out'))"
-    for que, js in (('IN', IN), ('OUT', f"G6.outAt({NK('Matiz')})")):
-        a = scr(c, js)
-        c.mouse('mouseMoved', *a)
-        c.mouse('mousePressed', a[0], a[1], 'left', 1, 1)
-        for k in range(1, 8):
-            c.mouse('mouseMoved', a[0] + k * 9, a[1] + k * 14, 'left', 0, 1)
-        c.js("document.getElementById('gcv').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })); return 1")
-        time.sleep(0.3)
-        c.mouse('mouseReleased', a[0] + 63, a[1] + 98, 'left', 1, 0)
-        time.sleep(0.5)
-        assert le() == ini and not c.js("return !!cable"), f'pointercancel com a ponta do {que} na mao tirou o cabo'
-        c.click(*a)
-        time.sleep(0.3)
-        assert c.js("return !!(cable && cable.sticky)"), 'o clique nao pegou o cabo'
-        n = c.js("return undoStack.length")
-        c.key('z', 2)
-        time.sleep(0.4)
-        assert le() == ini and not c.js("return !!cable") and c.js("return undoStack.length") == n, f'Ctrl+Z com a ponta do {que} na mao devia so devolver o cabo'
-    c.js("setPvw({ st: 'win' }); return 1")
-    time.sleep(0.6)
-    m = c.js("const r = document.getElementById('pvw').getBoundingClientRect(); return r.width > 40 ? [r.left + r.width / 2, r.top + r.height / 2] : null")
-    assert m, 'sem monitor na tela'
-    a = scr(c, IN)
-    c.drag([a, ((a[0] + m[0]) / 2, (a[1] + m[1]) / 2), m])
+    r0, ci, kid = _f4_k(c, 'Contornar')
+    K = json.dumps(kid)
+    v0 = c.js(f"return CTRL[{K}].get()")
+    b = _f4_barra(c, r0, ci)
+    w = c.js(f"return {_F4_BARRA_EL(r0, ci)}.getBoundingClientRect().width")
+    x0 = b[0] - w / 2 + w * 0.2
+    c.mouse('mouseMoved', x0, b[1])
+    c.mouse('mousePressed', x0, b[1], 'left', 1, 1)
+    for k in range(1, 6):
+        c.mouse('mouseMoved', x0 + k * w * 0.1, b[1], 'left', 0, 1)
+    time.sleep(0.3)   # (o pointermove anda no quadro: o último chega antes do corte)
+    c.js(f"{_F4_BARRA_EL(r0, ci)}.dispatchEvent(new PointerEvent('pointercancel', {{ pointerId: 1, bubbles: true }})); return 1")
+    time.sleep(0.3)
+    c.mouse('mouseReleased', x0 + w * 0.9, b[1] + 90, 'left', 1, 0)
     time.sleep(0.5)
-    assert le() == ini and not c.js("return !!document.querySelector('.wheel')"), 'soltar em cima do monitor mexeu no cabo'
-    c.js("setPvw({ st: 'off' }); return 1")
+    v1 = c.js(f"return CTRL[{K}].get()")
+    assert abs(v1 - 0.7) < 0.06 and le() == ini, f'pointercancel: o valor fica onde estava no corte (~0,7) e as ligações não mudam: {v0} -> {v1}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    assert abs(c.js(f"return CTRL[{K}].get()") - v0) < 0.02, 'um Ctrl+Z devia voltar o valor de antes do gesto cortado'
+    m = c.js(f"return {RX('Matiz')}")
+    c.click(*caixa(c, m)); time.sleep(0.4)
+    assert c.js("return MAPAV.estado().foco.id") == m and le() == ini, 'depois do gesto cortado o clique devia escolher a outra caixa (o mapa preso?)'
+
 
 
 def main(filt):
