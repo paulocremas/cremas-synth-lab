@@ -1167,8 +1167,9 @@ def menu_click(c, label):   # clica no item do menu do modulo pelo ROTULO (sem o
 @v6
 def t6_menu_nada_sem_caminho(c):
     """(fase 1) cada acao do PAINEL antigo tem um lugar (INVENTARIO.md): o menu do modulo oferece cada uma no tipo certo, e
-    as de cena antiga so' aparecem quando a cena tem. Chama o construtor do menu com os dados de cada caso."""
-    k = c.js(f"return {NK('Matiz')}.key")
+    as de cena antiga so' aparecem quando a cena tem. Chama o construtor do menu com os dados de cada caso. (rodada 5) o alterador
+    mora no Q: o "sinal" do menu dele abre a lente do BLOCO dele; "apagar" tira."""
+    k = c.js(f"return {KX('Matiz')}")
     L = lambda: c.js(f"return nodeMenuItems({json.dumps(k)}, 0).filter(x => x && x !== '-').map(x => x[0])")
     base = L()
     assert not any('cena antiga' in x for x in base), f'item de cena antiga sem a cena ter: {base}'
@@ -1176,7 +1177,7 @@ def t6_menu_nada_sem_caminho(c):
     leg = L()
     c.js(f"const s = stackOf({json.dumps(k)})[0]; delete s.in; delete s.kick; delete s.region; return 1")
     assert sum('cena antiga' in x for x in leg) == 3, f'os 3 consertos de cena antiga: {leg}'
-    src = c.js("return G6.scene.nodes.find(n => !n.an && !isNodeKey(n.key)).key")
+    src = c.js(f"return {SRCK}")
     its = c.js(f"return nodeMenuItems({json.dumps(src)}, -1).filter(x => x && x !== '-').map(x => x[0])")
     for want in ('tirar do ar', 'preencher a tela', 'auto-nível'):
         assert want in its, f'o menu da fonte nao tem "{want}": {its}'
@@ -1184,23 +1185,23 @@ def t6_menu_nada_sem_caminho(c):
     c.js(f"nodeMenuItems({json.dumps(src)}, -1).find(x => x && x[0] === 'auto-nível')[2](); return 1")
     assert c.js(f"return !!rowOf({json.dumps(src)}).auto") != a0, 'auto-nível pelo menu nao trocou'
     c.js(f"nodeMenuItems({json.dumps(src)}, -1).find(x => x && x[0] === 'auto-nível')[2](); return 1")
-    # ALTERADOR: direito no corpo › "sinal" = o popover com o editor (o mesmo do knob); apagar tira
-    c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
+    # ALTERADOR: o menu dele › "sinal" = a lente do BLOCO no Q (o editor da receita); apagar tira
+    c.js("newCtl({ kind: 'lfo' }, [40, 2000]); return 1")
     time.sleep(0.6)
     j = c.js("return ctlStore().length - 1")
     cid = c.js(f"return ctlStore()[{j}].id")
-    c.js(f"const q = G6.scene.ctls.find(q => q.id === {json.dumps(cid)}); G6.frameBox(q.x, q.y, q.x + q.w, q.y + q.h); return 1")
-    time.sleep(0.9)
-    c.click(*scr(c, f"(q => [q.x + 30, q.y + 12])(G6.scene.ctls.find(q => q.id === {json.dumps(cid)}))"), 'right')
+    c.js(f"menuOf(CTL_KEY, {j}); return 1")
     time.sleep(0.3)
     its = c.js(f"return {MENU}")
-    assert its[:2] == ['sinal', 'enquadrar'] and 'apagar' in its, f'menu do alterador: {its}'
+    assert its[0] == 'sinal' and 'apagar' in its, f'menu do alterador: {its}'
     menu_click(c, 'sinal')
-    time.sleep(0.3)
-    assert c.js(f"return {INSP}") and c.js("return !!document.querySelector('#insp .modbox')"), 'o popover do sinal nao abriu'
+    time.sleep(0.4)
+    e = c.js("return MAPAV.estado()")
+    assert e['painel'] == 'qml' and c.js("return MAPAV.dados().painel") == 'qml', f'o "sinal" devia abrir a lente do bloco no Q: {e}'
+    assert c.js(f"const d = MAPAV.estado(); return JSON.stringify(d.bloco || '')").find(cid) >= 0, f'a lente aberta devia ser a do alterador {cid}: {e["bloco"]}'
     c.key('Escape')
     time.sleep(0.2)
-    c.click(*scr(c, f"(q => [q.x + 30, q.y + 12])(G6.scene.ctls.find(q => q.id === {json.dumps(cid)}))"), 'right')
+    c.js(f"menuOf(CTL_KEY, {j}); return 1")
     time.sleep(0.3)
     menu_click(c, 'apagar')
     assert not c.js(f"return ctlStore().some(q => q.id === {json.dumps(cid)})"), 'apagar pelo menu nao tirou o alterador'
@@ -1235,52 +1236,81 @@ return { n, bad };"""
 def t6_menus_sem_corte(c):
     """(revisão de design 2b, 2026-12-05, pedido: legibilidade 1º — os menus cortavam a explicação com "…"): TODO menu do botão
     direito — cada tipo de módulo, cada submenu ▸, o direito num knob e numa entrada, cena (no ar / próxima / outra) e o título
-    de CADA átomo — mostra rótulo e explicação INTEIROS na largura do menu (o que não cabe em 2 linhas é encurtado no texto)."""
+    de CADA átomo — mostra rótulo e explicação INTEIROS na largura do menu (o que não cabe em 2 linhas é encurtado no texto).
+    (rodada 5) os módulos = as caixas do MAPA, com o menu que o direito do mapa abre (o de "abrir na lente")."""
     if not c.js("return ctlStore().length"):
-        c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
+        c.js("newCtl({ kind: 'lfo' }, [40, 2000]); return 1")
         time.sleep(0.6)
-    r = c.js(MENUS_SEM_CORTE)
+    r = c.js(_F2_MENUS_SEM_CORTE)
     assert r['n'] > 150, f'mediu pouco texto ({r["n"]}): os menus nao abriram?'
     assert not r['bad'], f'{len(r["bad"])} texto(s) cortado(s) nos menus:\n  ' + '\n  '.join(r['bad'][:40])
 
 
+_F2_MENUS_SEM_CORTE = r"""
+const bad = [], cut = el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1; let n = 0;
+const look = (m, where) => { if (!m) return; for (const el of m.querySelectorAll('.ctx-h b, .ctx-h small, .nm-it b, .nm-it small')){ n++;
+  if (cut(el)) bad.push(where + ' | ' + el.textContent); } m.remove(); };
+const subs = (items, where, d = 0) => { if (d > 1) return; for (const it of items) if (it && it !== '-' && it[3] && it[3].sub){ const s = it[3].sub();
+  look(ctxMenu({ clientX: 300, clientY: 60 }, s, { t: it[0], d: it[1] }), where + ' › ' + it[0]); subs(s, where + ' › ' + it[0], d + 1); } };
+const st = window.setTimeout; window.setTimeout = () => 0;   // ctxMenu arma o "fechar fora/Esc" num setTimeout: aqui nao (o menu sai na hora)
+try {
+  const d = MAPAV.dados(), U = Object.entries(d.T.un).filter(([r]) => d.G.nos[r]).map(([r, u]) => u);
+  for (const u of U){ const j = u.kind === 'atom' ? u.j : -1;
+    look(moduleMenu({ clientX: 300, clientY: 60, preventDefault(){} }, { key: u.key, j, lente: () => 0 }), 'módulo ' + visName(u.key));
+    look(menuOf(u.key, j), 'módulo ' + visName(u.key) + ' (menuOf)'); subs(nodeMenuItems(u.key, j), 'módulo ' + visName(u.key)); }
+  ctlStore().forEach((q, j) => { const m = menuOf(CTL_KEY, j); if (m) look(m, 'alterador ' + j); });
+  { const m = menuOf(MAO_KEY, -1); if (m) look(m, 'mão'); }
+  const an = U.find(u => u.kind === 'atom'), kn = an && knobsOf(stackOf(an.key)[an.j].file)[0];
+  const out = U.find(u => u.kind === 'out' && (rowOf(u.key).layers || []).length);
+  const ctl = [kn && [{ key: an.key, j: an.j, n: kn }, 'x', 'knob'], out && [{ layer: 1, key: out.key, i: 0 }, 'x', 'entrada']].filter(Boolean);
+  for (const [kt, mid, w] of ctl){ const it = ctrlMenuItems(kt, mid); look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: w, d: '' }), w); subs(it, w); }
+  for (const sc of lastScenes.slice(0, 3)) for (const [dd, x] of [['NO AR', { activeScene: sc.name }], ['PRÓXIMA', {}], ['3ª da lista', {}]]){
+    const a0 = activeScene; if (x.activeScene) activeScene = x.activeScene; else if (activeScene === sc.name) activeScene = '';
+    const it = sceneMenuItems(sc); activeScene = a0;
+    look(ctxMenu({ clientX: 300, clientY: 60 }, it, { t: sc.name, d: dd }), 'cena ' + sc.name + ' (' + dd + ')'); subs(it, 'cena ' + sc.name); }
+  for (const f of Object.keys(lastMeta)) look(ctxMenu({ clientX: 300, clientY: 60 }, [], { t: fxName(f), d: atomHead(f) }), 'título do átomo ' + fxName(f));
+} finally { window.setTimeout = st; document.querySelectorAll('.nmenu').forEach(x => x.remove()); }
+return { n, bad };"""
+
+
 @v6
 def t6_contrato_dos_modulos(c):
-    """(revisão de design, fase 3, 2026-12-05) o CONTRATO dos módulos (dash_data.MODULES, servido no /vocab) é o que o canvas TEM: cada
-    módulo de verdade (fonte, átomos com B / memória / seletor, mistura, saída, alterador, relógio e som, MÃO) só tem portas, controles,
-    família e itens de menu que estão no contrato — porta/controle/verbo novo entra no contrato primeiro."""
+    """(revisão de design, fase 3, 2026-12-05) o CONTRATO dos módulos (dash_data.MODULES, servido no /vocab) é o que o painel TEM: cada
+    módulo de verdade (fonte, átomos com B / memória / seletor, mistura, saída, alterador, ADSR, MÃO) só tem família e itens de menu que
+    estão no contrato — verbo novo entra no contrato primeiro. (rodada 5) os módulos de imagem = as caixas do MAPA, com o menu que o DIREITO
+    nelas abre (e o menuOf); o direito numa LINHA de controle só tem itens do ctrl_menu; o "relógio e som" saiu com o G6 (os eventos moram no
+    L de quem recebe) e as portas/controles do canvas não existem mais."""
     import dash_data as D
     assert c.js("return VOCAB.modules") == json.loads(json.dumps(D.MODULES)), 'o /vocab nao serve o contrato do dash_data'
     c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src); let i = 0;
       for (const f of ['Misturar', 'Reação', 'Paleta', 'Contornar'].map(n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'))).filter(Boolean))
         newNode(ref, [40 + 700 * i++, 1400], newModule(f));
-      newCtl({ kind: 'lfo' }, [40, 2000]); newCtl({ kind: 'adsr' }, [40, 2400]); newEvm([800, 2000]); newMao([1600, 2000]); tidy(); cvSig = ''; renderBoxes(); return 1""")
+      newCtl({ kind: 'lfo' }, [40, 2000]); newCtl({ kind: 'adsr' }, [40, 2400]); newMao([1600, 2000]); cvSig = ''; renderBoxes(); MAPAV.refaz(true); return 1""")
     time.sleep(1.2)
     r = c.js("""const M = VOCAB.modules, KIND = { src: 'fonte', atom: 'atomo', mix: 'mistura', out: 'saida' }, bad = [], seen = new Set();
       const norm = t => t.replace(/^(✓ |\\u2003)/, '').replace(/[ ▸…]+$/, '');
       const st = window.setTimeout; window.setTimeout = () => 0;
-      const menu = (key, j) => { const m = menuOf(key, j); if (!m) return []; const L = [...m.querySelectorAll('.nm-it b')].map(b => norm(b.textContent)); m.remove(); return L; };
+      const itens = m => { if (!m) return []; const L = [...m.querySelectorAll('.nm-it b')].map(b => norm(b.textContent)); document.querySelectorAll('.nmenu').forEach(x => x.remove()); return L; };
+      const direito = el => { const b = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, composed: true, cancelable: true, clientX: b.x + 6, clientY: b.y + 6 }));
+        return itens(document.querySelector('.ctxm')); };
       try {
-        for (const n of G6.scene.nodes){ const k = KIND[n.an ? 'atom' : n.L && n.L.kind ? n.L.kind : 'src']; seen.add(k); const C = M[k];
-          const ports = Object.entries(n.ports || {}).filter(([p, v]) => Array.isArray(v) ? v.length : v).map(([p]) => p);
-          if (n.cvj && Object.keys(n.cvj).length) ports.push('cv');
-          for (const p of ports) if (!(p in C.entra) && !(p in C.sai)) bad.push(`${k} ${n.name}: porta ${p}`);
-          for (const q of new Set((n.ctrls || []).map(q => q.kind))) if (!C.controles.includes(q)) bad.push(`${k} ${n.name}: controle ${q}`);
-          if (!C.fam.includes(n.fam || 'outros')) bad.push(`${k} ${n.name}: familia ${n.fam}`);
-          for (const t of menu(n.key, n.an ? 0 : -1)) if (!C.menu.includes(t)) bad.push(`${k} ${n.name}: menu "${t}"`); }
-        ctlStore().forEach((q, j) => { const k = isAdsrCtl(q) ? 'adsr' : 'alterador'; seen.add(k); for (const t of menu(CTL_KEY, j)) if (!M[k].menu.includes(t)) bad.push(`${k}: menu "${t}"`); });
-        if ((G6.scene.evms || []).length){ seen.add('evento'); for (const t of menu(EV_KEY, -1)) if (!M.evento.menu.includes(t)) bad.push(`evento: menu "${t}"`);
-          const ev = EV_JACKS.map(x => x[0]).sort().join(), ct = Object.keys(M.evento.sai).sort().join(); if (ev !== ct) bad.push(`evento: jacks ${ev} != ${ct}`); }
-        if ((G6.scene.maos || []).length){ seen.add('mao'); for (const t of menu(MAO_KEY, -1)) if (!M.mao.menu.includes(t)) bad.push(`mao: menu "${t}"`); }
-        const an = G6.scene.nodes.find(q => q.an), kn = an && (an.ctrls.find(q => q.kind === 'knob' || q.kind === 'rot') || {}).kn;
-        const out = G6.scene.nodes.find(q => (rowOf(q.key) || {}).kind === 'out' && (rowOf(q.key).layers || []).length);
-        for (const it of [...(kn ? ctrlMenuItems({ key: an.key, j: 0, n: kn.n }, 'x') : []), ...(out ? ctrlMenuItems({ layer: 1, key: out.key, i: 0 }, 'x') : [])])
-          if (!VOCAB.ctrl_menu.includes(it[0])) bad.push(`controle: menu "${it[0]}"`);
+        const d = MAPAV.dados();
+        for (const [r, u] of Object.entries(d.T.un)){ if (!d.G.nos[r]) continue; const k = KIND[u.kind], C = M[k]; seen.add(k);
+          if (u.kind === 'atom' && !C.fam.includes(catOf(u.file) || 'outros')) bad.push(`${k} ${r}: familia ${catOf(u.file)}`);
+          const el = MAPAV.sh.querySelector(`.bx[data-id="${r}"] h3`) || MAPAV.sh.querySelector(`.bx[data-id="${r}"]`);
+          if (el) for (const t of direito(el)) if (!C.menu.includes(t)) bad.push(`${k} ${r}: menu do mapa "${t}"`);
+          for (const t of itens(menuOf(u.key, u.kind === 'atom' ? u.j : -1))) if (!C.menu.includes(t)) bad.push(`${k} ${r}: menu "${t}"`); }
+        ctlStore().forEach((q, j) => { if (isMaoId(q.id)) return; const k = isAdsrCtl(q) ? 'adsr' : 'alterador'; seen.add(k);
+          for (const t of itens(menuOf(CTL_KEY, j))) if (!M[k].menu.includes(t)) bad.push(`${k}: menu "${t}"`); });
+        if (maoStore().length){ seen.add('mao'); for (const t of itens(menuOf(MAO_KEY, -1))) if (!M.mao.menu.includes(t)) bad.push(`mao: menu "${t}"`); }
+        let linhas = 0;
+        for (const el of [...MAPAV.sh.querySelectorAll('.r[data-k*="|"]')].slice(0, 12)){ linhas++;
+          for (const t of direito(el)) if (!VOCAB.ctrl_menu.includes(t)) bad.push(`controle ${el.dataset.k}: menu "${t}"`); }
+        if (!linhas) bad.push('nenhuma linha de controle no mapa');
       } finally { window.setTimeout = st; document.querySelectorAll('.nmenu').forEach(x => x.remove()); }
       return { bad, seen: [...seen].sort() }""")
-    assert r['seen'] == sorted(D.MODULES), f'o teste nao viu todo tipo de modulo: {r["seen"]}'
-    assert not r['bad'], f'{len(r["bad"])} coisa(s) do canvas fora do CONTRATO (dash_data.MODULES):\n  ' + '\n  '.join(r['bad'][:30])
-
+    assert r['seen'] == sorted(set(D.MODULES) - {'evento'}), f'o teste nao viu todo tipo de modulo: {r["seen"]}'
+    assert not r['bad'], f'{len(r["bad"])} coisa(s) do painel fora do CONTRATO (dash_data.MODULES):\n  ' + '\n  '.join(r['bad'][:30])
 
 
 @v6
@@ -1328,98 +1358,89 @@ def t6_alvos_midi_dos_dados(c):
 
 @v6
 def t6_mapa_topo(c):
-    """(painel novo, PROMPT 3 rodada 2, 2026-12-22) o MAPA.topo sobre a mesa VIVA do dash: todo módulo de imagem que o canvas de hoje
-    desenha (fonte, átomo, mistura, saída) vira uma caixa do mapa ou um solto, com a mesma chave; os alteradores, eventos e a MÃO NÃO
-    (moram no Q, DECISOES 12-22); e o LY.monta monta a mesa na medida do clicável. O layout por dentro: tests/mapa_layout.py (node)."""
+    """(painel novo, PROMPT 3 rodada 2, 2026-12-22) o MAPA.topo sobre a mesa VIVA do dash: todo módulo de imagem da mesa (fonte, átomo,
+    mistura, saída) vira uma caixa do mapa ou um solto, com a mesma chave; os alteradores e a MÃO NÃO (moram no Q, DECISOES 12-22); e o
+    LY.monta monta a mesa na medida do clicável. O layout por dentro: tests/mapa_layout.py (node). (rodada 5) a lista dos módulos = os DADOS."""
     c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src); let i = 0;
       for (const f of ['Misturar', 'Paleta', 'Contornar'].map(n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'))).filter(Boolean))
         newNode(ref, [40 + 700 * i++, 1400], newModule(f));
-      newCtl({ kind: 'lfo' }, [40, 2000]); newEvm([800, 2000]); newMao([1600, 2000]); cvSig = ''; renderBoxes(); return 1""")
+      newCtl({ kind: 'lfo' }, [40, 2000]); newMao([1600, 2000]); cvSig = ''; renderBoxes(); return 1""")
     time.sleep(1)
     r = c.js("""const T = MAPA.topo(lastOverlays, lastBindings, catOf), chaves = new Set(Object.values(T.un).map(u => u.key));
-      const desenha = G6.scene.nodes.map(n => n.key), falta = desenha.filter(k => !chaves.has(k));
+      const desenha = rowsVisible().map(chKey), falta = desenha.filter(k => !chaves.has(k));
       const G = MAPA.veste(T, (u, r) => ({ nm: r, cs: [] }), (u, x, de) => ({ nm: de, md: 'normal', c: { n: 'opac.', v: 100, q: 'mao', r: '' } }));
       const L = MAPA.LY.monta(G, { foco: Object.keys(G.nos)[0], Wm: 1406, Hm: 687 });
       return { falta, caixas: Object.keys(G.nos).length, soltos: G.soltos.length, monta: !!L, ctl: [...chaves].filter(k => /^~|^ctl/.test(k)),
         nos: desenha.length }""")
-    assert not r['falta'], f"o canvas desenha módulos que o mapa perdeu: {r['falta']}"
+    assert not r['falta'], f"a mesa tem módulos que o mapa perdeu: {r['falta']}"
     assert not r['ctl'], f"alterador no mapa (devia morar no Q): {r['ctl']}"
     assert r['monta'], 'o LY.monta não montou a mesa viva'
     assert r['caixas'] + r['soltos'] >= r['nos'], r
 
+
 @v6
 def t6_mapa_desenho(c):
-    """(painel novo, PROMPT 3 rodada 3, 2026-12-22) o MAPA NOVO desenhado no dash: o botão "mapa novo" troca as colunas pelo mapa (e volta)
-    e fica guardado (reabrir = como estava); toda caixa do grafo aparece (ou dobrada), nenhuma em cima de outra nem fora do mapa, cada
-    uma com a tela da prévia; o controle ligado num alterador mostra a etiqueta dele; 2 cliques numa caixa abre a LENTE e a barra dela
-    arrasta o valor de verdade (o mesmo dado do canvas); a escolha troca no clique; "quem mexe" lista os movimentos; com o canvas
-    escondido, um módulo novo segue virando alvo do MIDI (o G6 monta a cena mesmo escondido)."""
+    """(painel novo, PROMPT 3 rodada 3, 2026-12-22) o MAPA desenhado no dash: toda caixa do grafo aparece (ou dobrada), nenhuma em cima de
+    outra nem fora do mapa, cada uma com a tela da prévia; o controle ligado num alterador mostra a etiqueta dele; 2 cliques numa caixa abre a
+    LENTE e a barra dela arrasta o valor de verdade; a escolha troca no clique; "quem mexe" lista os movimentos; um módulo novo vira alvo do
+    MIDI. (rodada 5) o mapa é a ÚNICA vista: o botão "mapa novo" e as colunas saíram; reabrir volta no mapa."""
     sh = "MAPAV.sh"
-    try:
-        c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src);
-          const f = n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'));
-          const antes = new Set(lastOverlays.map(chKey)), novo = m => { newNode(ref, [40 + 700 * Object.keys(window.__mk || {}).length, 1400], newModule(f(m)));
-            (window.__mk = window.__mk || {})[m] = lastOverlays.map(chKey).find(k => !antes.has(k) && !Object.values(window.__mk).includes(k)); };
-          window.__mk = {}; novo('Paleta'); novo('Contornar'); newCtl({ kind: 'lfo' }, [40, 2000]); cvSig = ''; renderBoxes(); return 1""")
-        time.sleep(0.6)
-        c.js("linkMv(__mk.Paleta, 0, 'matiz', ctlStore()[ctlStore().length - 1].id); return 1")
-        time.sleep(0.4)
-        c.click(*c.js("const r = document.getElementById('mapa-btn').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
-        time.sleep(0.8)
-        r = c.js(f"""const d = MAPAV.dados(), sh = {sh}, cx = [...sh.querySelectorAll('.bx')], m = sh.getElementById('main').getBoundingClientRect();
-          const R = e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }}, cai = cx.map(R), ruim = [];
-          for (let i = 0; i < cai.length; i++){{ const a = cai[i]; if (a[0] < m.left - 1 || a[2] > m.right + 1 || a[1] < m.top - 1 || a[3] > m.bottom + 1) ruim.push('fora ' + cx[i].dataset.id);
-            for (let j = i + 1; j < cai.length; j++){{ const b = cai[j]; if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) ruim.push(cx[i].dataset.id + ' x ' + cx[j].dataset.id); }} }}
-          return {{ mapa: document.body.classList.contains('mapa'), grid: getComputedStyle(document.getElementById('grid')).display, ls: LS.get('mapaNovo'),
-            faltam: Object.keys(d.G.nos).filter(r => !d.L.caixas[r] && !(d.L.rep || {{}})[r]), ruim, nos: Object.keys(d.G.nos).length,
-            telas: sh.querySelectorAll('.bx:not(.dobra) .th canvas').length, cheias: sh.querySelectorAll('.bx:not(.dobra)').length,
-            lfo: [...sh.querySelectorAll('.tg.alt')].map(e => e.textContent) }}""")
-        assert r['mapa'] and r['grid'] == 'none' and r['ls'] is True, f'o botão devia trocar as colunas pelo mapa e guardar: {r}'
-        assert r['nos'] >= 4 and not r['faltam'], f"caixa do grafo sem lugar no mapa: {r['faltam']}"
-        assert not r['ruim'], f"caixa em cima de caixa / fora do mapa: {r['ruim'][:4]}"
-        assert r['telas'] == r['cheias'], f"toda caixa tem a tela da prévia: {r['telas']} de {r['cheias']}"
-        assert any(t.startswith('LFO') for t in r['lfo']), f"o matiz ligado no LFO devia mostrar a etiqueta dele: {r['lfo']}"
-        def dois(m):   # 2 cliques no título da caixa do módulo novo m (o rótulo dela pela chave)
-            x, y = c.js(f"""const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk['{m}']);
-              const b = {sh}.querySelector(`.bx[data-id="${{r}}"] h3`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
-            c.click(x, y)
-            c.click(x, y, clicks=2)
-        dois('Contornar')
-        time.sleep(0.5)
-        bar = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'limiar');
-          const b = r.querySelector('.bar').getBoundingClientRect(); return [b.x, b.y + b.height / 2, b.width]""")
-        assert bar, 'a lente da caixa devia abrir com 2 cliques'
-        c.drag([(bar[0] + bar[2] * 0.2, bar[1]), (bar[0] + bar[2] * 0.75, bar[1])])
-        time.sleep(0.4)
-        v = c.js("return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], 'limiar')")
-        assert abs(v - 0.75) < 0.03, f'arrastar a barra da lente devia levar o limiar a 0,75: {v}'
-        dois('Paleta')
-        time.sleep(0.5)
-        op = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'paleta');
-          const o = r && r.querySelector('[data-op="2"]'); if (!o) return null; const b = o.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
-        assert op, 'a escolha da paleta devia aparecer na lente com as opções'
-        c.click(*op)
-        time.sleep(0.4)
-        v = c.js("return knobV(__mk.Paleta, stackOf(__mk.Paleta)[0], 'paleta')")
-        assert abs(v - 0.625) < 0.01, f'clicar na 3ª opção devia escolher "mar" (0,625): {v}'
-        c.click(*c.js(f"const r = {sh}.querySelector('[data-a=qm]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
-        time.sleep(0.5)
-        q = c.js(f"return [...{sh}.querySelectorAll('.nq .tg')].map(e => e.textContent)")
-        assert any(t.startswith('LFO') for t in q), f'"quem mexe" devia listar o LFO: {q}'
-        c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src), antes = new Set(lastOverlays.map(chKey));
-          newNode(ref, [2100, 1400], newModule(lastShaderList.find(x => x.endsWith('/Grao.frag')))); window.__gk = lastOverlays.map(chKey).find(k => !antes.has(k)); return 1""")
-        time.sleep(0.6)
-        ok = c.js("return !!__gk && Object.keys(CTRL).some(id => id.startsWith('bar:' + __gk + ':'))")
-        assert ok, 'com o canvas escondido, o módulo novo devia virar alvo do MIDI (CTRL bar:…)'
-        v6_open(c)   # REABRIR = como estava
-        time.sleep(0.6)
-        assert c.js("return document.body.classList.contains('mapa') && MAPAV.on"), 'reabrir o dash devia voltar no mapa novo'
-        c.click(*c.js("const r = document.getElementById('mapa-btn').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
-        time.sleep(0.6)
-        r = c.js("return { grid: getComputedStyle(document.getElementById('grid')).display, mapa: getComputedStyle(document.getElementById('mapa')).display, ls: LS.get('mapaNovo') }")
-        assert r['grid'] != 'none' and r['mapa'] == 'none' and r['ls'] is False, f'o botão de novo devia voltar ao canvas: {r}'
-    finally:
-        c.js("MAPAV.liga(false); return 1")
+    c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src);
+      const f = n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'));
+      const antes = new Set(lastOverlays.map(chKey)), novo = m => { newNode(ref, [40 + 700 * Object.keys(window.__mk || {}).length, 1400], newModule(f(m)));
+        (window.__mk = window.__mk || {})[m] = lastOverlays.map(chKey).find(k => !antes.has(k) && !Object.values(window.__mk).includes(k)); };
+      window.__mk = {}; novo('Paleta'); novo('Contornar'); newCtl({ kind: 'lfo' }, [40, 2000]); cvSig = ''; renderBoxes(); return 1""")
+    time.sleep(0.6)
+    c.js("linkMv(__mk.Paleta, 0, 'matiz', ctlStore()[ctlStore().length - 1].id); return 1")
+    time.sleep(0.8)
+    r = c.js(f"""const d = MAPAV.dados(), sh = {sh}, cx = [...sh.querySelectorAll('.bx')], m = sh.getElementById('main').getBoundingClientRect();
+      const R = e => {{ const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }}, cai = cx.map(R), ruim = [];
+      for (let i = 0; i < cai.length; i++){{ const a = cai[i]; if (a[0] < m.left - 1 || a[2] > m.right + 1 || a[1] < m.top - 1 || a[3] > m.bottom + 1) ruim.push('fora ' + cx[i].dataset.id);
+        for (let j = i + 1; j < cai.length; j++){{ const b = cai[j]; if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) ruim.push(cx[i].dataset.id + ' x ' + cx[j].dataset.id); }} }}
+      return {{ mapa: document.body.classList.contains('mapa') && MAPAV.on, grid: !!document.getElementById('grid'),
+        faltam: Object.keys(d.G.nos).filter(r => !d.L.caixas[r] && !(d.L.rep || {{}})[r]), ruim, nos: Object.keys(d.G.nos).length,
+        telas: sh.querySelectorAll('.bx:not(.dobra) .th canvas').length, cheias: sh.querySelectorAll('.bx:not(.dobra)').length,
+        lfo: [...sh.querySelectorAll('.tg.alt')].map(e => e.textContent) }}""")
+    assert r['mapa'] and not r['grid'], f'o mapa devia ser a vista (sem as colunas antigas): {r}'
+    assert r['nos'] >= 4 and not r['faltam'], f"caixa do grafo sem lugar no mapa: {r['faltam']}"
+    assert not r['ruim'], f"caixa em cima de caixa / fora do mapa: {r['ruim'][:4]}"
+    assert r['telas'] == r['cheias'], f"toda caixa tem a tela da prévia: {r['telas']} de {r['cheias']}"
+    assert any(t.startswith('LFO') for t in r['lfo']), f"o matiz ligado no LFO devia mostrar a etiqueta dele: {r['lfo']}"
+    def dois(m):   # 2 cliques no título da caixa do módulo novo m (o rótulo dela pela chave)
+        x, y = c.js(f"""const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk['{m}']);
+          const b = {sh}.querySelector(`.bx[data-id="${{r}}"] h3`).getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
+        c.click(x, y)
+        c.click(x, y, clicks=2)
+    dois('Contornar')
+    time.sleep(0.5)
+    bar = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'limiar');
+      const b = r.querySelector('.bar').getBoundingClientRect(); return [b.x, b.y + b.height / 2, b.width]""")
+    assert bar, 'a lente da caixa devia abrir com 2 cliques'
+    c.drag([(bar[0] + bar[2] * 0.2, bar[1]), (bar[0] + bar[2] * 0.75, bar[1])])
+    time.sleep(0.4)
+    v = c.js("return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], 'limiar')")
+    assert abs(v - 0.75) < 0.03, f'arrastar a barra da lente devia levar o limiar a 0,75: {v}'
+    dois('Paleta')
+    time.sleep(0.5)
+    op = c.js(f"""const r = [...{sh}.querySelectorAll('.painel .r')].find(r => r.querySelector('.n').textContent === 'paleta');
+      const o = r && r.querySelector('[data-op="2"]'); if (!o) return null; const b = o.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]""")
+    assert op, 'a escolha da paleta devia aparecer na lente com as opções'
+    c.click(*op)
+    time.sleep(0.4)
+    v = c.js("return knobV(__mk.Paleta, stackOf(__mk.Paleta)[0], 'paleta')")
+    assert abs(v - 0.625) < 0.01, f'clicar na 3ª opção devia escolher "mar" (0,625): {v}'
+    c.click(*c.js(f"const r = {sh}.querySelector('[data-a=qm]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]"))
+    time.sleep(0.5)
+    q = c.js(f"return [...{sh}.querySelectorAll('.nq .tg')].map(e => e.textContent)")
+    assert any(t.startswith('LFO') for t in q), f'"quem mexe" devia listar o LFO: {q}'
+    c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src), antes = new Set(lastOverlays.map(chKey));
+      newNode(ref, [2100, 1400], newModule(lastShaderList.find(x => x.endsWith('/Grao.frag')))); window.__gk = lastOverlays.map(chKey).find(k => !antes.has(k)); return 1""")
+    time.sleep(1.2)
+    ok = c.js("return !!__gk && Object.keys(CTRL).some(id => id.startsWith('bar:' + __gk + ':'))")
+    assert ok, 'o módulo novo devia virar alvo do MIDI (CTRL bar:…)'
+    v6_open(c)   # REABRIR = como estava (o mapa)
+    time.sleep(0.6)
+    assert c.js("return document.body.classList.contains('mapa') && MAPAV.on"), 'reabrir o dash devia voltar no mapa'
 
 
 def tecm(c, key, code=None, vk=0, mods=0, sobe=True):   # uma tecla de verdade (CDP), com o code certo (Digit1, ArrowLeft…); mods: 2 Ctrl, 8 Shift
@@ -2302,50 +2323,6 @@ def t6_esc_na_saida_anel(c):
         c.js("process = window.__P; return 1")
 
 
-@v6
-def t6_popover_seguir(c):
-    """(revisão de design 2b, 2026-12-05, pedido: o "seguir" do popover parecia REPETIR os presets — mesmos nomes): a parte de baixo
-    diz "andar junto com um que já está na cena" e cada ficha diz DE ONDE vem (o alterador, com a cor do cabo dele | o knob que já
-    move), com outro desenho (borda tracejada); um toque liga o MESMO movimento. O popover abre do lado que cobre MENOS módulos."""
-    if not c.js("return ctlStore().some(q => mvUses(((q.mod || {}).sinal || {}).id).length)"):   # um alterador LIGADO num knob
-        c.js("newCtl({ kind: 'lfo' }, G6.viewPt(0.3, 0.7)); return 1")
-        time.sleep(0.6)
-        c.js(f"""const q = ctlStore()[ctlStore().length - 1], k = {NK('Matiz')}.key; linkMv(k, 0, knobsOf(stackOf(k)[0].file)[0], q.mod.sinal.id); return 1""")
-        time.sleep(0.6)
-    t = c.js("""for (const n of G6.scene.nodes){ if (!n.an) continue; const s = stackOf(n.key)[0];
-        const k = knobsOf(s.file).find(k => !(s.mod || {})[k]); if (k) return [n.key, k]; } return null""")
-    assert t, 'sem knob livre na cena'
-    c.js(f"const n = G6.scene.by[{json.dumps(t[0])}]; G6.frameBox(n.x - 300, n.y - 200, n.x + n.w + 300, n.y + n.h + 200); return 1")
-    time.sleep(0.9)
-    c.js(f"openPop({{ kind: 'mov', key: {json.dumps(t[0])}, j: 0, n: {json.dumps(t[1])} }}); return 1")
-    time.sleep(0.5)
-    r = c.js("""const ip = document.getElementById('insp'), m = ip.querySelector('.mvlinks'); if (ip.hidden || !m) return { open: !ip.hidden, links: !!m };
-      const ch = [...m.querySelectorAll('.chip.mvlink')].map(b => ({ b: b.querySelector('b').textContent, s: b.querySelector('small').textContent,
-        dash: getComputedStyle(b).borderStyle, dot: getComputedStyle(b.querySelector('.dot')).backgroundColor, tip: b.title }));
-      const presets = [...ip.querySelectorAll('.pset .chip')].map(b => getComputedStyle(b).borderStyle);
-      return { open: true, links: true, title: m.querySelector('.lbl').textContent, ch, presets, ctl: mvList().filter(x => x.ctl && x.uses.length).length }""")
-    assert r['open'] and r['links'], f'o popover sem a parte "seguir": {r}'
-    assert 'junto' in r['title'] and 'cena' in r['title'], f'o título do "seguir" não diz o que é: {r["title"]}'
-    assert r['ch'] and all(x['s'] for x in r['ch']), f'ficha do "seguir" sem dizer de onde vem: {r["ch"]}'
-    assert all(x['dash'] == 'dashed' for x in r['ch']) and all(p != 'dashed' for p in r['presets']), f'"seguir" com o MESMO desenho dos presets: {r}'
-    alt = [x for x in r['ch'] if 'alterador' in x['s']]
-    assert len(alt) >= r['ctl'] >= 1, f'o alterador ligado não aparece como alterador: {r["ch"]}'
-    assert all(x['dot'] not in ('', 'rgba(0, 0, 0, 0)') for x in alt), f'ficha do alterador sem a cor do cabo: {alt}'
-    # o LADO: o escolhido cobre no maximo o que o outro cobriria
-    s = c.js("""const ip = document.getElementById('insp').getBoundingClientRect(), r = G6.selRect(), W = document.getElementById('cvw').getBoundingClientRect();
-      const cov = (L, T) => G6.boxRects().reduce((a, b) => a + Math.max(0, Math.min(L + ip.width, b.right) - Math.max(L, b.left)) * Math.max(0, Math.min(T + ip.height, b.bottom) - Math.max(T, b.top)), 0);
-      const xr = r.right + 16, xl = r.left - ip.width - 16, other = Math.abs(ip.left - xr) < 2 ? xl : xr;
-      return [Math.round(cov(ip.left, ip.top)), other >= W.left + 8 && other + ip.width <= W.right - 8 ? Math.round(cov(other, ip.top)) : null]""")
-    assert s[1] is None or s[0] <= s[1], f'o popover abriu do lado que cobre MAIS módulos: {s[0]} px² (o outro lado: {s[1]})'
-    n0 = c.js(f"return mvUses({json.dumps(c.js('return mvList().find(x => x.ctl && x.uses.length).id'))}).length")
-    i = next(k for k, x in enumerate(r['ch']) if 'alterador' in x['s'])
-    c.js(f"document.querySelectorAll('#insp .chip.mvlink')[{i}].click(); return 1")
-    time.sleep(0.4)
-    n1 = c.js("return mvList().find(x => x.ctl && x.uses.length).uses.length")
-    assert n1 == n0 + 1, f'um toque no "seguir" não ligou o knob no alterador: {n0} -> {n1}'
-    c.key('Escape')
-
-
 # ---------------------------------------------------------------- /v6 migracao 4: sem filhos (teclas no card) + a roda
 def press_item(c, i=0):   # um item da lista da roda, com o mouse de verdade (o item escuta pointerdown)
     x, y = c.js(f"const r = document.querySelectorAll('.wh-list .nm-it')[{i}].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
@@ -2359,20 +2336,22 @@ def open_sector(c):   # o 1o setor de atomos (o 0 e' Fontes)
 
 @v6
 def t6_teclas_no_card(c):
-    """/v6: SEM filhos — a escolha do Contornar (fundo: imagem | preto) vira TECLAS no proprio card (maior); clique troca o valor; o MIDI (trig) segue"""
-    r = c.js(f"const n = {NK('Contornar')}; return [n.w, n.wide ? n.wide.items.map(i => i.n) : null, n.ctrls.filter(c => c.kind === 'btn').map(c => c.t), n.key]")
-    assert r[1], f'o Contornar nao tem a area de teclas: {r}'
-    assert r[0] >= 350, f'o card nao alargou pras teclas: {r[0]}'
-    assert c.js("return !document.querySelector('.fil')"), 'tem filho no /v6'
-    k, n = r[3], r[1][0]
+    """/v6: SEM filhos — a escolha do Contornar (fundo: imagem | preto) vira TECLAS no proprio card; clique troca o valor; o MIDI (trig) segue.
+    (rodada 5) as teclas = as opções da LINHA da escolha no mapa (caixa e lente)"""
+    r = c.js(f"return {RX('Contornar')}")
+    k = c.js(f"return {KX('Contornar')}")
+    x = c.js(f"""const n = MAPAV.dados().G.nos[{json.dumps(r)}], i = n.cs.findIndex(q => q.os); return i < 0 ? null : [i, n.cs[i]._o.kn, n.cs[i].os]""")
+    assert x and len(x[2]) >= 2, f'o Contornar nao tem a linha de teclas (escolha): {r} {x}'
+    ci, n = x[0], x[1]
+    foca(c, r, ci, 'lente')
     v0 = c.js(f"const s = stackOf({json.dumps(k)})[0]; return fxVal({json.dumps(k)}, s, {json.dumps(n)})")
-    other = c.js(f"const n = {NK('Contornar')}, b = n.ctrls.filter(c => c.kind === 'btn'), i = b.findIndex(c => !c.on()); return i")
-    x, y = scr(c, f"(n => {{ const c = n.ctrls.filter(c => c.kind === 'btn')[{other}]; return [n.x + c.x, n.y + c.y]; }})({NK('Contornar')})")
-    c.click(x, y)
-    time.sleep(0.3)
+    other = c.js(f"const L = [...MAPAV.sh.querySelectorAll('.painel [data-k=\"{r}|{ci}\"] [data-op]')]; return L.findIndex(e => !e.classList.contains('on'))")
+    assert other is not None and other >= 0, 'a linha da escolha sem as teclas das opções'
+    c.click(*mx(c, f'.painel [data-k="{r}|{ci}"] [data-op="{other}"]'))
+    time.sleep(0.4)
     v1 = c.js(f"const s = stackOf({json.dumps(k)})[0]; return fxVal({json.dumps(k)}, s, {json.dumps(n)})")
     assert v1 != v0, f'a tecla nao trocou a escolha: {v0} -> {v1}'
-    assert c.js(f"return {NK('Contornar')}.ctrls.filter(c => c.kind === 'btn')[{other}].on()"), 'a tecla clicada nao acendeu'
+    assert c.js(f"const e = MAPAV.sh.querySelector('.painel [data-k=\"{r}|{ci}\"] [data-op=\"{other}\"]'); return !!e && e.classList.contains('on')"), 'a tecla clicada nao acendeu'
     sid = c.js(f"return stackOf({json.dumps(k)})[0].id || 0")
     tid = f"bar:{k}:{sid}:{n}"
     assert c.js(f"return (CTRL[{json.dumps(tid)}] || {{}}).kind") == 'trig', f'a escolha nao esta no MIDI: {tid}'
@@ -2380,22 +2359,23 @@ def t6_teclas_no_card(c):
 
 @v6
 def t6_roda_vazio(c):
-    """/v6: 2 cliques no VAZIO abrem a roda; escolher um atomo = no' novo ALI (sem entrada)"""
-    e = c.js(f"return {FREE}")
-    assert e, 'sem vazio'
-    w = c.js(f"return G6.world({{clientX: {e[0]}, clientY: {e[1]}}})")
-    c.click(*e)
-    c.click(*e)
-    time.sleep(0.4)
-    assert c.js("return !!document.querySelector('.wheel')"), '2 cliques no vazio nao abriram a roda'
-    assert c.js("return document.querySelector('.wheel .wh-mid').textContent") != 'no fio', 'a roda achou um fio no vazio'
-    open_sector(c)
+    """/v6: 2 cliques no VAZIO abrem a roda; escolher um atomo = no' novo ALI (sem entrada). (rodada 5) o vazio do canvas saiu: o que nasce
+    SEM ENTRADA vem da paleta (Ctrl+K › "receita solta") e aparece no mapa"""
+    assert c.js("return lastRecipes.length"), 'sem receitas (shaders/receitas) pra testar'
     n0 = c.js("return lastOverlays.length")
-    press_item(c)
-    time.sleep(0.5)
-    r = c.js("const o = lastOverlays[lastOverlays.length - 1]; return [lastOverlays.length, o.xy]")
-    assert r[0] == n0 + 1, 'escolher na roda nao criou o no'
-    assert abs(r[1][0] + BOX_W / 2 - w[0]) < 140 and abs(r[1][1] - w[1]) < 140, f'o no nao nasceu onde a roda abriu: {r[1]} x {w}'
+    tecm(c, 'k', mods=2)
+    time.sleep(0.3)
+    assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'tudo', f'Ctrl+K devia abrir a paleta: {c.js("return MAPAV.estado()")}'
+    c.send('Input.insertText', text='receita solta')
+    time.sleep(0.3)
+    assert c.js("return MAPAV.estado().pal.n") >= 1, 'a paleta devia ter as receitas soltas'
+    tecm(c, 'Enter')
+    time.sleep(0.6)
+    r = c.js(f"""const nv = lastOverlays.slice({n0}), d = MAPAV.dados(), vis = new Set([...Object.keys(d.G.nos), ...d.G.soltos].map(r => d.T.un[r].key));
+      return [lastOverlays.length, nv.filter(o => !nodeKeyOfRef(o.file)).length, nv.filter(o => !vis.has(chKey(o))).map(chKey)]""")
+    assert r[0] > n0, 'escolher na paleta nao criou o no'
+    assert r[1] == 1, f'a corrente nova devia nascer SEM ENTRADA (o 1o no sem fio): {r}'
+    assert not r[2], f'o no novo devia aparecer no mapa (caixa ou solto): {r[2]}'
 
 
 BOX_W = 232
@@ -2403,41 +2383,39 @@ BOX_W = 232
 
 @v6
 def t6_roda_no_fio(c):
-    """/v6: 2 cliques no CABO abrem a roda "no fio"; o atomo escolhido entra NO MEIO do fio"""
-    m = c.js("""const w = G6.scene.wires.find(w => w.a.kind === 'src' && w.b.kind === 'out'); if (!w) return null;   // um trecho do cabo que NAO esta' embaixo de um no'
-      const A = [w.a.x + w.ap[0], w.a.y + w.ap[1]], B = [w.b.x + w.bp[0], w.b.y + w.bp[1]], t = cableCfg().t, sag = t * (150 + Math.hypot(B[0] - A[0], B[1] - A[1])) * 0.8, C = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + sag];
-      for (let u = 0.15; u < 0.9; u += 0.025){ const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, q = u * u, p = G6.scr(a * A[0] + b * C[0] + q * B[0], a * A[1] + b * C[1] + q * B[1]);
-        const k = G6.pick({ clientX: p[0], clientY: p[1] }); if (k && k.kind === 'wire' && document.elementFromPoint(p[0], p[1]) === document.getElementById('gcv')) return p; } return null""")
-    assert m, 'sem o fio fonte -> saida'
-    out = c.js("return G6.scene.wires.find(w => w.a.kind === 'src' && w.b.kind === 'out').b.key")
-    c.click(*m)
-    c.click(*m)
-    time.sleep(0.4)
-    assert c.js("return !!document.querySelector('.wheel')"), '2 cliques no cabo nao abriram a roda'
-    assert c.js("return document.querySelector('.wheel .wh-mid').textContent") == 'no fio', 'a roda nao esta no fio'
-    open_sector(c)
-    press_item(c)
-    time.sleep(0.5)
+    """/v6: 2 cliques no CABO abrem a roda "no fio"; o atomo escolhido entra NO MEIO do fio. (rodada 5) no mapa = foco na FONTE + Enter
+    (ligar depois desta etapa): o novo entra no meio do fio, quem lia a fonte passa a ler ele"""
+    out = c.js(f"return {OUTK()}")
+    src = c.js(f"return {SRCK}")
+    assert out and src, f'sem o fio fonte -> saida: {src} {out}'
+    foca(c, RK(json.dumps(src)))
+    assert c.js("return MAPAV.estado().foco.key") == src, 'o foco nao foi pra fonte'
+    tecm(c, 'Enter')
+    time.sleep(0.3)
+    assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'ligar', f'Enter devia abrir a lista dos efeitos: {c.js("return MAPAV.estado()")}'
+    c.send('Input.insertText', text='Grão')
+    time.sleep(0.3)
+    tecm(c, 'Enter')
+    time.sleep(0.6)
     r = c.js(f"const o = rowOf({json.dumps(out)}), sk = nodeKeyOfRef(o.layers[0].from); return [sk, atomNode(sk), nodeKeyOfRef(rowOf(sk).file)]")
-    assert r[1] and r[2] == c.js(f"return {SRC}.key"), f'o atomo nao entrou no meio do fio (fonte -> atomo -> saida): {r}'
+    assert r[1] and r[2] == src, f'o atomo nao entrou no meio do fio (fonte -> atomo -> saida): {r}'
 
 
 @v6
 def t6_lista_arrasta_pro_card(c):
-    """/v6: um atomo da lista ARRASTADO ate' um card (zona acesa) = no' novo DEPOIS dele"""
-    e = c.js(f"return {FREE}")
-    c.click(*e)
-    c.click(*e)
+    """/v6: um atomo da lista ARRASTADO ate' um card (zona acesa) = no' novo DEPOIS dele. (rodada 5) = foco no card + Enter + o efeito"""
+    mid = c.js(f"return rowOf({KX('Matiz')}).id")
+    c.click(*caixa(c, c.js(f"return {RX('Matiz')}")))
     time.sleep(0.4)
-    open_sector(c)
-    mid = c.js(f"return rowOf({NK('Matiz')}.key).id")
-    x, y = c.js("const r = document.querySelectorAll('.wh-list .nm-it')[0].getBoundingClientRect(); return [r.left + 40, r.top + r.height / 2]")
-    t = scr(c, f"(n => [n.x + n.w / 2, n.y + n.G.sy + 40])({NK('Matiz')})")
+    assert c.js(f"return MAPAV.estado().foco.key") == c.js(f"return {KX('Matiz')}"), 'o clique no card nao pos o foco nele'
     n0 = c.js("return lastOverlays.length")
-    hot = c.drag([(x, y), ((x + t[0]) / 2, (y + t[1]) / 2), (t[0] - 24, t[1]), t], check=lambda i: c.js("return drag && drag.hot ? drag.hot.type : null"))   # (painel da roda, 12-05) o ultimo trecho = ja' em cima do card
-    time.sleep(0.5)
-    assert hot and hot[-1] == 'after', f'a zona do card nao acendeu: {hot}'
-    r = c.js(f"const o = lastOverlays[lastOverlays.length - 1]; return [lastOverlays.length, o.file]")
+    tecm(c, 'Enter')
+    time.sleep(0.3)
+    c.send('Input.insertText', text='Grão')
+    time.sleep(0.3)
+    tecm(c, 'Enter')
+    time.sleep(0.6)
+    r = c.js("const o = lastOverlays[lastOverlays.length - 1]; return [lastOverlays.length, o.file]")
     assert r[0] == n0 + 1 and r[1] == '@' + mid, f'nao virou um no depois do Matiz: {r}'
 
 
@@ -2448,83 +2426,30 @@ def click_node(c, nk):   # clique no corpo (a tela) do no' nk (expressao JS)
 
 @v6
 def t6_teclado(c):
-    """/v6: Delete apaga o escolhido e Ctrl+Z volta; Ctrl+A escolhe todos e Esc tira (Delete depois nao apaga); Ctrl+D copia o escolhido (sem fios)"""
+    """/v6: Delete apaga o escolhido e Ctrl+Z volta; Ctrl+D copia o escolhido (sem fios). (rodada 5) no mapa: Del solta o MOVIMENTO do
+    controle (nunca apaga a etapa), Shift+Del apaga a etapa em foco, Ctrl+Z volta, Ctrl+D duplica a etapa em foco (a cópia fica em foco).
+    O Ctrl+A / seleção de vários era do canvas (o mapa age na etapa em foco)."""
     n0 = c.js("return lastOverlays.length")
-    k = c.js(f"return {NK('Matiz')}.key")
-    click_node(c, NK('Matiz'))
-    time.sleep(0.6)
-    assert c.js("return mkBase(sel.key)") == k, 'clique nao escolheu'
-    c.key('Delete')
-    time.sleep(0.4)
-    assert c.js("return lastOverlays.length") == n0 - 1, 'Delete nao apagou o no'
-    c.key('z', 2)
+    k = c.js(f"return {KX('Matiz')}")
+    c.click(*caixa(c, c.js(f"return {RX('Matiz')}")))
     time.sleep(0.5)
+    assert c.js("return MAPAV.estado().foco.key") == k, 'clique nao escolheu'
+    tecm(c, 'Delete')
+    time.sleep(0.4)
+    assert c.js("return lastOverlays.length") == n0, 'Delete sozinho apagou a etapa (devia só soltar o movimento)'
+    tecm(c, 'Delete', mods=8)
+    time.sleep(0.5)
+    assert c.js("return lastOverlays.length") == n0 - 1, 'Shift+Delete nao apagou a etapa'
+    tecm(c, 'z', mods=2)
+    time.sleep(0.6)
     assert c.js("return lastOverlays.length") == n0, 'Ctrl+Z nao trouxe de volta'
-    c.key('a', 2)
-    time.sleep(0.3)
-    m = c.js("return msel.size")
-    assert m == c.js("return G6.scene.nodes.length + G6.scene.ctls.length"), f'Ctrl+A nao pegou todos: {m}'
-    c.key('Escape')
-    time.sleep(0.2)
-    c.key('Delete')
-    time.sleep(0.3)
-    assert c.js("return msel.size") == 0 and c.js("return lastOverlays.length") == n0, 'Esc nao tirou a escolha (ou Delete apagou)'
-    click_node(c, NK('Matiz'))
-    time.sleep(0.6)
-    c.key('d', 2)
+    c.click(*caixa(c, c.js(f"return {RX('Matiz')}")))
     time.sleep(0.5)
+    tecm(c, 'd', mods=2)
+    time.sleep(0.6)
     assert c.js("return lastOverlays.length") == n0 + 1, 'Ctrl+D nao copiou'
-    assert c.js("return mkBase(sel.key)") not in ('', k), 'a copia nao ficou escolhida'
-
-
-@v6
-def t6_barra_zoom(c):
-    """/v6: os botoes da barra (- / + / % / caber tudo) e as teclas +/- mexem a CAMERA do jogo; o rotulo mostra o zoom"""
-    c.js("G6.zoom(0.5); return 1")
-    time.sleep(0.3)
-    c.js("document.getElementById('cvz-in').click(); return 1")
-    time.sleep(0.6)
-    z1 = c.js("return G6.cam.z")
-    assert abs(z1 - 0.625) < 0.02, f'+ da barra nao aproximou 25%: {z1}'
-    assert c.js("return document.getElementById('cvz-n').textContent").startswith(str(round(z1 * 100))), 'o rotulo nao acompanhou'
-    c.js("document.getElementById('cvz-n').click(); return 1")
-    time.sleep(0.6)
-    assert abs(c.js("return G6.cam.z") - 1) < 0.02, 'clique no % nao voltou a 100%'
-    c.key('-')
-    time.sleep(0.6)
-    assert abs(c.js("return G6.cam.z") - 0.8) < 0.02, 'tecla - nao afastou'
-    c.js("document.getElementById('cvz-fit').click(); return 1")
-    time.sleep(0.15)
-    assert c.js("return G6.flying()"), 'o caber tudo devia VOAR (animado), nao pular'
-    time.sleep(0.8)
-    r = c.js("""const r = document.getElementById('gcv').getBoundingClientRect(); return G6.scene.nodes.every(n => { const a = G6.scr(n.x, n.y), b = G6.scr(n.x + n.w, n.y + n.h);
-      return a[0] >= r.left - 1 && a[1] >= r.top - 1 && b[0] <= r.right + 1 && b[1] <= r.bottom + 1; })""")
-    assert r, 'caber tudo deixou no fora da vista'
-
-
-@v6
-def t6_botoes_parados(c):
-    """/v6 (REPAGINADA 2026-11-27, B "cantos"): a barra do canvas SAIU; a VISTA e' uma pilula no canto de baixo a' direita (desfazer, zoom,
-    caber, ⋯). O ⋯ abre POR CIMA dela (arrumar, cabos, programa) sem mexer em nenhum botao; o zoom muda o rotulo sem empurrar; clicar fora fecha"""
-    assert c.js("return !document.getElementById('cv-h') && !document.getElementById('cable-btn') && !document.getElementById('pv-btn')"), 'a barra do canvas devia ter saido'
-    r = c.js("const n = document.getElementById('cv-nav').getBoundingClientRect(), w = document.getElementById('gcv').getBoundingClientRect(); return [n.right <= w.right, n.bottom <= w.bottom, n.bottom > w.bottom - 40, n.left > w.left + w.width / 2]")
-    assert r == [True] * 4, f'a pilula devia morar no canto de baixo a direita: {r}'
-    pos = "return ['undo-btn', 'cvz-out', 'cvz-in', 'cvz-fit', 'nav-more'].map(i => { const r = document.getElementById(i).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; })"
-    p0 = c.js(pos)
-    c.click(*center(c, '#nav-more'))
-    time.sleep(0.3)
-    assert c.js("return !document.getElementById('nav-menu').hidden"), 'o menu ⋯ nao abriu'
-    assert c.js(pos) == p0, f'abrir o menu mexeu nos botoes: {p0} -> {c.js(pos)}'
-    r = c.js("const a = document.getElementById('nav-menu').getBoundingClientRect(), b = document.getElementById('cv-nav').getBoundingClientRect(); return [a.bottom <= b.top + 1, a.right <= b.right + 1, a.width > 200, !!document.querySelector('#nav-menu #tidy-btn'), !!document.querySelector('#nav-menu #cable-t'), document.querySelectorAll('#pv-seg button').length]")
-    assert r == [True, True, True, True, True, 3], f'o menu devia abrir em cima da pilula com arrumar, cabos e programa: {r}'
-    c.js("G6.zoom(0.3); return 1")
-    time.sleep(0.4)
-    c.js("G6.zoom(1); return 1")
-    time.sleep(0.4)
-    assert c.js(pos) == p0, 'o rotulo do zoom mudou de largura e empurrou os botoes'
-    c.click(40, 140)   # o vazio do canvas, longe do menu
-    time.sleep(0.3)
-    assert c.js("return document.getElementById('nav-menu').hidden"), 'clicar fora nao fechou o menu'
+    r = c.js("const o = lastOverlays[lastOverlays.length - 1]; return [chKey(o), nodeKeyOfRef(o.file) || null]")
+    assert r[1] is None, f'a copia devia nascer sem fios: {r}'
 
 
 @v6
@@ -2572,29 +2497,6 @@ def t6_saida_reabrir(c):
 
 
 @v6
-def t6_programa_monitor(c):
-    """/v6 (REPAGINADA 2026-11-27): o PROGRAMA = um monitor preso no canto de BAIXO a' direita, EM CIMA da pilula (nao cobre a pilula);
-    ▾ recolhe numa aba NO AR no mesmo canto; clicar na aba traz de volta; "fundo" pelo menu ⋯"""
-    c.js("setPvw({ st: 'win' }); return 1")
-    time.sleep(0.6)
-    r = c.js("const a = document.getElementById('pvw').getBoundingClientRect(), b = document.getElementById('cv-nav').getBoundingClientRect(); return [!document.getElementById('pvw').hidden, a.bottom <= b.top + 1, Math.abs(a.right - b.right) < 3, a.width > 150]")
-    assert r == [True, True, True, True], f'o monitor devia ficar no canto de baixo, em cima da pilula: {r}'
-    c.click(*center(c, '#pvw-x'))
-    time.sleep(0.4)
-    r = c.js("const t = document.getElementById('pvw-tab'), a = t.getBoundingClientRect(), b = document.getElementById('cv-nav').getBoundingClientRect(); return [document.getElementById('pvw').hidden, !t.hidden, a.bottom <= b.top + 1]")
-    assert r == [True, True, True], f'▾ devia recolher numa aba NO AR em cima da pilula: {r}'
-    c.click(*center(c, '#pvw-tab'))
-    time.sleep(0.4)
-    assert c.js("return !document.getElementById('pvw').hidden && document.getElementById('pvw-tab').hidden"), 'a aba nao trouxe o monitor de volta'
-    c.click(*center(c, '#nav-more'))
-    time.sleep(0.3)
-    c.click(*center(c, '#pv-seg button[data-st="bg"]'))
-    time.sleep(0.4)
-    assert c.js("return document.getElementById('pvw').classList.contains('bg')"), 'o menu ⋯ nao pos o programa de fundo'
-    c.js("setPvw({ st: 'off' }); navPop(false); return 1")
-
-
-@v6
 def t6_cena_vai_volta(c):
     """/v6 (REPAGINADA 2026-11-27, pedido: "controle de cena tipo vai e volta e atribuir cenas pro MIDI"): ◀ / ▶ na barra de cima trocam pra
     cena de antes / a seguinte da lista (da' a volta); a PROXIMA aparece do lado e acende o GO; Equipamento › Controle tem um botao de
@@ -2636,6 +2538,14 @@ def t6_cena_vai_volta(c):
     c.js("setLearn(false); openDrawer(''); return 1")
 
 
+def _f2_knob(c, f):   # (rodada 5) o 1o KNOB (não a opacidade) da caixa do átomo f no mapa: [rótulo, ci, id do alvo MIDI]
+    r = c.js(f"return {RX(f)}")
+    ci, kid = c.js(f"""const n = MAPAV.dados().G.nos[{json.dumps(r)}], i = n.cs.findIndex(k => k._o.kn && k._o.kn !== 'opacity' && !k.os);
+      return [i, i < 0 ? null : n.cs[i]._o.id]""")
+    assert kid, f'a caixa {r} ({f}) sem knob no mapa'
+    return r, ci, kid
+
+
 @v6
 def t6_midi_learn_claro(c):
     """/v6 (2026-12-02, pedido: "mapear os knobs nao funciona · deixe mais claro o que esta' sendo mapeado · por que meu MIDI esta' apagado ·
@@ -2647,9 +2557,9 @@ def t6_midi_learn_claro(c):
       MIDI.map = {}; LED.sent = {}; setLearn(true); return 1""")
     time.sleep(0.2)
     assert 'clique no controle' in c.js("return document.getElementById('midi-bar').textContent"), 'o learn devia mostrar a barra com o 1o passo'
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    kr, kci, kid = _f2_knob(c, 'Matiz')
     lab = c.js(f"return alvoNome({json.dumps(kid)})")   # "matiz do Matiz"
-    c.click(*scr(c, CTXY(NK('Matiz'), 'knob')))
+    c.click(*linha(c, kr, kci))   # (rodada 5) a LINHA do knob no mapa
     time.sleep(0.3)
     r = c.js("return [MIDI.armed, document.getElementById('midi-bar').textContent, document.getElementById('midi-bar').className]")
     assert r[0] == kid and lab in r[1] and 'GIRE' in r[1] and r[2] == 'armed', f'clicar no knob devia armar e a barra dizer o alvo: {r} ({lab})'
@@ -2721,7 +2631,7 @@ def t6_midi_cenas(c):
     c.js("midiMsg({ data: [0x90, 4, 127] }); return 1"); time.sleep(0.9)
     assert c.js("return activeScene") == 'st-b', 'o botao mapeado devia tocar a cena'
     # knob mapeado NESTA cena
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    kid = _f2_knob(c, 'Matiz')[2]
     c.js(f"setLearn(true); midiArm({json.dumps(kid)}); midiMsg({{ data: [0xB0, 19, 30] }}); return 1"); time.sleep(0.3)
     c.js("setLearn(false); return 1")
     assert c.js("return (MIDI.scenes['st-b'] || {})['cc/1/19']") == kid, 'o knob do modulo devia ficar guardado NA CENA'
@@ -2823,7 +2733,7 @@ def t6_rec_arm(c):
         open(os.environ['SHOT'], 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
     c.js("midiMsg({ data: [0xB0, 46, 10] }); return 1")
     assert c.js("return MXD.cells['cc/1/46'].classList.contains('hit')"), 'o knob mexido (CC 46 = coluna 5) devia piscar no desenho'
-    kid = c.js(f"return {CT(NK('Matiz'), 'knob')}.id")
+    kr, kci, kid = _f2_knob(c, 'Matiz')
     # DIGITAL = FISICO: o desenho fica na posicao do aparelho; o ponto azul = o valor do app; longe = anel laranja (soft takeover)
     c.js("MIDI.takeover = true; midiMsg({ data: [0xB0, 19, 0] }); midiMsg({ data: [0xB0, 20, 127] }); return 1"); time.sleep(0.3)
     r = c.js("""const C = MXD.cells, i = k => C[k].querySelector('i');
@@ -2854,15 +2764,14 @@ def t6_rec_arm(c):
     r = c.js("return [...new Set(window._sent.filter(m => m[2] === 6).map(m => m[3]))]")
     assert r == [127], f'PROXIMA configurada como ACESO nao devia piscar: {r}'
     c.js("Object.assign(LEDCFG, LED_PADRAO); LS.set('v6recLed', {}); return 1")
-    # DE LONGE: os selos das pecas ligadas aparecem embaixo do modulo
-    c.js(f"MIDI.scenes[activeScene] = {{ 'cc/1/47': {json.dumps(kid)} }}; saveMidi(); document.querySelector('#eq-x, #eq .x') && 0; openDrawer(''); window._hw = []; const o = hwImg; window._hwo = o; hwImg = k => (window._hw.push(k), o(k)); G6.fit(true); G6.zoom(0.3); return 1")
+    # (rodada 5) a peça do MIDI ligada aparece NA LINHA do controle no mapa (era o selo embaixo do módulo, de longe)
+    c.js(f"MIDI.scenes[activeScene] = {{ 'cc/1/47': {json.dumps(kid)} }}; saveMidi(); openDrawer(''); MAPAV.refaz(true); return 1")
     time.sleep(0.8)
     if os.environ.get('SHOT2'):
         c.js("MIDI.scenes[activeScene]['note/1/1'] = 'blackout'; saveMidi(); return 1"); time.sleep(0.4)
         open(os.environ['SHOT2'], 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
-    r = c.js("const r = [...new Set(window._hw)]; hwImg = window._hwo; return r")
-    assert 'cc/1/47' in r, f'de longe o selo do knob 5 do meio devia aparecer no modulo: {r}'
-    c.js("G6.zoom(1); return 1")
+    r = c.js(f"const e = MAPAV.sh.querySelector('[data-k=\"{kr}|{kci}\"]'); return e ? e.textContent : null")
+    assert r and 'knob 5 do meio' in r, f'a linha do knob no mapa devia dizer a peça do MIDI ligada (knob 5 do meio): {r}'
     c.js("cueScene(''); openDrawer(''); return 1"); time.sleep(0.3)
     # mais de 8: paginas (BANK ▶ = page:next troca a pagina; o SOLO nao faz nada sozinho)
     r = c.js("""const keep = lastScenes; lastScenes = Array.from({ length: 11 }, (_, i) => ({ name: 'f' + i })); MIDI.page = 0;
@@ -2889,83 +2798,103 @@ def t6_saude_na_boia(c):
 
 @v6
 def t6_mao(c):
-    """/v6 (REPAGINADA 2026-11-27, as macros: "viram o modulo MAO"): o modulo da roda (Mao) tem 4 faders M1-M4 e 4 pads. Arrastar o fader
-    muda a macro; clique no jack do fader + clique num knob = o knob segue a macro (faixa de/ate' dentro da MAO); o pad manda pad:N na hora;
-    escolher + Delete tira a MAO e solta os knobs"""
-    c.js("const yb = Math.max(...G6.scene.nodes.map(n => n.y + n.h)); newMao([40, yb + 40]); G6.fit(true); return 1")
+    """/v6 (REPAGINADA 2026-11-27, as macros: "viram o modulo MAO"): a MAO tem 4 faders M1-M4 e 4 pads. Arrastar o fader muda a macro; o
+    knob segue a macro (faixa de/ate' dentro da MAO); o pad manda pad:N na hora; tirar a MAO solta os knobs. (rodada 5) a MÃO mora no Q
+    (a ação "MÃO" cria e abre a lente dela): o fader e o pad são LINHAS da lente; o knob liga pelo L ("quem mexe aqui"); Shift+Del tira o bloco"""
+    c.js("MAPAV.act('mao'); return 1")
     time.sleep(0.8)
-    assert c.js("return [maoStore().length, ctlStore().filter(c => isMaoId(c.id)).length, G6.scene.maos.length, G6.scene.ctls.filter(c => c.mao).length].join()") == '1,4,1,4', 'a MAO nao nasceu inteira'
+    assert c.js("return [maoStore().length, ctlStore().filter(c => isMaoId(c.id)).length].join()") == '1,4', 'a MAO nao nasceu inteira'
+    e = c.js("return MAPAV.estado()")
+    assert e['painel'] == 'qml' and (e['bloco'] or {}).get('tipo') == 'mao' and len(e['ql']['linhas']) >= 8, f'a ação MÃO devia abrir a lente dela no Q: {e}'
     c.js("newMao([0, 0]); return 1")
     assert c.js("return maoStore().length") == 1, 'so\' uma MAO por cena'
-    c.js("G6.zoom(1); const m = G6.scene.maos[0], r = document.getElementById('gcv').getBoundingClientRect(); G6.cam.x = m.x - 200; G6.cam.y = m.y - 200; G6.dirty(); return 1")
-    time.sleep(0.5)
-    a = scr(c, "(m => [m.x + 85, m.y + 118])(G6.scene.maos[0])")
-    b = scr(c, "(m => [m.x + 85, m.y + 52])(G6.scene.maos[0])")
-    c.drag([a, b])
+    b = c.js("const e = MAPAV.sh.querySelector('.painel [data-q=\"1\"] .bar'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x, r.y + r.height / 2, r.width]")
+    assert b, 'a linha do fader M2 sem a barra'
+    c.drag([(b[0] + b[2] * 0.1, b[1]), (b[0] + b[2] * 0.6, b[1]), (b[0] + b[2] * 0.97, b[1])])
     time.sleep(0.4)
-    assert c.js("return macroV[1]") > 0.8, f'arrastar o fader M2 pra cima devia subir a macro: {c.js("return macroV")}'
+    assert c.js("return macroV[1]") > 0.8, f'arrastar o fader M2 devia subir a macro: {c.js("return macroV")}'
     c.js("window.__grid = []; const f0 = window.fetch; window.fetch = (u, o) => { if (String(u).includes('/grid')) __grid.push(o && o.body); return f0(u, o); }; return 1")
-    c.click(*scr(c, "(m => [m.x + 230, m.y + 60])(G6.scene.maos[0])"))
-    time.sleep(0.3)
-    assert any('pad:1' in (x or '') for x in c.js("return __grid")), 'o pad 1 nao mandou o evento'
-    c.js("G6.fit(true); return 1")
+    c.click(*_f2_qx(c, 4))
     time.sleep(0.4)
-    K = NK('Matiz')
-    c.click(*scr(c, "(m => [m.x + 39, m.y + 166])(G6.scene.maos[0])"))
+    assert any('pad:1' in (x or '') for x in c.js("return __grid")), 'o pad 1 nao mandou o evento'
+    kr, kci, kid = _f2_knob(c, 'Matiz')
+    k = c.js(f"return {KX('Matiz')}"); kn = c.js(f"return knobsOf(stackOf({json.dumps(k)})[0].file).find(n => n !== 'opacity')")
+    tecm(c, 'Escape'); tecm(c, 'Escape')   # (fecha a lente da MÃO: qml -> qm -> nada)
+    foca(c, kr, kci)
+    tecm(c, 'l')
     time.sleep(0.3)
-    assert c.js("return !!(G6.hand() && G6.hand().sticky)"), 'clique no jack do fader nao deixou o cabo na mao'
-    c.click(*scr(c, CTXY(K, 'knob')))
-    time.sleep(0.6)
-    kn = c.js(f"const n = {K}; return ((stackOf(n.key)[0].mod || {{}})[knobsOf(n.an.file)[0]] || {{}}).id || ''")
-    assert kn == 'mao-m1', f'o knob devia seguir o M1: {kn!r}'
-    assert c.js("return G6.scene.maos[0].rows.length === 1 && G6.scene.cvs.some(v => v.c.id === 'mao-m1')"), 'a faixa/cabo do M1 nao apareceu'
-    c.click(*scr(c, "(m => [m.x + 150, m.y + 20])(G6.scene.maos[0])"))
+    assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'mexe', f'L devia abrir "quem mexe aqui": {c.js("return MAPAV.estado()")}'
+    c.send('Input.insertText', text='fader M1')
     time.sleep(0.3)
-    assert c.js("return msel.has('mao:' + G6.scene.maos[0].id)"), 'clicar no corpo devia escolher a MAO'
-    c.key('Delete')
+    tecm(c, 'Enter')
     time.sleep(0.6)
-    r = c.js(f"const n = {K}; return [maoStore().length, ctlStore().filter(c => isMaoId(c.id)).length, !!((stackOf(n.key)[0].mod || {{}})[knobsOf(n.an.file)[0]])]")
-    assert r == [0, 0, False], f'Delete devia tirar a MAO e soltar o knob: {r}'
+    assert _f2_mv(c, k, kn) == 'mao-m1', f'o knob devia seguir o M1: {_f2_mv(c, k, kn)!r}'
+    e = _f2_q(c, 'mao')
+    assert any(t.startswith('faixa:') for t in e['ql']['linhas']), f'a faixa do M1 devia aparecer na lente da MÃO: {e["ql"]}'
+    tecm(c, 'Delete', mods=8)
+    time.sleep(0.7)
+    r = c.js(f"return [maoStore().length, ctlStore().filter(c => isMaoId(c.id)).length]") + [_f2_mv(c, k, kn)]
+    assert r == [0, 0, ''], f'Shift+Del no bloco devia tirar a MAO e soltar o knob: {r}'
 
 
 @v6
 def t6_envelope_e2(c):
-    """/v6 (REPAGINADA 2026-11-27, E2): o GATILHO (entrada de evento) mora na coluna da esquerda com o nome em plaqueta; as DUAS saidas
-    (sinal redondo e o ½ quadrado) juntas na placa OUT da direita; o evento sem modulo (secao) vira o NOME do gatilho; o gatilho e' alvo"""
-    c.js(f"const n = {NK('Matiz')}; applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return 1")
+    """/v6 (REPAGINADA 2026-11-27, E2): o GATILHO (entrada de evento) do envelope; o evento sem modulo (secao) vira o NOME do gatilho; o
+    gatilho e' alvo. (rodada 5) no Q: o bloco do envelope diz o gatilho ("envelope · seção drop"), a lente dele tem a linha "quando" com o
+    evento, e a lista dessa linha troca o evento (o gatilho recebe qualquer evento)"""
+    for f, i, p in (('Matiz', 0, 'pulsa'), ('Contornar', 1, 'drop')):
+        c.js(f"const k = {KX(f)}; applyPreset(k, 0, knobsOf(stackOf(k)[0].file)[{i}], '{p}'); cvSig = ''; renderBoxes(); return 1")
+        time.sleep(0.5)
+    c.js("MAPAV.act('qm'); return 1")
     time.sleep(0.5)
-    c.js(f"const n = {NK('Contornar')}; applyPreset(n.key, 0, knobsOf(n.an.file)[1], 'drop'); cvSig = ''; renderBoxes(); return 1")
-    time.sleep(0.6)
-    r = c.js("""return G6.scene.ctls.filter(c => !c.mao).map(c => [c.L.gin[0] > 0 && c.L.gin[0] < 50, c.L.out[0] === c.L.cmp[0], c.L.out[0] > c.w - 40, c.L.cmp[1] > c.L.out[1],
-      c.L.gin[0] < c.L.scr.x && c.L.out[0] > c.L.scr.x + c.L.scr.w, c.trig])""")
-    assert len(r) == 2 and all(x[:5] == [True] * 5 for x in r), f'gatilho a esquerda, sinal e ½ juntos na placa OUT: {r}'
-    assert sorted(x[5] for x in r) == ['drop', 'gatilho'], f'o evento sem modulo (secao drop) devia virar o nome do gatilho: {r}'
-    assert c.js("const c = G6.scene.ctls.find(c => !c.mao); return G6.evTargets().some(t => t.t === 'ctl' && t.id === c.id && Math.abs(t.at[0] - c.x - c.L.gin[0]) < 1)"), 'o gatilho devia ser alvo de cabo de evento'
-
+    e = c.js("return MAPAV.estado()")
+    assert e['painel'] == 'qm' and len([b for b in e['blocos'] if b.startswith('c:')]) == 2, f'os 2 envelopes deviam estar no Q: {e}'
+    tx = c.js("return [...MAPAV.sh.querySelectorAll('.nq')].map(e => e.textContent).join(' | ')")
+    assert 'envelope · kick' in tx and 'envelope · seção drop' in tx, f'o bloco devia dizer o gatilho (o evento sem modulo vira o nome): {tx}'
+    cid = c.js(f"const k = {KX('Contornar')}; return Object.values(stackOf(k)[0].mod || {{}})[0].id")
+    e = _f2_q(c, 'c:' + cid)
+    li = e['ql']['linhas']
+    assert 'lista:quando' in li, f'a lente do envelope sem a linha do gatilho (quando): {li}'
+    i = li.index('lista:quando')
+    assert 'seção drop' in c.js(f"return MAPAV.sh.querySelector('.painel [data-q=\"{i}\"]').textContent"), 'a linha "quando" devia mostrar a seção drop'
+    for _ in range(i - e['ql']['ci']):
+        tecm(c, 'ArrowDown')
+    assert c.js("return MAPAV.estado().ql.ci") == i, f'nao cheguei na linha quando: {c.js("return MAPAV.estado().ql")}'
+    tecm(c, 'Enter')
+    time.sleep(0.3)
+    assert (c.js("return MAPAV.estado().pal") or {}).get('modo') == 'opcao', 'Enter na linha "quando" devia abrir a lista dos eventos'
+    c.send('Input.insertText', text='caixa')
+    time.sleep(0.3)
+    tecm(c, 'Enter')
+    time.sleep(0.5)
+    ev = c.js(f"return ((ctlStore().find(q => q.id === {json.dumps(cid)}).mod.sinal || {{}}).ev || {{}}).src")
+    assert ev == 'caixa', f'o gatilho devia receber o evento escolhido (caixa): {ev}'
 
 
 @v6
 def t6_peles(c):
-    """/v6 (PELES 2026-11-27, "faça todas podendo mudar" + "faça tudo escuro"): o menu ⋯ troca a pele na hora (lembrada); cada pele desenha sem
-    erro, e' ESCURA (corpo dos modulos e mesa) e cumpre o contraste prometido (texto >= 4,5:1, ponteiro >= 3:1); 'Hoje' volta ao de sempre"""
+    """/v6 (PELES 2026-11-27, "faça todas podendo mudar" + "faça tudo escuro"): trocar a pele na hora (lembrada); cada pele desenha sem
+    erro e e' ESCURA (corpo dos modulos); 'Hoje' volta ao de sempre. (rodada 5) a troca vem da paleta (Ctrl+K › pele; era o ⋯ do canvas);
+    o contraste por pele (skinContrast) media o desenho do G6 e saiu com ele: aqui fica o "escura" e o mapa seguir desenhando"""
     ids = c.js("return Object.keys(SKINS)")
     assert len(ids) >= 10, ids
-    c.click(*center(c, '#nav-more'))
+    tecm(c, 'k', mods=2)
     time.sleep(0.3)
-    assert c.js("return document.querySelectorAll('#skin-list button').length") == len(ids), 'o menu devia listar as peles'
-    c.click(*center(c, '#skin-list button[data-skin="neon"]'))
+    c.send('Input.insertText', text='pele ' + c.js("return SKINS.neon.nome"))
+    time.sleep(0.3)
+    assert c.js("return MAPAV.estado().pal.n") >= 1, 'a paleta devia listar as peles'
+    tecm(c, 'Enter')
     time.sleep(0.6)
-    assert c.js("return [document.body.dataset.skin, document.body.classList.contains('skinned'), LS.get('v6skin', '')].join()") == 'neon,true,neon', 'o clique nao trocou a pele'
-    c.js("navPop(false); return 1")
+    assert c.js("return [document.body.dataset.skin, document.body.classList.contains('skinned'), LS.get('v6skin', '')].join()") == 'neon,true,neon', 'a paleta nao trocou a pele'
+    LUM = """const g = document.createElement('canvas').getContext('2d'), L = col => { g.clearRect(0, 0, 1, 1); g.fillStyle = '#000'; g.fillStyle = col; g.fillRect(0, 0, 1, 1);
+      const [r, gg, b] = [...g.getImageData(0, 0, 1, 1).data].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * gg + 0.0722 * b; };"""
     for sk in ids:
         c.js(f"setSkin({json.dumps(sk)}); return 1")
-        time.sleep(0.5)
-        bad = c.js("return skinContrast(SK.id).filter(r => r[1] < r[2])")
-        assert not bad, f'{sk}: contraste abaixo do minimo: {bad}'
+        time.sleep(0.4)
         if sk != 'atual':
-            dk = c.js("return [relL(SK.mod.base[0]), relL(SK.mod.base[1])]")
-            assert max(dk) < 0.2, f'{sk}: os modulos deviam ser escuros: {dk}'
-        assert c.js("return G6.stats.fps > 0 && G6.scene.nodes.length > 0"), f'{sk}: o quadro parou'
+            dk = c.js(LUM + " return SK.mod ? [L(SK.mod.base[0]), L(SK.mod.base[1])] : null")
+            assert dk and max(dk) < 0.2, f'{sk}: os modulos deviam ser escuros: {dk}'
+        assert c.js("return Object.keys(MAPAV.dados().G.nos).length > 0 && MAPAV.sh.querySelectorAll('.bx').length > 0"), f'{sk}: o mapa parou de desenhar'
     c.js("setSkin('atual'); return 1")
     time.sleep(0.4)
     assert c.js("return [document.body.dataset.skin, document.body.classList.contains('skinned'), !!SK.mod].join()") == 'atual,false,false', 'Hoje devia voltar ao de sempre'
@@ -2975,72 +2904,42 @@ OUT_SRC = "G6.scene.nodes.find(n => n.kind === 'out' && inputsOf(rowOf(n.key)).s
 
 
 @v6
-def t6_cabo_cor_fixa(c):
-    """/v6 (2026-11-26, pedido: "ao pegar um cabo ele muda de cor, isso nao deve acontecer"): pegar a ponta de um cabo de IMAGEM = a mao tem
-    a cor DELE; ligado noutra entrada, continua com ela. Cabo de CONTROLE: pegar no centro do knob = a mao com a cor dele; noutro knob, a mesma"""
-    w0 = f"G6.scene.wires.find(w => w.b === {NK('Matiz')} && w.wid.t === 'a')"
-    col0 = c.js(f"return {w0}.col")
-    c.click(*scr(c, f"G6.inAt({NK('Matiz')}, 'a', 0)"))
-    time.sleep(0.3)
-    assert c.js("return !!(cable && cable.sticky)"), 'clique na entrada ligada nao pegou a ponta'
-    assert c.js("return cable.col") == col0, f'a mao mudou a cor do cabo: {col0} -> {c.js("return cable.col")}'
-    out2 = c.js(f"return {OUT_SRC}.key")
-    c.click(*scr(c, f"(n => [n.x + n.ports.L[0][0], n.y + n.ports.L[0][1]])(G6.scene.by[{json.dumps(out2)}])"))
-    time.sleep(0.6)
-    col1 = c.js(f"return (G6.scene.wires.find(w => w.b.key === {json.dumps(out2)} && w.a === {NK('Contornar')}) || {{}}).col")
-    assert col1 == col0, f'ligado noutra entrada o cabo trocou de cor: {col0} -> {col1}'
-
-    c.js(f"const n = {NK('Matiz')}; applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return 1")
-    time.sleep(0.6)
-    c.js("G6.fit(true); return 1")
-    time.sleep(0.4)
-    cc0 = c.js(f"return G6.scene.cvs.find(v => v.n === {NK('Matiz')}).col")
-    c.click(*scr(c, CJXY(NK('Matiz'))))
-    time.sleep(0.3)
-    assert c.js("return G6.hand() && G6.hand().col") == cc0, f'a mao do cabo de controle mudou de cor: {cc0} -> {c.js("return G6.hand() && G6.hand().col")}'
-    c.click(*scr(c, CJXY(NK('Contornar'))))
-    time.sleep(0.6)
-    cc1 = c.js(f"return (G6.scene.cvs.find(v => v.n === {NK('Contornar')}) || {{}}).col")
-    assert cc1 == cc0, f'o cabo de controle ligado noutro knob trocou de cor: {cc0} -> {cc1}'
-
-
-@v6
 def t6_inverter_alterador(c):
-    """/v6 (2026-11-26, pedido: "botao no envelope pra inverter o sinal: o que sobe no kick passa a descer"): a tecla do alterador vira a faixa
-    de TODAS as ligacoes (de > ate'); ligacao nova de um invertido ja' nasce invertida; de novo = volta"""
-    kn = c.js(f"const n = {NK('Matiz')}, k = knobsOf(n.an.file)[0]; applyPreset(n.key, 0, k, 'pulsa'); cvSig = ''; renderBoxes(); return k")
+    """/v6 (2026-11-26, pedido: "botao no envelope pra inverter o sinal: o que sobe no kick passa a descer"): inverter vira a faixa de TODAS
+    as ligacoes (de > ate'); ligacao nova de um invertido ja' nasce invertida; de novo = volta; (2026-12-02) a tecla ⇅ de CADA linha inverte
+    so' aquela ligacao. (rodada 5) o ⇅ mora em cada linha de faixa da lente do bloco no Q; o "inverter todas" de cima do alterador era do
+    canvas e não tem tecla no Q (aqui pelo ctlInvert, a mesma regra)"""
+    k = c.js(f"return {KX('Matiz')}")
+    kn = c.js(f"const k = {json.dumps(k)}, n = knobsOf(stackOf(k)[0].file)[0]; applyPreset(k, 0, n, 'pulsa'); cvSig = ''; renderBoxes(); return n")
     time.sleep(0.6)
-    c.js("G6.fit(true); return 1")
-    time.sleep(0.4)
-    cid = c.js("return G6.scene.ctls[0].id")
+    cid = _f2_mv(c, k, kn)
     lohi = lambda: c.js(f"return mvUseLoHi(ctlRowsOf({json.dumps(cid)})[0])")
     lo, hi = lohi()
     assert lo < hi, f'o pulsa devia nascer subindo: {lo} {hi}'
-    b = scr(c, "(c => [c.x + c.L.inv[0], c.y + c.L.inv[1]])(G6.scene.ctls[0])")
-    c.click(*b)
-    time.sleep(0.5)
+    c.js(f"ctlInvert({json.dumps(cid)}); return 1")
+    time.sleep(0.4)
     lo2, hi2 = lohi()
-    assert abs(lo2 - hi) < 1e-3 and abs(hi2 - lo) < 1e-3, f'a tecla nao inverteu a faixa: {lo},{hi} -> {lo2},{hi2}'
+    assert abs(lo2 - hi) < 1e-3 and abs(hi2 - lo) < 1e-3, f'inverter nao virou a faixa: {lo},{hi} -> {lo2},{hi2}'
     assert c.js(f"return ctlInverted({json.dumps(cid)})"), 'o alterador nao ficou invertido'
-    c.js(f"const n = {NK('Contornar')}; linkMv(n.key, 0, knobsOf(n.an.file)[0], {json.dumps(cid)}); return 1")
+    c.js(f"const k = {KX('Contornar')}; linkMv(k, 0, knobsOf(stackOf(k)[0].file)[0], {json.dumps(cid)}); return 1")
     time.sleep(0.4)
     r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
     assert len(r) == 2 and all(a > b_ for a, b_ in r), f'a ligacao nova de um invertido devia nascer invertida: {r}'
-    c.js("G6.fit(true); return 1")
+    c.js(f"ctlInvert({json.dumps(cid)}); return 1")
     time.sleep(0.4)
-    c.click(*scr(c, "(c => [c.x + c.L.inv[0], c.y + c.L.inv[1]])(G6.scene.ctls[0])"))
-    time.sleep(0.5)
     r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
     assert all(a < b_ for a, b_ in r), f'a 2a vez nao voltou ao normal: {r}'
-    # (2026-12-02, pedido: "selecionar qual das entradas inverter"): a teclinha ↗/↘ de CADA linha inverte so' aquela ligacao
-    c.js("G6.fit(true); return 1")
-    time.sleep(0.4)
-    c.click(*scr(c, "(c => [c.x + c.L.rows[1].ix, c.y + c.L.rows[1].y])(G6.scene.ctls[0])"))
+    # o ⇅ da 2a linha de faixa (na lente do bloco) inverte SO' ela
+    e = _f2_q(c, 'c:' + cid)
+    fx = [i for i, t in enumerate(e['ql']['linhas']) if t.startswith('faixa:')]
+    assert len(fx) == 2, f'a lente do bloco devia ter uma linha de faixa por ligacao: {e["ql"]}'
+    c.click(*_f2_qx(c, fx[1], ' [data-qa="inv"]'))
     time.sleep(0.5)
     r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
-    assert r[0][0] < r[0][1] and r[1][0] > r[1][1], f'a tecla da 2a linha devia inverter SO ela: {r}'
-    assert not c.js(f"return ctlInverted({json.dumps(cid)})"), 'com uma so invertida o INVERTER de cima fica apagado'
-    c.click(*scr(c, "(c => [c.x + c.L.rows[1].ix, c.y + c.L.rows[1].y])(G6.scene.ctls[0])"))
+    assert r[0][0] < r[0][1] and r[1][0] > r[1][1], f'o ⇅ da 2a linha devia inverter SO ela: {r}'
+    assert not c.js(f"return ctlInverted({json.dumps(cid)})"), 'com uma so invertida o alterador nao esta invertido'
+    assert c.js(f"return MAPAV.sh.querySelector('.painel [data-q=\"{fx[1]}\"] [data-qa=\"inv\"]').classList.contains('on')"), 'o ⇅ invertido devia acender'
+    c.click(*_f2_qx(c, fx[1], ' [data-qa="inv"]'))
     time.sleep(0.5)
     r = c.js(f"return ctlRowsOf({json.dumps(cid)}).map(u => mvUseLoHi(u))")
     assert all(a < b_ for a, b_ in r), f'de novo = volta ao normal: {r}'
@@ -3048,63 +2947,76 @@ def t6_inverter_alterador(c):
 
 @v6
 def t6_forca_no_fader(c):
-    """/v6 (2026-12-18, pedido: "mudar opacidade por força nos modulos que tem essa propriedade"): o fader embaixo da tela = a FORCA onde ela e' o
-    "quanto" (o knob dela sai da fileira); o cabo do alterador (no fader e na tela) e o arrasto mexem nela; a opacidade so' aparece, como knob, em
-    cena antiga que a deixou mexida; quem desenha (Linhas), a forca de dois lados (Torcer) e o Brilhar (// fader: opacidade: "nesse nao fazia
-    sentido trocar") seguem com a opacidade"""
-    k = c.js(f"return {NK('Matiz')}.key"); K = json.dumps(k); N = f"G6.scene.by[{K}]"
+    """/v6 (2026-12-18, pedido: "mudar opacidade por força nos modulos que tem essa propriedade"): o fader = a FORCA onde ela e' o "quanto" (o
+    knob dela sai da fileira); o alterador e o arrasto mexem nela; a opacidade so' aparece, como knob, em cena antiga que a deixou mexida; quem
+    desenha (Linhas), a forca de dois lados (Torcer) e o Brilhar (// fader: opacidade) seguem com a opacidade. (rodada 5) o fader = a 1a LINHA
+    da caixa no mapa (faderDe), arrastada na lente; o alterador liga pelo L nela (o cabo até a tela do módulo era do canvas)"""
+    k = c.js(f"return {KX('Matiz')}"); K = json.dumps(k); R = RK(K)
     def vira(f, extra=''):
-        c.js(f"const s = stackOf({K})[0]; s.file = 'presets/atomos/{f}.frag'; s.fx = {{}}; s.opacity = 1; delete s.mod; {extra}; sendBindings(true); cvSig = ''; renderBoxes(); G6.fit(true); return 1")
+        c.js(f"const s = stackOf({K})[0]; s.file = 'presets/atomos/{f}.frag'; s.fx = {{}}; s.opacity = 1; delete s.mod; {extra}; sendBindings(true); cvSig = ''; renderBoxes(); MAPAV.refaz(true); return 1")
         time.sleep(0.6)
-        return c.js(f"const n = {N}, f = n.ctrls.find(q => q.kind === 'fader'); return {{ id: f.id.split(':').pop(), jack: n.ctrls.find(q => q.kind === 'cvj' && !q.kn).n, kn: n.knobs.map(q => q.n), v: f.get(), lbl: n.L.hfader.lbl }}")
+        return c.js(f"""const n = MAPAV.dados().G.nos[{R}], cs = n.cs || [];
+          return {{ id: cs[0]._o.kn, kn: cs.slice(1).filter(q => !q.os && q._o.kn).map(q => q._o.kn), lbl: cs[0].n }}""")
     for f, kn in (('Onda', ['tamanho', 'velocidade']), ('Esticar', [])):
         r = vira(f)
-        assert r['id'] == r['jack'] == 'forca' and r['kn'] == kn and r['lbl'] == 'força', f'{f}: o fader devia ser a forca: {r}'
+        assert r['id'] == 'forca' and r['kn'] == kn and r['lbl'] == 'força', f'{f}: o fader devia ser a forca: {r}'
     for f in ('Linhas', 'Torcer', 'Matiz', 'Raios', 'Vinheta', 'Grao', 'Afiar', 'Paleta', 'Tingir', 'Niveis', 'Limiar'):
         r = vira(f)
-        assert r['id'] == r['jack'] == 'opacity' and 'opacity' not in r['kn'] and not r['lbl'], f'{f}: o fader devia seguir a opacidade: {r}'
+        assert r['id'] == 'opacity' and 'opacity' not in r['kn'] and r['lbl'] != 'força', f'{f}: o fader devia seguir a opacidade: {r}'
         assert f in ('Linhas', 'Torcer', 'Matiz') or 'forca' in r['kn'], f'{f}: a forca devia seguir knob: {r}'
+    def arrasta(de, ate):   # a barra do fader (linha 0) na lente
+        foca(c, R, 0, 'lente')
+        b = c.js(f"const d = MAPAV.dados(), r = {R}, e = MAPAV.sh.querySelector(`.painel [data-k=\"${{r}}|0\"] .bar`); if (!e) return null; const q = e.getBoundingClientRect(); return [q.x, q.y + q.height / 2, q.width]")
+        assert b, 'a lente sem a barra do fader'
+        c.drag([(b[0] + b[2] * de, b[1]), (b[0] + b[2] * (de + ate) / 2, b[1]), (b[0] + b[2] * ate, b[1])]); time.sleep(0.5)
+        tecm(c, 'Escape')
     # Brilhar: a forca e' knob e o som pode mexer nela com o fader LIVRE
     r = vira('Brilhar', "s.opacity = 0.8; s.mod = { forca: { b: ['agudo'], lo: 0, hi: 0.46, modo: 'segue', seg: { a: 10, r: 200 }, id: 'brl' } }")
-    assert r['id'] == r['jack'] == 'opacity' and r['kn'] == ['forca', 'limiar', 'tamanho'] and not r['lbl'], f'Brilhar: o fader e a opacidade, a forca e knob: {r}'
-    x, y = scr(c, CTXY(N, 'fader'))
-    c.drag([(x, y), (x - 30, y), (x - 60, y)]); time.sleep(0.5)
+    assert r['id'] == 'opacity' and r['kn'] == ['forca', 'limiar', 'tamanho'] and r['lbl'] != 'força', f'Brilhar: o fader e a opacidade, a forca e knob: {r}'
+    arrasta(0.8, 0.3)
     v = c.js(f"const s = stackOf({K})[0]; return [s.opacity, (s.mod.forca || {{}}).id]")
     assert v[0] < 0.7 and v[1] == 'brl', f'com o som na forca, o fader do Brilhar devia mexer na opacidade: {v}'
     r = vira('Onda', 's.fx = { forca: 0.5 }')
-    x, y = scr(c, CTXY(N, 'fader'))
-    c.drag([(x, y), (x - 30, y), (x - 60, y)]); time.sleep(0.5)
+    arrasta(0.5, 0.15)
     v = c.js(f"const s = stackOf({K})[0]; return [s.fx.forca, s.opacity ?? 1]")
     assert v[0] < 0.4 and v[1] == 1, f'arrastar o fader devia baixar a forca, nao a opacidade: {v}'
     # cena antiga: a opacidade mexida aparece como knob, com o valor; em 100% (e sem alterador) some
     assert 'opacity' in vira('Onda', 's.opacity = 0.4')['kn'], 'a opacidade guardada ficou escondida'
-    c.js(f"const q = {N}.ctrls.find(q => q.kind === 'knob' && q.kn.n === 'opacity'); q.set(1); q.io.commit(); renderBoxes(); return 1"); time.sleep(0.5)
-    assert 'opacity' not in c.js(f"return {N}.knobs.map(q => q.n)"), 'de volta em 100%, o knob da opacidade devia sumir'
-    # o cabo de um alterador: no fader e na tela do modulo = a forca
-    c.js(f"const n = {NK('Contornar')}; applyPreset(n.key, 0, knobsOf(n.an.file)[0], 'pulsa'); cvSig = ''; renderBoxes(); G6.fit(true); return 1"); time.sleep(0.7)
-    for alvo in (CTXY(N, 'fader'), f"(n => [n.x + n.L.scr.x + 30, n.y + n.L.scr.y + 30])({N})"):
-        c.js(f"delete stackOf({K})[0].mod; sendBindings(true); cvSig = ''; renderBoxes(); return 1"); time.sleep(0.5)
-        a, b = scr(c, "(k => [k.x + k.out[0], k.y + k.out[1]])(G6.scene.ctls[0])"), scr(c, alvo)
-        c.drag([a, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 60), b]); time.sleep(0.6)
-        r = c.js(f"const n = {N}, j = n.ctrls.find(q => q.kind === 'cvj' && !q.kn), v = G6.scene.cvs.find(v => v.n === n); return [Object.keys(stackOf({K})[0].mod || {{}}), v && [v.kn.x - j.x, v.kn.y - j.y]]")
-        assert r == [['forca'], [0, 0]], f'o cabo devia ligar na forca e chegar no jack do fader: {r}'
+    c.js(f"const n = MAPAV.dados().G.nos[{R}], q = n.cs.find(q => q._o.kn === 'opacity'); q._o.set(1); sendBindings(true); cvSig = ''; renderBoxes(); MAPAV.refaz(true); return 1"); time.sleep(0.6)
+    assert 'opacity' not in c.js(f"return MAPAV.dados().G.nos[{R}].cs.map(q => q._o.kn)"), 'de volta em 100%, o knob da opacidade devia sumir'
+    # o alterador ligado no FADER (L na linha 0) = a forca
+    c.js(f"const k = {KX('Contornar')}; applyPreset(k, 0, knobsOf(stackOf(k)[0].file)[0], 'pulsa'); cvSig = ''; renderBoxes(); return 1"); time.sleep(0.7)
+    c.js(f"delete stackOf({K})[0].mod; sendBindings(true); cvSig = ''; renderBoxes(); MAPAV.refaz(true); return 1"); time.sleep(0.5)
+    foca(c, R, 0)
+    tecm(c, 'l')
+    time.sleep(0.3)
+    c.send('Input.insertText', text='já na cena')
+    time.sleep(0.3)
+    assert c.js("return MAPAV.estado().pal.n") >= 1, 'o L devia oferecer o alterador que já está na cena'
+    tecm(c, 'Enter')
+    time.sleep(0.6)
+    r = c.js(f"return Object.keys(stackOf({K})[0].mod || {{}})")
+    assert r == ['forca'], f'o alterador ligado no fader devia mexer na forca: {r}'
 
 
 @v6
 def t6_sem_fim(c):
     """/v6 (2026-12-18, pedido: "o girar do polar com algum modulador seja capaz de girar infinito"): a tecla ∞ so' aparece na linha de um knob que
-    fecha a volta (// volta: do atomo), marca SO' aquela ligacao (gira = 1), sobrevive a mudar o alterador e nao vai junto pra ligacao nova"""
-    k = c.js(f"const n = {NK('Matiz')}, s = stackOf(n.key)[0]; s.file = 'presets/atomos/Polar.frag'; s.fx = {{ giro: 0.5 }}; delete s.mod; applyPreset(n.key, 0, 'giro', 'respira'); cvSig = ''; renderBoxes(); return n.key")
+    fecha a volta (// volta: do atomo), marca SO' aquela ligacao (gira = 1), sobrevive a mudar o alterador e nao vai junto pra ligacao nova.
+    (rodada 5) as linhas = as faixas da lente do bloco no Q"""
+    k = c.js(f"const k = {KX('Matiz')}, s = stackOf(k)[0]; s.file = 'presets/atomos/Polar.frag'; s.fx = {{ giro: 0.5 }}; delete s.mod; applyPreset(k, 0, 'giro', 'respira'); cvSig = ''; renderBoxes(); return k")
     time.sleep(0.6)
-    cid = c.js("return G6.scene.ctls[0].id")
-    c.js(f"const n = {NK('Contornar')}; linkMv(n.key, 0, knobsOf(n.an.file)[0], {json.dumps(cid)}); G6.fit(true); return 1")
+    cid = _f2_mv(c, k, 'giro')
+    c.js(f"const k = {KX('Contornar')}; linkMv(k, 0, knobsOf(stackOf(k)[0].file)[0], {json.dumps(cid)}); return 1")
     time.sleep(0.6)
-    rows = c.js("const c = G6.scene.ctls[0]; return c.rg.map((u, i) => [u.n, !!c.L.rows[i].gx])")
-    assert len(rows) == 2 and all(gx == (n == 'giro') for n, gx in rows), f'a tecla ∞ so no knob que fecha a volta: {rows}'
-    i = [n for n, _ in rows].index('giro')
-    PT, MOD = f"(c => [c.x + c.L.rows[{i}].gx, c.y + c.L.rows[{i}].y])(G6.scene.ctls[0])", f"return stackOf({json.dumps(k)})[0].mod.giro"
+    e = _f2_q(c, 'c:' + cid)
+    fx = [i for i, t in enumerate(e['ql']['linhas']) if t.startswith('faixa:')]
+    rows = c.js(f"return {json.dumps(fx)}.map(i => {{ const e = MAPAV.sh.querySelector(`.painel [data-q=\"${{i}}\"]`); return [e.textContent.includes('Polar'), !!e.querySelector('[data-qa=\"gira\"]')]; }})")
+    assert len(rows) == 2 and all(p == g for p, g in rows), f'a tecla ∞ so no knob que fecha a volta: {rows}'
+    i = fx[[p for p, _ in rows].index(True)]
+    MOD = f"return stackOf({json.dumps(k)})[0].mod.giro"
     antes = c.js(MOD)
-    c.click(*scr(c, PT))
+    c.click(*_f2_qx(c, i, ' [data-qa="gira"]'))
     time.sleep(0.6)
     m = c.js(MOD)
     assert m.get('gira') == 1 and [m['lo'], m['hi']] == [antes['lo'], antes['hi']], f'a tecla devia ligar o sem fim e deixar a faixa: {antes} -> {m}'
@@ -3115,45 +3027,51 @@ def t6_sem_fim(c):
     time.sleep(0.5)
     r = c.js(f"const L = []; forEachMod((m, w) => {{ if (m.id === {json.dumps(cid)}) L.push([w.n, m.gira || 0, m.lfo.r]); }}); return L")
     assert sorted(x[1] for x in r) == [0, 0, 1] and all(x[2] == 2 for x in r), f'so o giro gira, e todos na frequencia nova: {r}'
-    c.click(*scr(c, PT))
+    _f2_q(c, 'c:' + cid)
+    c.click(*_f2_qx(c, i, ' [data-qa="gira"]'))
     time.sleep(0.5)
     assert 'gira' not in c.js(MOD), 'de novo = volta a ser vai e volta'
 
 
 @v6
 def t6_trocar_fonte(c):
-    """/v6 (2026-11-26, pedido: "trocar a fonte de algo que ja' existe direto no canvas"): a tecla TROCAR embaixo da tela abre ali a lista de
-    fontes (a que toca marcada); escolher outra = ela entra no LUGAR da que estava; Esc fecha"""
-    ADD = f"(n => {{ const q = n.ctrls.find(c => c.kind === 'addc'); return [n.x + q.x, n.y + q.y]; }})({SRC})"
-    c.click(*scr(c, ADD))
+    """/v6 (2026-11-26, pedido: "trocar a fonte de algo que ja' existe direto no canvas"): a lista de TODAS as fontes (a que toca marcada);
+    escolher outra = ela entra no LUGAR da que estava; Esc fecha. (rodada 5) no mapa = a caixa da fonte + a ação "trocar a fonte" (a lente
+    também abre pela linha dela)"""
+    src = c.js(f"return {SRCK}")
+    foca(c, RK(json.dumps(src)))
+    c.js("MAPAV.act('fonte'); return 1")
     time.sleep(0.4)
-    r = c.js("const l = document.querySelector('.nmenu.wh-list'); return l ? [l.querySelector('.nm-h').textContent, l.querySelectorAll('.nm-it').length, l.querySelectorAll('.nm-it.cur').length] : null")
-    n_src, has = c.js(f"return [srcItems().length, srcItems().some(x => x[0] === rowOf({SRC}.key).file)]")
-    assert r and r[0] == 'trocar a fonte' and r[1] == n_src and r[2] == (1 if has else 0), f'a tecla TROCAR devia abrir a lista de TODAS as fontes ({n_src}), a que toca marcada ({has}): {r}'
-    if r[1] - r[2] >= 1:
-        sid, f0 = c.js(f"const o = rowOf({SRC}.key); return [o.id, o.file]")
+    p = c.js("return MAPAV.estado().pal")
+    n_src, has = c.js(f"return [srcItems().length, srcItems().some(x => x[0] === rowOf({json.dumps(src)}).file)]")
+    assert p and p['modo'] == 'fonte' and p['n'] == n_src, f'trocar a fonte devia abrir a lista de TODAS as fontes ({n_src}): {p}'
+    li = c.js("return [...MAPAV.sh.querySelectorAll('.pal .li')].map(e => e.textContent)")
+    if has and n_src <= 12:
+        assert sum('agora' in t for t in li) == 1, f'a que toca devia vir marcada: {li}'
+    i = next((j for j, t in enumerate(li) if 'agora' not in t), None)
+    if i is not None:
+        sid, f0 = c.js(f"const o = rowOf({json.dumps(src)}); return [o.id, o.file]")
         c.js("tpCfg.quant = ''; return 1")
-        i = c.js("return [...document.querySelectorAll('.nmenu.wh-list .nm-it')].findIndex(b => !b.classList.contains('cur'))")
-        c.click(*center(c, '.nmenu.wh-list .nm-it', i))
-        time.sleep(0.6)
+        c.click(*mx(c, '.pal .li', i))
+        time.sleep(0.8)
         f1 = c.js(f"return rowById({json.dumps(sid)}).file")
         assert f1 != f0, 'escolher outra fonte nao trocou o leitor'
     else:
         print("      (nenhuma outra fonte no ambiente: a troca em si nao foi testada)")
-        c.key('Escape')
+        tecm(c, 'Escape')
         time.sleep(0.3)
-        assert not c.js("return !!document.querySelector('.nmenu.wh-list')"), 'Esc nao fechou a lista'
+        assert not c.js("return MAPAV.estado().pal"), 'Esc nao fechou a lista'
 
 
 @v6
 def t6_modo_unico(c):
     """/v6 (2026-11-26, pedido: "abandonar o TOCAR: toca nessa tela mesmo, tipo um VCV"): sem TOCAR|MONTAR, F1 nao muda nada, sem o botao
-    MISTURA (o mixer vem da roda), SOCORRO = so' o icone sem tampa"""
+    MISTURA (o mixer vem da paleta), SOCORRO = so' o icone sem tampa. (rodada 5) a tela = o mapa"""
     r = c.js("return [document.body.dataset.mode, !!document.getElementById('mode-seg'), !!document.getElementById('add-mix'), document.getElementById('sos-btn').textContent.replace(/\\d+/g, '').trim(), !!document.getElementById('sos-btn').dataset.guard]")
     assert r == ['montar', False, False, '', False], f'modo unico / barra: {r}'
     c.key('F1')
     time.sleep(0.3)
-    assert c.js("return document.body.dataset.mode === 'montar' && document.getElementById('gcv').getBoundingClientRect().width > 300"), 'F1 mexeu na tela'
+    assert c.js("return document.body.dataset.mode === 'montar' && document.getElementById('mapa').getBoundingClientRect().width > 300"), 'F1 mexeu na tela'
 
 
 @v6
@@ -3330,7 +3248,7 @@ def t6_arquivo_de_cenas(c):
         c.click(*center(c, '#confirm-yes'))
         time.sleep(2.5)
         for _ in range(40):
-            if c.js("return typeof G6 !== 'undefined' && !!G6 && !!G6.scene && typeof lastScenes !== 'undefined' && lastScenes.length > 0"):
+            if c.js("return typeof MAPAV !== 'undefined' && MAPAV.on && typeof lastScenes !== 'undefined' && lastScenes.length > 0"):   # (rodada 5: o mapa no lugar do G6)
                 break
             time.sleep(0.25)
         assert nomes() == antes and c.js("return activeScene") == ativa, f'trocar deixa so\' as do arquivo: {nomes()}'
@@ -3531,34 +3449,62 @@ def t6_camera(c):
 
 @v6
 def t6_enter_lista(c):
-    """/v6: ENTER abre a lista de modulos ONDE ESTA' O MOUSE; Esc fecha; escolher = o no' nasce ali"""
-    e = c.js(f"return {FREE}")
-    c.mouse('mouseMoved', *e)
-    time.sleep(0.1)
-    c.key('Enter')
-    time.sleep(0.3)
-    w = c.js("const w = document.querySelector('.wheel'); if (!w) return null; const r = w.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]")
-    assert w, 'Enter nao abriu a lista'
-    assert abs(w[0] - e[0]) < 260 and abs(w[1] - e[1]) < 260, f'a lista nao abriu onde esta o mouse: {w} x {e}'
-    c.key('Escape')
-    c.js("closeWheel(); return 1")
+    """/v6: ENTER abre a lista de modulos; Esc fecha; escolher = o no' nasce ali. (rodada 5) no mapa o Enter abre a lista dos efeitos que
+    ligam DEPOIS da etapa em foco (Shift+Enter = em paralelo); Esc fecha sem mudar nada (escolher: t6_lista_arrasta_pro_card)"""
+    foca(c, c.js(f"return {RX('Matiz')}"))
+    n0 = c.js("return lastOverlays.length")
+    for mods, modo in ((0, 'ligar'), (8, 'paralelo')):
+        tecm(c, 'Enter', mods=mods)
+        time.sleep(0.3)
+        p = c.js("return MAPAV.estado().pal")
+        assert p and p['modo'] == modo and p['n'] > 5, f'Enter (mods {mods}) devia abrir a lista "{modo}": {p}'
+        tecm(c, 'Escape')
+        time.sleep(0.3)
+        assert not c.js("return MAPAV.estado().pal"), 'Esc nao fechou a lista'
+    assert c.js("return lastOverlays.length") == n0, 'abrir e fechar a lista mudou a mesa'
 
 
 @v6
 def t6_mascara_vira_no(c):
-    """/v6: o no' tem a zona de MASCARA (soltar um atomo de mascara nele); solto = no' de mascara ligado na 'másc' dele"""
-    k = c.js(f"return {NK('Matiz')}.key")
+    """/v6: o no' recebe uma MASCARA; ela vira um no' de mascara ligado na 'másc' dele. (rodada 5) no mapa = a etapa em foco + Ctrl+K ›
+    "máscara: só onde ela acha" › a máscara (era soltar o átomo na zona do canvas); o nó da máscara aparece no mapa"""
+    k = c.js(f"return {KX('Matiz')}")
     f = c.js("return lastShaderList.find(f => isMaskFile(f) && f !== LUMA && /Cor|Brilho/.test(f))")
     assert f, 'sem atomo de mascara'
-    z = c.js(f"return G6.zones({{ kind: 'mask', file: {json.dumps(f)} }}).filter(z => z.key === {json.dumps(k)}).length")
-    assert z == 1, 'o jogo nao monta a zona de mascara no no'
+    foca(c, RK(json.dumps(k)))
     n0 = c.js("return lastOverlays.length")
-    c.js(f"maskNode({json.dumps(k)}, {json.dumps(f)}); return 1")   # (= o soltar na zona: dragDrop -> maskNode)
-    time.sleep(0.4)
+    tecm(c, 'k', mods=2)
+    time.sleep(0.3)
+    c.send('Input.insertText', text='máscara: só onde')
+    time.sleep(0.3)
+    tecm(c, 'Enter')
+    time.sleep(0.3)
+    p = c.js("return MAPAV.estado().pal")
+    assert p and p['modo'] == 'opcao', f'devia abrir a lista das máscaras: {p}'
+    c.send('Input.insertText', text=c.js(f"return fxName({json.dumps(f)})"))
+    time.sleep(0.3)
+    tecm(c, 'Enter')
+    time.sleep(0.6)
     assert c.js("return lastOverlays.length") == n0 + 1, 'nao criou o no de mascara'
     ok = c.js(f"""const nv = lastOverlays[lastOverlays.length - 1], m = matteOf({json.dumps(k)}) || {{}}; return (m.items || []).some(x => (x.ins || [])[0] === '@' + nv.id)""")
     assert ok, 'o no de mascara nao esta na másc do alvo'
-    assert c.js(f"return !!G6.scene.wires.find(w => w.b.key === {json.dumps(k)} && w.wid.t === 'm')"), 'o cabo da mascara nao aparece na másc'
+    assert c.js("const nv = lastOverlays[lastOverlays.length - 1], d = MAPAV.dados(); return Object.values(d.T.un).some(u => u.key === chKey(nv))"), 'o nó da máscara nao aparece no mapa'
+
+
+def _f2_q(c, ch):   # (rodada 5) a lente do BLOCO ch (c:<id> | mao | ev:<evento>) no Q: o estado do mapa (ql.linhas = 'tipo:nome')
+    assert c.js(f"return MAPAV.abreBloco({json.dumps(ch)})"), f'o Q nao tem o bloco {ch}: {c.js("return MAPAV.estado().blocos")}'
+    time.sleep(0.4)
+    e = c.js("return MAPAV.estado()")
+    assert e['painel'] == 'qml' and e['ql'], f'a lente do bloco {ch} nao abriu: {e}'
+    return e
+
+
+def _f2_qx(c, i, sel=''):   # o meio da linha i da lente do bloco (ou de um pedaço dela: sel = ' .bar', ' [data-qa=inv]'…)
+    return mx(c, f'.painel [data-q="{i}"]{sel}')
+
+
+def _f2_mv(c, key, n):   # o id do movimento do knob n do nó key
+    return c.js(f"return ((stackOf({json.dumps(key)})[0].mod || {{}})[{json.dumps(n)}] || {{}}).id || ''")
 
 
 @v6

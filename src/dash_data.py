@@ -1172,17 +1172,17 @@ _MENU_FONTE = ['pôr no ar', 'tirar do ar', 'fora da máscara', 'juntar as másc
 MODULES = {
     'fonte': {'fam': ['fonte'], 'entra': {'m': 'img'}, 'sai': {'out': 'img'}, 'controles': ['addc', 'fundo', 'vbar', 'vgo', 'vpau', 'vrev', 'vnext'],   # vnext = ▶▶ o proximo da LISTA (12-20)   # fundo = sem | claro | escuro (12-17, so' imagem); addc = trocar a fonte (12-16: uma fonte = um arquivo; a bandeja saiu); (12-08) vbar = a barra do video (marca), vgo = ▶ da marca, vpau = pausa, vrev = inverter (a velocidade saiu)
               'recebe': ['tocar', 'proxima'],   # tocar = o EVENTO no ▶ (a cada kick recomeca na marca); proxima = o EVENTO no ▶▶ (12-20: o proximo da lista)
-              'menu': ['enquadrar', 'lista da fonte'] + _MENU_FONTE + ['entrar no mix', 'máscara', 'preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
+              'menu': ['abrir na lente', 'enquadrar', 'lista da fonte'] + _MENU_FONTE + ['entrar no mix', 'máscara', 'preencher a tela', 'auto-nível', 'rebater', 'usar o som deste vídeo', 'duplicar', 'apagar']},
     'atomo': {'fam': list(ATOM_CATS) + ['outros'], 'entra': {'a': 'img', 'b': 'img', 'm': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'},
               'controles': ['knob', 'rot', 'notch', 'btn', 'fader', 'cvj', 'led'], 'recebe': ['alterna', 'opcao:<knob>'],
-              'menu': ['enquadrar', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
+              'menu': ['abrir na lente', 'enquadrar', 'mistura', 'entrada B sem cabo', 'semear agora', 'limpar agora', 'semeia sozinho em', 'limpa sozinho em',
                        'espelhar', 'variações', 'ler o fio A (cena antiga)', 'tirar “só na batida” (cena antiga)',
                        'só no assunto → máscara (cena antiga)', 'só no fundo → máscara (cena antiga)'] + _MENU_FONTE
                       + ['entrar no mix', 'máscara', 'soltar da corrente', 'duplicar', 'apagar']},   # (12-22, painel novo) os gestos do canvas que viraram menu: entraNoMix, maskNode, soltaDaCorrente
     'mistura': {'fam': ['mistura'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {'out': 'img'}, 'controles': ['fader', 'eye', 'cvj'],
-                'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
+                'recebe': ['alterna'], 'menu': ['abrir na lente', 'enquadrar', 'renomear', 'virar saída', 'mandar pra uma saída', 'duplicar', 'apagar']},
     'saida': {'fam': ['saida'], 'entra': {'L': 'img', 'cv': 'cv'}, 'sai': {}, 'controles': ['fader', 'eye', 'cvj'],
-              'recebe': ['alterna'], 'menu': ['enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
+              'recebe': ['alterna'], 'menu': ['abrir na lente', 'enquadrar', 'renomear', 'virar mistura', 'no palco', 'posição e tamanho no palco', 'copiar saída', 'duplicar', 'apagar']},
     'alterador': {'fam': ['alterador'], 'entra': {'trig': 'ev'}, 'sai': {'out': 'cv'}, 'controles': ['botao', 'frequencia', 'adsr'], 'recebe': [],   # adsr = o BOTAO ADSR (12-20: sobe/assenta/nivel/cai no proprio botao)
                   'menu': ['sinal', 'enquadrar', 'duplicar', 'apagar']},
     'adsr': {'fam': ['alterador'], 'entra': {'in': 'cv'}, 'sai': {'out': 'cv'}, 'controles': ['adsr'], 'recebe': [],
@@ -1193,7 +1193,8 @@ MODULES = {
             'menu': ['enquadrar', 'apagar']},
 }
 # o direito num CONTROLE (knob, fader da entrada, controle da MÃO): o movimento e o MIDI daquele controle + o menu do módulo dele
-MODULE_CTRL_MENU = ['movimento', 'movimento e eventos', 'mistura desta entrada', 'aprender MIDI', 'o módulo']
+# (rodada 5, 2026-12-23: 'abrir na lente' = o 1o item do direito numa caixa do mapa; 'enquadrar' fica no menuOf/alterador)
+MODULE_CTRL_MENU = ['quem mexe aqui', 'movimento', 'movimento e eventos', 'mistura desta entrada', 'aprender MIDI', 'tirar o MIDI', 'o módulo']   # (rodada 5) o direito na LINHA do mapa: quem mexe aqui = o L
 
 
 # ===== INVARIANTES (revisão de design, fase 3, 2026-12-05; design/revisao-design/ARQUITETURA.md §3) =====
