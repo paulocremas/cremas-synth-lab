@@ -3639,12 +3639,17 @@ _F3_CONFERE = r"""(() => { const sh = MAPAV.sh, M = sh.getElementById('main'), r
     if (!n.textContent.trim() || n.parentElement.closest('svg, .painel, .pal, .aj')) continue;
     const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (r.width < 1) continue;
     const t = n.textContent.trim(), cx = n.parentElement.closest(CX), k = cx && cx.getBoundingClientRect();
+    if (k && n.parentElement.closest('.pl')){   // (rodada 6a: toda caixa CHEIA) o PLUGUE fica de propósito à esquerda, no vão: não pode cair em cima de OUTRA caixa
+      if (r.left < k.left - 60 || r.right > k.left + 1) ruim.push('plugue longe da caixa: ' + t + ' [' + cx.dataset.id + ']');
+      for (const o of M.querySelectorAll('.bx, .cenas, .tira')){ if (o === cx) continue; const q = o.getBoundingClientRect();
+        if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) ruim.push('plugue em cima de outra caixa: ' + t + ' [' + cx.dataset.id + ' x ' + (o.dataset.id || o.className) + ']'); }
+      continue; }
     if (k && (r.right > k.right + 1 || r.left < k.left - 1 || r.bottom > k.bottom + 2 || r.top < k.top - 2)) ruim.push('fora da caixa: ' + t + ' [' + (cx.dataset.id || cx.className) + ']');
     if (parseFloat(getComputedStyle(n.parentElement).fontSize) < 10) ruim.push('texto < 10 px: ' + t); }
   const cx = [...M.querySelectorAll('.bx, .cenas, .tira')].map(e => [e.getBoundingClientRect(), e]);
   for (let i = 0; i < cx.length; i++) for (let j = i + 1; j < cx.length; j++){ const a = cx[i][0], b = cx[j][0];
     if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) ruim.push('caixa sobre caixa: ' + (cx[i][1].dataset.id || cx[i][1].className) + ' x ' + (cx[j][1].dataset.id || cx[j][1].className)); }
-  const m = M.getBoundingClientRect();
+  const m = (M.querySelector('.mapa') || M).getBoundingClientRect();   // (rodada 6a) o MAPA (rola), não a janela
   for (const [r, e] of cx) if (r.left < m.left - 1 || r.right > m.right + 1) ruim.push('caixa fora do mapa: ' + (e.dataset.id || e.className));
   return ruim; })()"""
 
@@ -6002,19 +6007,22 @@ def t6_hud_motor(c):
 
 LIDOS = "JSON.stringify(Object.fromEntries(lastOverlays.map(o => [o.id, inputsOf(o).map(w => [w.port, w.i ?? null, w.ref])])))"
 
-_F4_CABE = """(() => { const d = MAPAV.dados(), sh = MAPAV.sh, m = sh.getElementById('main').getBoundingClientRect(), cx = [...sh.querySelectorAll('.bx')];
+_F4_CABE = """(() => { const d = MAPAV.dados(), sh = MAPAV.sh, m = sh.querySelector('.mapa').getBoundingClientRect(), cx = [...sh.querySelectorAll('.bx')];
   const R = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, cai = cx.map(R), ruim = [];
   for (let i = 0; i < cai.length; i++){ const a = cai[i]; if (a[0] < m.left - 1 || a[2] > m.right + 1 || a[1] < m.top - 1 || a[3] > m.bottom + 1) ruim.push('fora ' + cx[i].dataset.id);
     for (let j = i + 1; j < cai.length; j++){ const b = cai[j]; if (a[0] < b[2] - 1 && b[0] < a[2] - 1 && a[1] < b[3] - 1 && b[1] < a[3] - 1) ruim.push(cx[i].dataset.id + ' x ' + cx[j].dataset.id); } }
   const faltam = Object.keys(d.G.nos).filter(r => !d.L.caixas[r] && !(d.L.rep || {})[r]);
   return { ruim, faltam, caixas: cx.length }; })()"""   # (rodada 5) a mesa inteira a' vista no mapa: cada caixa no lugar (ou dobrada), nenhuma fora nem em cima de outra
+# (rodada 6a, 2026-12-23, pedido dele: "prefiro arrastar a tela ao invés de comprimir") o mapa NÃO encolhe pra caber na janela: ROLA. "Fora" = fora
+# do MAPA (a área que a vista alcança rolando/arrastando), não da janela
 
 
 @v6
 def t6_vista_padrao_e_o_h(c):
     """/v6 (2026-12-18, pedido: "os quadros nunca aparecem centralizados (...) que o centro fosse por padrão o resultado da tecla H"): abrir, trocar de
     cena e mudar a janela = a vista do H; o que nasce fora dela recentra. (rodada 5) o mapa NÃO tem câmera: a vista é sempre a mesa inteira —
-    abrir, um módulo novo, desfazer e mudar a janela = toda caixa à vista (ou dobrada), nenhuma fora nem em cima de outra"""
+    abrir, um módulo novo, desfazer e mudar a janela = toda caixa à vista (ou dobrada), nenhuma fora nem em cima de outra. (rodada 6a) o mapa
+    não encolhe: "à vista" = dentro do MAPA que rola"""
     def cabe(quando):
         for _ in range(25):
             time.sleep(0.15)
