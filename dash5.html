@@ -10,8 +10,8 @@
   PRISMA — o PAINEL (servido em /, /v5, /v6 pelo src/dash_server.py; hot-reload por mtime). AS DECISÕES moram em DECISOES.md
   (na raiz): em cima "o que vale hoje", embaixo o histórico inteiro com as fontes. Decisão nova = acrescentar lá.
   Mapa do arquivo: <style> (pele, peças, gavetas) · HTML (barra, gavetas, diálogos) · <script>: estado e stream (SSE), controles e MIDI,
-  cenas, grafo (OVERLAYS/BINDINGS, migrateGraph, graphFix), roda e listas, equipamento (entrada, saída, telão, luzes, arquivos, controle),
-  teclado, e no fim o G6 (o canvas: hzLayout, pick, frame, gestos). Testes: tests/dash_gestos.py (gestos), tests/estetica.py (fotos).
+  cenas, grafo (OVERLAYS/BINDINGS, migrateGraph, graphFix), menus e listas, equipamento (entrada, saída, telão, luzes, arquivos, controle),
+  teclado, e no fim o MAPA (MAPA = o layout puro, MAPAV = o desenho e o teclado; o canvas G6 saiu na rodada 5). Testes: tests/dash_gestos.py (gestos), tests/estetica.py (fotos).
 -->
 <style>
   :root {
@@ -1600,7 +1600,6 @@
 
 <script>
 'use strict';
-var G6 = null;   // o canvas dos modulos e' o JOGO (bloco G6, no fim). O canvas HTML de reserva (?html) foi apagado em 2026-11-26 (plano, fase 1)
 // =====================================================================================
 // BASE
 // =====================================================================================
@@ -1845,7 +1844,7 @@ function applySkin(){
   for (const k of [...b.style]) if (k.startsWith('--')) b.style.removeProperty(k);
   for (const [k, v] of Object.entries(SK.css || {})) b.style.setProperty(k, v);
 }
-function setSkin(id){ SK = SKINS[id] || SKINS.atual; LS.set('v6skin', SK.id); applySkin(); if (typeof G6 !== 'undefined' && G6 && G6.reskin) G6.reskin(); renderSkinList(); }
+function setSkin(id){ SK = SKINS[id] || SKINS.atual; LS.set('v6skin', SK.id); applySkin(); renderSkinList(); }
 // CONTRASTE (WCAG): o que cada pele promete (texto >= 4,5:1; ponteiro do knob >= 3:1) — o teste t6_peles cobra
 // a TINTA dos rotulos serigrafados: das cores de texto/plaqueta da pele, a de MAIOR contraste sobre o painel (mod.base[0])
 function renderSkinList(){ const box = document.getElementById('skin-list'); if (!box) return; box.innerHTML = '';
@@ -3656,7 +3655,6 @@ function pushUndo(){
 }
 function umPasso(f){ const n0 = undoStack.length; const v = f(); if (undoStack.length > n0 + 1) undoStack.splice(n0 + 1); return v; }   // um gesto que grava em 2 vezes (nó novo + religar) = UM Ctrl+Z
 function undo(){
-  if (G6 && G6.larga()) return;   // com um cabo na mao, o Ctrl+Z e' devolver o cabo
   if (!undoStack.length) return toast('nada pra desfazer');
   redoStack.push(snapMesa()); applyMesa(undoStack.pop()); toast('desfeito · Ctrl+Shift+Z refaz');
 }
@@ -4402,7 +4400,7 @@ function renderBoxes(){
 // escolhas/chaves (trig: a próxima opção) · entrada de mix/saída (a opacidade) · alterador: frequência/segura, botão + os knobs dele, ADSR.
 // Roda quando a mesa muda (mesaMudou, renderBoxes) e a cada 1 s (o laço): MIDI morto no show é pior que 1 ms.
 let alvosSujos = true, alvosT = 0;
-function mesaMudou(){ alvosSujos = true; if (G6) G6.dirty(); }
+function mesaMudou(){ alvosSujos = true; }
 const ALVO_MOD = /^(row|rowon|sel|bar|lay|vini|vpos|vgo|vrev|vpau|vnext|fundo|frq|hold|btn|bk):/;
 function regAlvos(){
   alvosSujos = false; alvosT = performance.now();
@@ -4772,9 +4770,6 @@ function toggleAtom(key, j){
   const x = stackOf(key)[j]; if (!x) return;
   if (!isMk(key) && key !== POST_KEY && onGrid()) return gridAct({ op: 'fx_off', key, j, file: x.file, off: x.off ? 0 : 1 }, `${fxName(x.file)} ${x.off ? 'liga' : 'desliga'}`);
   if (x.off) delete x.off; else x.off = 1; mesa('b', { ctl: 1 });
-}
-function syncPend(g){   // pedidos esperando a grade: tracejado piscando
-  if (G6){ G6.pend = g || []; return; }   // modo jogo: o quadro desenha
 }
 
 // =====================================================================================
@@ -7557,7 +7552,7 @@ function process(stateOnly){
   const ar = d.scene, trocou = preMesa(d, stale);   // (PRE: daqui pra baixo d.scene, d.overlays… sao os da PROXIMA)
   // TROCOU A CENA: o que esta aba tem e' a mesa da VELHA ate' chegar uma mensagem COM a nova (a aba le so' a ultima por quadro e o servidor so' a repete
   // a cada 1 s). Sem segurar a base, ela passava por atual e mexer nesse meio gravava a cena velha por cima da nova; e o toque de antes nao adia a adocao.
-  if (d.scene !== undefined && (d.scene !== mesaCena || trocou)){ if (mesaCena !== null){ revHold.ov = revHold.b = true; bindTouched = mediaTouched = sgTouched = 0; bindV.corta(); ovlV.corta(); sgV.corta(); pegaCena(); if (G6){ G6.larga(); G6.centra(); } } mesaCena = d.scene; }   // (o cabo na mao era da cena velha)
+  if (d.scene !== undefined && (d.scene !== mesaCena || trocou)){ if (mesaCena !== null){ revHold.ov = revHold.b = true; bindTouched = mediaTouched = sgTouched = 0; bindV.corta(); ovlV.corta(); sgV.corta(); pegaCena(); } mesaCena = d.scene; }   // (o cabo na mao era da cena velha)
   const okB = now() - bindTouched >= TOUCH_MS && !activeDrag && !stale && !inflight.b;
   if (d.bindings && okB) lastBindings = d.bindings;   // no meio de um arrasto o stream nao troca o objeto
   if (d.rev != null && okB && (d.bindings || !revHold.b)){ revBase.b = Math.max(revBase.b || 0, d.rev); revHold.b = false; }   // a mesa desta aba = a do servidor nesta revisao
@@ -7588,7 +7583,7 @@ function process(stateOnly){
   if (d.inputs && d.inputs.audio && now() - selTouched.audio >= TOUCH_MS){ const s = $('#sel-audio'); if (s.value !== d.inputs.audio && [...s.options].some(o => o.value === d.inputs.audio)) s.value = d.inputs.audio; }
   syncCue(d.cue); syncMacros(d.macros);
   lastVpos = d.vpos || {}; vposT = performance.now(); vidFails(lastVpos);   // (12-08) onde cada video esta' (a barra anda sozinha entre um e outro)
-  mvLive = d.mv || {}; mvFreeze = d.mv_freeze || 0; syncMv(); syncPend(d.grid);
+  mvLive = d.mv || {}; mvFreeze = d.mv_freeze || 0; syncMv();
   renderBoxes();   // (a estrutura mudou: os alvos do MIDI se refazem, regAlvos)
   lastAudio = d.audio;
   if (stateOnly) return;
@@ -7612,7 +7607,7 @@ function loop(t){
   requestAnimationFrame(loop);   // (fase 5) o PROXIMO quadro antes de tudo: um erro num quadro (que o console mostra) nao congela o dash pra sempre
   const dt = lastT ? Math.min(0.1, (t - lastT) / 1000) : 0.016; lastT = t;
   process(false);
-  animMeters(dt); pumpPreviews(); if (alvosSujos || t - alvosT > 1000) regAlvos(); if (G6) G6.frame(t); if (MAPAV.on) MAPAV.frame(t);
+  animMeters(dt); pumpPreviews(); if (alvosSujos || t - alvosT > 1000) regAlvos(); if (MAPAV.on) MAPAV.frame(t);
   if (eqOn('audio')) drawSpec(dt);
 }
 

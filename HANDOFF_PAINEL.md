@@ -1,4 +1,5 @@
-ESTADO: rodada 4 + TODA a lista "falta antes da rodada 5" feita e COMMITADA no `master` local (22/12/2026: Q com os blocos, MÃO, L com eventos, a lente da etapa, o menu pelo direito, a medida), NÃO enviada (push/tag/release só quando ele pedir) · PRÓXIMO: a rodada 5 (cortar o G6) SÓ com a aprovação dele (conferências de 23/12 feitas, abaixo)
+ESTADO (23/12/2026, fim do chat): RODADA 5 (cortar o G6) EM ANDAMENTO, aprovada por ele ("pode cortar o G6, nos 3 passos"). O canvas G6 SAIU do `dash5.html`
+(commits locais até o da limpeza do `var G6`); faltam: juntar a FAIXA 3 dos testes, a wiki, as conferências, MEDIDAS, entregar no app. NADA enviado (push/tag/release só quando ele pedir).
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
 ## Onde está
@@ -43,15 +44,44 @@ Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/pain
 - `tests/quadros.py --contra 8e7a83d`: ok (9 cenas, diferença 0). Gestos inteiros (2 metades): 157 ok. `dash_gestos.py mapa`: 8 ok.
 - App (`dist/prisma` e `~/.local/share/prisma`) = o repo (`dash5.html`, `src/*.py`), conferido com `cmp`.
 
-## Rodada 5 (só quando o de cima estiver feito e ele aprovar)
-Cortar o G6: os 143 testes conforme a tabela §9 do inventário (42 seguem, 28 trocam a consulta, 33 portar, 24 trocar o gesto, 4 viram conferência, 12 saem);
-`v6_open` e as consultas `NK`/`CT`/`CTXY`/`CJXY`/`SRC`/`FREE` passam a ler os dados. Fora do bloco G6 há 55 usos (`G6.scene` 17, `G6.dirty` 10, `G6.swatch` 9…).
-Mudam junto: `tests/estetica.py`, `tela_foto.py`, `paineis_foto.py`, `v6_foto.py`, `medir_dash.py`, `stress.py` (o macaco e o `t_escala`). ATENÇÃO: os alvos MIDI dos módulos
-(`reg`/`regCtrl`: knob, fader, botão, vídeo, fundo, opções) são registrados no `build()` do G6 — o mapa lê `CTRL[id]`: virar função de dados ANTES de cortar.
-CLAUDE.md: a parte do
-"Dash" reescrita curta; wiki (`#tela`, `#teclas`) e a página leiga.
+## Rodada 5 — o que já foi (23/12, commits no `master` local)
+- `488ccd4` passo 1: alvos do MIDI dos módulos pelos DADOS (`regAlvos`, `mesaMudou`), aviso sem saída pelos dados.
+- `0573954` passo 2 (1/2): o G6 sai (bloco, `#grid`, inspetor, PROGRAMA flutuante, roda, arrasto da biblioteca, popover, coluna CONTROLES, 166 regras de CSS).
+  Gaveta CENAS (decisão dele: `abreCenas`, `#left` com `cn-open`); a paleta ganha fonte nova/mixer/saída/receitas/peles; família = cor plana (`famCor`).
+- `23483f3` ajudantes dos gestos (`KX`/`RX`/`RK`/`SRCK`/`OUTK`, `mx`/`caixa`/`foca`/`linha`/`ci_de`) + `GESTOS_SLOT=k` (portas 8820+k / 9360+k: rodar faixas em paralelo).
+- `30e5d93` passo 3 (parte): `estetica.py`/`tela_foto.py`/`paineis_foto.py`/`medir_dash.py`/`stress.py` (macaco, abas, `t_escala`) no mapa; `v6_foto.py` saiu;
+  o mapa ROLA pros dois lados (`V.esq`) e `LY.monta` desiste cedo (show de 150 caixas: refaz 0,9 s → 0,2 s); `moduleMenu` sem `t.lente`; DECISOES.md 2026-12-23.
+- Faixas 1, 2 e 4 dos testes de gesto portadas (merges `57d4dff`, `a034562`, `55eca72`); contrato `dash_data.MODULES` sem 'enquadrar' nem o módulo 'evento'
+  (alterador/adsr = sinal, duplicar, apagar); trava `refaz_ms` ≤ 450 no `t_escala`; CLAUDE.md (Dash, MAPA) reescrito.
+- Último commit: limpeza dos `if (G6…)` e do `var G6` (só sobra em comentário).
+
+## Rodada 5 — o que FALTA (nesta ordem)
+1. **FAIXA 3 dos testes** (linhas ~3747–5325 do `tests/dash_gestos.py`): um agente estava portando no worktree `.claude/worktrees/agent-a72e34efd8393f0c5`
+   (branch `worktree-agent-a72e34efd8393f0c5`, base `23483f3`; mexe em `dash5.html` e `tests/dash_gestos.py`). Se ele não chegou a commitar: `git -C <worktree> diff`
+   e conferir/terminar lá (`GESTOS_SLOT=3 .venv/bin/python tests/dash_gestos.py <palavra>`), commitar e fazer merge no `master` (conflitos prováveis no `dash5.html`:
+   juntar os dois lados, como no `refaz` da faixa 4).
+2. **Wiki**: um agente estava reescrevendo `docs/wiki.html` (verbetes além de `#tela`/`#teclas`, que já fiz) e `docs/index.html` NO `master` (sem commit). Ler o `git diff docs/`,
+   conferir que nenhum verbete cita canvas/roda/inspetor/arrastar da biblioteca, e commitar.
+3. **Limpar**: geometria do canvas antigo que ainda roda pra dar `xy` a módulo novo (`hzLayout`, `boxH`/`boxW`, `rectOfNode`, `autoPlace`, `declutter`, `ctlSpot`/`ctlLay`/`CTL6`,
+   `tvNode`/`tvSrcNode`, `filKids`, ~250 linhas; o mapa ignora `xy`: conferir quem lê antes de cortar) e, nos testes, os ajudantes velhos sem uso (`NK`, `SRC`, `CT`, `CTXY`, `CJXY`,
+   `scr`, `wire_pt`, `FREE`, `INSP`, `MENU`, `menu_click`, `_evt`, `MENUS_SEM_CORTE`, `click_node`, `OUT_SRC`, `press_item`/`open_sector`) — `grep` antes.
+   Ferramentas úteis (scratchpad, podem ter sumido): `ana/indef.py` (nome chamado sem definição), `ana/ids.py` (`$('#x')` sem elemento), `ana/morto.py`.
+4. **Conferir**: gestos inteiros em 2 metades (`dash_gestos.py 1/2` e `2/2`, podem rodar juntas), `tests/quadros.py --contra 488ccd4`, `tests/stress.py` (monkey, abas, escala),
+   self-checks, `tests/tudo.sh`.
+5. **MEDIDAS** (`design/refatora/MEDIDAS.md`, prometido): medir com a máquina PARADA, antes (`488ccd4`, um worktree) × depois. Números de 23/12 com carga:
+   linhas 12.435 → 9.312; abrir 1.847 → 1.088 ms; parado/andando 60 fps nos dois; heap 8,1 → 6,4 MB; `--mapa` 38 caixas 60 fps, refaz ~25 ms.
+6. HANDOFF + commit; **entregar no app** (`dash5.html` + `src/*.py` menos `tuning.py` em `dist/prisma/` e `~/.local/share/prisma/`, `cmp`). Prometido: o app só recebe
+   depois do passo 3. Remover os worktrees dos agentes (`git worktree remove`; o de `agent-a72e…` está `locked`: `--force` só depois do merge).
+
+## Pendências de DESIGN pra mostrar a ele (o G6 tinha, o mapa não; não inventar gesto)
+1. 2 cliques no knob = volta ao padrão. 2. Ligar o comparador (½) de um alterador no LIGA de uma etapa (`cmp:<id>`). 3. Inverter todas as ligações de um alterador
+num gesto (hoje ⇅ por faixa no Q). 4. Aviso "sem saída" em cima do canvas (`#no-out`) saiu (a saída nova está na paleta/menu). 5. Favoritos e recentes da roda
+(a paleta não tem). 6. Menu do direito num FIO (fio não é clicável no mapa). 7. Marca de uma tecla com vários alvos. 8. Checagem de contraste por pele saiu junto
+com o `skinContrast` (testes `pele_unica`/`peles`). (`ledOutro` era código morto.)
 
 ## Armadilhas que já custaram tempo
+- Worktree de agente (Agent com `isolation: worktree`) nasce num commit VELHO (`f1255ef`): mandar ele fazer `git reset --hard <commit atual>` antes de começar.
+- `tests/dash_gestos.py` agora tem DOIS jeitos de achar as coisas: os ajudantes do mapa (usar) e os antigos do G6 (saindo). `v6_open` espera o MAPAV montar a fixture.
 - `tests/dash_gestos.py` JÁ TEM uma `def tecla(c, k, code, vk, mods=0)` (linha ~4541): uma segunda com o mesmo nome derruba testes de outros lugares. O teste do mapa usa `tecm`.
 - A janela dos gestos tem 1366×635: com a lente aberta o mapa ROLA; caixa fora da vista = clique que cai em outra coisa.
 - Linha de lente/bloco do Q que guarda um OBJETO da mesa (o átomo, a camada) fica velha quando o SSE troca os objetos sem mudar a forma (a lente não
