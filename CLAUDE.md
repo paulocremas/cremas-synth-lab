@@ -118,9 +118,11 @@ Cada ferramenta isolada, depois comparar, só então compor.
   (`boxDrag`); click pós-arrasto é engolido (`swallowClick` — em teste, chamar o handler). Módulo novo entra por `entraNo` (nunca `lastOverlays.push` + `binding`: a chave pode ter a pilha de um apagado). Rolar a vista NÃO refaz fios; escolher nó/fio
   não entra no `cvSig`; segurando knob, `renderCtl`/`renderBoxes` esperam. Nada que encha a tela no `frame()` a cada quadro (rasterização
   que o `G6.stats.ms` não vê) — medir o fps, não só o ms.
-- **MAPA NOVO** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–3): bloco `MAPA` (layout puro, `MAPA.topo`; `tests/mapa_layout.py`) +
+- **MAPA NOVO** (painel novo, `PROMPT_DESIGN_3_IMPLEMENTA.md`; rodadas 1–4): bloco `MAPA` (layout puro, `MAPA.topo`; `tests/mapa_layout.py`) +
   `MAPAV` (desenho em Shadow DOM `#mapa`, botão "mapa novo" = `LS.mapaNovo`; o G6 segue montando escondido até a rodada 5). Prévias de toda
   etapa = UM pedido `/frame?which=atlas&src=k1|k2…` (≤25 células 192×108, 8 Hz, uma leitura PBO). Medir: `tests/medir_dash.py --mapa`, `tests/medir_previas.py`.
+  TECLADO do mapa (rodada 4) = um `keydown` do `MAPAV` na CAPTURA da janela (`stopPropagation`: o Esc segurado segue); tabela `MAPAV.TECLAS` (`donoRepetido`), paleta `itensPal`,
+  ligar = `liga_` (nó novo no meio do fio: NÓ = ÁTOMO); `alvoMidi` = o controle em foco. Teste `t6_mapa_teclado` (os caminhos do show).
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:
   `/tela`, `/camera`); abrir já desdobrado = `abreDobra(parte, linha)`. Linha que dobra = `.eq-dob`, conferido = `.eq-ck`. LUGAR = `/lugar` (`tuning.LUGARES`; lê `CASAS`
   e `AUDIO_PERFIS` antigos). Chave que saiu da tela segue LIDA (inventário: `design/refatora/EQUIPAMENTO.md`).

@@ -1546,3 +1546,24 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - **Botão "mapa novo"** em tela de até 1450 px mostra só "mapa": inteiro, empurrava o BLACKOUT pra fora da barra em 1366 (`t6_cenas_lista`,
   `t6_midi_cenas`, `t6_botoes_parados` falhavam desde a rodada 3 do painel novo).
 - `tests/pre_motor.py` espera a saída assentar (até 15 s, não preta e dois quadros iguais) antes da 1ª foto: neste PC ela ainda subia nos 1,5 s fixos.
+
+### 2026-12-22 — painel novo, rodada 4: o teclado do mapa (pedido: "vamos continuar a aplicação do novo design antes de publicar")
+- **As teclas do clicável aprovado**, com o mapa ligado: setas (etapa e controle), `−` `=` (valor; Shift = 10), `1`–`5` (nível), `0` (liga/desliga), `Z` lente, `Q` quem mexe,
+  `Enter` ligar depois, `Shift+Enter` em paralelo, `L` quem mexe aqui, `X` pausa, `Del` solta, `Shift+Del` apaga, `Ctrl+D` duplica, `Menu`/`Shift+F10` o menu da etapa, `B` segurado = o botão,
+  `Ctrl+K` a paleta, `?` a lista. Espaço, P, M, Shift+M, ponto, Ctrl+Z e as letras de cena ficam no teclado de sempre. A lista confere: nenhuma tecla com dois donos.
+- **Onde mora**: um `keydown` do `MAPAV` na captura da janela, que só age com o mapa ligado e para ali o que é dele. Com o mapa desligado, o canvas segue com as teclas de antes
+  (`+` `−` zoom, `Enter` roda, 1–9 fileira, H/G).
+- **Ligar depois** (decidido pelo padrão, reverter se pedido): o efeito novo nasce como NÓ PRÓPRIO no meio do fio que sai da etapa (quem lia a etapa passa a ler o novo), seguindo
+  a regra NÓ = ÁTOMO; só entra na pilha quando a etapa já tem átomos depois dela (cena antiga). **Em paralelo** = um irmão: lê o mesmo que a etapa em foco (não vai pro ar até
+  alguém ler ele). Mix: só depois; SAÍDA: nem depois nem em paralelo (é o fim).
+- **`B`** no lugar do "J" do clicável: a letra própria de cada botão pede um dado novo na cena; enquanto não pedirem, `B` aperta o botão que mexe no controle em foco (ou o
+  escolhido no Q), como o `B` de hoje com o botão escolhido no canvas.
+- **Letra do mapa que também é de uma cena** (Z, Q, X): tocar = a função, segurar = a cena, como o P. `H` e `G` não fazem nada no mapa (não há vista); com cena na letra, segurar põe ela.
+- **Paleta** (`Ctrl+K`): ações (com a tecla de cada uma), etapas, cenas (Enter = vira PRÓXIMA; segurar a letra = no ar) e, com uma fonte em foco, "trocar a fonte" (a lista da
+  mídia) e "a próxima da lista".
+- **Faixa de teclas** embaixo do mapa (como no clicável) só em janela com 720 px de altura ou mais: abaixo disso o mapa precisava rolar e a altura vai pra ele. As teclas seguem no
+  `?` e nos botões Z, Q e Ctrl K da linha de cima; o número do nível aparece em cada zona e o clique nele pula pro nível.
+- Teste `t6_mapa_teclado`: os caminhos do show pelo teclado (GO, PRÉ, learn de um tiro, trocar a imagem, botão) e o resto da tabela, conferindo nos dados.
+- **`L` = quem mexe aqui** (recomendação aprovada no inventário): a paleta com os movimentos que já estão na cena, os novos da roda (LFO, envelopes, segue o som, imagem…)
+  e o learn do aparelho; escolher liga no controle em foco pelo `linkMv` de sempre (o knob que já tinha outro SOMA, como o cabo). A entrada de um mix ainda não: avisa.
+- Fica pra depois: `L` na entrada do mix, "recebe de" escolhível na lente, a letra própria de cada botão.

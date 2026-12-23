@@ -1500,6 +1500,186 @@ def t6_mapa_desenho(c):
         c.js("MAPAV.liga(false); return 1")
 
 
+def tecm(c, key, code=None, vk=0, mods=0, sobe=True):   # uma tecla de verdade (CDP), com o code certo (Digit1, ArrowLeft…); mods: 2 Ctrl, 8 Shift
+    code = code or ('Key' + key.upper() if len(key) == 1 and key.isalpha() else key)
+    vk = vk or (ord(key.upper()) if len(key) == 1 else {'Enter': 13, 'Escape': 27, 'Delete': 46, 'ArrowLeft': 37, 'ArrowUp': 38, 'ArrowRight': 39, 'ArrowDown': 40}.get(key, 0))
+    c.send('Input.dispatchKeyEvent', type='keyDown', key=key, code=code, windowsVirtualKeyCode=vk, modifiers=mods)
+    if sobe:
+        c.send('Input.dispatchKeyEvent', type='keyUp', key=key, code=code, windowsVirtualKeyCode=vk, modifiers=mods)
+    time.sleep(0.12)
+
+
+@v6
+def t6_mapa_teclado(c):
+    """(painel novo, PROMPT 3 rodada 4, 2026-12-22) o TECLADO do mapa novo (as teclas do clicável aprovado): setas andam entre as caixas e os
+    controles; − = mudam o valor de verdade (Shift = 10); 1–5 pulam pro nível; Z abre a lente, Q quem mexe (← → escolhe), Esc fecha;
+    Ctrl+K = a paleta (digitar filtra, Enter vai até a etapa); Enter = ligar um efeito DEPOIS (no meio do fio: quem lia a etapa passa a ler o
+    novo); 0 liga/desliga; Shift+Del apaga; X pausa e Del solta o movimento; M = learn de um tiro no controle em foco; B segurado = o
+    botão do controle; ? = as teclas, nenhuma com dois donos; P (PRÉ) e as letras de cena seguem no teclado de sempre."""
+    sh = "MAPAV.sh"
+    a0, cenas_feitas = c.js("return activeScene"), False
+    try:
+        c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src);
+          const f = n => lastShaderList.find(x => x.endsWith('/' + n + '.frag'));
+          const antes = new Set(lastOverlays.map(chKey)), novo = m => { newNode(ref, [40 + 700 * Object.keys(window.__mk || {}).length, 1400], newModule(f(m)));
+            (window.__mk = window.__mk || {})[m] = lastOverlays.map(chKey).find(k => !antes.has(k) && !Object.values(window.__mk).includes(k)); };
+          window.__mk = {}; novo('Paleta'); novo('Contornar'); newCtl({ kind: 'lfo' }, [40, 2000]); newCtl(ctlItems().find(i => i.name === 'botão').spec, [400, 2000]);
+          window.__lfo = ctlStore()[ctlStore().length - 2].id; window.__bot = ctlStore()[ctlStore().length - 1].id; cvSig = ''; renderBoxes(); return 1""")
+        time.sleep(0.6)
+        c.js("""linkMv(__mk.Paleta, 0, 'matiz', __lfo); linkMv(__mk.Contornar, 0, 'espessura', __bot);
+          const antes = new Set(lastOverlays.map(chKey)); newNode('@' + ensureRowId(rowOf(__mk.Contornar)), [1500, 1400], newModule(lastShaderList.find(x => x.endsWith('/Grao.frag'))));
+          __mk.Grao = lastOverlays.map(chKey).find(k => !antes.has(k)); MAPAV.liga(true); return 1""")   # (o Grão lê o Contornar: o Enter liga no meio desse fio)
+        time.sleep(0.9)
+        rot = lambda m: c.js(f"const d = MAPAV.dados(); return Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk['{m}'])")
+        est = lambda: c.js("return MAPAV.estado()")
+        # foco e setas
+        c.js(f"MAPAV.focaEm({json.dumps(rot('Contornar'))}); return 1"); time.sleep(0.3)
+        e0 = est()
+        assert e0['foco']['id'] == rot('Contornar') and e0['foco']['ci'] == 0, f'focaEm devia pôr o foco na caixa: {e0}'
+        tecm(c, 'ArrowDown')
+        assert est()['foco']['ci'] == 1, f'↓ devia ir pro 2º controle: {est()}'
+        tecm(c, 'ArrowUp')
+        k = est()['k']
+        assert k and est()['foco']['ci'] == 0, f'↑ devia voltar pro 1º controle: {est()}'
+        # − = : o valor
+        acha = "return knobsOf(stackOf(__mk.Contornar)[0].file).find(n => knobLabel(n) === MAPAV.estado().k.n && !(stackOf(__mk.Contornar)[0].mod || {})[n]) || null"
+        nome = c.js(acha)
+        for _ in range(6):   # desce até um knob comum sem movimento (o 1º é a opacidade = o fader; a espessura segue o botão)
+            if nome:
+                break
+            tecm(c, 'ArrowDown'); nome = c.js(acha)
+        assert nome, f"o Contornar devia ter um knob sem movimento: {est()}"
+        N = json.dumps(nome)
+        v0 = c.js(f"return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], {N})")
+        if v0 > 0.8:
+            tecm(c, '-', 'Minus', 189, 8); tecm(c, '-', 'Minus', 189, 8); tecm(c, '-', 'Minus', 189, 8)
+            v0 = c.js(f"return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], {N})")
+        tecm(c, '=', 'Equal', 187)
+        v1 = c.js(f"return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], {N})")
+        tecm(c, '+', 'Equal', 187, 8)
+        v2 = c.js(f"return knobV(__mk.Contornar, stackOf(__mk.Contornar)[0], {N})")
+        assert abs(v1 - v0 - 0.01) < 0.002 and abs(v2 - v1 - 0.10) < 0.002, f'= devia subir 1 e Shift+= 10: {v0} → {v1} → {v2}'
+        time.sleep(0.5)
+        assert c.js(f"return Math.abs(lastBindings[__mk.Contornar].shaders[0].fx[{N}] - {v2}) < 0.002"), 'o valor mudado pela tecla devia ir pros dados (gravado)'
+        # → ← andam entre caixas; 1–5 = nível
+        tecm(c, 'ArrowLeft')
+        assert est()['foco']['id'] != rot('Contornar'), f'← devia sair da caixa: {est()}'
+        tecm(c, '5', 'Digit5', 53)
+        nv = c.js("const d = MAPAV.dados(); return d.G.nos[d.foco.id].nv")
+        assert nv == 5, f'5 devia pular pra SAÍDA: nível {nv}'
+        tecm(c, '1', 'Digit1', 49)
+        assert c.js("const d = MAPAV.dados(); return d.G.nos[d.foco.id].nv") == 1, '1 devia pular pra uma FONTE'
+        # Z, Q, Esc
+        tecm(c, 'z')
+        assert est()['painel'] == 'lente', f'Z devia abrir a lente: {est()}'
+        tecm(c, 'z')
+        assert est()['painel'] is None, 'Z de novo devia fechar a lente'
+        tecm(c, 'q')
+        e = est(); assert e['painel'] == 'qm', f'Q devia abrir quem mexe: {e}'
+        n_mv = c.js(f"return {sh}.querySelectorAll('.nq').length")
+        if n_mv > 1:
+            q0 = e['qmSel']; tecm(c, 'ArrowRight')
+            assert est()['qmSel'] == (q0 + 1) % n_mv, f'→ no Q devia escolher o próximo movimento: {est()}'
+        tecm(c, 'Escape')
+        assert est()['painel'] is None, 'Esc devia fechar quem mexe'
+        # Ctrl+K: a paleta acha a etapa
+        tecm(c, 'k', mods=2)
+        assert (est()['pal'] or {}).get('modo') == 'tudo', f'Ctrl+K devia abrir a paleta: {est()}'
+        c.send('Input.insertText', text=rot('Contornar') + ' contornar'); time.sleep(0.3)
+        assert est()['pal']['n'] >= 1, f'digitar devia filtrar: {est()}'
+        tecm(c, 'Enter'); time.sleep(0.3)
+        assert est()['pal'] is None and est()['foco']['id'] == rot('Contornar'), f'Enter na paleta devia ir até o Contornar: {est()}'
+        # Enter: ligar um efeito DEPOIS, no meio do fio
+        leitores = c.js("""const d = MAPAV.dados(), U = d.T.un, uid = r => U[r].uid, quem = r => Object.keys(U).filter(x => U[x].a === uid(r) || U[x].b === uid(r) || (U[x].L || []).some(l => l.a === uid(r))).map(x => (U[x].it ? U[x].it.id : U[x].key) + '|' + U[x].file), cont = Object.keys(d.G.nos).find(r => U[r].key === __mk.Contornar); return quem(cont)""")
+        assert leitores, 'alguém devia ler o Contornar (a saída da faixa)'
+        tecm(c, 'Enter')
+        assert (est()['pal'] or {}).get('modo') == 'ligar', f'Enter devia abrir a lista de efeitos: {est()}'
+        c.send('Input.insertText', text='neon'); time.sleep(0.3)
+        tecm(c, 'Enter'); time.sleep(0.6)
+        r = c.js("""const d = MAPAV.dados(), U = d.T.un, uid = r => U[r].uid, quem = r => Object.keys(U).filter(x => U[x].a === uid(r) || U[x].b === uid(r) || (U[x].L || []).some(l => l.a === uid(r))).map(x => (U[x].it ? U[x].it.id : U[x].key) + '|' + U[x].file), cont = Object.keys(d.G.nos).find(r => U[r].key === __mk.Contornar); const u = U[d.foco.id];
+          return { file: u.file || '', le: u.a === uid(cont), depois: quem(d.foco.id), key: u.key, j: u.j }""")
+        assert r['file'].endswith('/Neon.frag') and r['le'], f'o Neon devia nascer em foco, lendo o Contornar: {r}'
+        assert sorted(r['depois']) == sorted(leitores), f'quem lia o Contornar devia passar a ler o Neon: {leitores} → {r["depois"]}'
+        NK_, NJ = json.dumps(r['key']), r['j']
+        # 0 liga/desliga; Shift+Del apaga
+        tecm(c, '0', 'Digit0', 48); time.sleep(0.4)
+        assert c.js(f"return (stackOf({NK_})[{NJ}] || {{}}).off") == 1, '0 devia desligar a etapa em foco'
+        tecm(c, '0', 'Digit0', 48); time.sleep(0.4)
+        assert not c.js(f"return (stackOf({NK_})[{NJ}] || {{}}).off"), '0 de novo devia ligar'
+        tecm(c, 'Delete', 'Delete', 46, 8); time.sleep(0.6)
+        assert not c.js("return Object.values(lastBindings).some(b => (b.shaders || []).some(s => /Neon\\.frag$/.test(s.file) && s.id && !window.__tinha))"), 'Shift+Del devia apagar o Neon'
+        assert sorted(c.js("""const d = MAPAV.dados(), U = d.T.un, uid = r => U[r].uid, quem = r => Object.keys(U).filter(x => U[x].a === uid(r) || U[x].b === uid(r) || (U[x].L || []).some(l => l.a === uid(r))).map(x => (U[x].it ? U[x].it.id : U[x].key) + '|' + U[x].file), cont = Object.keys(d.G.nos).find(r => U[r].key === __mk.Contornar); return quem(cont)""")) == sorted(leitores), 'apagar o Neon devia fechar o fio de volta no Contornar'
+        # X pausa, Del solta (o matiz da Paleta no LFO)
+        c.js("const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk.Paleta), ci = d.G.nos[r].cs.findIndex(k => k._o.id.endsWith(':matiz')); MAPAV.focaEm(r, ci); return 1")
+        time.sleep(0.3)
+        assert est()['k']['q'] == 'alt', f'o matiz devia estar no LFO: {est()["k"]}'
+        tecm(c, 'x'); time.sleep(0.3)
+        assert c.js("return stackOf(__mk.Paleta)[0].mod.matiz.pausa") == 1, 'X devia pausar o movimento do controle em foco'
+        tecm(c, 'x'); time.sleep(0.3)
+        assert not c.js("return stackOf(__mk.Paleta)[0].mod.matiz.pausa"), 'X de novo devia soltar a pausa'
+        tecm(c, 'Delete'); time.sleep(0.4)
+        assert not c.js("return !!(stackOf(__mk.Paleta)[0].mod || {}).matiz"), 'Del devia soltar o movimento do controle'
+        # L = quem mexe aqui: liga de volta no LFO que já está na cena
+        tecm(c, 'l'); time.sleep(0.3)
+        assert (est()['pal'] or {}).get('modo') == 'mexe', f'L devia abrir "quem mexe aqui": {est()}'
+        c.send('Input.insertText', text='já na cena lfo'); time.sleep(0.3)
+        tecm(c, 'Enter'); time.sleep(0.5)
+        assert c.js("return ((stackOf(__mk.Paleta)[0].mod || {}).matiz || {}).id") == c.js("return __lfo"), 'L › o LFO da cena devia ligar no matiz'
+        assert est()['k']['q'] == 'alt', f'o controle devia mostrar o LFO de novo: {est()["k"]}'
+        # M = learn de um tiro no controle em foco
+        tecm(c, 'm'); time.sleep(0.3)
+        r = c.js("return [!!MIDI.um, MIDI.armed, MAPAV.estado().k.id]")
+        assert r[0] and r[1] == r[2], f'M devia armar o learn de um tiro no controle em foco: {r}'
+        tecm(c, 'm'); time.sleep(0.3)
+        assert not c.js("return MIDI.learn"), 'M de novo devia desistir'
+        # B segurado = o botão do controle em foco (a espessura do Contornar segue o botão)
+        c.js("const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === __mk.Contornar), ci = d.G.nos[r].cs.findIndex(k => k._o.id.endsWith(':espessura')); MAPAV.focaEm(r, ci); return 1")
+        time.sleep(0.3)
+        tecm(c, 'b', sobe=False); time.sleep(0.2)
+        assert c.js("return btnHeld(__bot).on") is True, 'B segurado devia apertar o botão do controle em foco'
+        c.send('Input.dispatchKeyEvent', type='keyUp', key='b', code='KeyB', windowsVirtualKeyCode=66); time.sleep(0.2)
+        assert c.js("return btnHeld(__bot).on") is False, 'soltar o B devia soltar o botão'
+        # ? = as teclas (nenhuma com dois donos); Esc fecha
+        tecm(c, '?', 'Slash', 191, 8)
+        assert est()['aj'] and c.js("return MAPAV.donoRepetido()") is None, 'a lista de teclas abre, nenhuma com dois donos'
+        tecm(c, 'Escape')
+        assert not est()['aj'], 'Esc devia fechar a lista de teclas'
+        # trocar a imagem da fonte pela paleta (Ctrl+K › "trocar a fonte" › o arquivo)
+        assert c.js("return lastMedia.length") >= 1, 'a pasta de mídia dos gestos devia ter um arquivo'
+        c.js("""const d = MAPAV.dados(), U = d.T.un; if (!Object.keys(d.G.nos).some(r => U[r].kind === 'src' && !isTapKey(U[r].file) && lastMedia.some(m => m.file !== U[r].file))){
+          entraNo({ file: 'webcam:/dev/video0', opacity: 1, id: 'c' + rid(), n: nextNo(), xy: [40, 2600] }); sendOverlays(true); } return 1""")   # (a suíte pode ter deixado a cena sem fonte de arquivo)
+        time.sleep(0.5)
+        alvo = c.js("""const d = MAPAV.dados(), U = d.T.un, r = Object.keys(d.G.nos).find(r => U[r].kind === 'src' && !isTapKey(U[r].file) && lastMedia.some(m => m.file !== U[r].file));
+          const o = r && lastMedia.find(m => m.file !== U[r].file); return r ? [r, U[r].row.id || '', o.file] : null""")
+        assert alvo, 'a cena de teste devia ter uma fonte de arquivo e outra mídia'
+        if alvo:
+            c.js(f"if (!rowOf(MAPAV.dados().T.un[{json.dumps(alvo[0])}].key).id) ensureRowId(rowOf(MAPAV.dados().T.un[{json.dumps(alvo[0])}].key)); MAPAV.focaEm({json.dumps(alvo[0])}); return 1")
+            rid_ = c.js(f"return MAPAV.dados().T.un[{json.dumps(alvo[0])}].row.id"); time.sleep(0.3)
+            tecm(c, 'k', mods=2); c.send('Input.insertText', text='trocar a fonte'); time.sleep(0.3); tecm(c, 'Enter'); time.sleep(0.3)
+            assert (est()['pal'] or {}).get('modo') == 'fonte', f'"trocar a fonte" na paleta devia abrir a lista de mídia: {est()}'
+            c.send('Input.insertText', text=alvo[2]); time.sleep(0.3); tecm(c, 'Enter')
+            ok = False
+            for _ in range(20):
+                if c.js(f"return (lastOverlays.find(o => o.id === {json.dumps(rid_)}) || {{}}).file") == alvo[2]:
+                    ok = True; break
+                time.sleep(0.15)
+            assert ok, f'a fonte em foco devia passar a mostrar {alvo[2]}'
+        # P (PRÉ) e GO (Espaço) seguem no teclado de sempre, com o mapa aberto (duas cenas de teste)
+        cenas_do_pre(c, 'mt-a', 'mt-b'); cenas_feitas = True
+        c.js("MAPAV.liga(true); return 1"); time.sleep(0.5)
+        tecm(c, 'p'); time.sleep(0.8)
+        assert c.js("return PRE.quer") is True, 'P devia ligar o PRÉ com o mapa aberto'
+        tecm(c, 'p'); time.sleep(0.8)
+        assert c.js("return PRE.quer") is False, 'P de novo devia sair do PRÉ'
+        c.js("cueScene('mt-b'); return 1"); time.sleep(0.6)
+        tecm(c, ' ', 'Space', 32); time.sleep(1.5)
+        assert c.js("return noAr") == 'mt-b', f'Espaço (GO) devia pôr a PRÓXIMA no ar com o mapa aberto: {c.js("return [noAr, lastCue]")}'
+    finally:
+        c.js("MAPAV.liga(false); if (MIDI.learn) setLearn(false); if (PRE.quer) preLiga(false); return 1")
+        if cenas_feitas:
+            tira_cenas(c, a0, 'mt-a', 'mt-b')
+
+
 def outra_aba(path, body, base):
     """um POST como se fosse OUTRA aba (id proprio + a base dela), direto no servidor dos gestos"""
     req = urllib.request.Request(f'http://127.0.0.1:{PORT}{path}', data=json.dumps(body).encode(), method='POST',

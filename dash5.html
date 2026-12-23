@@ -2732,7 +2732,7 @@ reg('learn', { kind: 'trig', get: () => MIDI.learn, fire: () => { MIDI.learnDown
 // se mexeu; mexeu no controlador = atribui e o learn sai sozinho (MIDI.um). M de novo = desiste. Com a sessao aberta, M so' escolhe o alvo.
 // Quem sabe O QUE esta' embaixo do mouse e' a tela (G6.midiSob); o resto nao depende do canvas.
 function alvoMidi(){
-  const el = [...document.querySelectorAll('[data-midi]:hover')].pop(), id = el ? el.dataset.midi : G6 && G6.midiSob() || MIDI.ult;
+  const el = [...document.querySelectorAll('[data-midi]:hover')].pop(), id = el ? el.dataset.midi : MAPAV.on ? MAPAV.alvo() || MIDI.ult : G6 && G6.midiSob() || MIDI.ult;
   return id && CTRL[id] && midiAlvoExiste(id) ? id : ''; }
 function umTiro(id = alvoMidi()){
   if (MIDI.um){ const mesmo = !id || MIDI.armed === id; setLearn(false); if (mesmo) return; }
@@ -9423,11 +9423,23 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
 .nq{position:absolute;border:1px solid var(--c);background:var(--px);padding:3px 5px;font-size:11px;white-space:nowrap;cursor:pointer;overflow:hidden}.nq .d{color:var(--dim)}
 .nq.pk{outline:2px solid var(--sel);outline-offset:1px}.nq.pausa{border-style:dashed}
 .preq{position:absolute;pointer-events:none;z-index:5;border:4px solid var(--prox);outline:1px solid #000}
-.preq .rot{position:absolute;right:6px;bottom:4px;background:var(--prox);color:#000;font-weight:bold;padding:1px 7px;font-size:12px}`;
+.preq .rot{position:absolute;right:6px;bottom:4px;background:var(--prox);color:#000;font-weight:bold;padding:1px 7px;font-size:12px}
+:host{position:relative}kbd{font:inherit;color:#fff;border:1px solid #666;padding:0 4px;margin-right:4px}.nv kbd{font-size:11px;margin:0}.nv[data-niv]{cursor:pointer}
+#vis button kbd{margin:0 5px 0 0;border-color:#555;font-size:11px;padding:0 3px}#vis button.on kbd{color:#000;border-color:#000}
+#tk{flex:none;height:24px;display:flex;align-items:center;gap:4px;white-space:nowrap;overflow:hidden;font-size:11px;color:var(--dim);border-top:1px solid var(--ln)}
+#tk button{height:22px;padding:0 5px;color:var(--dim);display:flex;align-items:center}#tk button:hover{color:#fff;outline:1px solid #555}#tk button.so{cursor:default}#tk button.so:hover{outline:0;color:var(--dim)}
+@media (max-height:719px){#tk{display:none}}   /* (janela baixa: a altura vai pro mapa; as teclas seguem no ? e nos botões Z, Q, Ctrl K) */
+#ov{position:absolute;inset:0;pointer-events:none;z-index:30}
+.pal{position:absolute;left:50%;top:60px;width:620px;max-width:calc(100% - 20px);transform:translateX(-50%);border:1px solid #fff;background:#0c0c0c;pointer-events:auto}
+.pal input{width:100%;font:inherit;font-size:14px;background:#000;color:#fff;border:0;border-bottom:1px solid #555;padding:8px 10px;outline:none}
+.pal .li{display:flex;gap:10px;align-items:center;height:26px;padding:0 10px;white-space:nowrap;cursor:pointer;overflow:hidden}.pal .li.on{background:var(--sel);color:#000}.pal .li.on b,.pal .li.on .dim,.pal .li.on .tp{color:#000}
+.pal .li .k{margin-left:auto}.pal .tp{width:84px;flex:none;color:var(--dim);overflow:hidden}
+.aj{position:absolute;left:40px;right:40px;top:30px;bottom:30px;border:1px solid #fff;background:#0c0c0c;pointer-events:auto;padding:10px 14px;overflow:auto;font-size:12px}
+.aj button{border:1px solid #666;padding:0 10px;height:24px}.aj table{border-collapse:collapse;width:100%;margin-top:8px}.aj td,.aj th{border-bottom:1px solid #2a2a2a;padding:3px 8px;text-align:left;vertical-align:top}.aj th{color:#fff}`;
   const host = h('div', {id: 'mapa'}), sh = host.attachShadow({mode: 'open'});
   document.getElementById('grid').after(host);
-  sh.innerHTML = `<style>${CSS}</style><div id="vis"></div><div id="main"></div>`;
-  const VIS = sh.getElementById('vis'), MAIN = sh.getElementById('main');
+  sh.innerHTML = `<style>${CSS}</style><div id="vis"></div><div id="main"></div><div id="tk"></div><div id="ov"></div>`;
+  const VIS = sh.getElementById('vis'), MAIN = sh.getElementById('main'), TKE = sh.getElementById('tk'), OV = sh.getElementById('ov');
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   let on = false, T = null, G = null, L = null, sigD = '', tD = 0, segura = null, painel = null, qmSel = 0, midiRev = {}, VIVOS = [];
   let foco = null;   // {key, j, ci, id}: a caixa pela IDENTIDADE (chave + átomo); id = o rótulo de agora (A2…), que muda quando o mapa muda
@@ -9464,12 +9476,15 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
       os: isChoice(file, n) ? metaOf(file).escolha[n] : isSwitch(file, n) ? ['não', 'sim'] : null,
       md: () => ((cur() || {}).mod || {})[n],
       get: () => { const x = cur(); return x ? knobV(key, x, n) : fxDefault(file, n); },
-      set: v => { const x = cur(); if (!x) return; if (n === 'opacity') x.opacity = r3(v); else setFxVal(key, x, n, v); }}));
+      set: v => { const x = cur(); if (!x) return; if (n === 'opacity') x.opacity = r3(v); else setFxVal(key, x, n, v); },
+      solta: () => { const x = cur(); if (!x || !x.mod || !x.mod[n]) return false; delete x.mod[n]; if (!Object.keys(x.mod).length) delete x.mod; return true; },
+      liga: id => { const x = cur(), jj = x ? stackOf(key).indexOf(x) : -1; if (jj >= 0) linkMv(key, jj, n, id); }}));
   }
   function ctlCamada(u, L0){   // a entrada de um MIX/SAÍDA: a opacidade da camada (id = o do canvas)
     const key = u.key, from = L0.from, src = nodeKeyOfRef(from), cur = () => ((rowOf(key) || {}).layers || []).find(L => L.from === from);
     return ctl({id: u.row.id === 'o1' && src ? 'row:' + src : `lay:${key}:${from}`, n: 'entrada', io: IO_OVL,
-      md: () => ((cur() || {}).mod || {}).opacity, get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = r3(v); }});
+      md: () => ((cur() || {}).mod || {}).opacity, get: () => (cur() || {}).opacity ?? 1, set: v => { const x = cur(); if (x) x.opacity = r3(v); },
+      solta: () => { const x = cur(); if (!x || !x.mod || !x.mod.opacity) return false; delete x.mod.opacity; if (!Object.keys(x.mod).length) delete x.mod; return true; }});
   }
   function roupa(u){
     if (!u) return {nm: '?'};
@@ -9563,7 +9578,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     return `<svg class="w">${s}</svg>`;
   }
   function mapaH(){
-    let s = L.zonas.map(z => `<div class="zona" style="left:${z.x}px;width:${z.r - z.x}px;${z.x ? '' : 'border:0'}"><div class="nv"><b>${z.t}</b></div></div>`).join('');
+    let s = L.zonas.map(z => `<div class="zona" style="left:${z.x}px;width:${z.r - z.x}px;${z.x ? '' : 'border:0'}"><div class="nv"${z.n ? ` data-niv="${z.n}"` : ''}>${z.n ? `<kbd>${z.n}</kbd>` : ''}<b>${z.t}</b></div></div>`).join('');
     for (const [id, b] of Object.entries(L.caixas)) s += caixaH(id, b);
     if (L.sats.CENAS) s += cenasH(L.sats.CENAS);
     for (const t of L.tiras) s += `<div class="tira" data-tira="${t.lado}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px"><b>${t.lado == 'cima' ? '▲' : '▼'} +${t.faixas.length} faixa${t.faixas.length > 1 ? 's' : ''} dobrada${t.faixas.length > 1 ? 's' : ''}</b><span>${t.resumo.slice(0, 6).map(r => `<b>${r.l}</b>·${r.n}`).join(' ')}</span></div>`;
@@ -9603,7 +9618,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     if (no){ const f = G.faixas.find(f => f.etapas.includes(foco.id)), k = todos(no)[foco.ci];
       t = `<span class="dim">${f ? `faixa ${f.l} › ` : ''}${no.nv} ${NIVEL[no.nv]} ›</span> <b>${esc(no.nm)}${k ? ` › ${esc(k.n)} <span class="vf">${esc(valTxt(k, vivo(k)))}</span>` : ''}</b>`;
       if (k) t += ` <span class="dim">←</span> ${tagH(k, 1)} <span style="color:var(--${k.q})">${esc(k.q == 'mao' ? '' : sub(k))}</span>`; }
-    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' ? 'on' : ''}">lente</button><button data-a="qm" class="${painel == 'qm' ? 'on' : ''}">quem mexe</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
+    return `<span class="cam">${t}</span><span class="f"><button data-a="lente" class="${painel == 'lente' ? 'on' : ''}"><kbd>Z</kbd>lente</button><button data-a="qm" class="${painel == 'qm' ? 'on' : ''}"><kbd>Q</kbd>quem mexe</button><button data-a="pal"><kbd>Ctrl K</kbd>tudo</button><span class="dim">${Object.keys(G ? G.nos : {}).length} etapas${G && G.soltos.length ? ` · ${G.soltos.length} soltas` : ''}</span></span>`;
   }
 
   // ── refaz (forma mudou) e o que anda (cada quadro) ──
@@ -9625,7 +9640,7 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
     }
     if (!L){ MAIN.innerHTML = `<div class="msg">${Object.keys(G.nos).length ? 'a janela é pequena demais pra este mapa: aumente a janela' : 'mesa vazia: monte pelo mapa de antes (botão “mapa novo” na barra)'}</div>`; VIVOS = []; VIS.innerHTML = visH(); return; }
     MAIN.innerHTML = `<div class="rola" style="height:${ha}px;overflow-y:${L.H > ha + 1 ? 'auto' : 'hidden'}"><div class="mapa ${painel == 'qm' ? 'esc' : ''}" style="height:${L.H}px">${mapaH()}</div></div>${painel == 'lente' ? lenteH(hp) : painel == 'qm' ? qmH(hp) : ''}`;
-    VIS.innerHTML = visH();
+    VIS.innerHTML = visH(); TKE.innerHTML = tkH();
     for (const th of MAIN.querySelectorAll('.th[data-pv]')){ const k = th.dataset.pv, big = !!th.closest('.painel');
       let c = PV.get(k + (big ? '|L' : '')); if (!c){ c = document.createElement('canvas'); PV.set(k + (big ? '|L' : ''), c); }
       c.width = Math.max(2, th.clientWidth); c.height = Math.max(2, th.clientHeight); c.dataset.k = k; th.append(c); }
@@ -9677,7 +9692,10 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   function focaEm(id, ci = 0){ const u = T.un[id]; if (!u) return; foco = {key: u.key, j: u.j, ci, id}; refaz(true); }
   sh.addEventListener('click', e => {
     if (segura && segura.moveu) return;
-    const a = e.target.closest('[data-a]'); if (a){ const p = a.dataset.a; painel = painel == p ? null : p; return refaz(true); }
+    const a = e.target.closest('[data-a]'); if (a) return act(a.dataset.a);
+    const pi = e.target.closest('[data-pi]'); if (pi) return execPal(+pi.dataset.pi);
+    if (e.target.closest('.pal, .aj')) return;
+    const nv = e.target.closest('[data-niv]'); if (nv) return nivel(+nv.dataset.niv);
     const c = e.target.closest('[data-cena]'); if (c) return cueScene(c.dataset.cena);
     const mv = e.target.closest('[data-mv]'); if (mv){ qmSel = +mv.dataset.mv; return refaz(true); }
     const op = e.target.closest('[data-op]'), x = alvoK(e);
@@ -9710,13 +9728,207 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
   });
   new ResizeObserver(() => { if (on) refaz(true); }).observe(MAIN);
 
+  // ── o TECLADO (rodada 4, 2026-12-22): as teclas do clicável aprovado, com o mapa ligado. Roda na CAPTURA da janela, antes dos atalhos do canvas
+  // (que tinham + − = zoom, Enter = roda, 1–9 = fileira, Delete = apagar, H/G = vista): o que é do mapa para aqui (stopPropagation: o Esc segurado,
+  // também na captura da janela, segue contando). Espaço, ponto, Ctrl+Z, P, Shift+M, M (o alvo = o controle em foco: alvoMidi) e as letras de cena
+  // seguem no teclado de sempre. Letra do mapa que também é de uma cena: TOCAR = a função, SEGURAR = a cena (armHold, como o P).
+  const TECLAS = [['← →', 'etapa (no Q: escolhe o movimento)'], ['↑ ↓', 'controle; no fim da caixa, a caixa de cima/de baixo'], ['−  = (+)', 'muda o valor; Shift = passo de 10; em escolha, troca'],
+    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco'], ['Z', 'abre e fecha a lente na etapa em foco'], ['Q', 'abre e fecha quem mexe'],
+    ['Enter', 'liga um efeito depois desta etapa (no Q: vai até o alvo)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento no controle em foco'], ['X', 'pausa o movimento do controle (no Q: o escolhido)'],
+    ['Del', 'solta o movimento do controle (no Q: o escolhido)'], ['Shift+Del', 'apaga a etapa em foco (Ctrl+Z volta)'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'aperta o botão do controle em foco (no Q: o escolhido)'],
+    ['Menu', 'o menu da etapa (ou Shift+F10)'], ['M', 'learn de um tiro no controle em foco; de novo = desiste'], ['Shift+M', 'sessão de learn (Esc ou SAIR saem)'],
+    ['P', 'PRÉ: o mapa mostra e edita a PRÓXIMA; a SAÍDA segue no ar'], ['Espaço', 'GO: a PRÓXIMA vai pro ar'], ['.', 'blackout'], ['segurar letra', 'a cena daquela letra; tocar = a função da letra, se tiver'],
+    ['Ctrl+K', 'paleta: ações, etapas, cenas e mídia'], ['Ctrl+Z', 'desfaz'], ['?', 'esta lista'], ['Esc', 'fecha o que está aberto (paleta, lista, lente, quem mexe)']];
+  const donoRepetido = () => { const v = {}; for (const [k] of TECLAS) for (const x of k.split(/\s+ou\s+|,/)) { const t = x.trim(); if (v[t]) return t; v[t] = 1; } return null; };
+  let pal = null, aj = false, comT = 0, btnK = null;   // pal = {modo: tudo | ligar | paralelo | fonte, q, i}
+  const atual = () => { const no = foco && G && G.nos[foco.id]; return no ? todos(no)[foco.ci] || null : null; };
+  const unid = () => foco && T && T.un[foco.id] || null;
+  const alvo = () => { const k = on && atual(); return k && k._o.id && CTRL[k._o.id] && midiAlvoExiste(k._o.id) ? k._o.id : ''; };
+  function vaiPara(dir){   // ← → ↑ ↓: o controle de cima/de baixo; senão a caixa mais perto naquela direção (a faixa dobrada abre)
+    if (!G || !L) return;
+    const no = foco && G.nos[foco.id], n = no ? todos(no).length : 0;
+    if ((dir == 'cima' || dir == 'baixo') && no){ const ci = foco.ci + (dir == 'cima' ? -1 : 1); if (ci >= 0 && ci < n){ foco.ci = ci; return refaz(true); } }
+    const ret = k => k.startsWith('tira:') ? L.tiras.find(t => 'tira:' + t.lado == k) : L.caixas[k];
+    const cur = focoCaixa(), a = cur && L.caixas[cur]; if (!a) return;
+    const cx = a.x + a.w / 2, cy = a.y + a.h / 2; let melhor = null, mv = 1e9;
+    for (const k of [...Object.keys(L.caixas), ...L.tiras.map(t => 'tira:' + t.lado)]){ if (k == cur) continue; const b = ret(k), bx = b.x + b.w / 2, by = b.y + b.h / 2;
+      const sobV = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y), sobH = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x); let s;
+      if (dir == 'dir'){ if (b.x < a.x + a.w - 2) continue; s = (b.x - a.x - a.w) + (sobV > 0 ? 0 : 3 * Math.abs(by - cy)); }
+      else if (dir == 'esq'){ if (b.x + b.w > a.x + 2) continue; s = (a.x - b.x - b.w) + (sobV > 0 ? 0 : 3 * Math.abs(by - cy)); }
+      else if (dir == 'baixo'){ if (b.y < a.y + a.h - 2) continue; s = (b.y - a.y - a.h) + (sobH > 0 ? 0 : 2 * Math.abs(bx - cx)); }
+      else { if (b.y + b.h > a.y + 2) continue; s = (a.y - b.y - b.h) + (sobH > 0 ? 0 : 2 * Math.abs(bx - cx)); }
+      if (s < mv){ mv = s; melhor = k; } }
+    if (!melhor) return;
+    let id = melhor;
+    if (melhor.startsWith('tira:')){ const t = ret(melhor), l = t.lado == 'cima' ? t.faixas[t.faixas.length - 1] : t.faixas[0], f = G.faixas.find(f => f.l == l); id = f && f.etapas[Math.min(f.etapas.length - 1, 1)]; }
+    else if (L.caixas[melhor].dobra){ const d = L.caixas[melhor].dobra; id = dir == 'esq' ? d[d.length - 1] : d[0]; }
+    if (id) focaEm(id, dir == 'cima' ? Math.max(0, todos(G.nos[id]).length - 1) : 0);
+  }
+  function nivel(n){
+    if (!G || !L) return; const a = L.caixas[focoCaixa() || ''] || {y: 0, h: 0}, cy = a.y + a.h / 2; let melhor = null, mv = 1e9;
+    for (const [id, b] of Object.entries(L.caixas)){ if (b.dobra || !G.nos[id] || G.nos[id].nv != n) continue; const d = Math.abs(b.y + b.h / 2 - cy) + b.x * .01; if (d < mv){ mv = d; melhor = id; } }
+    if (!melhor) melhor = Object.keys(G.nos).find(id => G.nos[id].nv == n);
+    if (melhor) focaEm(melhor); else toast(`nesta cena não há ${NIVEL[n]}`);
+  }
+  function passo(d){   // − = : o valor (com movimento andando: a FAIXA anda, a largura fica — como arrastar a barra)
+    const k = atual(); if (!k) return toast('escolha um controle (↑ ↓)');
+    if (k.os) return muda(k, (k.v + Math.sign(d) + k.os.length) % k.os.length);
+    const o = k._o, md = o.md(), dd = d / 100;
+    if (md && !md.pausa){ const lo0 = md.lo ?? o.get(), w = (md.hi ?? 1) - lo0, lo = Math.max(-Math.min(0, w), Math.min(1 - Math.max(0, w), lo0 + dd)); md.lo = r3(lo); md.hi = r3(lo + w); }
+    else o.set(clamp01(o.get() + dd));
+    o.io.touch(); o.io.live(); anda(); clearTimeout(comT); comT = setTimeout(() => o.io.commit(), 250);
+  }
+  function moverDe(k){ return k && k.q != 'mao' ? movers().find(m => m.q == k.q && m.r == k.r) : null; }
+  function pausa(){   // X: a pausa de cada ligação desse movimento (= o REC ARM: o motor segue calculando, o knob fica)
+    const m = painel == 'qm' ? movers()[qmSel] : moverDe(atual()); if (!m) return toast('este controle é só da mão');
+    if (m.q == 'midi') return toast('o MIDI manda direto: não há o que pausar');
+    const on_ = !m.alvos.every(a => (a.k._o.md() || {}).pausa); let row = false;
+    for (const a of m.alvos){ const md = a.k._o.md(); if (!md) continue; if (on_) md.pausa = 1; else delete md.pausa; if (a.k._o.io === IO_OVL) row = true; }
+    if (row) sendOverlays(true); sendBindings(true); mesa('', {mv: 1}); midiLeds(true);
+    toast(`${m.r} ${on_ ? 'pausado: o valor fica' : 'andando de novo'}`); refaz(true);
+  }
+  function solta(){   // Del: o movimento sai do controle (todos os ativadores dele); no Q, de todos os alvos do escolhido
+    const m = painel == 'qm' ? movers()[qmSel] : moverDe(atual()); if (!m) return toast('nada mexe neste controle');
+    if (m.q == 'midi'){ const id = m.alvos[0].k._o.id; for (const l of ['scene', 'global']){ const M = midiLayerMap(l); for (const kk of Object.keys(M)) if (asIds(M[kk]).includes(id)) midiDel(M, kk, id); }
+      saveMidi(); paintMidiMarks(); toast(`MIDI ${m.r} solto (Ctrl+Z não volta o MIDI)`); return refaz(true); }
+    const alvos = painel == 'qm' ? m.alvos : [{k: atual()}]; let row = false;
+    for (const a of alvos){ if (a.k._o.solta()) row = row || a.k._o.io === IO_OVL; }
+    if (row) sendOverlays(true); sendBindings(true); mesa('', {mv: 1});
+    toast(`${m.r} solto (Ctrl+Z volta)`); qmSel = Math.max(0, Math.min(qmSel, movers().length - 1)); refaz(true);
+  }
+  function qmVai(){ const m = movers()[qmSel]; if (!m || !m.alvos.length) return; qmVai.i = ((qmVai.i ?? -1) + 1) % m.alvos.length; const a = m.alvos[qmVai.i]; focaEm(a.id, a.ci); }
+  function botao(press){   // B segurado: o botão do controle em foco (ou o escolhido no Q)
+    if (!press){ if (btnK){ btnPress(btnK, false); btnK = null; } return true; }
+    const m = painel == 'qm' ? movers()[qmSel] : moverDe(atual()), md = m && m.q == 'tec' && m.k._o.md();
+    if (!md || !md.id) return false;
+    btnK = md.id; btnPress(btnK, true); return true;
+  }
+  const xyDe = o => o && o.xy ? [o.xy[0] + 60, o.xy[1] + 60] : [0, 0];
+  function liga_(file, paralelo){   // Enter: o efeito novo DEPOIS da etapa (no meio do fio que sai dela: quem lia ela passa a ler o novo) | Shift: um irmão (lê o mesmo que ela)
+    const u = unid(); if (!u) return toast('escolha uma etapa');
+    if (u.kind === 'out') return toast('a SAÍDA é o fim: escolha uma etapa antes dela');
+    const item = newModule(file), st = stackOf(u.key);
+    if (paralelo){
+      if (u.kind === 'mix') return toast('em paralelo a um mix: ligue numa etapa de uma faixa');
+      const ref = u.kind === 'atom' && u.j > 0 ? '@' + ensureId(st[u.j - 1]) : u.row.file;
+      newNode(ref, xyDe(u.row), item);
+    } else if (u.kind === 'atom' && u.j < st.length - 1) insertItems(u.key, u.j + 1, [item]);   // (nó antigo com vários átomos: fica na pilha dele)
+    else if (u.kind === 'src' && st.length) insertItems(u.key, 0, [item]);
+    else {
+      const refs = new Set(['@' + ensureRowId(u.row)]); if (u.kind === 'atom' && u.it.id) refs.add('@' + u.it.id);
+      const ov = newNode('@' + u.row.id, xyDe(u.row), item), nr = '@' + ov.id;
+      for (const o of [...lastOverlays]){ if (o === ov) continue;
+        if (refs.has(o.file)) renameRowKey(o, nr);
+        for (const L0 of o.layers || []) if (refs.has(L0.from)) L0.from = nr; }
+      for (const b of Object.values(lastBindings)) for (const x of b.shaders || []) if (x !== item && refs.has((x.ins || [])[0])) x.ins = [nr];
+      sendOverlays(true); sendBindings(true);
+    }
+    dados(); const r = Object.keys(T.un).find(r => T.un[r].it === item); if (r) focaEm(r); else refaz(true);
+    toast(`${fxName(file)} ${paralelo ? 'em paralelo' : 'ligado depois'} (Ctrl+Z volta)`);
+  }
+  function apaga(){ const u = unid(); if (!u) return; delModule({key: u.key, j: u.kind === 'atom' ? u.j : -1}); refaz(true); }
+  function duplica(){ const u = unid(); if (!u) return; setSel(u.key, u.kind === 'atom' ? u.j : -1, true); dupSel(); refaz(true); }
+  function liga0(){ const u = unid(); if (!u) return; if (u.kind === 'atom') toggleAtom(u.key, u.j); else toggleRow(u.key); refaz(true); }
+  function menu(){ const u = unid(), el = foco && MAIN.querySelector(`.bx[data-id="${foco.id}"]`); if (!u) return;
+    const r = el ? el.getBoundingClientRect() : MAIN.getBoundingClientRect(); moduleMenu({clientX: r.right - 4, clientY: r.top + 20, preventDefault(){}}, {key: u.key, j: u.kind === 'atom' ? u.j : -1}); }
+  const ACOES = () => [['lente', painel == 'lente' ? 'fechar a lente' : 'abrir a lente', 'Z'], ['qm', painel == 'qm' ? 'fechar quem mexe' : 'quem mexe', 'Q'], ['ligar', 'ligar um efeito depois desta etapa', 'Enter'],
+    ['paralelo', 'ligar um efeito em paralelo', 'Shift+Enter'], ['liga0', 'ligar/desligar esta etapa', '0'], ['apaga', 'apagar esta etapa', 'Shift+Del'], ['duplica', 'duplicar esta etapa', 'Ctrl+D'], ['menu', 'menu desta etapa', 'Menu'],
+    ['mexe', 'ligar um movimento neste controle', 'L'], ['pausa', 'pausar o movimento do controle', 'X'], ['solta', 'soltar o movimento do controle', 'Del'], ['learn', 'learn de um tiro', 'M'], ['learnS', MIDI.learn ? 'sair do learn' : 'sessão de learn', 'Shift+M'],
+    ['pre', PRE.quer ? 'sair do PRÉ' : 'PRÉ: editar a próxima', 'P'], ['go', 'GO: a próxima entra', 'Espaço'], ['blk', 'blackout', '.'], ['desfaz', 'desfazer', 'Ctrl+Z'], ['aj', 'todas as teclas', '?']];
+  function act(a){
+    if (a == 'lente' || a == 'qm'){ painel = painel == a ? null : a; if (a == 'qm' && painel){ const i = movers().indexOf(moverDe(atual())); if (i >= 0) qmSel = i; } qmVai.i = -1; return refaz(true); }
+    if (a == 'ligar' || a == 'paralelo' || a == 'mexe') return abrePal(a);
+    if (a == 'pal') return abrePal('tudo');
+    if (a == 'aj'){ aj = !aj; return pintaOv(); }
+    const F = {liga0, apaga, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
+      proxima: () => { const u = unid(); if (u && u.kind === 'src') srcNext(u.key); }, fonte: () => abrePal('fonte')};
+    if (F[a]) F[a]();
+  }
+  function itensPal(modo){
+    const u = unid();
+    if (modo == 'ligar' || modo == 'paralelo') return lastShaderList.filter(f => isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)
+      .map(f => ({tp: CAT_NAME[catOf(f)] || 'efeito', t: fxName(f), k: '', run: () => liga_(f, modo == 'paralelo')})).sort((a, b) => a.t.localeCompare(b.t));
+    if (modo == 'mexe'){ const k = atual(), o = k && k._o, ja = o && o.md() ? o.md().id : '';
+      const xy = () => { const r = u && rowOf(u.key); return xyDe(r); }, liga1 = id => { o.liga(id); refaz(true); toast(`${k.n} segue ${(movers().find(m => m.k._o.md() && m.k._o.md().id === id) || {r: 'o movimento'}).r}`); };
+      const tem = ctlStore().filter(c => c.mod && c.mod.sinal && c.id !== ja).map(c => ({tp: 'já na cena', t: `${quem(Object.assign({id: c.id}, c.mod.sinal)).r} · ${ctlName(c.mod.sinal)}`, k: '', run: () => liga1(c.id)}));
+      const novo = ctlItems().map(i => ({tp: 'novo', t: i.name, k: i.desc || '', run: () => { newCtl(i.spec, xy()); const c = ctlStore()[ctlStore().length - 1]; if (c) liga1(c.id); }}));
+      return [...tem, ...novo, {tp: 'MIDI', t: 'aprender do aparelho (learn de um tiro)', k: 'M', run: () => umTiro(o.id)}]; }
+    if (modo == 'fonte') return lastMedia.map(m => ({tp: 'mídia', t: m.file, k: '', run: () => { if (u && u.kind === 'src'){ srcGo(u.key, m.file); refaz(true); } }}));
+    const ac = ACOES().map(([a, t, k]) => ({tp: 'ação', t, k, run: () => act(a)}));
+    if (u && u.kind === 'src' && !isTapKey(u.row.file)){ ac.push({tp: 'ação', t: 'trocar a fonte desta etapa', k: '', run: () => act('fonte')});
+      if ((u.row.lista || []).length) ac.push({tp: 'ação', t: 'a próxima da lista desta fonte', k: '▶▶', run: () => act('proxima')}); }
+    const et = Object.entries(G ? G.nos : {}).map(([id, n]) => ({tp: 'etapa', t: `${id} ${n.nm}`, k: NIVEL[n.nv], run: () => focaEm(id)}));
+    const ce = lastScenes.map(c => ({tp: 'cena', t: `${c.name} → PRÓXIMA`, k: c.key ? `segure ${c.key.toUpperCase()} = no ar` : '', run: () => cueScene(c.name)}));
+    return [...ac, ...et, ...ce];
+  }
+  const filtraPal = () => { const ws = fold(pal.q).split(/\s+/).filter(Boolean); return itensPal(pal.modo).filter(x => ws.every(w => fold(x.tp + ' ' + x.t + ' ' + (x.k || '')).includes(w))); };
+  function abrePal(modo){ if ((modo == 'ligar' || modo == 'paralelo' || modo == 'fonte') && !unid()) return toast('escolha uma etapa');
+    if (modo == 'mexe'){ const k = atual(); if (!k) return toast('escolha um controle (↑ ↓)'); if (!k._o.liga) return toast('a entrada do mix: ligue o movimento pelo mapa de antes (por enquanto)'); }
+    if (modo == 'fonte' && !(unid().kind === 'src')) return toast('trocar a fonte: escolha a caixa de uma fonte (nível 1)');
+    pal = {modo, q: '', i: 0}; OV.innerHTML = ''; pintaOv(); }
+  function execPal(i){ const x = filtraPal()[i]; pal = null; pintaOv(); if (x) x.run(); }
+  function pintaOv(){
+    if (pal){
+      if (!OV.querySelector('.pal')){
+        const ph = pal.modo == 'ligar' ? `ligar depois de ${foco.id}: digite o efeito` : pal.modo == 'paralelo' ? `em paralelo a ${foco.id}: digite o efeito` : pal.modo == 'fonte' ? `a fonte ${foco.id} passa a mostrar…` : pal.modo == 'mexe' ? `quem mexe em ${(atual() || {}).n || '?'} (${foco.id}): digite` : 'ação, etapa ou cena…';
+        OV.innerHTML = `<div class="pal"><input value="" placeholder="${esc(ph)}" aria-label="paleta"><div class="ls"></div></div>`;
+        const inp = OV.querySelector('input');
+        inp.addEventListener('input', () => { pal.q = inp.value; pal.i = 0; pintaOv(); });
+        inp.addEventListener('keydown', e => { e.stopPropagation();
+          if (e.key == 'Escape'){ e.preventDefault(); pal = null; return pintaOv(); }
+          if (e.key == 'ArrowDown' || e.key == 'ArrowUp'){ e.preventDefault(); const n = Math.max(1, filtraPal().length); pal.i = (pal.i + (e.key == 'ArrowDown' ? 1 : -1) + n) % n; return pintaOv(); }
+          if (e.key == 'Enter'){ e.preventDefault(); execPal(pal.i); } });
+        setTimeout(() => inp.focus(), 0);
+      }
+      const its = filtraPal(), i0 = Math.max(0, Math.min(pal.i - 6, its.length - 12));
+      OV.querySelector('.ls').innerHTML = its.slice(i0, i0 + 12).map((x, j) => `<div class="li ${i0 + j == pal.i ? 'on' : ''}" data-pi="${i0 + j}"><span class="tp">${esc(x.tp)}</span><b>${esc(x.t)}</b><span class="k dim">${esc(x.k || '')}</span></div>`).join('') || '<div class="li dim">nada com isso</div>';
+    } else if (OV.querySelector('.pal')) OV.innerHTML = '';
+    const a0 = OV.querySelector('.aj'); if (a0 && !aj) a0.remove();
+    if (aj && !a0){ const rep = donoRepetido();
+      OV.insertAdjacentHTML('beforeend', `<div class="aj"><div style="display:flex;justify-content:space-between"><b style="font-size:14px">TECLAS DO MAPA · cada uma com um dono só${rep ? ` <span style="color:var(--mal)">· REPETIDA: ${esc(rep)}</span>` : ''}</b><button data-a="aj">? fecha</button></div>
+        <table><tr><th>tecla</th><th>faz</th></tr>${TECLAS.map(([k, t]) => `<tr><td><kbd>${esc(k)}</kbd></td><td>${esc(t)}</td></tr>`).join('')}</table>
+        <p class="dim" style="margin-top:10px">O mouse faz tudo também: clique na caixa ou no controle, arraste a barra, 2 cliques abrem a lente, direito = o menu (no mapa de antes), as teclas aqui embaixo, o número do nível.</p></div>`); }
+  }
+  const TK = () => painel == 'qm' ? [['← →', 'movimento', ''], ['Enter', 'vai até o alvo', 'qmVai'], ['X', 'pausa', 'pausa'], ['Del', 'solta', 'solta'], ['B', 'aperta', ''], ['Q', 'fecha', 'qm'], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']]
+    : [['← →', 'etapa', ''], ['↑ ↓', 'controle', ''], ['− +', 'valor', ''], ['Z', painel == 'lente' ? 'fecha a lente' : 'lente', 'lente'], ['Q', 'quem mexe', 'qm'], ['L', 'mexe aqui', 'mexe'], ['Enter', 'ligar', 'ligar'], ['0', 'liga', 'liga0'],
+      ['M', MIDI.um ? 'desiste' : 'learn', 'learn'], ['P', PRE.quer ? 'sai do PRÉ' : 'PRÉ', 'pre'], ['Espaço', 'GO', 'go'], ['.', 'blackout', 'blk'], ['1–5', 'nível', ''], ['Ctrl K', 'tudo', 'pal'], ['?', 'teclas', 'aj']];
+  const tkH = () => TK().map(([k, t, a]) => `<button ${a ? `data-a="${a}"` : 'tabindex="-1" class="so"'}><kbd>${esc(k)}</kbd>${esc(t)}</button>`).join('');
+  const LETRA = {z: () => act('lente'), q: () => act('qm'), x: () => act('pausa'), l: () => act('mexe')};
+  window.addEventListener('keydown', e => {
+    if (!on || e.defaultPrevented) return;
+    const p0 = e.composedPath()[0]; if (p0 && (p0.tagName === 'INPUT' || typingInField(p0))) return;
+    if (document.querySelector('.nmenu, .wheel') || drawer || stgPen) return;   // menu, roda, gaveta ou caneta abertos: as teclas são deles
+    const k = e.key, lk = k.length == 1 ? k.toLowerCase() : k, ctrl = e.ctrlKey || e.metaKey;
+    const ok = () => { e.preventDefault(); e.stopPropagation(); };
+    if (ctrl && !e.shiftKey && lk == 'k'){ ok(); return act('pal'); }
+    if (ctrl && !e.shiftKey && lk == 'd'){ ok(); return duplica(); }
+    if (ctrl || e.altKey) return;
+    if (k == 'Escape'){ if (MIDI.learn) return; if (aj){ ok(); aj = false; return pintaOv(); } if (painel){ ok(); painel = null; return refaz(true); } return; }
+    if (k == '?'){ ok(); return act('aj'); }
+    if (k == 'ContextMenu' || (k == 'F10' && e.shiftKey)){ ok(); return menu(); }
+    if (k == 'ArrowLeft' || k == 'ArrowRight'){ ok(); if (painel == 'qm'){ const n = movers().length; if (n){ qmSel = (qmSel + (k == 'ArrowLeft' ? -1 : 1) + n) % n; qmVai.i = -1; refaz(true); } return; } return vaiPara(k == 'ArrowLeft' ? 'esq' : 'dir'); }
+    if (k == 'ArrowUp' || k == 'ArrowDown'){ ok(); return vaiPara(k == 'ArrowUp' ? 'cima' : 'baixo'); }
+    if (k == '-' || k == '=' || k == '+' || k == '_' || e.code == 'NumpadAdd' || e.code == 'NumpadSubtract'){ ok(); return passo((k == '-' || k == '_' || e.code == 'NumpadSubtract' ? -1 : 1) * (e.shiftKey ? 10 : 1)); }
+    if (/^Digit[0-9]$/.test(e.code) && !e.shiftKey){ ok(); if (e.repeat) return; const n = +e.code.slice(5); return n == 0 ? liga0() : n <= 5 ? nivel(n) : toast('no mapa, 1 a 5 = o nível; 0 liga e desliga a etapa'); }
+    if (k == 'Enter'){ ok(); if (e.repeat) return; return painel == 'qm' && !e.shiftKey ? qmVai() : act(e.shiftKey ? 'paralelo' : 'ligar'); }
+    if (k == 'Delete' || k == 'Backspace'){ ok(); if (e.repeat) return; return e.shiftKey ? apaga() : solta(); }
+    if (e.repeat || e.shiftKey) return;
+    const sc = lastScenes.find(x => x.key === lk);
+    if (LETRA[lk]){ ok(); return sc ? armHold(e, () => goScene(sc.name), LETRA[lk]) : LETRA[lk](); }
+    if (lk == 'b' && !sc && botao(true)){ ok(); return; }
+    if (lk == 'h' || lk == 'g'){ ok(); if (sc) armHold(e, () => goScene(sc.name), () => toast(`segure ${lk.toUpperCase()} pra pôr “${sc.name}” no ar`)); return; }   // (caber/enquadrar: o mapa não tem vista)
+  }, true);
+  window.addEventListener('keyup', e => { if (btnK && (e.key || '').toLowerCase() === 'b') botao(false); }, true);
+  window.addEventListener('blur', () => botao(false));
+
   function liga(v){
     on = !!v; LS.set('mapaNovo', on); document.body.classList.toggle('mapa', on);
     const b = document.getElementById('mapa-btn'); if (b) b.classList.toggle('on', on);
     if (G6 && G6.dirty) G6.dirty();   // o canvas volta com tudo refeito
     sigD = ''; if (on) requestAnimationFrame(() => refaz(true));
   }
-  return {liga, frame, get on(){ return on; }, refaz, focaEm, dados: () => (dados(), {T, G, L, foco, painel}), sh};
+  return {liga, frame, get on(){ return on; }, refaz, focaEm, alvo, act, TECLAS, donoRepetido, dados: () => (dados(), {T, G, L, foco, painel}), sh,
+    estado: () => ({foco: foco && {id: foco.id, ci: foco.ci, key: foco.key, j: foco.j}, painel, qmSel, pal: pal && {modo: pal.modo, n: filtraPal().length, i: pal.i}, aj, k: (k => k && {n: k.n, v: k.v, q: k.q, r: k.r, id: k._o.id})(atual())})};
 })();
 
 
