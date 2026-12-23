@@ -1,5 +1,5 @@
-ESTADO (23/12/2026, fim do chat): RODADA 5 (cortar o G6) EM ANDAMENTO, aprovada por ele ("pode cortar o G6, nos 3 passos"). O canvas G6 SAIU do `dash5.html`
-(commits locais; TODOS os testes de gesto portados, faixas 1–4 juntas; wiki e página leiga reescritas); faltam: a limpeza, as conferências inteiras, MEDIDAS, entregar no app. NADA enviado (push/tag/release só quando ele pedir).
+ESTADO (23/12/2026, 2º chat): RODADA 5 (cortar o G6) TERMINADA no `master` local; falta só ele aprovar e pedir push/tag/release (`beta.20`).
+O REPO VIROU `paulocremas/prisma` (GitHub renomeado, GPL-3.0, commit `a6adfc3`; o estudo GLSL/SC foi pra `cremas-lab/cremas-synth-lab.estudo/`).
 Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/painel-novo/INVENTARIO.md`. Decisões: `DECISOES.md`, entradas de 2026-12-21/22.
 
 ## Onde está
@@ -55,23 +55,25 @@ Prompt-mãe: `PROMPT_DESIGN_3_IMPLEMENTA.md`. Inventário aprovado: `design/pain
   (alterador/adsr = sinal, duplicar, apagar); trava `refaz_ms` ≤ 450 no `t_escala`; CLAUDE.md (Dash, MAPA) reescrito.
 - Último commit: limpeza dos `if (G6…)` e do `var G6` (só sobra em comentário).
 
-## Rodada 5 — o que FALTA (nesta ordem)
-1. ~~Faixa 3~~ feita (merge `4f7772c`, `mapa` 8 ok depois do merge; a faixa sozinha 36 ok). Ela trouxe de volta: `listaPos`, a linha "lista" (▶▶) na lente da fonte, learn perto
-   da agulha = `vpos:`, Ctrl+clique na barra do vídeo = marca no começo, a linha "sem som" (`ev.rel`) na lente do bloco, `ALT_FAMS` no L, e o BUG do PRÉ: o arrasto no mapa não ligava
-   `activeDrag` (a troca do PRÉ podia gravar uma cena na outra) — agora liga.
-2. ~~Wiki~~ reescrita (`docs/wiki.html` + `docs/index.html`, commit da wiki). REPOR na wiki 3 coisas que ela tirou e a faixa 3 devolveu: Ctrl+clique na barra do vídeo,
-   "sem som: ⏱ relógio" na lente do bloco, learn da agulha (`vpos:`). As fotos do canvas saíram da página leiga (`docs/img/v6-*.jpg` sem uso; faltam fotos do mapa:
-   `tests/estetica.py` faz); CSS `.anot`/`.pin`/`.legend` sem uso. Seção 12 da leiga diz "13 jeitos de passar" (são 24).
-3. **Limpar**: geometria do canvas antigo que ainda roda pra dar `xy` a módulo novo (`hzLayout`, `boxH`/`boxW`, `rectOfNode`, `autoPlace`, `declutter`, `ctlSpot`/`ctlLay`/`CTL6`,
-   `tvNode`/`tvSrcNode`, `filKids`, ~250 linhas; o mapa ignora `xy`: conferir quem lê antes de cortar) e, nos testes, os ajudantes velhos sem uso (`NK`, `SRC`, `CT`, `CTXY`, `CJXY`,
-   `scr`, `wire_pt`, `FREE`, `INSP`, `MENU`, `menu_click`, `_evt`, `MENUS_SEM_CORTE`, `click_node`, `OUT_SRC`, `press_item`/`open_sector`) — `grep` antes.
-   Ferramentas úteis (scratchpad, podem ter sumido): `ana/indef.py` (nome chamado sem definição), `ana/ids.py` (`$('#x')` sem elemento), `ana/morto.py`.
-4. **Conferir**: gestos inteiros em 2 metades (`dash_gestos.py 1/2` e `2/2`, podem rodar juntas), `tests/quadros.py --contra 488ccd4`, `tests/stress.py` (monkey, abas, escala),
-   self-checks, `tests/tudo.sh`.
-5. **MEDIDAS** (`design/refatora/MEDIDAS.md`, prometido): medir com a máquina PARADA, antes (`488ccd4`, um worktree) × depois. Números de 23/12 com carga:
-   linhas 12.435 → 9.312; abrir 1.847 → 1.088 ms; parado/andando 60 fps nos dois; heap 8,1 → 6,4 MB; `--mapa` 38 caixas 60 fps, refaz ~25 ms.
-6. HANDOFF + commit; **entregar no app** (`dash5.html` + `src/*.py` menos `tuning.py` em `dist/prisma/` e `~/.local/share/prisma/`, `cmp`). Prometido: o app só recebe
-   depois do passo 3. Remover os worktrees dos agentes (`git worktree remove`; o de `agent-a72e…` está `locked`: `--force` só depois do merge).
+## Rodada 5 — o fim (23/12, 2º chat)
+1. Faixa 3: merge `4f7772c`.
+2. Wiki: Ctrl+clique na barra do vídeo, learn em cima da agulha (`vpos:`), "sem som: ⏱ relógio" no bloco; leiga: 23 transições (fora o corte seco),
+   sem `.anot`/`.pin`/`.legend` nem `docs/img/` (fotos do canvas antigo e das peles: nenhuma página usava).
+3. Limpeza (`32757cf`): `autoPlace()` só dá um `xy` = [0, 0] (o mapa não lê a posição; o `xy` marca "a caixa chegou": `syncCtls` espera ele, e o
+   `migrate_graph` olha se há `xy`); saíram declutter/tidyPlace/ctlSpot/livrePerto/hzLayout/boxH/boxW/tvGeo/tvWide/tvH/ctlLay/rectOfNode/filKids
+   (−283 linhas) e 22 ajudantes do G6 do `dash_gestos.py` (FREE, scr, wire_pt, NK, SRC, CT/CTXY/CJXY, INSP, MENUS_SEM_CORTE, click_node, OUT_SRC,
+   press_item, open_sector, ATOM, empty_pt, wire_mid, mkb, FILHO, PERF, BOX_W, _evt). Ferramentas: `ana/morto.py`, `ana/indef.py` (scratchpad).
+4. Conferido: `tudo.sh --lento --stress` + gestos 1/2 e 2/2 = 146 ok (os 14 a menos que no `488ccd4` saíram nas faixas 1–2, INVENTARIO §9);
+   `quadros --contra 488ccd4` = 0. O STRESS achou 2 bugs da rodada 5, consertados em `bfea73e`: os faders M1–M4 da MÃO surdos ao MIDI (o `#macros`
+   saiu; `midiRun1` pula alvo com elemento solto → sem `el` no CTRL; `t6_midi_mao_sem_caixa`) e o `PV` das prévias do mapa que nunca esquecia uma
+   chave (segurava o mapa e a lente velhos, +700 nós a cada 100 gestos → poda no refaz; `t6_mapa_previa_nao_segura`); e 1 erro do modelo do monkey
+   (2º clique numa cena com tecla no meio = duplo de verdade). Sobra 1 falha ANTIGA: `stress.py --stress estado` = id repetido `k1` na mescla de
+   2 abas (já falhava no `488ccd4`; servidor, não o painel) — sessão sugerida a ele, não feita.
+5. MEDIDAS (`design/refatora/MEDIDAS.md`, 23/12): linhas 12.435 → 9.060; abrir 1.834 → 1.082 ms; 60 fps nos dois; heap 8,1 → 6,3 MB; refazer o
+   mapa de 38 caixas 23 → 27 ms (já no `44a1bfb`: a rolagem pros dois lados e as linhas da faixa 3; só na mudança da mesa).
+6. App: `dash5.html` + `src/dash_data.py` (+ `LICENSE` no `dist/prisma`) entregues e conferidos com `cmp` nas duas pastas. Worktrees dos agentes e o
+   `antes` removidos (branches `worktree-agent-*` apagados com `-d`). O `updater.py` com o endereço novo só vai no próximo build (o velho segue
+   pelo redirecionamento do GitHub).
 
 ## Pendências de DESIGN pra mostrar a ele (o G6 tinha, o mapa não; não inventar gesto)
 1. 2 cliques no knob = volta ao padrão. 2. Ligar o comparador (½) de um alterador no LIGA de uma etapa (`cmp:<id>`). 3. Inverter todas as ligações de um alterador

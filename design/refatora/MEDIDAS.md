@@ -229,3 +229,20 @@ prévia, 4 s um pedido por caixa, 4 s o atlas do mapa; a mediana de cada trecho)
 As prévias não custam nada que se meça (atlas e "sem" empatam nas duas cenas). O motor é que não segura 60 com 37 caixas: ~0,7 ms por
 caixa, com a GPU a 35% — o custo é de CPU (os passes de cada nó, pelo Python), não da placa. Vem de antes do painel novo; até ~20 caixas
 o telão fica nos 60 neste PC.
+
+## 23/12: rodada 5 inteira — o canvas G6 saiu (`tests/medir_dash.py`, antes = `488ccd4`, depois = `bfea73e`)
+Máquina parada (carga < 1), Chromium sem tela, mesma cena fixa. Antes = o painel com o G6 (o mapa já existia, ao lado); depois = só o mapa.
+
+| | Antes (`488ccd4`) | Depois (`bfea73e`) |
+|---|---|---|
+| linhas do `dash5.html` | 12.435 | **9.060** (−27%) |
+| abrir até a cena aparecer | 1.834 ms | **1.082 ms** |
+| fps parado / com um knob andando | 60,2 / 60,2 | 60 / 60 |
+| memória do JS depois de 1 min de uso | 8,1 MB | **6,3 MB** |
+| `--mapa` (38 caixas): fps parado / com a lente | 60,2 / 60,1 | 60,1 / 60,1 |
+| `--mapa`: refazer o desenho (3 medidas) | 23,1 · 23,4 · 23,3 ms | 28,1 · 26,7 · 29,1 ms |
+
+O refazer +4 ms já estava no `44a1bfb` (26,3 · 28,2 ms), antes da limpeza de hoje: veio da rodada 5 (o mapa rola pros dois lados, as linhas
+que a faixa 3 devolveu). Só refaz quando a mesa muda (não a cada quadro); a trava do `t_escala` (150 caixas, ≤ 450 ms) segue com folga: 187 ms.
+Stress (`stress.py --stress`): monkey com DOM estável depois de podar as prévias (4.582 → 4.794 nós em 350 gestos; antes 5.501 → 6.233, a
+árvore velha presa no PV); `escala` 150 caixas = 60 fps parado, abrir 668 ms; `motor` 59,9 fps no fim, 3 MB a mais em 10 min.
