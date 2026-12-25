@@ -37,6 +37,32 @@ Cada teste novo falhou no painel de `8af756f` e passa agora. Todos em `tests/das
 Achado novo, **não consertado**: **A9** (incomoda) — o título do menu do direito corta nome de arquivo muito comprido. `menus_sem_corte` falha neste PC por causa
 de um vídeo com nome de 80 letras. Já falhava antes da Fase 1.
 
+## Ensaio das 10 tarefas (25/12/2026): achados novos; só o A10 consertado
+
+> **Paulo: leia depois de fazer o [ROTEIRO](ROTEIRO.md).** Aqui aparecem caminhos das tarefas.
+
+Feito pelo Claude numa cópia, com o motor de verdade, som falso (bumbo a 124 BPM), mouse e teclado pelo navegador de teste, 1366×768, MIDI simulado. Não é teste com usuário.
+As 10 tarefas chegaram ao fim. Nenhum erro de JS nem invariante quebrada.
+
+| # | O quê | Gravidade | Como reproduzir | Evidência |
+|---|---|---|---|---|
+| A10 | **O motor trava ao fechar** quando a placa de som está ocupada por outra sessão do computador | quebra o show | outra sessão com som aberta; SIGTERM no motor | 4 de 5 fechamentos passaram de 8 s (um, de 30 s). Pilha: `pygame.quit()` → `Mix_CloseAudio` espera a thread de áudio do SDL. Com `SDL_AUDIODRIVER=dummy`: 3 de 3 em menos de 1 s. O motor não usa o mixer do pygame; quem o abre é o `pygame.init()`. O `grava_ao_fechar` vem **depois** desse ponto: matar o processo preso perde o que ainda não foi pro disco. No mesmo estado, só o `pygame.init()` levou 30 s |
+| A11 | Dois fios de fontes diferentes desenhados **na mesma reta**: parecem um só | atrapalha | três fontes, cada uma alimentando duas faixas (34 caixas) | F1→C2 e D1→A2 dividem x = 644, de y 764 a 1113; `L.avisos` = "fio D1 → A2 sem caminho livre". Não passa por cima de caixa. O vão tem 24 px |
+| A12 | Ao entrar no PRÉ, a caixa do vídeo e a do 1º efeito mostram a **imagem de outra cena** até o vídeo abrir | atrapalha | passar por uma cena grande, voltar, marcar a próxima (com vídeo), `P` | 3 de 3, por 0,4 a 2 s. Provável: textura nova sem limpar (lido, não provado). Na saída não apareceu, em 4 cortes |
+| A13 | A faixa do PRÉ cobre o caminho e os botões lente, quem mexe, zoom e tudo, e corta o nome dos níveis | atrapalha | `P` | faixa de y 54 a 92; botões de 56 a 78; nomes dos níveis começam em 84. As teclas e a faixa de baixo seguem |
+| A14 | Fonte com nome comprido **alarga a caixa** (634 px em vez de 184) e empurra a saída para fora da tela | atrapalha | vídeo com nome de 80 letras e três efeitos, 1366 px | `minW` mede o título inteiro. Parente do A9 |
+| A15 | Avisos errados: a saída criada já ligada diz "ligue o que vai pra essa tela"; dois avisos citam "cena ▾", nome que não existe mais | incomoda | direito › mandar pra uma saída; GO sem próxima | `dash5.html:4387`, `3844`, `3850` |
+| A16 | A dica da mesa sem fonte fica escrita por cima da caixa CENAS | incomoda | apagar a fonte e deixar a saída | foto do ensaio |
+| A17 | Na lente do bloco, a frase da 1ª linha sai cortada à direita | incomoda | `Q`, `Z`, 1366 px | "…segue o som/a i" |
+| A18 | Corte seco com GO logo depois de marcar a próxima: a saída pisca preto por volta de 0,1 s | incomoda | transição "none", GO até 0,3 s depois de marcar | 2 de 2; com 2,5 s de espera, 0 de 1. A transição padrão não mostra isso |
+
+**A10 consertado em 25/12/2026**, com o OK dele: o motor e o simulador do telão (`src/telao_sim.py`) abrem só a janela (`pygame.display.init()`), sem saída de som. Com a placa ainda ocupada:
+abre em 1,1 a 1,4 s e fecha em 0,3 a 0,5 s, 3 de 3. Teste: `tests/fechar_motor.py` ("o SDL nao abriu saida de som"), que falha no código de antes. A janelinha de atualização
+(`packaging/updater.py`, `ask`) tem o mesmo `pygame.init()` e **não foi mexida**: vai dentro do executável e só mudaria com um build novo.
+
+Fps: 24 (mediana) com um vídeo e cinco efeitos **sem painel aberto**, 14 com o navegador de teste; 75 °C, carga entre 8 e 15 e a outra sessão aberta. Não vale como medida (Fase 6), mas abaixo do limite o painel
+põe a moldura vermelha.
+
 ## Questões de design (viram proposta com foto; quem escolhe é ele)
 
 | # | O quê | Gravidade | Evidência |
