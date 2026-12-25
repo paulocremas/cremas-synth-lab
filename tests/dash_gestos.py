@@ -3188,6 +3188,25 @@ def t6_trocar_fonte(c):
 
 
 @v6
+def t6_cabecalho_colunas(c):
+    """(2026-12-25, rodada 6c, escolha dele: C) o cabeçalho = 4 colunas no passo do mapa: a CENA e os NÍVEIS começam na borda de uma coluna de caixas,
+    nada sai da janela nem é cortado, com os nomes compridos e o aviso da proteção ligado"""
+    try:
+        for w in (1920, 1366, 1280, 1150):
+            c.send('Emulation.setDeviceMetricsOverride', width=w, height=700, deviceScaleFactor=1, mobile=False); time.sleep(0.4)
+            r = c.js("""const R = e => e.getBoundingClientRect(), T = document.getElementById('top'), q = s => document.querySelector(s);
+              q('#cn-name').textContent = 'uma cena de nome bem comprido mesmo'; renderLimit({ g: 1, why: 'flash', piscadas: 6 });
+              const cols = [...T.children].map(e => R(e).left), fora = [...T.querySelectorAll('.btn, #blk, #cue-tag, .fader, .f-lb, .f-val, .tc-t > b, #m-sec')]
+                .filter(e => { const p = R(e.closest('#top > *')), x = R(e); return x.right > Math.min(innerWidth, p.right) + 1 || x.left < p.left - 1 || (e.matches('.f-lb') && e.scrollWidth > e.clientWidth); }).map(e => e.id || e.className);
+              return [cols, fora, R(T).bottom, R(document.getElementById('mapa')).top, R(document.getElementById('mapa')).right <= innerWidth + 1]""")
+            assert len(r[0]) == 4 and all((x - 8) % 208 == 0 for x in r[0]), f'{w}: colunas fora do passo do mapa (8 + 208·n): {r[0]}'
+            assert not r[1] and abs(r[2] - r[3]) <= 1 and r[4], f'{w}: cortado ou fora da coluna: {r}'
+    finally:
+        c.js("renderLimit({ g: 1, why: '' }); document.getElementById('cn-name').textContent = noAr || '—'; return 1")
+        c.send('Emulation.clearDeviceMetricsOverride'); time.sleep(0.3)
+
+
+@v6
 def t6_modo_unico(c):
     """/v6 (2026-11-26, pedido: "abandonar o TOCAR: toca nessa tela mesmo, tipo um VCV"): sem TOCAR|MONTAR, F1 nao muda nada, sem o botao
     MISTURA (o mixer vem da paleta), SOCORRO = so' o icone sem tampa. (rodada 5) a tela = o mapa"""

@@ -77,31 +77,12 @@
   .pb { padding: 0 12px 12px; }
 
   /* ---------- TOPO ---------- */
-  #top { display: flex; align-items: center; gap: 10px; padding: 0 12px; background: var(--s1); border-bottom: 1px solid var(--line); min-width: 0; position: relative; z-index: 30; }
-  #brand { font-weight: 800; letter-spacing: .06em; font-size: 14px; background: linear-gradient(90deg, #5eb0ff, #c56bff, #ff6ba8);
-           -webkit-background-clip: text; background-clip: text; color: transparent; flex: none; }
   
   
-  #music { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: var(--r2); background: var(--bg); border: 1px solid var(--line);
-           cursor: pointer; flex: none; }
-  #music:hover { border-color: var(--line2); }
-  #m-kick { width: 11px; height: 11px; border-radius: 50%; background: var(--sel); opacity: .15; }
-  #m-bands { display: flex; align-items: flex-end; gap: 2px; height: 22px; }
   .vb { position: relative; width: 5px; height: 100%; background: var(--s3); border-radius: 2px; overflow: hidden; }
   .vb i { position: absolute; inset: 0; transform-origin: bottom; transform: scaleY(0); }
-  #m-bpm { font-size: 16px; font-weight: 700; min-width: 30px; text-align: right; }
-  #music small { font-size: 9px; color: var(--tx3); letter-spacing: .08em; }
-  #m-dots { display: inline-flex; gap: 3px; }
-  #m-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--s4); }
-  #m-dots i.on { background: var(--sel); box-shadow: 0 0 6px var(--sel); }
-  #m-dots i.one.on { background: var(--live); box-shadow: 0 0 6px var(--live); }
-  #m-key { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--tx2); white-space: nowrap; max-width: 110px; overflow: hidden; }
-  #m-key i { width: 12px; height: 12px; border-radius: 3px; background: var(--s4); flex: none; }
-  #music.manual #m-bpm { color: var(--sel); }
   .tp-tap { font-weight: 700; letter-spacing: .06em; }
   .tp-tap.hit { background: var(--sel-d); border-color: var(--sel); color: var(--tx); }
-  #lim-top { font: 700 11.5px var(--mono); letter-spacing: .04em; white-space: nowrap; padding: 5px 10px; border-radius: 7px; cursor: pointer;
-    background: #e0a23a; color: #16181b; border: 1px solid #00000055; }   /* PROTECAO agindo: a tela escureceu por causa dela */
   .hc { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--warn); background: var(--warn-d);
         color: #f7e3a1; cursor: pointer; font: 700 11px var(--sans); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
   .hc::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -112,21 +93,10 @@
   #frame.crit { box-shadow: inset 0 0 0 5px var(--bad), inset 0 0 28px rgba(255,91,97,.35); animation: hpulse 1.4s ease-in-out infinite; }
   #frame.dead { box-shadow: inset 0 0 0 5px var(--bad); }
   @keyframes hpulse { 50% { box-shadow: inset 0 0 0 5px rgba(255,91,97,.45), inset 0 0 12px rgba(255,91,97,.15); } }
-  #eq-btn.learn { color: var(--midi); border-color: var(--midi); }
-  #faders { display: flex; gap: 6px; flex: none; }
-  #faders .fader { width: 140px; height: 38px; }
-  #sos-btn { min-height: 38px; font-weight: 800; letter-spacing: .05em; }
-  #sos-btn.warn { border-color: var(--warn); color: var(--warn); }
-  #sos-btn.crit { border-color: var(--bad); color: #fff; background: var(--bad-d); }
-  #sos-btn.open { background: var(--s4); color: var(--tx); }
-  #blk { min-height: 40px; padding: 0 14px; border-radius: var(--r2); border: 1px solid #5a2a2d; background: var(--bad-d); color: #ffb3b6; cursor: pointer;
-         font-weight: 800; letter-spacing: .06em; font-size: 12.5px; flex: none; }
-  #blk.on { background: var(--bad); color: #fff; border-color: var(--bad); animation: pulse 1s ease-in-out infinite; }
-  #blk kbd { font: 10px var(--mono); opacity: .7; margin-left: 5px; }
   @keyframes pulse { 50% { opacity: .6; } }
 
   /* ---------- GRID ---------- */
-  #mapa { display: none; grid-row: 2; grid-column: 1; min-height: 0; flex-direction: column; padding: 0 8px; background: var(--k-mesa, var(--bg)); }   /* o MAPA NOVO (MAPAV): no lugar das colunas */
+  #mapa { display: none; grid-row: 2; grid-column: 1; min-height: 0; min-width: 0; flex-direction: column; padding: 0 8px; background: var(--k-mesa, var(--bg)); }   /* o MAPA NOVO (MAPAV): no lugar das colunas */
   body.mapa #mapa { display: flex; } 
   /* DIVISORIAS: arrastar muda a largura da coluna (fica guardada por modo, travado/montando); 2 cliques = volta ao padrao */
   .split { cursor: col-resize; position: relative; touch-action: none; }
@@ -442,12 +412,6 @@
   .mvhl { outline: 2px solid var(--midi) !important; outline-offset: 1px; }
   .pend { outline: 2px dashed var(--warn) !important; outline-offset: 2px; animation: pendb 1s steps(2) infinite; }
   @keyframes pendb { 50% { outline-color: transparent; } }
-  #m-phr { display: inline-flex; gap: 2px; align-items: flex-end; } #m-phr i { width: 4px; height: 10px; border-radius: 1px; background: var(--s4); }
-  #m-phr i.on { background: var(--midi); } #m-phr i.cur { background: var(--sel); }
-  #m-sec { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--tx2); min-width: 40px; }
-  #m-sec.drop { color: var(--live); } #m-sec.sobe { color: var(--warn); } #m-sec.pausa { color: var(--tx3); } #m-sec.forced::after { content: ' •'; color: var(--sel); }
-  #music.sil #m-bpm { color: var(--warn); }
-  #music.semtempo #m-bpm, #music.semtempo small { color: var(--tx3); text-shadow: none; opacity: .6; }   /* o relogio esta' chutando: visor do BPM apagado */
   #tpop { position: fixed; z-index: 60; background: var(--s1); border: 1px solid var(--line2); border-radius: var(--r); padding: 10px 12px; width: 360px; max-width: calc(100vw - 16px);
           box-shadow: 0 12px 40px rgba(0,0,0,.5); }
   #tpop .irow .btn { min-width: 38px; }
@@ -831,12 +795,12 @@
   /* telas estreitas: uma coluna (o PROGRAMA vai pro topo) */
   @media (max-width: 1100px) {
     html, body { overflow: auto; height: auto; } body { display: block; }
-    #top { flex-wrap: wrap; padding: 6px 10px; position: sticky; top: 0; min-height: var(--toph); }
+
       .split { display: none; }
      .drawer { left: 6px; right: 6px; top: 60px; } #sos { width: auto; }
-    #faders .fader { width: 110px; } #music small, #m-key { display: none; }
+
   }
-  @media (max-width: 1450px) { #faders .fader { width: 116px; } #m-key, #music small { display: none; } #brand { display: none; } }
+
 
   /* ================= MINI TV (2026-11-17; mockup design/mini-tv.html, briefing historico/PROMPT_ESTETICA.md) =================
      No' de ATOMO = mini TV de plastico: largura fixa (TV_W), tela em cima na proporcao da imagem do no' (a do palco), IN/MASC
@@ -957,18 +921,7 @@
     --lcd: #0d1712; --lcd-ink: #a6f5cb; --lcd-edge: #21352a;
     --sig-img: #3b82f6; --sig-cv: #f0a23a; --sig-ev: #46c98a;
   }
-  #top { background: var(--metal); border-bottom: 2px solid var(--metal-edge); box-shadow: inset 0 1px 0 #ffffff12; }
-  #brand { font: 800 13px var(--panel-font); font-stretch: 87.5%; letter-spacing: .22em; background: var(--plaque); color: var(--plaque-ink); -webkit-background-clip: border-box;
-           background-clip: border-box; padding: 4px 10px 3px; border-radius: 4px; box-shadow: inset 0 -1px 0 #0004, inset 0 1px 0 #fff8, 0 1px 2px #0008; }
-  #top .btn, #sc-opts .inp { font-family: var(--panel-font); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
-  #top .btn { background: var(--key); border: 1px solid var(--metal-edge); color: #dfe3e8; border-radius: 6px; box-shadow: inset 0 1px 0 #ffffff1c, 0 2px 0 #000a; }
-  #top .btn:hover { background: linear-gradient(180deg, #3d424a, #2d3036); color: #fff; }
-  #top .btn:active, #top .btn.open { background: var(--key-down); box-shadow: inset 0 2px 4px #000b; transform: translateY(1px); }
-  #top .btn.on { background: linear-gradient(180deg, #2f6b4f, #1f4a37); color: #dcffee; box-shadow: inset 0 0 0 1px #3fd08f, 0 0 10px #3fd08f44; }
-  #music { background: var(--lcd); border: 1px solid var(--lcd-edge); box-shadow: inset 0 2px 7px #000d; border-radius: 6px; }   /* o VISOR do tempo */
-  #m-bpm { color: var(--lcd-ink); text-shadow: 0 0 7px #a6f5cb55; }
-  #music small, #m-key { color: #6fae8c; }
-  #music.manual #m-bpm { color: #ffd28a; text-shadow: 0 0 7px #ffd28a55; }
+  #sc-opts .inp { font-family: var(--panel-font); font-stretch: 87.5%; text-transform: uppercase; letter-spacing: .07em; font-weight: 700; }
   .lbl { font-family: var(--panel-font); font-stretch: 87.5%; }
      /* UM tema (foto-real); o leve liga sozinho quando o quadro pesa */
   /* o VISOR dos avisos: uma linha de LCD no pe' da tela (antes: balao) */
@@ -1043,9 +996,8 @@
   
   
   /* A MOLDURA RECUA (Linear, "a calmer interface"): barra e cabecalho mais baixos de contraste, sem brilho competindo com os modulos */
-  #top { background: linear-gradient(180deg, #2a2d32, #212328); border-bottom: 1px solid #0a0b0d; box-shadow: inset 0 1px 0 #ffffff0f, 0 1px 0 #ffffff05; }
 
-  #top .btn, #blk, .pad { transition: background-color .12s, color .12s, box-shadow .12s, transform .06s; }
+  .pad { transition: background-color .12s, color .12s, box-shadow .12s, transform .06s; }
   /* A TAMPA mais discreta: acrilico fumê + so' uma faixa de aviso no pe'; o "levantar a tampa" aparece com o mouse em cima */
   [data-guard]::after { background: repeating-linear-gradient(135deg, #f0b44ad0 0 4px, #0000 4px 8px) left bottom / 100% 3px no-repeat,
       linear-gradient(180deg, #ffffff2a 0%, #ffffff0d 46%, #ffffff05 54%, #ffffff12 100%);
@@ -1101,13 +1053,8 @@
   #eq .box { background: linear-gradient(180deg, #1c1f23, #191b1f); border: 1px solid #0e1013; box-shadow: inset 0 1px 0 #ffffff08; border-radius: 10px; }
   .sos-a { font-family: var(--panel-font); font-stretch: 87.5%; letter-spacing: .06em; }
   /* a BARRA: os 2 faders com o mesmo corpo (poco + preenchimento sobrio com a ponta acesa); a tecla do BLACKOUT como tecla */
-  #faders .fader { background: var(--well); border: 1px solid var(--pnl-edge); box-shadow: var(--well-sh); border-radius: 7px; }
-  #faders .fader .f-fill { opacity: 1; }
   .fader.fxamt .f-fill { background: linear-gradient(90deg, #26180a, #6e4219 82%, #c98436); }
   .fader.master .f-fill { background: linear-gradient(90deg, #1c1f23, #474e57 82%, #9aa2ab); opacity: 1; }
-  #faders .f-lb { font-family: var(--panel-font); font-stretch: 87.5%; letter-spacing: .09em; }
-  #blk kbd { display: inline-block; margin-left: 7px; padding: 0 4px; min-width: 15px; line-height: 15px; border-radius: 3px; background: #0006; border: 1px solid #ffffff2a;
-    font: 700 10px var(--mono); opacity: .85; text-align: center; }
      /* "CANVAS" escrito em cima do canvas: sem funcao */
   /* SINAL = AMBAR tambem no PAINEL (a cor do cabo de controle e da tampa acesa do knob): o movimento ali era AZUL, a cor do "modulado" de
      quando o cabo era sorteado; azul hoje = imagem e MIDI (o MIDI continua azul) */
@@ -1122,32 +1069,12 @@
 
   /* ================= REPAGINADA (2026-11-27, proposta B "cantos"; decisao no topo do arquivo) ================= */
   /* BARRA DE CIMA = o que se TOCA: a CENA (◀ nome ▾ ▶ · próx · GO) num poco, do lado da musica */
-  #scene-bar { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 3px; border-radius: 9px; background: var(--well); box-shadow: var(--well-sh); border: 1px solid #000; }
-  #scene-bar .btn { min-height: 34px; height: 34px; }
-  #sc-prev, #sc-next { width: 34px; padding: 0; justify-content: center; font-size: 12px; }
-  #cn-btn { width: 212px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; padding: 0 8px 0 10px; }
-  #cn-btn .cn-t { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.12; }
-  #cn-btn .cn-t > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #top #cn-btn b { font: 700 13px var(--panel-font); font-stretch: 87.5%; color: #e2fff0; letter-spacing: .04em; }
-  #cue-tag { display: inline-flex; flex-direction: column; justify-content: center; width: 104px; height: 34px; padding: 0 8px; border-radius: 6px; cursor: pointer; line-height: 1.15; }
-  #cue-tag:hover { background: #ffffff0a; }
-  #cue-tag small { font: 700 9.5px var(--panel-font); font-stretch: 87.5%; letter-spacing: .14em; text-transform: uppercase; color: var(--tx3); }
-  #cue-tag b { font: 600 12px var(--mono); color: var(--tx3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #cue-tag.on b { color: var(--sel); }
-  #go-top { width: 56px; justify-content: center; }
-  #top #go-top.ready { background: linear-gradient(180deg, #2f6b4f, #1f4a37); color: #dcffee; box-shadow: inset 0 0 0 1px #3fd08f, 0 0 10px #3fd08f44; }
   /* SOCORRO: os avisos de saude moram na BOIA (o numero de problemas) */
-  #sos-btn { position: relative; }
-  #sos-btn .cnt { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--warn); color: #1a1406;
-    font: 800 10.5px/18px var(--mono); text-align: center; box-shadow: 0 0 0 2px #15181d; pointer-events: none; }
-  #sos-btn.crit .cnt { background: var(--bad); color: #fff; }
   /* o canvas sem barra: a VISTA = PILULA no canto de baixo a' direita */
   
   
   
   
-  @media (max-width: 1450px){ #top { gap: 7px; padding: 0 10px; } #faders .fader { width: 104px; } #scene-bar { margin-left: 2px; }
-    #cn-btn { width: 150px; } #cn-btn b { max-width: 80px; } #cue-tag { width: 88px; } #go-top { width: 50px; } }
   
   
   
@@ -1203,26 +1130,61 @@
     font: 600 12px var(--sans); text-align: left; cursor: pointer; }
   .skins button:hover { background: #ffffff10; } .skins button.on { border-color: var(--sel); }
   .skins i { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px #0006; }
-  body.skinned #top { background: var(--k-top) !important; border-bottom: 1px solid var(--k-topedge) !important; box-shadow: none !important; }
-  body.skinned #top .btn, body.skinned #blk, body.skinned #cue-tag { font-family: var(--k-font) !important; }
-  body.skinned #top .btn { background: var(--k-key) !important; color: var(--k-keytx) !important; border: 1px solid var(--k-keyedge) !important; border-radius: var(--k-r) !important; box-shadow: var(--k-keysh) !important; text-shadow: none !important; }
-  body.skinned #top .btn:hover { filter: brightness(1.05); }
-  body.skinned #top .btn:active { transform: translateY(1px); }
-  body.skinned #top .btn.on, body.skinned #top #go-top.ready { background: var(--k-on) !important; color: var(--k-ontx) !important; border-color: var(--k-onedge, var(--k-keyedge)) !important; }
-  body.skinned #music { background: var(--k-visor) !important; border: 1px solid var(--k-visoredge, var(--k-keyedge)) !important; box-shadow: none !important; border-radius: var(--k-r) !important; }
-  body.skinned #music, body.skinned #music b, body.skinned #music small, body.skinned #m-sec, body.skinned #m-kname { color: var(--k-visortx) !important; }
-  body.skinned #scene-bar { background: var(--k-well) !important; box-shadow: none !important; border: 1px solid var(--k-keyedge) !important; border-radius: calc(var(--k-r) + 3px) !important; }
-  body.skinned #cue-tag small, body.skinned #cue-tag b { color: var(--k-welltx) !important; } body.skinned #cue-tag.on b { color: var(--k-welltx) !important; text-decoration: underline 2px var(--sel); text-underline-offset: 3px; }
-  body.skinned #faders .fader { background: var(--k-well) !important; border: 1px solid var(--k-keyedge) !important; border-radius: var(--k-r) !important; box-shadow: none !important; }
-  body.skinned #faders .fader, body.skinned #faders .fader * { color: var(--k-welltx) !important; font-family: var(--k-font); }
-  body.skinned #faders .fader .f-fill { background: var(--k-fill) !important; opacity: 1 !important; }
-  body.skinned #cn-btn b { color: inherit !important; }
-  body.skinned #blk { background: var(--k-guard) !important; color: var(--k-guardtx) !important; border: 1px solid var(--k-guardedge, var(--k-keyedge)) !important; border-radius: var(--k-r) !important; box-shadow: var(--k-keysh) !important; }
   
   body.skinned .seg3 { background: var(--k-well) !important; box-shadow: none !important; }
   body.skinned .seg3 button { color: var(--k-welltx) !important; } body.skinned .seg3 button.on { background: var(--k-key) !important; color: var(--k-keytx) !important; }
   /* a GRADE do rodape (vaporwave, neon): camada PARADA, fraca, em perspectiva, sumindo ANTES da area de trabalho (mascara) — nunca cruza texto: o texto mora em plaquetas solidas por cima */
   
+  /* ================= CABEÇALHO C (2026-12-25, escolha dele: "colunas como as do mapa"; protótipo no DECISOES.md, rodada 6c) =================
+     Quatro colunas com o título de faixa do mapa: SOM · CENA · NÍVEIS · TELÃO. O PASSO é o do mapa (caixa de 184 + vão = 208): as bordas batem com as
+     das caixas; a sobra da janela fica no TELÃO. Cores do mapa (laranja = foco/efeitos, verde = no ar, roxo = PRÉ, vermelho = BLACKOUT). */
+  #top { --passo: 208px; --util: round(down, 100vw - 16px, var(--passo)); display: grid; align-items: start; box-sizing: border-box; padding: 2px 8px 0;
+    grid-template-columns: var(--passo) calc(var(--util) - 3 * var(--passo)) var(--passo) minmax(0, 1fr);
+    background: var(--bg); border-bottom: 1px solid var(--line2); min-width: 0; position: relative; z-index: 30;
+    font: 12px/1.25 'DejaVu Sans Mono', ui-monospace, Menlo, Consolas, monospace; color: var(--tx); white-space: nowrap; }
+  #top > * { min-width: 0; padding-right: 24px; } #top > :last-child { padding-right: 0; }
+  #top .tc-t { height: 22px; box-sizing: border-box; display: flex; align-items: center; gap: 7px; border-bottom: 2px solid #555; color: var(--tx3); }
+  #top .tc-t > b { letter-spacing: .5px; } #top .tc-l { height: 28px; display: flex; align-items: center; gap: 6px; }
+  #top .btn, #blk { min-height: 0; height: 22px; box-sizing: border-box; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: none; font: inherit;
+    color: var(--tx); background: none; border: 1px solid var(--line2); border-radius: 0; box-shadow: none; cursor: pointer; transform: none; }
+  #top .btn:hover { background: var(--s3); color: #fff; } #top .btn:active { background: var(--s4); }
+  #top kbd { font: inherit; font-size: 11px; line-height: 14px; color: #fff; border: 1px solid #666; padding: 0 4px; }
+  /* SOM (o bloco inteiro clica = o painel do tempo) */
+  #music { cursor: pointer; } #music:hover .tc-t { color: var(--tx); }
+  #m-kick { width: 9px; height: 9px; background: var(--live); opacity: .15; flex: none; }
+  #m-bands { display: flex; align-items: flex-end; gap: 2px; height: 16px; flex: none; }
+  #m-bpm { color: #fff; min-width: 22px; text-align: right; } #music small { font-size: 11px; color: var(--tx3); margin-left: -2px; }
+  #m-dots { display: inline-flex; gap: 3px; } #m-dots i { width: 7px; height: 7px; background: var(--s4); } #m-dots i.on { background: var(--sel); } #m-dots i.one.on { background: var(--live); }
+  #m-phr { display: inline-flex; gap: 2px; margin-left: auto; } #m-phr i { width: 4px; height: 10px; background: var(--s4); } #m-phr i.on { background: var(--midi); } #m-phr i.cur { background: var(--sel); }
+  #m-sec { margin-left: auto; font-size: 10px; line-height: 14px; font-weight: 700; padding: 0 3px; text-transform: uppercase; color: var(--tx2); }
+  #m-sec.drop { background: var(--live); color: #000; } #m-sec.sobe { background: var(--warn); color: #000; } #m-sec.pausa { color: var(--tx3); } #m-sec.forced::after { content: '•'; }
+  #m-key { display: none; align-items: center; gap: 5px; color: var(--tx2); } #m-key i { width: 9px; height: 9px; background: var(--s4); flex: none; }
+  #music.manual #m-bpm { color: var(--sel); } #music.sil #m-bpm { color: var(--warn); } #music.semtempo #m-bpm, #music.semtempo small { color: var(--tx3); opacity: .6; }   /* o relogio esta' chutando */
+  /* CENA */
+  #top .tc-ar { color: var(--live); } #top .tc-d { margin-left: auto; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+  #top #cn-btn { flex: 0 1 200px; min-width: 84px; justify-content: space-between; border-color: var(--live); }
+  #cn-btn .cn-t { min-width: 0; overflow: hidden; } #cn-name { display: block; font-size: 13px; color: #fff; overflow: hidden; text-overflow: ellipsis; }
+  #cue-tag { flex: 0 1 180px; min-width: 84px; height: 22px; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 7px; border: 1px dashed #555; color: var(--tx3); cursor: pointer; }
+  #cue-tag:hover { background: var(--s2); } #cue-tag small { font-size: 12px; } #cue-tag b { color: var(--tx2); overflow: hidden; text-overflow: ellipsis; }
+  #cue-tag.on { border: 1px solid var(--sel); } #cue-tag.on b { color: var(--sel); }
+  #top #pre-btn { margin-left: auto; border-color: var(--pre); color: var(--pre); } #go-top b { color: #fff; }
+  #top #go-top.ready { background: var(--live); border-color: var(--live); color: #000; } #go-top.ready b, #top #go-top.ready kbd, #top #pre-btn.on kbd { color: #000; border-color: #0008; }
+  /* NÍVEIS (nome e valor em cima, a barra do mapa embaixo; a área do arrasto é o bloco todo) */
+  #faders { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; height: 28px; align-items: center; }
+  #faders .fader { height: 26px; background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+  #faders .f-lb, #faders .f-val { top: 0; transform: none; font: inherit; letter-spacing: 0; text-transform: lowercase; text-shadow: none; } #faders .f-lb { left: 0; font-weight: 400; max-width: calc(100% - 32px); } #faders .f-val { right: 0; color: #fff; font-weight: 700; }
+  #faders .fader::before { content: ''; position: absolute; left: 0; right: 0; bottom: 1px; height: 8px; box-sizing: border-box; border: 1px solid #444; }
+  #faders .fader .f-fill { top: auto; bottom: 2px; left: 1px; right: 1px; width: auto; height: 6px; border-radius: 0; box-shadow: none; opacity: 1; background: var(--tx); } #faders .fader.fxamt .f-fill { background: var(--sel); }
+  /* TELÃO */
+  #lim-top { margin-left: auto; height: 17px; padding: 0 5px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; background: var(--warn); color: #000; border: 0; }   /* PROTECAO agindo */
+  #top #eq-btn, #top #sos-btn { width: 30px; padding: 0; position: relative; } #eq-btn .ico, #sos-btn .ico { width: 14px; height: 14px; }
+  #top #eq-btn.on, #top #sos-btn.open { background: var(--s4); border-color: var(--tx3); color: #fff; } #top #eq-btn.learn { color: var(--midi); border-color: var(--midi); }
+  #top #sos-btn.warn { border-color: var(--warn); color: var(--warn); } #top #sos-btn.crit { border-color: var(--bad); color: #fff; background: var(--bad-d); }
+  #sos-btn .cnt { position: absolute; top: -6px; right: -5px; min-width: 13px; padding: 0 2px; font-size: 10px; line-height: 13px; font-weight: 700; text-align: center; background: var(--warn); color: #000; pointer-events: none; } #sos-btn.crit .cnt { background: var(--bad); color: #fff; }
+  #blk { flex: 1; min-width: 0; border-color: var(--bad); background: var(--bad-d); color: var(--bad); font-weight: 700; } #blk.on { background: var(--bad); color: #fff; animation: pulse 1s ease-in-out infinite; }
+  @media (min-width: 1600px) { #top { grid-template-columns: calc(2 * var(--passo)) calc(var(--util) - 4 * var(--passo)) var(--passo) minmax(0, 1fr); } #m-key { display: inline-flex; } #m-sec { margin-left: 0; } #m-key { margin-left: auto; } }   /* cabe o TOM: o SOM ocupa 2 colunas */
+  @media (max-width: 1263px) { #top .tc-d { display: none; } #top #cn-btn, #cue-tag { min-width: 60px; } #top kbd { display: none; } #top .btn { padding: 0 5px; } }
+  @media (max-width: 1100px) { #top { grid-template-columns: 1fr 1fr; position: sticky; top: 0; min-height: var(--toph); } #scene-bar { order: -1; grid-column: 1 / -1; padding-right: 0; } }
 </style>
 <body data-mode="montar">
 <!-- ICONES: silhuetas em SVG (simbolos de fonte e emoji mudam de tamanho/desenho com o sistema) -->
@@ -1411,26 +1373,33 @@
 </svg>
 
 <header id="top">
-  <span id="brand">PRISMA</span>
-  <span id="music" role="button" tabindex="0" title="som chegando (kick + 8 faixas) · tempo, frase e seção · tom — clique: tempo (TAP, ×2, “1”, seção, grade)">
-    <span id="m-kick"></span><span id="m-bands"></span>
-    <b id="m-bpm" class="num">—</b><small>BPM</small><span id="m-dots"><i class="one"></i><i></i><i></i><i></i></span><span id="m-phr" title="frase: cada traço = 1 compasso"></span><span id="m-sec" title="seção da música (por regra: energia + kick) — clique: forçar">—</span>
-    <span id="m-key"><i id="m-sw"></i><span id="m-kname">tom…</span></span>
-  </span>
-  <span id="scene-bar">
-    <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
-    <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶ escolhe a PRÓXIMA, SEND ALL leva"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
-    <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
-    <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
-    <button class="btn" id="pre-btn" title="PRÉ: o painel passa a mostrar e EDITAR a PRÓXIMA; o telão segue na cena de agora. O GO leva ela já editada (e o PRÉ desliga) · P · no MIDI Mix, o MUTE da última coluna">PRÉ</button>
-    <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) · Espaço · MIDI">GO</button>
-  </span>
-  <span class="grow"></span>
-  <button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Telão › Proteção"></button>
-  <button class="btn" id="eq-btn" title="EQUIPAMENTO: o que falta pra funcionar neste lugar (telão, som, MIDI, luzes) · arquivos · teclas"><svg class="ico"><use href="#i-gear"/></svg><span>Equipamento</span></button>
-  <span id="faders"></span>
-  <button class="btn" id="sos-btn" title="SOCORRO: imagem crua, congelar movimentos, cena anterior e o que fazer em cada problema · acende amarelo/vermelho quando algo vai mal"><svg class="ico"><use href="#i-boia"/></svg></button>
-  <button id="blk" title="BLACKOUT: saída preta na hora (tecla .) — de novo volta ao master de antes">BLACKOUT<kbd>.</kbd></button>
+  <div id="music" role="button" tabindex="0" title="som chegando (kick + 8 faixas) · tempo, frase e seção · tom — clique: tempo (TAP, ×2, “1”, seção, grade)">
+    <div class="tc-t"><b>SOM</b><span id="m-dots"><i class="one"></i><i></i><i></i><i></i></span><span id="m-phr" title="frase: cada traço = 1 compasso"></span></div>
+    <div class="tc-l"><span id="m-kick"></span><span id="m-bands"></span><b id="m-bpm" class="num">—</b><small>BPM</small><span id="m-key"><i id="m-sw"></i><span id="m-kname">tom…</span></span><span id="m-sec" title="seção da música (por regra: energia + kick) — clique: forçar">—</span></div>
+  </div>
+  <div id="scene-bar">
+    <div class="tc-t"><b>CENA</b><span class="tc-ar">● no ar</span><span class="tc-d">clique no nome = a lista · segure a letra da cena = no ar</span></div>
+    <div class="tc-l">
+      <button class="btn" id="sc-prev" title="VOLTA: a cena de antes na lista · MIDI learn">◀</button>
+      <button class="btn" id="cn-btn" title="a cena NO AR — clique: abre a lista de cenas (clique numa cena = PRÓXIMA; GO leva) · clicar fora fecha · MIDI: BANK ◀ ▶ escolhe a PRÓXIMA, SEND ALL leva"><span class="cn-t"><b id="cn-name"></b></span><svg class="ico sm"><use href="#i-seta-b"/></svg></button>
+      <button class="btn" id="sc-next" title="VAI: a cena seguinte na lista · MIDI learn">▶</button>
+      <span id="cue-tag" title="PRÓXIMA: a cena que o GO leva pro ar (clique numa cena da lista pra marcar) · clique: desmarca"><small>próxima</small><b id="cue-name">—</b></span>
+      <button class="btn" id="pre-btn" title="PRÉ: o painel passa a mostrar e EDITAR a PRÓXIMA; o telão segue na cena de agora. O GO leva ela já editada (e o PRÉ desliga) · P · no MIDI Mix, o MUTE da última coluna"><kbd>P</kbd>PRÉ</button>
+      <button class="btn" id="go-top" title="GO: a PRÓXIMA vai pro ar (com transição e grade) · Espaço · MIDI"><kbd>Espaço</kbd><b>GO</b></button>
+    </div>
+  </div>
+  <div>
+    <div class="tc-t"><b>NÍVEIS</b></div>
+    <div id="faders"></div>
+  </div>
+  <div>
+    <div class="tc-t"><b>TELÃO</b><button id="lim-top" hidden title="a PROTEÇÃO da saída está agindo: anti-estrobo = a imagem piscou mais de 3×/s e virou um pulso lento (a saída não escurece); brilho = o teto baixou o master — clique: Equipamento › Telão › Proteção"></button></div>
+    <div class="tc-l">
+      <button class="btn" id="eq-btn" aria-label="equipamento" title="EQUIPAMENTO: o que falta pra funcionar neste lugar (telão, som, MIDI, luzes) · arquivos · teclas"><svg class="ico"><use href="#i-gear"/></svg></button>
+      <button class="btn" id="sos-btn" aria-label="socorro" title="SOCORRO: imagem crua, congelar movimentos, cena anterior e o que fazer em cada problema · acende amarelo/vermelho quando algo vai mal"><svg class="ico"><use href="#i-boia"/></svg></button>
+      <button id="blk" title="BLACKOUT: saída preta na hora (tecla .) — de novo volta ao master de antes"><kbd>.</kbd>BLACKOUT</button>
+    </div>
+  </div>
 </header>
 <div id="frame"></div>
 

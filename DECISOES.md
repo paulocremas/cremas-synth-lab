@@ -1664,6 +1664,15 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - Teste novo `t6_mapa_arrasta` (`FOTOA=<pasta>` = as fotos do arrasto em cima do fio). Os 3 testes que a 6a deixou velhos (`_vista_padrao_e_o_h`,
   `_vista_centra_na_cena`, `_dentro_do_relevo`: mediam "fora" pela janela e acusavam o plugue da caixa cheia) medem pelo MAPA (commit da 6a).
 
+## 2026-12-25 — rodada 6c: o cabeçalho em colunas (ele escolheu a C)
+Das 3 versões do protótipo (artefato TYyn8NP31adHyc8BAAkmr8), a **C**: quatro colunas com o título de faixa do mapa — SOM · CENA · NÍVEIS · TELÃO.
+- O passo é o do mapa (caixa 184 + vão = 208, `--passo` no `#top`; `round()` do CSS): as bordas batem com as das caixas em qualquer largura; a
+  sobra da janela fica no TELÃO. De 1600 px pra cima o SOM ocupa 2 colunas e mostra o TOM (abaixo disso ele já não aparecia).
+- Batida e frase subiram pra linha do título do SOM (a linha de baixo não comportava); Equipamento = só o ícone, como no protótipo; a marca PRISMA saiu.
+- O cabeçalho usa as cores do mapa e NÃO muda mais com a pele (as regras `body.skinned #top…` saíram), igual ao mapa.
+- `#mapa` com `min-width: 0`: abaixo de ~1227 px a página passava da janela e cortava o BLACKOUT (já era assim antes).
+- Teste: `t6_cabecalho_colunas`.
+
 ## 2026-12-23 — rodada 6a: o mapa não comprime (pedido dele, depois da beta.20)
 Ele, olhando o mapa no app: "não gostei das dobradas, prefiro que dê pra arrastar a tela ao invés de comprimir"; "não gosto de como os knobs só
 expandem quando o módulo é selecionado"; "a lente pode ser um modal, quero evitar mexer no formato das coisas". Escolhas dele (as recomendadas):

@@ -1,4 +1,5 @@
-ESTADO (23/12/2026, 4º chat): RODADAS 6a e 6b CONFERIDAS (bateria inteira) e ENTREGUES NO APP (dash5.html + src/*.py, cmp ok), no `master`
+ESTADO (25/12/2026): 6c FEITA — ele escolheu a C (colunas do mapa), no painel e no app; ver DECISOES.md. Falta ele olhar no app.
+(antes, 23/12, 4º chat:) RODADAS 6a e 6b CONFERIDAS (bateria inteira) e ENTREGUES NO APP (dash5.html + src/*.py, cmp ok), no `master`
 local (sem push). Falta: ele olhar o mapa no app e ESCOLHER O CABEÇALHO (6c); push/tag só quando ele pedir. beta.20 publicada (HANDOFF_BETA20.md).
 
 ## Rodada 6 — o que ele pediu em 23/12 (memória "mapa sem compressão"; as escolhas são as recomendadas)
@@ -6,7 +7,7 @@ local (sem push). Falta: ele olhar o mapa no app e ESCOLHER O CABEÇALHO (6c); p
 - 6b CAIXA LIVRE (FEITA): o lugar escolhido volta ao reabrir; soltar em cima de um fio liga ali no meio; caixa nova nasce no lugar automático;
   sem segurar o clique (direito › mover, Alt+setas); regra do touchpad (8 px).
 - 6c CABEÇALHO: protótipo com 3 versões no artefato https://claude.ai/artifact/TYyn8NP31adHyc8BAAkmr8 (A caixas do mapa, B uma linha, C colunas
-  alinhadas às do mapa). Ele disse "cabeçalho vejo depois": NÃO aplicar antes de ele escolher.
+  alinhadas às do mapa). ESCOLHIDA a C em 25/12 (feita).
 
 ## 6a — feito, conferido, entregue (DECISOES.md, "2026-12-23 — rodada 6a", com "A conta da bateria")
 - `LY.monta(G, {livre: true, …})`: toda caixa 'cheia' com `K.WL` (184), todas as faixas, vão `K.VAOL`; o foco não move caixa. `MAPA.topo`: faixas na
