@@ -1,0 +1,47 @@
+# Achados da preparação do plano (25/12/2026, commit `8af756f`, notebook)
+
+Nada foi consertado. Gravidade: **quebra o show** / **atrapalha** / **incomoda**. "Reproduzido" = aconteceu no painel isolado dos testes; "lido" = visto só
+no código. Cena de teste = a fixa do `tests/dash_gestos.py` (`v6_open`): câmera → Contornar → Matiz, um mixer, três saídas.
+
+## Bugs reproduzidos (o certo não depende de escolha)
+
+| # | O quê | Gravidade | Como reproduzir | Evidência |
+|---|---|---|---|---|
+| A1 | **Fio desenhado por cima das caixas** quando um efeito do caminho tem um movimento ligado | atrapalha | cena de teste; `applyPreset` no Matiz (1 movimento) e no Contornar (2) | [foto](fotos/fio-sobre-caixas-1366.png). Sem movimento: 0 fios por dentro. Com 1: A2→M atravessa A3. Com 2: três fios atravessam A2, A3 e o mixer. O roteador sabe (`L.avisos` = "fio A1 → M sem caminho livre") e o painel não mostra |
+| A2 | Com a lista de teclas (`?`) aberta, **as teclas agem no mapa por trás**: `Shift+Del` apagou a etapa em foco | atrapalha | `?`, depois `Shift+Del` | 7 módulos → 6 (`Ctrl+Z` volta) |
+| A3 | `Esc` **não fecha a gaveta Cenas**, e as setas mudam o foco do mapa atrás dela | incomoda | abrir pelo nome da cena, `→`, `Esc` | o foco andou de caixa; `body.cn-open` continuou |
+| A4 | A lista de efeitos mostra **12 de 160** e a roda ou dois dedos **não rolam**: sem digitar, só `↓` item por item | atrapalha | foco num efeito, `Enter`, rolar sobre a lista | a lista não mudou; `pintaOv` só desenha 12 e não há `wheel` nela |
+| A5 | Na lista do `L`, a família sai cortada ("novo · Relóg") e frases longas também | incomoda | foco num controle, `L` | [foto](fotos/lista-L-1366.png); 7 textos cortados nas 3 larguras |
+| A6 | O **■ do título não liga nem desliga** a etapa. O inventário aprovado (seção 4) diz que esse clique fica | atrapalha | clicar no ■ | nenhum clique trata `.lg`. Com o mouse: escolher a caixa e clicar "0 liga" na faixa de baixo, que some em janela com menos de 720 px de altura |
+| A7 | O aviso de saída nova manda ir em "Saída → Saídas no palco", nome que não existe mais | incomoda | `Ctrl+K` › saída nova | `dash5.html:4419`; hoje é Equipamento › Telão › 3 · saídas |
+| A8 | `t6_mapa_lente` **falha neste PC**, também sozinho | teste | `.venv/bin/python tests/dash_gestos.py mapa_lente` | o primeiro vídeo do `MEDIA` daqui tem "rebater", que trava a marca. O teste depende da mídia do PC; o painel está certo |
+
+Causa provável do A1 (lida, não provada): o vão entre colunas tem 40 px e o plugue do movimento ocupa 36; não sobra passagem para o fio que pula uma
+caixa. Nenhum teste vê: `_F4_CABE` e `_F3_CONFERE` não olham fios, e o `tests/mapa_layout.py` aqui só tem cenas pequenas.
+
+## Questões de design (viram proposta com foto; quem escolhe é ele)
+
+| # | O quê | Gravidade | Evidência |
+|---|---|---|---|
+| D1 | A barra de valor nas caixas só pega em **8 px de altura** (a linha tem 32). Na lente, 16 | atrapalha | ponto a ponto na linha: 8 de 32 px respondem |
+| D2 | Com a paleta aberta, **Espaço e `.` viram texto**: GO e blackout não agem até o `Esc`. MIDI e mouse seguem. Com a lente ou o Equipamento abertos, o `.` age | atrapalha (numa emergência, quebra o show) | reproduzido: no ar não mudou, blackout desligado, busca = " ." |
+| D3 | Soltar um MIDI (`Del`) **não volta** com `Ctrl+Z` | atrapalha | lido: o próprio aviso diz (`solta`, `soltaMidi`) |
+| D4 | Não existe tecla ou botão MIDI para **ligar e desligar uma etapa** | a ver com ele | os alvos (`regAlvos`) só têm os valores do efeito |
+| D5 | Não há vista do mapa inteiro: `H` volta ao começo em 100%, o zoom mínimo é 35% | a ver com cena grande | lido (`vistaInicial`, `ZMIN`) |
+| D6 | "● NO AR" e o ■ em cinza com contraste **4,12:1** em 11 px (o mínimo usual é 4,5). O resto do mapa passa | incomoda | `ferramentas/audita.py` |
+| D7 | As **10 peles não mudam o mapa nem o cabeçalho**, só o fundo, as gavetas e os menus. Em 4 delas (sóbrio, braun, brinquedo, brutal) a gaveta Cenas tem 5 textos abaixo de 4,5 (o pior, 3,84) | incomoda | idem |
+| D8 | Gavetas e menus com canto redondo, sombra e outra fonte, textos de 9,5 px; o mapa é plano e monoespaçado | incomoda | [cenas](fotos/gaveta-cenas-1366.png), [equipamento](fotos/equipamento-1366.png) |
+| D9 | Os 8 botões do cabeçalho têm 22 px de altura; no mapa, 38 de 57 alvos têm menos de 24 | incomoda | idem, igual nas 3 larguras |
+| D10 | A caixa CENAS fica no fim da coluna SAÍDA: com 3 saídas, já sai cortada em 1366×768 | a ver com ele | [foto](fotos/lente-1366.png) |
+
+## Conferido e descartado
+- Funcionaram uma vez na sonda e **só faltam testes**: tecla Menu, `.` do blackout, clique no número do nível, arrastar com o botão do meio, `Shift+Enter`
+  até o fim, "pôr a MÃO" pela paleta, mover fonte, mixer e saída (o lugar volta ao recarregar a página).
+- Passam hoje neste PC: `tests/gira_motor.py`, o gesto `video_marca_inverter`, e `tests/stress.py --stress estado` nas sementes 20261205, 7 e 20261225.
+  O id repetido `k1` não apareceu; três rodadas não provam que sumiu.
+- `t6_mapa_arrasta` falhou uma vez com 4 processos juntos e passou sozinho.
+- Sobram do canvas: o ramo `t.evm` do `moduleMenu` e o comentário do botão "mapa novo" no alto do `MAPAV`. Há duas listas de teclas, com tamanhos diferentes.
+
+## Medidas de hoje
+- Painel, 38 caixas, 1920×1080, sem tela: 60,2 fps parado, 60 com a lente, 11,3 ms para refazer o mapa.
+- Motor, 9 caixas: 17 fps, com trechos de 6 a 27. **Não vale como medida**: 75 °C, carga 3,4 e uma sessão de área de trabalho remota aberta.
