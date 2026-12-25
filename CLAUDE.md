@@ -2,8 +2,8 @@
 
 ## Objetivo
 O PRISMA (repo `paulocremas/prisma`, GPL-3.0; até 23/12/2026 era `cremas-synth-lab`, o GitHub redireciona o nome velho) é o
-programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao som → telão. O estudo GLSL/SuperCollider que deu
-origem a ele mora à parte, em `cremas-lab/cremas-synth-lab` (local, sem GitHub).
+programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao som → telão. No notebook `karma-nb` mora em
+`lab/cremas-synth-lab/prisma/`; ao lado, `fonon/` (git próprio) = a síntese de SOM, projeto separado de Teensy, sem código em comum (25/12/2026).
 
 ## Ambiente (2026-12-09)
 - GLSL avulso: VS Code `circledev.glsl-canvas` + `slevesque.shader`; `shaders/check.frag` = smoke-test.
