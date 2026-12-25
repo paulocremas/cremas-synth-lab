@@ -17,7 +17,7 @@ Para o próximo chat do Claude, que não viu esta conversa. Leia este arquivo e 
   (`cremas-lab/prisma`, pelo `HANDOFF_BETA20.md`): lá, conferir antes de usar caminho absoluto.
 
 ## Onde parou
-- **Fases 0 e 1 prontas.** Branch local `revisao-mapa`: `5a06d7a` (Fase 0) e `15ea34a` (Fase 1), em cima de `8af756f`. Sem push.
+- **Fases 0 e 1 prontas.** Branch `revisao-mapa`: `5a06d7a` (Fase 0) e `15ea34a` (Fase 1), em cima de `8af756f`. No GitHub desde 25/12, a pedido dele (`origin/revisao-mapa`); sem PR e fora do `master`.
 - O painel novo está no repo, em `dist/prisma/` e em `~/.local/share/prisma/`, conferido com `cmp`. Só o `dash5.html` mudou; nenhum `src/*.py`.
 - **A seguir: Fase 2**, o [ROTEIRO.md](ROTEIRO.md), feito por ele neste notebook. As Fases 3 a 8 não foram autorizadas: a ordem dele foi "só as Fases 0 e 1 e pare".
 - **Pergunta sem resposta:** ele perguntou se o Claude executa o roteiro. Respondi que não substitui ele, e ofereci um **ensaio** das 10 tarefas numa cópia isolada, só para
@@ -31,7 +31,7 @@ Ele abre pelo atalho do sistema, que roda o **código do repo** (`prisma/watch_s
 ## O que ele decidiu
 1. Cenas grandes (Zander, Garage Fuzz): o caminho do `.prisma` veio sem preencher (`<CAMINHO DO .prisma>`) e não há nenhum neste notebook. Seguir sem ele.
 2. A1 a A8 antes do roteiro: feito. No A1, viu as fotos e escolheu o mapa **mais largo**.
-3. Um commit local por fase neste branch, com a pasta `design/revisao-mapa`. Sem push, tag ou release. `src/tuning.py` fica fora.
+3. Um commit local por fase neste branch, com a pasta `design/revisao-mapa`. Push, PR, tag e release só quando ele pedir (o push de 25/12 ele pediu; não vale para os próximos). `src/tuning.py` fica fora.
 4. O roteiro é primeiro no notebook.
 5. A rodada 6a ele responde depois do roteiro: **não apagar o código do "caber"**.
 
