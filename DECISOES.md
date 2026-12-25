@@ -1664,6 +1664,10 @@ desenhos em `design/prototipos-painel/rodada3/` (`f2.js`); pesquisa em `design/p
 - Teste novo `t6_mapa_arrasta` (`FOTOA=<pasta>` = as fotos do arrasto em cima do fio). Os 3 testes que a 6a deixou velhos (`_vista_padrao_e_o_h`,
   `_vista_centra_na_cena`, `_dentro_do_relevo`: mediam "fora" pela janela e acusavam o plugue da caixa cheia) medem pelo MAPA (commit da 6a).
 
+## 2026-12-25 — revisão do mapa, fase 1: o fio nunca passa por cima de caixa (ele escolheu pelas fotos)
+O plugue do movimento ocupa o vão inteiro antes da caixa. O vão em que um fio vira ao lado dele ganha 12 px (`K.PASSA`, `viradas` no `LY`), e o mapa fica até 36 px mais
+largo nas mesas de teste. Os vãos sem fio virando não mudam. Fotos: `design/revisao-mapa/fotos/fase1/`. Os outros consertos (A2 a A8): `design/revisao-mapa/ACHADOS.md`.
+
 ## 2026-12-25 — rodada 6c: o cabeçalho em colunas (ele escolheu a C)
 Das 3 versões do protótipo (artefato TYyn8NP31adHyc8BAAkmr8), a **C**: quatro colunas com o título de faixa do mapa — SOM · CENA · NÍVEIS · TELÃO.
 - O passo é o do mapa (caixa 184 + vão = 208, `--passo` no `#top`; `round()` do CSS): as bordas batem com as das caixas em qualquer largura; a

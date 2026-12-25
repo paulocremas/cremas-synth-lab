@@ -2035,6 +2035,212 @@ def t6_mapa_arrasta(c):
     assert not c.js("return lastOverlays.some(o => o.mp) || Object.values(lastBindings).some(B => ((B && B.shaders) || []).some(x => x.mp))"), 'sobrou lugar escolhido'
 
 
+# ---------------------------------------------------------------- (revisão do mapa, fase 1, 25/12/2026) os achados A1 a A7: design/revisao-mapa/ACHADOS.md
+_REV_FIOS = """(() => { const L = MAPAV.dados().L, ruim = L.avisos.filter(a => /sem caminho/.test(a)), cx = Object.entries({...L.caixas, ...L.sats});
+  for (const f of L.fios) for (let i = 1; i < f.pts.length; i++){ const [p, q] = [f.pts[i - 1], f.pts[i]], lx = Math.min(p[0], q[0]), hx = Math.max(p[0], q[0]), ly = Math.min(p[1], q[1]), hy = Math.max(p[1], q[1]);
+    for (const [id, b] of cx){ if ((id == f.A && lx >= b.x + b.w - 1) || (id == f.B && hx <= b.x + 1)) continue;
+      if (hx > b.x + .5 && lx < b.x + b.w - .5 && hy > b.y + .5 && ly < b.y + b.h - .5) ruim.push(`${f.de}→${f.para} por dentro de ${id}`); } }
+  return [...new Set(ruim)]; })()"""   # os fios que passam por dentro de uma caixa (nem a de onde sai, nem a onde chega) ou que ficaram sem caminho
+
+
+@v6
+def t6_mapa_fio_plugue(c):
+    """(revisão, A1) o fio não passa por cima de caixa quando o efeito do caminho ganha um movimento: 0, 1 (cada um) e 2 movimentos, com o MIX e as
+    três saídas lendo o meio da faixa; tirar os movimentos devolve o mapa de antes, ponto a ponto."""
+    c.js(f"""const a = rowOf({KX('Contornar')}), b = rowOf({KX('Matiz')}), s = lastOverlays.find(o => '@' + o.id === a.file), m = newMix('mix', '@' + s.id, [1340, 900]);
+      plug('@' + a.id, {{key: chKey(m), port: 'L', idx: 901}}); plug('@' + b.id, {{key: chKey(m), port: 'L', idx: 902}}); newMix('out', '@' + m.id, [1800, 900]); newMix('out', '@' + a.id, [1800, 1300]); MAPAV.refaz(true); return 1""")
+    time.sleep(0.6)
+    lugar = lambda: c.js("return JSON.stringify(Object.entries(MAPAV.dados().L.caixas).map(([r, b]) => [r, b.x, b.y, b.w, b.h]))")
+    n = c.js("const L = MAPAV.dados().L; return [L.fios.length, Object.keys(L.caixas).length]")
+    assert n[0] >= 7 and n[1] >= 7, f'a mesa do teste devia ter 7 fios ou mais: {n}'
+    l0, r0 = lugar(), c.js(f"return {_REV_FIOS}")
+    ruim = {'sem movimento': r0} if r0 else {}
+    for nomes in (['Matiz'], ['Contornar'], ['Contornar', 'Matiz']):
+        for f in nomes:
+            c.js(f"const k = {KX(f)}, x = stackOf(k)[0]; applyPreset(k, 0, x.file.includes('Matiz') ? 'giro' : 'espessura', 'pulsa'); return 1")
+        c.js("MAPAV.refaz(true); return 1"); time.sleep(0.4)
+        assert c.js("return MAPAV.sh.querySelectorAll('.bx .plug, .bx .pg, .bx .tg').length") >= len(nomes), f'o movimento em {nomes} devia mostrar o plugue'
+        r = c.js(f"return {_REV_FIOS}")
+        if r:
+            ruim['+'.join(nomes)] = r
+        c.js("for (const B of Object.values(lastBindings)) for (const x of (B && B.shaders) || []) delete x.mod; sendBindings(true); MAPAV.refaz(true); return 1"); time.sleep(0.4)
+    assert not ruim, f'fio por cima de caixa ou sem caminho: {ruim}'
+    assert lugar() == l0, 'sem movimento, o mapa devia voltar ao de antes'
+
+
+@v6
+def t6_mapa_teclas_seguras(c):
+    """(revisão, A2) com a lista de teclas (?) aberta, nada age no mapa por trás: Shift+Del, 0, setas, Enter e Ctrl+D não fazem nada; o GO e o blackout
+    seguem; ? ou Esc fecham e as teclas voltam."""
+    foca(c, c.js(f"return {RX('Contornar')}"))
+    tecm(c, '?', 'Slash', 191, 8); time.sleep(0.2)
+    assert c.js("return MAPAV.estado().aj"), '? devia abrir a lista de teclas'
+    g0, f0 = graph(c), c.js("return JSON.stringify(MAPAV.estado().foco)")
+    agiu = []
+    for nome, a in (('Shift+Del', ('Delete', 'Delete', 46, 8)), ('0', ('0', 'Digit0', 48)), ('→', ('ArrowRight',)), ('Ctrl+D', ('d', None, 0, 2)), ('Z', ('z',)), ('Enter', ('Enter',))):
+        tecm(c, *a); time.sleep(0.3)
+        e = c.js("return MAPAV.estado()")
+        if graph(c) != g0 or json.dumps(e['foco'], separators=(',', ':'), ensure_ascii=False) != f0 or e['painel'] or e['pal']:
+            agiu.append(nome); g0, f0 = graph(c), c.js("return JSON.stringify(MAPAV.estado().foco)")
+        if e['pal']:
+            tecm(c, 'Escape')
+    assert not agiu, f'teclas que agiram no mapa por trás da lista: {agiu}'
+    c.js("window.__kk = []; window.addEventListener('keydown', window.__kf = e => __kk.push([e.key, e.defaultPrevented])); return 1")   # (chegou no teclado de sempre E ele agiu)
+    m0 = c.js("return masterVal()")
+    tecm(c, ' ', 'Space', 32); tecm(c, '.', 'Period', 190); time.sleep(0.2)
+    kk, m1 = c.js("window.removeEventListener('keydown', __kf); return __kk"), c.js("return masterVal()")
+    tecm(c, '.', 'Period', 190); time.sleep(0.2)
+    assert kk == [[' ', True], ['.', True]] and m0 > 0 and m1 == 0 and c.js("return masterVal()") == m0, f'GO e blackout deviam seguir com a lista aberta: {kk}, master {m0} → {m1}'
+    tecm(c, 'Escape'); time.sleep(0.2)
+    assert not c.js("return MAPAV.estado().aj"), 'Esc devia fechar a lista'
+    tecm(c, 'z'); time.sleep(0.2)
+    assert c.js("return MAPAV.estado().painel") == 'lente', 'fechada a lista, as teclas voltam pro mapa'
+    tecm(c, 'z')
+
+
+@v6
+def t6_mapa_gaveta_cenas(c):
+    """(revisão, A3) a gaveta Cenas aberta fica com as teclas: as setas não andam no mapa atrás dela e Esc fecha; com um menu aberto por cima, o
+    1o Esc fecha só o menu; com o cursor num campo, Esc não fecha a gaveta."""
+    aberta = lambda: c.js("return document.body.classList.contains('cn-open')")
+    foca(c, c.js(f"return {RX('Contornar')}"))
+    f0 = c.js("return JSON.stringify(MAPAV.estado().foco)")
+    c.click(*center(c, '#cn-btn')); time.sleep(0.3)
+    assert aberta(), 'o nome da cena devia abrir a gaveta'
+    tecm(c, 'ArrowRight'); tecm(c, 'ArrowDown')
+    assert c.js("return JSON.stringify(MAPAV.estado().foco)") == f0, 'a seta andou no mapa atrás da gaveta'
+    p = center(c, '#left .pad[data-sc]')
+    c.click(*p, button='right'); time.sleep(0.3)
+    assert c.js("return !!document.querySelector('.nmenu')"), 'o direito numa cena devia abrir o menu dela'
+    tecm(c, 'Escape'); time.sleep(0.2)
+    assert not c.js("return !!document.querySelector('.nmenu')") and aberta(), 'o 1o Esc fecha só o menu'
+    c.js("const i = document.createElement('input'); i.id = 'zz-campo'; document.getElementById('left').append(i); i.focus(); return 1")
+    tecm(c, 'Escape'); time.sleep(0.2)
+    campo = aberta()
+    c.js("document.getElementById('zz-campo').remove(); return 1")
+    assert campo, 'Esc num campo da gaveta não fecha a gaveta'
+    tecm(c, 'Escape'); time.sleep(0.2)
+    assert not aberta(), 'Esc devia fechar a gaveta Cenas'
+    tecm(c, 'ArrowRight'); time.sleep(0.2)
+    assert c.js("return JSON.stringify(MAPAV.estado().foco)") != f0, 'fechada a gaveta, as setas voltam pro mapa'
+
+
+@v6
+def t6_mapa_lista_rola(c):
+    """(revisão, A4) a lista de efeitos ROLA com dois dedos (a roda): chega no último, não mexe no mapa atrás, e clicar num item à vista escolhe
+    ELE; ↓ e ↑ seguem andando e trazem o escolhido pra vista."""
+    foca(c, c.js(f"return {RX('Contornar')}"))
+    tecm(c, 'Enter'); time.sleep(0.4)
+    its = c.js("return MAPAV.palItens()")
+    assert len(its) > 40, f'a lista de efeitos devia ser longa: {len(its)}'
+    VE = """const ls = MAPAV.sh.querySelector('.pal .ls').getBoundingClientRect();
+      return [...MAPAV.sh.querySelectorAll('.pal .li')].filter(e => { const r = e.getBoundingClientRect(); return r.top >= ls.top - 1 && r.bottom <= ls.bottom + 1; }).map(e => +e.dataset.pi)"""
+    v0 = c.js(VE); m = c.js("const r = MAPAV.sh.querySelector('.pal .ls').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]")
+    vista = lambda: c.js("const v = MAPAV.estado().vista; return [v.z, v.x, v.y]")
+    m0 = vista()
+    roda = lambda dy: (c.send('Input.dispatchMouseEvent', type='mouseWheel', x=m[0], y=m[1], deltaX=0, deltaY=dy), time.sleep(0.35))
+    roda(260)
+    v1 = c.js(VE)
+    assert v0[0] == 0 and v1 and v1[0] > v0[0], f'rolar em cima da lista devia andar a lista: {v0[:3]} → {v1[:3]}'
+    for _ in range(40):
+        if len(its) - 1 in c.js(VE):
+            break
+        roda(400)
+    assert len(its) - 1 in c.js(VE), f'rolando, o último dos {len(its)} devia aparecer: {c.js(VE)[-3:]}'
+    roda(2000)   # no fim da lista: o mapa atrás não anda
+    assert vista() == m0, f'rolar a lista mexeu no mapa atrás: {m0} → {vista()}'
+    alvo = max(j for j, x in enumerate(its[:-20]) if x[0] == its[60][0])   # um EFEITO longe do começo (o fim da lista são as receitas, que não mudam o foco)
+    for _ in range(40):
+        v = c.js(VE)
+        if alvo in v:
+            break
+        roda(-200 if alvo < v[0] else 200)
+    i = alvo
+    c.click(*c.js(f"const r = MAPAV.sh.querySelector('.pal [data-pi=\"{i}\"]').getBoundingClientRect(); return [r.left + 200, r.top + r.height / 2]")); time.sleep(0.6)
+    nm = c.js("const d = MAPAV.dados(); return (d.G.nos[d.foco.id] || {}).nm")
+    assert nm == its[i][1], f'clicar num item da lista rolada devia escolher ELE ({its[i][1]}): {nm}'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    foca(c, c.js(f"return {RX('Contornar')}"))
+    tecm(c, 'Enter'); time.sleep(0.3)
+    tecm(c, 'ArrowUp'); time.sleep(0.2)
+    assert c.js("return MAPAV.estado().pal.i") == len(its) - 1 and len(its) - 1 in c.js(VE), '↑ no 1o devia ir pro último, à vista'
+    tecm(c, 'ArrowDown'); time.sleep(0.2)
+    assert c.js("return MAPAV.estado().pal.i") == 0 and 0 in c.js(VE), '↓ no último devia voltar pro 1o, à vista'
+    tecm(c, 'Escape')
+
+
+@v6
+def t6_mapa_lista_sem_corte(c):
+    """(revisão, A5) nenhum texto cortado nas listas do mapa (quem mexe, ligar um efeito, Ctrl+K) em 1280, 1366 e 1920."""
+    CORTE = """return [...MAPAV.sh.querySelectorAll('.pal .li')].filter(e => { const R = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 ||
+      [...e.children].some(x => x.scrollWidth > x.clientWidth + 1 || x.getBoundingClientRect().right > R.right + 1); }).map(e => [...e.children].map(x => x.textContent).join(' | '))"""
+    ruim = {}
+    try:
+        for w, hh in ((1280, 720), (1366, 768), (1920, 1080)):
+            c.send('Emulation.setDeviceMetricsOverride', width=w, height=hh, deviceScaleFactor=1, mobile=False); time.sleep(0.4)
+            foca(c, c.js(f"return {RX('Contornar')}"), 1)
+            for modo in ('mexe', 'ligar', 'pal'):
+                c.js(f"MAPAV.act('{modo}'); return 1"); time.sleep(0.3)
+                assert c.js("return !!MAPAV.sh.querySelector('.pal .li')"), f'{modo} devia abrir a lista'
+                r = c.js(CORTE)
+                if r:
+                    ruim[f'{w} {modo}'] = [len(r), r[:3]]
+                tecm(c, 'Escape'); time.sleep(0.1)
+    finally:
+        c.send('Emulation.clearDeviceMetricsOverride')
+    assert not ruim, f'textos cortados na lista: {ruim}'
+
+
+@v6
+def t6_mapa_liga_no_titulo(c):
+    """(revisão, A6) o ■ do título liga e desliga a etapa (inventário, seção 4: o "liga" no título): efeito e fonte; o alvo tem 24 px de largura ou mais;
+    2 cliques rápidos não abrem a lente; arrastar por ele move a caixa; o efeito com uma marca (▒, ↺) também tem o ■."""
+    rid = _f1_rid(c, 'Contornar')
+    off = lambda: c.js(f"const o = lastOverlays.find(x => x.id === {json.dumps(rid)}); return !!(stackOf(chKey(o))[0] || {{}}).off")
+    rot = lambda: _f1_rot(c, rid)
+    LG = lambda r: mx(c, f'.bx[data-id="{r}"] > h3 [data-lg]') or mx(c, f'.bx[data-id="{r}"] > h3 .lg')
+    outra = c.js(f"return {RX('Matiz')}")
+    foca(c, outra)
+    c.click(*LG(rot())); time.sleep(0.5)
+    assert off(), 'clicar no ■ do título devia desligar a etapa'
+    assert '‖' in c.js(f"return MAPAV.sh.querySelector('.bx[data-id=\"{rot()}\"] > h3').textContent"), 'desligada, o título mostra ‖'
+    c.click(*LG(rot())); time.sleep(0.5)
+    assert not off(), 'clicar de novo devia ligar'
+    w = c.js(f"const r = MAPAV.sh.querySelector('.bx[data-id=\"{rot()}\"] > h3 [data-lg]').getBoundingClientRect(); return [r.width, r.height]")
+    assert w[0] >= 24 and w[1] >= 17, f'o alvo do ■ é pequeno: {w}'
+    p = LG(rot())
+    c.click(*p); c.click(*p, clicks=2); time.sleep(0.5)
+    assert not off() and c.js("return MAPAV.estado().painel") is None, f'2 cliques = desliga e liga, sem abrir a lente: {off()} {c.js("return MAPAV.estado().painel")}'
+    p = LG(rot())
+    c.drag([p, (p[0] + 60, p[1] + 200)]); time.sleep(0.6)
+    assert not off() and c.js(f"return !!(stackOf(chKey(lastOverlays.find(x => x.id === {json.dumps(rid)})))[0] || {{}}).mp"), 'arrastar por ali move a caixa e não desliga'
+    c.js("undo(); return 1"); time.sleep(0.5)
+    # a fonte
+    src = c.js(f"return {RK(SRCK)}")
+    sid = c.js(f"return MAPAV.dados().T.un[{json.dumps(src)}].row.id")
+    lig = lambda: c.js(f"return JSON.stringify(lastOverlays.map(o => (o.layers || []).filter(L => L.from === '@' + {json.dumps(sid)}).map(L => L.off || 0)))")   # (a fonte sai e volta nas SAÍDAS que a leem)
+    a = lig(); c.click(*LG(src)); time.sleep(0.5); b = lig(); c.click(*LG(src)); time.sleep(0.5)
+    assert a != b and lig() == a, f'o ■ da fonte devia desligar e ligar: {a} → {b} → {lig()}'
+    # a etapa com marca (entrada B): a marca e o ■
+    c.js(f"const k = {KX('Matiz')}; stackOf(k)[0].ins = ['@' + ensureRowId(rowOf({SRCK}))]; sendBindings(true); MAPAV.refaz(true); return 1"); time.sleep(0.5)
+    r = c.js(f"return {RX('Matiz')}")
+    t = c.js(f"const e = MAPAV.sh.querySelector('.bx[data-id=\"{r}\"] > h3'); return [e.textContent, !!e.querySelector('[data-lg]'), e.scrollWidth <= e.clientWidth + 1]")
+    assert '▒' in t[0] and t[1] and t[2], f'a etapa com marca devia ter a marca e o ■, sem cortar: {t}'
+
+
+@v6
+def t6_mapa_aviso_saida_nova(c):
+    """(revisão, A7) o aviso da saída nova diz onde ela se posiciona, com os nomes que estão na tela: Equipamento › Telão › 3 · saídas."""
+    c.js("window.__tt = []; window.__t0 = toast; toast = (t, k) => { __tt.push(String(t)); return __t0(t, k); }; return 1")
+    try:
+        c.js(f"newMix('out', '@' + ensureRowId(rowOf({SRCK})), [1340, 1500]); return 1"); time.sleep(0.5)
+        t = c.js("return __tt.find(x => /saída/.test(x)) || ''")
+    finally:
+        c.js("toast = __t0; return 1")
+    nomes = c.js("return [document.querySelector('#eq-btn').getAttribute('title') || document.querySelector('#eq-btn').textContent, EQ_LIN.find(x => x[0] === 'telao')[1], document.querySelector('#stg-view [data-s=fontes]').textContent]")
+    assert 'Equipamento › Telão › ' + nomes[2] in t and 'equipamento' in nomes[0].lower() and nomes[1] == 'Telão', f'o aviso devia citar o caminho da tela {nomes}: {t}'
+
+
 @v6
 def t6_mapa_previa_nao_segura(c):
     """(rodada 5, 2026-12-23; o stress monkey pegou: +700 nós do DOM a cada 100 gestos) a prévia de uma caixa que saiu da vista (a lente
@@ -2068,7 +2274,8 @@ def t6_mapa_lente(c):
         if os.environ.get('FOTOL'):
             time.sleep(0.5); open(os.path.join(os.environ['FOTOL'], nome + '.png'), 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data']))
     try:
-        _mapa_monta(c, f"""const vf = (lastMedia.find(m => m.kind === 'video') || {{}}).file; window.__vid = vf; window.__vidId = 'c' + rid(); window.__imgId = 'c' + rid();
+        _mapa_monta(c, f"""const vm = lastMedia.find(m => m.kind === 'video') || {{}}, vf = vm.file; window.__vid = vf; delete vm.bounce;   // (A8: o vídeo com "rebater" trava a marca — a mídia de cada PC é uma)
+          window.__vidId = 'c' + rid(); window.__imgId = 'c' + rid();
           lastMedia = [...lastMedia, {{ name: 'zz-lente', file: '{img}', kind: 'image', fit: 'fit', transition: '' }}]; mediaTouched = now();
           const ja = lastOverlays.find(o => o.file === vf);   // (o fixture guarda as fontes: o vídeo de um teste anterior = a MESMA chave; um 2º some na mescla)
           if (ja){{ window.__vidId = ensureRowId(ja); delete ja.ini; delete ja.pausa; delete ja.rev; }} else entraNo({{ file: vf, opacity: 1, id: __vidId, n: nextNo(), xy: [40, 2600] }});

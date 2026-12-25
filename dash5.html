@@ -4416,7 +4416,7 @@ function newMix(kind, ref, xy, jacks){   // MIXER (jacks = 2/4/8 entradas) ou SA
   if (kind === 'out'){ o.n = Math.max(0, ...outRows().map(x => x.n || 0)) + 1; o.nome = 'saída ' + o.n; const r = freeScreenRect(); if (r && outRows().length) o.rect = r.map(v => Math.round(v * 10000) / 10000); }
   else o.n = nextNo();
   lastOverlays.push(o); sendOverlays(true); setSel(chKey(o), -1, true);
-  toast(kind === 'out' ? `${o.nome}${o.rect ? ' (numa tela livre do palco)' : ''} — posição em Saída → Saídas no palco` : `mixer ${o.n} (${jacks} entradas): jack de cima = na frente; puxe um jack vazio e solte no vazio pra escolher a fonte`);
+  toast(kind === 'out' ? `${o.nome}${o.rect ? ' (numa tela livre do palco)' : ''} — lugar e tamanho em Equipamento › Telão › 3 · saídas` : `mixer ${o.n} (${jacks} entradas): jack de cima = na frente; puxe um jack vazio e solte no vazio pra escolher a fonte`);
   return o;
 }
 function setOnStage(key, on){   // MISTURA = SAIDA (PLANO_CONVERSA §8.1): o mesmo no'; "no palco" troca o kind no lugar (a chave '+id' nao muda)
@@ -6986,6 +6986,7 @@ document.addEventListener('keydown', e => {
     if (MIDI.learn){ setLearn(false); return; }
     if (drawer){ openDrawer(''); return; }
     if (varOpen()){ closeVariants(); return; }
+    if (document.body.classList.contains('cn-open') && !typingInField(e.target)){ abreCenas(false); return; }   // (revisão, A3)
   }
   if (typingInField(e.target)) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z'){ e.preventDefault(); undo(); return; }
@@ -7313,7 +7314,7 @@ function loop(t){
 const MAPA = (() => {
 const LY = (() => {
 const K = {WL: 184, RL: 32, VAOL: 26, HEAD: 20, HD: 18, ZH: 26, GAPL: 10, CAP: 4, RM: 16, RE: 29, REN: 31, INFO: 22, INFOM: 16, L1: 17, STUB: 5, WG: 24, SLOT: 6, TIRA: 24, SHELF: 28,
-  SAT_J: 168, SAT_JM: 68, SAT_C: 136, WMAX: 320};
+  SAT_J: 168, SAT_JM: 68, SAT_C: 136, WMAX: 320, PASSA: 12};
 const cw = px => px * 0.602;   // DejaVu Sans Mono: avanço = 0,602 em
 
 /* ── texto que o layout precisa medir (o desenho usa as mesmas funções) ── */
@@ -7362,6 +7363,7 @@ function dobItens(no){
 function minW(id, no, modo, nb = 0){
   const t12 = s => cw(12) * [...s].length, t11 = s => cw(11) * [...s].length;
   let m = (modo == 'dob' ? t11(id + ' ' + no.nm) + 12 : t12(id + ' ' + no.nm) + 34);
+  if (no.ref && modo == 'cheia') m += t11(no.ref) + 4;   // (revisão, A6) a marca (▒, ↺) E o ■ no título
   if (no.nv == 5) m = Math.max(m, t12(no.nm + ' ● NO AR') + 18);
   if (modo == 'dob'){ for (const t of dobItens(no)) m = Math.max(m, t11(t.txt) + (t.k ? 9 : 0) + 10); return Math.ceil(m); }
   const mini = modo != 'cheia';
@@ -7389,6 +7391,21 @@ function colunas(G, cap){
   for (const id of pos) if (G.nos[id].nv < 5){ col[id] = Kc + d(id); ult = Math.max(ult, col[id] + 1); }
   for (const id of pos) if (G.nos[id].nv == 5) col[id] = ult;
   return {Kc, n: ult + 1, col, entradas};
+}
+
+/* (revisão, A1, 25/12/2026) os VÃOS onde um fio desce ou sobe: o da caixa seguinte à origem, quando ele pula essa caixa; e o do destino, quando chega de
+   outra altura. O plugue do movimento ocupa o vão inteiro: ali o vão ganha uma passagem. O fio reto (etapa → a seguinte) não precisa.
+   Devolve [coluna, de quantas origens vêm os fios que chegam nela]. */
+function viradas(G, C){
+  const vs = {}, poe = (c, de) => { const o = vs[c] ||= new Set(); if (de) o.add(de); }, col = {...C.col}, seg = {}, lidos = {};
+  for (const f of G.faixas){ const d0 = desloc(G, f); let n = 0; f.etapas.forEach((id, i) => { col[id] = G.nos[id].nv == 1 ? 0 : 1 + d0 + n++; seg[id] = f.etapas[i + 1]; });
+    if (f.de){ poe(col[f.etapas[0]]); lidos[f.de] = (lidos[f.de] || 0) + 1; } }
+  const pos = Object.keys(G.nos).filter(id => G.nos[id].nv >= 3);
+  for (const id of pos) for (const d of C.entradas(id)) lidos[d] = (lidos[d] || 0) + 1;
+  for (const id of pos) for (const d of C.entradas(id)){ if (col[d] == null) continue;
+    if (seg[d] || (G.nos[d].nv >= 3 && col[id] > col[d] + 1)) poe(col[d] + 1);
+    if (!G.nos[id].en && !(G.nos[d].nv >= 3 && lidos[d] == 1 && pos.filter(x => col[x] == col[id]).length == 1)) poe(col[id], d); }
+  return Object.entries(vs).map(([c, o]) => [+c, o.size]);
 }
 
 /* faixa que sai do meio de outra (ramo) começa na coluna seguinte à de onde sai */
@@ -7471,6 +7488,8 @@ function tenta(G, V, C, niv, R, visF, escF, ini, shelf, cap){
   for (const L of linhas) for (const it of L.its){ if (it.id) conta(it.id, it.col); else minC[it.col] = Math.max(minC[it.col], 100); }
   for (const id of pos) conta(id, C.col[id]);
   const gut = minC.map((_, c) => c == 0 ? plugC[0] : Math.max(K.WG + (entC[c] > 1 ? (entC[c] - 1) * K.SLOT - 4 : 0), plugC[c] + (entC[c] && plugC[c] ? 12 : 0)));
+  // (revisão, A1) o fio que vira ao lado de um plugue tem por onde passar; do 3º fio em diante, uma vaga a mais (a coluna do mix, entC, já tem as dela)
+  if (V.livre) for (const [c, n] of viradas(G, C)) if (!entC[c]) gut[c] = Math.max(gut[c], (plugC[c] ? plugC[c] + K.PASSA : K.WG) + Math.max(0, n - 2) * K.SLOT);
   if (V.pre) gut[C.n - 1] += 8;   // a moldura da PRÉ passa no vão antes da SAÍDA, sem pisar no plugue
   const livre = Wm - gut.reduce((a, b) => a + b, 0);
   if (livre < minC.reduce((a, b) => a + b, 0)) return null;
@@ -7902,7 +7921,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border
 .painel.qm{z-index:10}
 .bx{position:absolute;border:1px solid var(--ln);background:var(--px);cursor:pointer}
 .bx>h3{position:absolute;left:0;right:0;top:0;font-weight:normal;font-size:12px;height:20px;display:flex;align-items:center;gap:6px;padding:0 5px;background:var(--hd);white-space:nowrap;overflow:hidden}
-.bx>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}
+.bx>h3 .lg{margin-left:auto;font-size:11px;color:var(--dim)}.bx>h3 [data-lg]{display:inline-block;font-style:normal;width:28px;line-height:19px;text-align:right;padding-right:5px;margin:0 -5px 0 -16px;cursor:pointer}.bx>h3 .mk{margin-right:20px}.bx>h3 [data-lg]:hover{background:#ffffff22}
 .bx.foco{border-color:var(--sel);outline:1px solid var(--sel)}.bx.foco>h3{background:var(--sel);color:#000}.bx.foco>h3 b,.bx.foco>h3 .lg{color:#000}
 .bx.sai{border-color:var(--ar)}.bx.sai>h3{color:var(--ar)}.bx.sai.foco>h3{color:#000}.bx.off .th{opacity:.35}
 .th{position:absolute;left:0;right:0;background:#000;overflow:hidden}.th canvas{width:100%;height:100%;display:block}
@@ -7960,10 +7979,11 @@ svg.w{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;
 #tk button{height:22px;padding:0 5px;color:var(--dim);display:flex;align-items:center}#tk button:hover{color:#fff;outline:1px solid #555}#tk button.so{cursor:default}#tk button.so:hover{outline:0;color:var(--dim)}
 @media (max-height:719px){#tk{display:none}}   /* (janela baixa: a altura vai pro mapa; as teclas seguem no ? e nos botões Z, Q, Ctrl K) */
 #ov{position:absolute;inset:0;pointer-events:none;z-index:30}
-.pal{position:absolute;left:50%;top:60px;width:620px;max-width:calc(100% - 20px);transform:translateX(-50%);border:1px solid #fff;background:#0c0c0c;pointer-events:auto}
+.pal{position:absolute;left:50%;top:60px;width:760px;max-width:calc(100% - 20px);transform:translateX(-50%);border:1px solid #fff;background:#0c0c0c;pointer-events:auto}
 .pal input{width:100%;font:inherit;font-size:14px;background:#000;color:#fff;border:0;border-bottom:1px solid #555;padding:8px 10px;outline:none}
-.pal .li{display:flex;gap:10px;align-items:center;height:26px;padding:0 10px;white-space:nowrap;cursor:pointer;overflow:hidden}.pal .li.on{background:var(--sel);color:#000}.pal .li.on b,.pal .li.on .dim,.pal .li.on .tp{color:#000}
-.pal .li .k{margin-left:auto}.pal .tp{width:84px;flex:none;color:var(--dim);overflow:hidden}
+.pal .ls{max-height:312px;overflow-y:auto;overscroll-behavior:contain}
+.pal .li{display:flex;gap:10px;align-items:center;min-height:26px;padding:3px 10px;cursor:pointer}.pal .li>*{min-width:0;overflow-wrap:anywhere}.pal .li.on{background:var(--sel);color:#000}.pal .li.on b,.pal .li.on .dim,.pal .li.on .tp{color:#000}
+.pal .li .k{margin-left:auto;text-align:right}.pal .tp{width:172px;flex:none;color:var(--dim)}
 .aj{position:absolute;left:40px;right:40px;top:30px;bottom:30px;border:1px solid #fff;background:#0c0c0c;pointer-events:auto;padding:10px 14px;overflow:auto;font-size:12px}
 .aj button{border:1px solid #666;padding:0 10px;height:24px}.aj table{border-collapse:collapse;width:100%;margin-top:8px}.aj td,.aj th{border-bottom:1px solid #2a2a2a;padding:3px 8px;text-align:left;vertical-align:top}.aj th{color:#fff}
 :host{--ev:#46c98a}.ev{--c:var(--ev)}
@@ -8369,7 +8389,7 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
     const nbDe = ci => { const i = al.findIndex(a => a.id == id && a.ci == ci); return i < 0 ? 0 : i + 1; };
     let s = `<section class="bx ${m} ${fc ? 'foco' : ''} ${sai ? 'sai' : ''} ${no.off ? 'off' : ''} ${al.some(a => a.id == id) ? 'temalvo' : ''}" data-id="${id}" style="${sty}">`;
     const nbC = nbDe(-1), bq = nbC ? (blocoSel() || {}).q : '';
-    s += `<h3>${nbC ? `<i class="nb ${bq}" style="--c:var(--${bq})">${nbC}</i>` : ''}${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : '● NO AR') : no.off ? '‖' : no.ref ? esc(no.ref) : '■'}</span>`}</h3>`;
+    s += `<h3>${nbC ? `<i class="nb ${bq}" style="--c:var(--${bq})">${nbC}</i>` : ''}${sai ? '' : `<b>${id}</b>`}<span>${esc(no.nm)}</span>${m == 'dob' ? '' : `<span class="lg">${sai ? (PRE.cena ? '● NO AR (o do ar)' : '● NO AR') : `${no.ref ? `<span class="mk">${esc(no.ref)}</span>` : ''}<i data-lg="${id}" title="liga e desliga (0)">${no.off ? '‖' : '■'}</i>`}</span>`}</h3>`;
     s += `<div class="th" data-pv="${esc(pvKey(id))}" style="top:${g.th.y}px;height:${g.th.h}px;${m == 'dob' ? 'left:4px;right:4px' : ''}"></div>`;
     if (m == 'dob'){
       s += `<div class="dl" style="top:${g.th.y + g.th.h + 2}px">${g.itens.map(t => t.k ? `<span class="x">${tagH(t.k)}<span class="dv">${esc(valTxt(t.k, vivo(t.k)))}</span></span>` : `<span class="${t.mao ? 'm' : ''}">${esc(t.txt)}</span>`).join('')}</div>`;
@@ -8655,6 +8675,8 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
     if (ea){ const x = alvoK(e); if (!x || !x.k._o.ent) return; foco = focoDe(x.id, x.ci); const E = x.k._o.ent;
       if (ea.dataset.ea == 'olho'){ toggleLayer(E.key, E.from); return refaz(true); }
       refaz(true); return entradaPal(x.id, x.ci); }
+    const lg = !MIDI.learn && e.target.closest('[data-lg]'), lu = lg && T.un[lg.dataset.lg];   // (revisão, A6) o ■ do título = o "liga" do canto (inventário, seção 4): a ETAPA, o mesmo do 0
+    if (lu){ foco = focoDe(lg.dataset.lg); if (lu.kind === 'atom') toggleAtom(lu.key, lu.j); else toggleRow(lu.key); return refaz(true); }
     const nv = e.target.closest('[data-niv]'); if (nv) return nivel(+nv.dataset.niv);
     const c = e.target.closest('[data-cena]'); if (c) return cueScene(c.dataset.cena);
     if (e.target.closest('[data-gaveta]')) return abreCenas(true);   // (rodada 5) o título CENAS abre a gaveta (o painel do nome da cena, no topo)
@@ -8879,7 +8901,7 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
   // também na captura da janela, segue contando). Espaço, ponto, Ctrl+Z, P, Shift+M, M (o alvo = o controle em foco: alvoMidi) e as letras de cena
   // seguem no teclado de sempre. Letra do mapa que também é de uma cena: TOCAR = a função, SEGURAR = a cena (armHold, como o P).
   const TECLAS = [['← →', 'etapa (no Q: escolhe o movimento)'], ['↑ ↓', 'controle; no fim da caixa, a caixa de cima/de baixo (na lente do bloco: a linha)'], ['−  = (+)', 'muda o valor; Shift = passo de 10; em escolha, troca'],
-    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco (numa entrada do mix ou da saída: só a entrada)'], ['Z', 'abre e fecha a lente na etapa em foco (no Q: a lente do bloco escolhido)'], ['Q', 'abre e fecha quem mexe'],
+    ['1 a 5', 'pula pro nível: fonte, efeitos da faixa, mix, efeitos gerais, saída'], ['0', 'liga e desliga a etapa em foco, como o ■ do título (numa entrada do mix ou da saída: só a entrada)'], ['Z', 'abre e fecha a lente na etapa em foco (no Q: a lente do bloco escolhido)'], ['Q', 'abre e fecha quem mexe'],
     ['[  ]', 'na lente de um bloco: fecha e abre a faixa do alvo em foco (Shift = 10)'],
     ['Enter', 'liga um efeito depois desta etapa (com a lente: abre a lista da linha — recebe de, a fonte, a entrada do mix —, no vídeo = ▶; no Q: vai até o alvo; na lente do bloco: até o alvo da linha, ou abre a lista)'], ['Shift+Enter', 'liga um efeito em paralelo (lê o mesmo que esta etapa)'], ['L', 'quem mexe aqui: liga um movimento, um evento (kick, caixa…) ou o MIDI no controle em foco (sem controle: na etapa)'], ['X', 'pausa o movimento do controle (no Q: o escolhido)'],
     ['Del', 'solta o movimento do controle (no Q: o escolhido)'], ['Shift+Del', 'apaga a etapa em foco (no Q: tira o bloco) · Ctrl+Z volta'], ['Ctrl+D', 'duplica a etapa em foco (sem fios)'], ['B (segurar)', 'aperta o botão do controle em foco (no Q: o escolhido)'],
@@ -9126,8 +9148,9 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
           if (e.key == 'Enter'){ e.preventDefault(); execPal(pal.i); } });
         setTimeout(() => inp.focus(), 0);
       }
-      const its = filtraPal(), i0 = Math.max(0, Math.min(pal.i - 6, its.length - 12));
-      OV.querySelector('.ls').innerHTML = its.slice(i0, i0 + 12).map((x, j) => `<div class="li ${i0 + j == pal.i ? 'on' : ''}" data-pi="${i0 + j}"><span class="tp">${esc(x.tp)}</span><b>${esc(x.t)}</b><span class="k dim">${esc(x.k || '')}</span></div>`).join('') || '<div class="li dim">nada com isso</div>';
+      const ls = OV.querySelector('.ls');   // (revisão, A4) a lista INTEIRA, que rola (dois dedos, a roda); eram 12 itens e só o ↓ andava
+      ls.innerHTML = filtraPal().map((x, j) => `<div class="li ${j == pal.i ? 'on' : ''}" data-pi="${j}"><span class="tp">${esc(x.tp)}</span><b>${esc(x.t)}</b><span class="k dim">${esc(x.k || '')}</span></div>`).join('') || '<div class="li dim">nada com isso</div>';
+      const li = ls.querySelector('.on'); if (li) li.scrollIntoView({block: 'nearest'});
     } else if (OV.querySelector('.pal')) OV.innerHTML = '';
     const a0 = OV.querySelector('.aj'); if (a0 && !aj) a0.remove();
     if (aj && !a0){ const rep = donoRepetido();
@@ -9145,9 +9168,10 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
   window.addEventListener('keydown', e => {
     if (!on || e.defaultPrevented) return;
     const p0 = e.composedPath()[0]; if (p0 && (p0.tagName === 'INPUT' || typingInField(p0))) return;
-    if (document.querySelector('.nmenu, .wheel') || drawer || stgPen) return;   // menu, roda, gaveta ou caneta abertos: as teclas são deles
+    if (document.querySelector('.nmenu, .wheel') || drawer || stgPen || document.body.classList.contains('cn-open')) return;   // menu, roda, gaveta (também a das Cenas: revisão, A3) ou caneta abertos: as teclas são deles
     const k = e.key, lk = k.length == 1 ? k.toLowerCase() : k, ctrl = e.ctrlKey || e.metaKey;
     const ok = () => { e.preventDefault(); e.stopPropagation(); };
+    if (aj && k != 'Escape' && k != '?' && k != ' ' && k != '.') return void e.stopPropagation();   // (revisão, A2) a lista de teclas aberta: nada age no mapa por trás (Shift+Del apagava a etapa); GO e blackout seguem
     if (mov){ if (k == 'Escape'){ ok(); soltaMov(true); } return; }   // (rodada 6b) a caixa andando: Esc = volta pro lugar de antes
     if (e.altKey && !ctrl && /^Arrow(Left|Right|Up|Down)$/.test(k)){ ok(); const d = e.shiftKey ? 100 : 20;
       return empurra(k == 'ArrowLeft' ? -d : k == 'ArrowRight' ? d : 0, k == 'ArrowUp' ? -d : k == 'ArrowDown' ? d : 0); }

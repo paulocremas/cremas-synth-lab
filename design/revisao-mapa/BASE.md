@@ -11,7 +11,7 @@ aberta por área de trabalho remota, carga entre 4 e 5,5 antes e entre os testes
 | `tests/stress.py` rápido, `tests/leitor.py` | 2 | 0 |
 | gestos do painel, em 4 partes, duas por vez (149) | 147 | 2 |
 | `arquivos_pecas` com WebGL | 1 | 0 |
-| motor (14 testes, contando o `native_synth --selfcheck` e o `quadros`) | 11 | 3 |
+| motor (15 testes, contando o `native_synth --selfcheck` e o `quadros`) | 12 | 3 |
 | stress longo, sozinho (64 medidas, 851 s) | 63 | 1 |
 
 ## Cada falha, com a causa

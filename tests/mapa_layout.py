@@ -8,7 +8,8 @@ Corta o bloco entre as linhas "// MAPA:início" e "// MAPA:fim" do dash5.html e 
   3. cada vista do mapa SOLTO (rodada 6: cada etapa em foco, sem e com o Q; a janela e a lente não mudam o layout) MONTA, sem caixa sobre
      caixa, sem fio por dentro de caixa, sem etapa sumida, e o foco não move caixa nenhuma;
   4. fio cruzando fio: o clicável, nenhuma vista; nas cenas de verdade, o número é o de hoje (CRUZA_REAIS): piorou = falha;
-  5. (rodada 6b) caixa com LUGAR ESCOLHIDO (mp): pra frente, pra trás, em cima de um vão, o mix embaixo: monta, fica onde ele pôs, fio com caminho.
+  5. (rodada 6b) caixa com LUGAR ESCOLHIDO (mp): pra frente, pra trás, em cima de um vão, o mix embaixo: monta, fica onde ele pôs, fio com caminho;
+  6. (revisão, A1) o plugue do movimento em 0, 1, 2 e todos os efeitos: nenhum fio por dentro de caixa.
 Uso: .venv/bin/python tests/mapa_layout.py [-v]   (precisa do node; sem ele, avisa e sai 0)"""
 import glob, json, os, re, shutil, subprocess, sys
 
@@ -222,7 +223,38 @@ const movidos = [];
     } catch (e){ erro = 'ERRO ' + e.message + ' ' + (e.stack || '').split('\n')[1]; }
     movidos.push({nome, erro});
     for (const [o] of poe) delete o.mp; } }
-process.stdout.write(JSON.stringify({volta, resultados, casos, movidos}));
+/* 5. (revisão, A1) o PLUGUE do movimento ocupa o vão antes da caixa: com 0, 1, 2 e todos os efeitos com movimento, nenhum fio passa por dentro de
+   caixa nem fica sem caminho. Em cada mesa daqui (a fixa dos gestos, faixas longas com pulos, o clicável e as cenas de verdade). */
+const plugues = [];
+{ const PLUG = {q: 'alt', r: 'LFO1', g: '∿'};
+  const mesas = [];
+  const jaMao = G => { const H = JSON.parse(JSON.stringify(G)); for (const no of Object.values(H.nos)) for (const k of [...(no.cs || []), ...(no.en || []).map(e => e.c)]){ k.q = 'mao'; k.r = ''; delete k.g; } return H; };
+  const deOv = (nome, ov, bd) => { const T = topo(ov, bd, () => ''); mesas.push([nome, jaMao(veste(T, (u, r) => ({nm: r, cs: u.kind === 'atom' ? [{n: 'força', v: 50}, {n: 'giro', v: 20}, {n: 'limiar', v: 20}] : []}),
+    (u, x, de) => ({nm: de, md: 'normal', c: {n: 'opac.', v: 100}})))]); };
+  // a mesa fixa dos gestos (v6_open): câmera → Contornar → Matiz; o MIX lê as três; três saídas
+  deOv('a fixa dos gestos', [{file: 'cam', id: 'c'}, {file: '@c', dup: 1, id: 'e1'}, {file: '@e1', dup: 2, id: 'e2'}, {kind: 'mix', id: 'm', layers: [{from: '@c'}, {from: '@e1'}, {from: '@e2'}]},
+    {kind: 'out', id: 'o', layers: [{from: '@m'}]}, {kind: 'out', id: 'p', layers: [{from: '@e1'}]}, {kind: 'out', id: 'q', layers: [{from: '@c'}]}], {'@c#1': at('A'), '@e1#2': at('B')});
+  // duas faixas de 5 efeitos; o MIX lê a fonte, o meio e o fim de cada uma; dois efeitos gerais; uma saída lê o MIX direto
+  { const ov = [], bd = {}; let n = 0; const lay = [];
+    for (const f of ['a', 'b']){ ov.push({file: f, id: f}); let ant = f; lay.push({from: '@' + f});
+      for (let i = 1; i <= 5; i++){ const id = f + i; ov.push({file: '@' + ant, dup: ++n, id}); bd[`@${ant}#${n}`] = at('E'); ant = id; if (i == 2 || i == 5) lay.push({from: '@' + id}); } }
+    ov.push({kind: 'mix', id: 'm', layers: lay}, {file: '@m', dup: ++n, id: 'g1'}); bd['@m#' + n] = at('E'); ov.push({file: '@g1', dup: ++n, id: 'g2'}); bd['@g1#' + n] = at('E');
+    ov.push({kind: 'out', id: 'o', layers: [{from: '@g2'}]}, {kind: 'out', id: 'p', layers: [{from: '@m'}]});
+    deOv('duas faixas com pulos', ov, bd); }
+  for (const [nome, fn] of [['clicável pequena', C.cenaPequena], ['clicável grande', C.cenaGrande], ['clicável lotada', C.cenaLotada]]){ const g = fn(), {ov, bd} = real(g); deOv(nome, ov, bd); }
+  for (const [nome, ov, bd] of entrada.reais) mesas.push([nome, jaMao(veste(topo(ov, bd, cat), roupa, ent))]);
+  for (const [nome, G0] of mesas){
+    const ids = Object.keys(G0.nos).filter(r => (G0.nos[r].cs || []).length), conj = [[], ...ids.map(r => [r])];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) conj.push([ids[i], ids[j]]);
+    conj.push(ids);
+    const r = {nome, conj: 0, com: {}, ex: [], cruza: 0, W: [0, 0]};
+    for (const cj of conj){ const G = JSON.parse(JSON.stringify(G0)); for (const id of cj) for (const k of G.nos[id].cs) Object.assign(k, PLUG);
+      const L = LY.monta(G, {foco: null, livre: true, nCenas: 8}), n = cj.length > 2 ? 'todos' : cj.length, ruim = confere(G, L); r.conj++;
+      if (cj.length == 0) r.W[0] = L.W; if (cj.length == ids.length) r.W[1] = L.W;
+      if (LY.cruzes(L.fios).length) r.cruza++;
+      if (ruim.length){ r.com[n] = (r.com[n] || 0) + 1; if (r.ex.length < 4) r.ex.push(`[${cj}] ` + ruim.slice(0, 3).join(' | ')); } }
+    plugues.push(r); } }
+process.stdout.write(JSON.stringify({volta, resultados, casos, movidos, plugues}));
 """
 
 
@@ -252,6 +284,10 @@ def main():
         if x['erro']:
             falhas.append(f"caixa movida ({x['nome']}): {x['erro'][:500]}")
     print(f"  {len(r['movidos'])} mapas com caixa movida (rodada 6b): {sum(not x['erro'] for x in r['movidos'])} ok")
+    for x in r['plugues']:
+        print(f"  movimento em 0, 1, 2 e todos os efeitos · {x['nome']}: {x['conj']} mapas, com problema: {x['com'] or 0}, fio cruzando: {x['cruza']}, largura {x['W'][0]:.0f} → {x['W'][1]:.0f}")
+        if x['com']:
+            falhas.append(f"plugue ({x['nome']}): {sum(x['com'].values())} de {x['conj']} mapas com fio por dentro de caixa ou sem caminho:\n  " + '\n  '.join(x['ex']))
     cruza_reais = 0
     for x in r['resultados']:
         cab = f"{x['nome']}: {x['vistas']} vistas, layout {x['msMed']:.1f} ms (pior {x['msMax']:.0f}), fio cruzando: {x['cruza']['solto']}"

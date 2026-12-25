@@ -1,6 +1,6 @@
 # Achados da preparação do plano (25/12/2026, commit `8af756f`, notebook)
 
-Nada foi consertado. Gravidade: **quebra o show** / **atrapalha** / **incomoda**. "Reproduzido" = aconteceu no painel isolado dos testes; "lido" = visto só
+A tabela é o retrato de antes dos consertos; o que mudou está em [Fase 1](#fase-1-o-que-foi-feito-25122026). Gravidade: **quebra o show** / **atrapalha** / **incomoda**. "Reproduzido" = aconteceu no painel isolado dos testes; "lido" = visto só
 no código. Cena de teste = a fixa do `tests/dash_gestos.py` (`v6_open`): câmera → Contornar → Matiz, um mixer, três saídas.
 
 ## Bugs reproduzidos (o certo não depende de escolha)
@@ -18,6 +18,24 @@ no código. Cena de teste = a fixa do `tests/dash_gestos.py` (`v6_open`): câmer
 
 Causa provável do A1 (lida, não provada): o vão entre colunas tem 40 px e o plugue do movimento ocupa 36; não sobra passagem para o fio que pula uma
 caixa. Nenhum teste vê: `_F4_CABE` e `_F3_CONFERE` não olham fios, e o `tests/mapa_layout.py` aqui só tem cenas pequenas.
+
+## Fase 1: o que foi feito (25/12/2026)
+
+Cada teste novo falhou no painel de `8af756f` e passa agora. Todos em `tests/dash_gestos.py`, sem o `t6_`; fotos em [fotos/fase1](fotos/fase1).
+
+| # | Conserto | Teste |
+|---|---|---|
+| A1 | O vão onde um fio vira ao lado de um plugue ganha 12 px de passagem; do 3º fio que chega na coluna em diante, 6 px por fio. **Ele escolheu esta versão, mais larga, pelas fotos.** Sem conserto havia fio sem caminho até sem movimento, com 3 saídas ou mais | `mapa_fio_plugue`; `tests/mapa_layout.py` com movimento em 0, 1, 2 e todos os efeitos de 9 mesas |
+| A2 | Com a lista `?` aberta nada age no mapa; GO e blackout seguem | `mapa_teclas_seguras` |
+| A3 | `Esc` fecha a gaveta Cenas (um menu aberto fecha antes) e as teclas não vão pro mapa atrás dela | `mapa_gaveta_cenas` |
+| A4 | A lista tem todos os itens e rola; o mapa atrás não anda | `mapa_lista_rola` |
+| A5 | Lista mais larga (760 px); frase longa quebra a linha | `mapa_lista_sem_corte` (1280, 1366 e 1920) |
+| A6 | O ■ do título liga e desliga a etapa (alvo de 28 px de largura); quem tem marca (▒, ↺) mostra a marca e o ■ | `mapa_liga_no_titulo` |
+| A7 | O aviso diz "Equipamento › Telão › 3 · saídas" | `mapa_aviso_saida_nova` |
+| A8 | O teste tira o "rebater" do vídeo antes de mexer na marca | `mapa_lente` |
+
+Achado novo, **não consertado**: **A9** (incomoda) — o título do menu do direito corta nome de arquivo muito comprido. `menus_sem_corte` falha neste PC por causa
+de um vídeo com nome de 80 letras. Já falhava antes da Fase 1.
 
 ## Questões de design (viram proposta com foto; quem escolhe é ele)
 

@@ -34,7 +34,7 @@ As linhas saem de `dash_data.MODULES`, `MAPAV.TECLAS`, `itensPal` e do inventár
 | soltar da corrente | — | — | SEM TESTE | mapa_menu | — |
 | duplicar | — | ctrl_duplica, teclado | SEM TESTE | só presença | — |
 | apagar | — | mapa_teclado | SEM TESTE | menu_nada_sem_caminho (alterador; etapa: só presença) | — |
-| ligar e desligar a etapa | — (A6) | mapa_teclado (`0`) | SEM TESTE | "tirar do ar": só presença | — (D4) |
+| ligar e desligar a etapa | mapa_liga_no_titulo (o ■: efeito e fonte) | mapa_teclado (`0`) | SEM TESTE | "tirar do ar": só presença | — (D4) |
 | mover a caixa: efeito | mapa_arrasta | mapa_arrasta | — | mapa_arrasta | — |
 | mover a caixa: fonte, mix, saída | SEM TESTE | SEM TESTE | — | SEM TESTE | — |
 | lugar automático · arrumar o mapa | — | — | mapa_arrasta | mapa_arrasta | — |
@@ -82,7 +82,7 @@ As linhas saem de `dash_data.MODULES`, `MAPAV.TECLAS`, `itensPal` e do inventár
 | escolher a PRÓXIMA | cenas_lista | — | "→ PRÓXIMA": SEM TESTE | — | bank_escolhe_cena |
 | cena pela letra | — | cena_segurar | — | — | rec_arm |
 | PRÉ | pre_edita_a_proxima | mapa_teclado, pre_edita_a_proxima | SEM TESTE | — | pre_midi_so_na_proxima |
-| blackout | pele_unica | `.`: SEM TESTE | SEM TESTE | — | pre_midi_so_na_proxima |
+| blackout | pele_unica | mapa_teclas_seguras (`.`, com a lista `?` aberta) | SEM TESTE | — | pre_midi_so_na_proxima |
 | learn: um tiro · sessão | learn_um_tiro · learn_sessao | mapa_teclado · learn_sessao | SEM TESTE | menu_direito | learn_sessao (SOLO) |
 | desfazer · refazer | — | teclado · refazer: SEM TESTE | SEM TESTE | — | — |
 
