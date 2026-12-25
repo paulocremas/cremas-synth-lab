@@ -1708,7 +1708,7 @@ def _norm_layer(L):
         o['blend'] = L['blend']
     if L.get('off'):
         o['off'] = 1
-    if isinstance(L.get('slot'), int) and 0 <= L['slot'] < 32:   # MIXER (mini TV): em qual jack o cabo esta' (0 = o de cima = na frente)
+    if isinstance(L.get('slot'), int) and L['slot'] >= 0:   # MIXER (mini TV): em qual jack o cabo esta' (0 = o de cima = na frente)
         o['slot'] = L['slot']
     if isinstance(L.get('mod'), dict):   # so' a opacidade da camada aceita movimento
         m = {'opacity': d for n, v in L['mod'].items() if n == 'opacity' and (d := _norm_mod1(v))}
@@ -1743,13 +1743,13 @@ def _norm_node(it):
         o['mp'] = mp
     if it.get('fold'):
         o['fold'] = 1
-    if it['kind'] == 'mix' and isinstance(it.get('jacks'), int) and 2 <= it['jacks'] <= 16:   # MIXER de N jacks (versoes 2/4/8)
+    if it['kind'] == 'mix' and isinstance(it.get('jacks'), int) and 2 <= it['jacks'] <= 16:   # MARCA de mixer (entradas por `slot`); o numero nao limita nada (12-25)
         o['jacks'] = it['jacks']
     if it['kind'] == 'out':   # lugar da saida no PALCO (0..1, origem em cima); ausente = o palco inteiro
         r = _norm_rect(it.get('rect'))
         if r:
             o['rect'] = r
-    o['layers'] = [x for x in (_norm_layer(L) for L in (it.get('layers') or [])[:32]) if x]
+    o['layers'] = [x for x in (_norm_layer(L) for L in it.get('layers') or []) if x]
     return o
 
 
@@ -4753,6 +4753,8 @@ if __name__ == '__main__':  # self-check do parser de linha (roda: python dash_s
     mx = _norm_overlays([{'kind': 'mix', 'id': 'm2', 'jacks': 4, 'layers': [{'from': '@c1', 'slot': 2}, {'from': '@c1', 'slot': 'x'}]},
                          {'kind': 'mix', 'id': 'm3', 'jacks': 99}, {'kind': 'out', 'id': 'o2', 'jacks': 4}])
     assert mx[0]['jacks'] == 4 and mx[0]['layers'] == [{'from': '@c1', 'slot': 2}, {'from': '@c1'}] and 'jacks' not in mx[1] and 'jacks' not in mx[2], mx
+    mx = _norm_overlays([{'kind': 'mix', 'id': 'm2', 'jacks': 8, 'layers': [{'from': f'@c{i}', 'slot': i} for i in range(50)]}])[0]['layers']
+    assert len(mx) == 50 and mx[49] == {'from': '@c49', 'slot': 49}, 'o mixer nao tem limite de entradas'
     assert _norm_overlays([{'file': 'M.frag', 'id': 'h2', 'espelho': 'h1'}], dedupe=False)[0]['espelho'] == 'h1'
     mb = _norm_bindings({'cam': {'shaders': [], 'matte': {'items': [{'file': 'presets/atomos/Assunto.frag', 'fx': {'limiar': 0.4}}],
                                                          'op': 'ou', 'cut': 1}},

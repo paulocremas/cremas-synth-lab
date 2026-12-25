@@ -48,7 +48,7 @@ def mapa(label=''):
           const cria = (ref, xy, f) => { const antes = new Set(lastOverlays.map(chKey)); newNode(ref, xy, newModule(f)); return '@' + rowOf(lastOverlays.map(chKey).find(k => !antes.has(k))).id; };
           const fins = [];
           for (let f = 0; f < 6; f++){ let ref = '@' + sid; for (let j = 0; j < 4; j++) ref = cria(ref, [40 + 400 * j, 3000 + 500 * f], fx[(f * 4 + j) % fx.length]); fins.push(ref); }
-          const m = newMix('mix', fins[0], [2000, 3000], 8); for (const f of fins.slice(1)) m.layers.push({ from: f, slot: m.layers.length });
+          const m = newMix('mix', fins[0], [2000, 3000]); for (const f of fins.slice(1)) m.layers.push({ from: f, slot: m.layers.length });
           let ref = '@' + m.id; for (let j = 0; j < 5; j++) ref = cria(ref, [2400 + 400 * j, 3000], fx[(j + 3) % fx.length]);
           newMix('out', ref, [4600, 3000]); newCtl({ kind: 'lfo' }, [40, 6000]);
           const k = Object.keys(lastBindings).find(k => (stackOf(k)[0] || {}).file === fx[0]); linkMv(k, 0, 'matiz', ctlStore()[ctlStore().length - 1].id);

@@ -1707,3 +1707,11 @@ caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho
   `estado` do stress é a falha antiga do id repetido `k1` (já falhava no `488ccd4`; servidor).
 - `tests/mapa_layout.py` acha o node também em `~/.local/node-*/bin` (estava pulando calado e FALHAVA desde antes: as vistas de 1280 da Garage
   Fuzz com fio por dentro de caixa, 309 vistas cruzando). Vistas agora = cada foco × (sem painel, Q) no mapa solto. Teste novo `t6_mapa_solto`.
+
+## 2026-12-25 — o mixer não tem limite de entradas (pedido: "mixer não deve mais ter limite de entradas")
+- `Ctrl+K` › **mixer** (um item só: saíram "de 2 / 4 / 8 entradas"). "+ entrada" e "entrar no mix" sempre aceitam mais uma; não existe mais "mixer cheio".
+- Substitui as versões 2/4/8 de 17/11. Mixer de cena antiga também fica sem limite, sem migrar: `jacks` só MARCA o mixer (entradas em ordem de `slot`).
+- Servidor: caíram os cortes de 32 camadas e de `slot` < 32. O motor não mudou: já desenhava um passe por camada, então o custo na placa cresce por entrada LIGADA.
+- **Mixer em qualquer etapa** (pedido: "múltiplos mixers em diferentes etapas, por exemplo para cruzar duas imagens cruas"): "cruzar com outra imagem" no menu da etapa
+  e no `Ctrl+K` (`cruza` → `poeDepois`) põe um mixer DEPOIS dela; ela é a entrada de cima, então a imagem não muda até abaixar a opacidade. "+ entrada" também
+  traz fonte nova (nasce ligada) e não mostra quem já entra.

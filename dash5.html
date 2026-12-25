@@ -3452,19 +3452,20 @@ function topoOrder(){
   if (out.length === lastOverlays.length && out.every((o, i) => o === lastOverlays[i])) return false;
   lastOverlays = out; return true;
 }
-// MIXER (2026-11-17, pedido): a SAIDA tem UMA entrada; juntar imagens = um MIXER de opacidade (versoes de 2/4/8 jacks; jack de cima =
+// MIXER (2026-11-17, pedido): a SAIDA tem UMA entrada; juntar imagens = um MIXER de opacidade (jack de cima =
 // na frente; a de tras so' aparece abaixando a da frente). Saida antiga com varias entradas: as entradas vao pra um mixer na frente dela.
-const MIXERS = [2, 4, 8], MIX_ROW_H = 52, MIX_FOOT = 40;   // MIXER: linha por jack (mais comprido) + o pe' com a SAIDA embaixo a' direita
-const freeSlot = o => { for (let s = 0; s < (o.jacks || 0); s++) if (!(o.layers || []).some(L => L.slot === s)) return s; return -1; };
+// SEM LIMITE DE ENTRADAS (2026-12-25, pedido): `jacks` so' MARCA o mixer (entradas em ordem de `slot`); o numero nao vale mais nada.
+const MIX_JACKS = 8, MIX_ROW_H = 52, MIX_FOOT = 40;   // (8 = o que um PRISMA antigo aceita abrir) MIXER: linha por jack (mais comprido) + o pe' com a SAIDA embaixo a' direita
+const freeSlot = o => { let s = 0; while ((o.layers || []).some(L => L.slot === s)) s++; return s; };   // o 1o vao, ou depois da ultima
 function outOneInput(){
   let moved = false;
   for (const m of lastOverlays.filter(x => x.kind === 'mix' && x.jacks)){   // mixer: toda entrada num jack; a lista na ordem (de baixo = atras)
-    for (const L of m.layers || []) if (L.slot == null){ const s = freeSlot(m); if (s < 0) break; L.slot = s; moved = true; }
-    const k0 = JSON.stringify((m.layers || []).map(L => L.slot)); (m.layers || []).sort((a, b) => (b.slot ?? 99) - (a.slot ?? 99));
+    for (const L of m.layers || []) if (L.slot == null){ L.slot = freeSlot(m); moved = true; }
+    const k0 = JSON.stringify((m.layers || []).map(L => L.slot)); (m.layers || []).sort((a, b) => b.slot - a.slot);
     if (JSON.stringify(m.layers.map(L => L.slot)) !== k0) moved = true; }
   for (const o of lastOverlays.filter(x => x.kind === 'out' && (x.layers || []).length > 1)){
-    const n = o.layers.length, jacks = MIXERS.find(k => k >= n) || Math.min(16, n), xy = o.xy || [0, 0];
-    const m = { kind: 'mix', id: 'm' + rid(), n: nextNo(), jacks, xy: snapXY([xy[0] - TV_W - 90, xy[1]]), layers: o.layers.map((L, i) => Object.assign({}, L, { slot: n - 1 - i })) };
+    const n = o.layers.length, xy = o.xy || [0, 0];
+    const m = { kind: 'mix', id: 'm' + rid(), n: nextNo(), jacks: MIX_JACKS, xy: snapXY([xy[0] - TV_W - 90, xy[1]]), layers: o.layers.map((L, i) => Object.assign({}, L, { slot: n - 1 - i })) };
     o.layers = [{ from: '@' + m.id }]; lastOverlays.push(m); moved = true;
   }
   return moved;
@@ -4409,14 +4410,13 @@ function copyOut(key){   // COPIAR SAIDA (telao, pedido 2026-12-05): a MESMA ima
   toast(`${c.nome}: a mesma imagem de ${mixName(o)}${fr ? ' numa tela livre' : ' — arraste pro lugar dela no palco'}`);
   return c;
 }
-function newMix(kind, ref, xy, jacks){   // MIXER (jacks = 2/4/8 entradas) ou SAIDA nova (uma entrada); ref = a 1a entrada
-  if (kind === 'mix' && !jacks) jacks = 4;
+function newMix(kind, ref, xy){   // MIXER (quantas entradas quiser) ou SAIDA nova (uma entrada); ref = a 1a entrada
   const o = { kind, id: (kind === 'out' ? 'o' : 'm') + rid(), xy: snapXY(xy), layers: ref ? [kind === 'mix' ? { from: ref, slot: 0 } : { from: ref }] : [] };
-  if (kind === 'mix') o.jacks = jacks;
+  if (kind === 'mix') o.jacks = MIX_JACKS;
   if (kind === 'out'){ o.n = Math.max(0, ...outRows().map(x => x.n || 0)) + 1; o.nome = 'saída ' + o.n; const r = freeScreenRect(); if (r && outRows().length) o.rect = r.map(v => Math.round(v * 10000) / 10000); }
   else o.n = nextNo();
   lastOverlays.push(o); sendOverlays(true); setSel(chKey(o), -1, true);
-  toast(kind === 'out' ? `${o.nome}${o.rect ? ' (numa tela livre do palco)' : ''} — lugar e tamanho em Equipamento › Telão › 3 · saídas` : `mixer ${o.n} (${jacks} entradas): jack de cima = na frente; puxe um jack vazio e solte no vazio pra escolher a fonte`);
+  toast(kind === 'out' ? `${o.nome}${o.rect ? ' (numa tela livre do palco)' : ''} — lugar e tamanho em Equipamento › Telão › 3 · saídas` : `mixer ${o.n}: a entrada de cima fica na frente — na lente (Z), “+ entrada” liga quantas quiser`);
   return o;
 }
 function setOnStage(key, on){   // MISTURA = SAIDA (PLANO_CONVERSA §8.1): o mesmo no'; "no palco" troca o kind no lugar (a chave '+id' nao muda)
@@ -7068,9 +7068,11 @@ function nodeMenuItems(key, j){   // os itens do modulo `key` (no'); j = o atomo
   // (painel novo, 2026-12-22) o que era GESTO no canvas e virou ITEM (o mapa novo não arrasta): entrar no mix (era soltar a fonte na zona "entra no
   // mixer"), soltar da corrente (era sacudir), máscara (era soltar um átomo de máscara na zona "só onde a máscara acha")
   if (o.kind !== 'out' && !isMk(key)){ const mixes = lastOverlays.filter(x => x.kind === 'mix' && x !== o);
-    if (mixes.length) it.push(['entrar no mix', mixes.length > 1 ? `${mixes.length} mixers na cena: escolha` : mixName(mixes[0]) + ' · numa entrada livre', null, { sub: () => mixes.map(m => {
-      const dentro = (m.layers || []).some(L => nodeKeyOfRef(L.from) === key), cheio = !!m.jacks && freeSlot(m) < 0;
-      return [mixName(m), dentro ? 'já entra nele' : cheio ? 'cheio: tire uma entrada antes' : 'entra numa entrada livre', () => dentro ? toast('já entra neste mix') : cheio ? toast('mixer cheio: tire uma entrada ou use um mixer maior', 'err') : entraNoMix(key, j, m), { on: dentro }]; }) }]); }
+    it.push(['cruzar com outra imagem', 'põe um mixer depois desta etapa', () => { const d = MAPAV.dados(), r = Object.keys(d.G.nos).find(r => d.T.un[r].key === key && (j == null || j < 0 || d.T.un[r].j === j));
+      if (!r) return toast('esta etapa está solta: ligue ela antes'); MAPAV.focaEm(r); MAPAV.act('cruza'); }]);
+    if (mixes.length) it.push(['entrar no mix', mixes.length > 1 ? `${mixes.length} mixers na cena: escolha` : mixName(mixes[0]) + ' · ganha uma entrada', null, { sub: () => mixes.map(m => {
+      const dentro = (m.layers || []).some(L => nodeKeyOfRef(L.from) === key);
+      return [mixName(m), dentro ? 'já entra nele' : 'ganha uma entrada', () => dentro ? toast('já entra neste mix') : entraNoMix(key, j, m), { on: dentro }]; }) }]); }
   if (s && atomNode(key) && !o.kind){ const ids = new Set([o.id, ...stackOf(key).map(x => x.id)].filter(Boolean)), lido = lastOverlays.some(x => x !== o && inputsOf(x).some(w => ids.has(refId(w.ref))));
     if (nodeKeyOfRef(o.file) || lido) it.push(['soltar da corrente', 'sai do fio: quem lia ele passa a ler o que ele lia · fica nos SOLTOS', () => soltaDaCorrente(key)]); }
   if (!o.kind && !isMk(key)){ const nm = stackOf(key + MK).length;
@@ -8120,8 +8122,8 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
   const refDe = x => { const row = rowOf(x.key), st = stackOf(x.key); if (!row) return null;   // o '@id' que lê o FIM daquela caixa
     return x.kind === 'atom' && x.j < st.length - 1 ? '@' + ensureId(st[x.j]) : '@' + ensureRowId(row); };
   const nomeR = r => r ? `${r} ${(G.nos[r] || {}).nm || (G.soltosNm || [])[G.soltos.indexOf(r)] || ''}`.trim() : '?';
-  function abreRecebe(id, tit, atual, set, antes = [], depois = []){   // a lista "recebe de" (na paleta): set(ref) liga · atual = o uid que chega hoje
-    const ops = saidasPara(id), i0 = ops.findIndex(o => o.x.uid === atual);
+  function abreRecebe(id, tit, atual, set, antes = [], depois = [], fora = []){   // a lista "recebe de" (na paleta): set(ref) liga · atual = o uid que chega hoje · fora = os uids que não aparecem
+    const ops = saidasPara(id).filter(o => !fora.includes(o.x.uid)), i0 = ops.findIndex(o => o.x.uid === atual);
     pal = {modo: 'opcao', tit, q: '', i: antes.length + Math.max(0, i0), its: [...antes, ...ops.map(o => ({tp: o.laco ? 'laço' : 'recebe de', t: nomeR(o.r), k: o.x.uid === atual ? 'agora' : o.laco ? 'lê o quadro anterior' : '',
       run: () => { if (o.x.uid === atual) return; const ref = refDe(o.x); if (ref) set(ref); refaz(true); }})), ...depois]};
     OV.innerHTML = ''; pintaOv(); }
@@ -8133,10 +8135,11 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
     const u = T.un[id];
     abreRecebe(id, `${id} recebe de`, ((u.L || [])[0] || {}).a, ref => plug(ref, {key: u.key, port: 'L', idx: 0}), [],
       (u.L || []).length ? [{tp: 'entrada', t: 'nada (a saída fica sem imagem)', k: '', run: () => { unplug({key: u.key, port: 'L', idx: 0}); refaz(true); }}] : []); }
-  function maisEntrada(id){   // "+ entrada" do MIX: o que entra numa entrada livre (mixer = o 1º jack livre; mistura antiga = uma entrada nova)
+  function maisEntrada(id){   // "+ entrada" do MIX: as etapas que ainda não entram nele e, depois, uma fonte nova (nasce já ligada)
     const u = T.un[id], o = rowOf(u.key); if (!o) return;
-    if (o.jacks && freeSlot(o) < 0) return toast('mixer cheio: tire uma entrada antes (Enter na entrada › tirar)', 'err');
-    abreRecebe(id, `${id} ganha uma entrada`, null, ref => { const m = rowOf(u.key); if (m) plug(ref, {key: u.key, port: 'L', idx: m.jacks ? 900 + freeSlot(m) : (m.layers || []).length}); }); }
+    const poe = ref => { const m = rowOf(u.key); if (m) plug(ref, {key: u.key, port: 'L', idx: m.jacks ? 900 + freeSlot(m) : (m.layers || []).length}); };
+    abreRecebe(id, `${id} ganha uma entrada`, null, poe, [],
+      srcItems().map(([f, , n, k]) => ({tp: 'fonte nova', t: n, k, run: () => { umPasso(() => { newBox(f, xyNovo()); poe('@' + lastOverlays[lastOverlays.length - 1].id); }); refaz(true); }})), (u.L || []).map(x => x.a)); }
   function entradaPal(id, ci){   // Enter (ou um botão) na ENTRADA de um mix/saída: liga/desliga, a mistura, de onde vem, tirar
     const k = todos(G.nos[id] || {})[ci], E = k && k._o.ent, u = T.un[id]; if (!E || !u) return;
     const Ls = () => (rowOf(E.key) || {}).layers || [], cur = () => Ls().find(L => L.from === E.from), idx = () => Ls().findIndex(L => L.from === E.from), x0 = cur() || {};
@@ -8160,8 +8163,8 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
         sub: 'onde a imagem é vazia (SVG, PNG com transparência) · − + troca'}); }
     if (u.kind === 'atom' && !u.ant) R.push({t: 'lista', n: 'recebe de', txt: () => u.a ? nomeR(ROT[u.a]) : 'nada (sem entrada)', abre: () => recebeA(id), sub: 'Enter ou clique: as saídas que cabem aqui'});
     if (u.kind === 'out' && (u.L || []).length <= 1) R.push({t: 'lista', n: 'recebe de', txt: () => (u.L || []).length ? nomeR(ROT[u.L[0].a]) : 'nada (sem imagem)', abre: () => recebeOut(id), sub: 'Enter ou clique: o que vai pro palco'});
-    if (u.kind === 'mix') R.push({t: 'lista', n: '+ entrada', txt: () => { const o = rowOf(key) || {}, n = (o.layers || []).length; return o.jacks ? `${n} de ${o.jacks} ligadas · ligar mais uma` : `${n} ligada${n == 1 ? '' : 's'} · ligar mais uma`; },
-      abre: () => maisEntrada(id), sub: 'Enter ou clique: o que entra numa entrada livre'});
+    if (u.kind === 'mix') R.push({t: 'lista', n: '+ entrada', txt: () => { const o = rowOf(key) || {}, n = (o.layers || []).length; return `${n} ligada${n == 1 ? '' : 's'} · ligar mais uma`; },
+      abre: () => maisEntrada(id), sub: 'Enter ou clique: o que entra (sem limite de entradas)'});
     return R; }
   function passoX(x, d){   // − = numa extra
     if (x.t == 'esc'){ const n = x.os.length; x.set((x.get() + Math.sign(d) + n) % n); return refaz(true); }
@@ -8191,8 +8194,17 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
       if (refs.has(o.file)) renameRowKey(o, nr);
       for (const L0 of o.layers || []) if (refs.has(L0.from)) L0.from = nr; }
     for (const b of Object.values(lastBindings)) for (const x of b.shaders || []) if (!meus.has(x) && refs.has((x.ins || [])[0])) x.ins = [nr];
-    if (ov.file !== ref0) renameRowKey(ov, ref0);
+    if (ov.kind) ov.layers = [{from: ref0, slot: 0}]; else if (ov.file !== ref0) renameRowKey(ov, ref0);   // (um MIXER: a etapa é a 1ª entrada, na frente)
     sendOverlays(true); sendBindings(true); }
+  // CRUZAR (2026-12-25, pedido: "múltiplos mixers em diferentes etapas, por exemplo para cruzar duas imagens cruas"): um mixer novo DEPOIS da etapa em
+  // foco (quem lia ela passa a ler o mixer; a imagem não muda até abaixar a de cima) e já abre a lista do que entra junto.
+  function cruza(){
+    const u = unid(); if (!u) return toast('escolha uma etapa');
+    if (u.kind === 'out') return toast('a SAÍDA é o fim: escolha uma etapa antes dela');
+    if ((u.kind === 'atom' && u.j < stackOf(u.key).length - 1) || (u.kind === 'src' && stackOf(u.key).length)) return toast('esta etapa está no meio de uma pilha antiga: escolha a última dela');
+    let m; umPasso(() => { m = newMix('mix', null, xyDe(u.row)); poeDepois(u, m); });
+    dados(); const r = Object.keys(T.un).find(r => T.un[r].row === m); if (!r) return refaz(true);
+    focaEm(r); maisEntrada(r); toast('mixer ligado depois desta etapa: escolha a outra imagem e abaixe a de cima para cruzar'); }
   function religa(r){
     const s = T.un[r], u = unid(), so = s && rowOf(s.key); if (!so) return;
     if (s.kind !== 'atom' || !isTapKey(so.file)) return toast('este solto não é um nó de efeito: ligue pelo menu (direito)');
@@ -9032,7 +9044,7 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
   const novos = () => {   // FONTE NOVA, MIXER, SAÍDA, RECEITA SOLTA (era a roda do canvas): o que não entra "depois de" uma etapa
     const vai = fn => () => { fn(); refaz(true); };
     return [...srcItems().map(([f, , n, k]) => ({tp: 'fonte nova', t: n, k, run: vai(() => newBox(f, xyNovo()))})),
-      ...MIXERS.map(n => ({tp: 'novo', t: `mixer de ${n} entradas`, k: '', run: vai(() => newMix('mix', null, xyNovo(), n))})),
+      {tp: 'novo', t: 'mixer', k: 'junta imagens', run: vai(() => newMix('mix', null, xyNovo()))},
       ...outItems(null, null).filter(it => !it.cur).map(it => ({tp: 'saída nova', t: it.t, k: '', run: vai(() => it.go(xyNovo()))})),
       ...lastRecipes.map(r => ({tp: 'receita solta', t: r.nome || r.name, k: 'na prateleira', run: vai(() => looseNode(xyNovo(), recipeItems(r)))}))]; };
   function liga_(file, paralelo){   // Enter: o efeito novo DEPOIS da etapa (no meio do fio que sai dela: quem lia ela passa a ler o novo) | Shift: um irmão (lê o mesmo que ela)
@@ -9068,7 +9080,7 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
     if (a == 'pal'){ if (pal){ pal = null; return pintaOv(); } return abrePal('tudo'); }   // (23/12) Ctrl+K de novo = fecha (era: reabria por cima)
     if (a == 'aj'){ aj = !aj; return pintaOv(); }
     if (a == 'mao'){ if (!maoStore().length){ newMao([40, 40], true); toast('MÃO na cena: L num controle liga um fader nele · os pads disparam eventos'); } dados(); const i = BQ.findIndex(b => b.tipo == 'mao'); if (i >= 0){ escolhe(i, true); painel = 'qml'; } return refaz(true); }
-    const F = {liga0, apaga, apagaB, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
+    const F = {cruza, liga0, apaga, apagaB, duplica, menu, pausa, solta, qmVai, learn: () => umTiro(), learnS: () => { midiInit(); setLearn(!MIDI.learn); }, pre: () => preLiga(), go: () => cueGo(), blk: () => blackout(), desfaz: () => undo(),
       proxima: () => { const u = unid(); if (u && u.kind === 'src') srcNext(u.key); }, fonte: () => abrePal('fonte'), lista: enterL};
     if (F[a]) F[a]();
   }
@@ -9105,14 +9117,15 @@ svg.w path.on{stroke:var(--sel);stroke-width:5}svg.w path.cab.on{fill:var(--sel)
       if (temFundo(u.key)) FUNDOS.forEach(([f, t], i) => ac.push({tp: 'fundo', t, k: fundoIx(u.key) === i ? 'agora' : '', run: () => { fundoPoe(u.key, i); refaz(true); }})); }
     if (u && u.kind === 'atom' && !u.ant) ac.push({tp: 'ação', t: 'de onde vem esta etapa (recebe de)', k: '', run: () => recebeA(foco.id)});
     if (u && u.kind === 'out' && (u.L || []).length <= 1) ac.push({tp: 'ação', t: 'o que vai pra esta saída (recebe de)', k: '', run: () => recebeOut(foco.id)});
+    if (u && u.kind !== 'out') ac.push({tp: 'ação', t: 'cruzar com outra imagem', k: 'mixer aqui', run: () => cruza()});
     if (u && u.kind === 'mix') ac.push({tp: 'ação', t: 'mais uma entrada neste mix', k: '', run: () => maisEntrada(foco.id)});
     // o que era gesto do canvas e virou item do menu: também aqui
     if (u && u.kind === 'atom' && atomNode(u.key) && (nodeKeyOfRef(u.row.file) || Object.values(T.un).some(x => x.a === u.uid || (x.L || []).some(l => l.a === u.uid))))
       ac.push({tp: 'ação', t: 'soltar esta etapa da corrente', k: '', run: () => { soltaDaCorrente(u.key); refaz(true); }});
     const mixes = lastOverlays.filter(x => x.kind === 'mix' && u && x !== u.row);
     if (u && u.kind !== 'out' && mixes.length) ac.push({tp: 'ação', t: 'entrar no mix', k: '', run: () => {
-      pal = {modo: 'opcao', tit: `${foco.id} entra no mix`, q: '', i: 0, its: mixes.map(m => { const cheio = !!m.jacks && freeSlot(m) < 0, dentro = (m.layers || []).some(L => nodeKeyOfRef(L.from) === u.key);
-        return {tp: 'mix', t: mixName(m), k: dentro ? 'já entra' : cheio ? 'cheio' : '', run: () => { if (dentro || cheio) return toast(dentro ? 'já entra neste mix' : 'mixer cheio', 'err'); entraNoMix(u.key, u.kind === 'atom' ? u.j : -1, m); refaz(true); }}; })};
+      pal = {modo: 'opcao', tit: `${foco.id} entra no mix`, q: '', i: 0, its: mixes.map(m => { const dentro = (m.layers || []).some(L => nodeKeyOfRef(L.from) === u.key);
+        return {tp: 'mix', t: mixName(m), k: dentro ? 'já entra' : '', run: () => { if (dentro) return toast('já entra neste mix', 'err'); entraNoMix(u.key, u.kind === 'atom' ? u.j : -1, m); refaz(true); }}; })};
       OV.innerHTML = ''; pintaOv(); }});
     if (u && (u.kind === 'src' || u.kind === 'atom')) ac.push({tp: 'ação', t: 'máscara: só onde ela acha', k: '', run: () => {
       pal = {modo: 'opcao', tit: `máscara de ${foco.id}`, q: '', i: 0, its: lastShaderList.filter(f => isMaskFile(f) && isAtomFile(f) && metaOf(f).atom && f !== LUMA && !metaOf(f).oculto)

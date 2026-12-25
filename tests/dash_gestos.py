@@ -688,14 +688,14 @@ def t6_uma_fonte_um_arquivo(c):
 @v6
 def t6_mais_fontes_no_mixer(c):
     """/v6 (12-17, pedido: "uma fonte e' um arquivo so'; se eu quiser mais fontes, ligo uma por uma num mixer"): a escolhida entra num jack
-    livre do mixer (1 Ctrl+Z desfaz); mixer cheio nao recebe; a SAIDA segue com UMA entrada. (rodada 5: Ctrl+K › "mixer de 2 entradas" e
+    livre do mixer (1 Ctrl+Z desfaz); o mixer NAO TEM LIMITE de entradas (12-25, pedido); a SAIDA segue com UMA entrada. (rodada 5: Ctrl+K › "mixer" e
     "fonte nova"; a lente do mixer › "+ entrada" › a fonte)"""
     m0 = c.js("return lastOverlays.filter(o => o.kind === 'mix').map(o => o.id)")
     tecm(c, 'k', mods=2)
     time.sleep(0.4)
-    _f1_pal(c, 'mixer de 2 entradas')
+    _f1_pal(c, 'novo mixer')
     mid = c.js(f"const o = lastOverlays.find(o => o.kind === 'mix' && !{json.dumps(m0)}.includes(o.id)); return o ? o.id : null")
-    assert mid and c.js(f"return rowById({json.dumps(mid)}).jacks") == 2, 'Ctrl+K › mixer de 2 entradas nao criou o mixer'
+    assert mid and c.js(f"return rowById({json.dumps(mid)}).jacks"), 'Ctrl+K › mixer nao criou o mixer'
     nl = lambda: c.js(f"return (rowById({json.dumps(mid)}).layers || []).map(L => [L.slot, (rowOf(nodeKeyOfRef(L.from)) || {{}}).kind || (isTapKey((rowOf(nodeKeyOfRef(L.from)) || {{}}).file) ? 'no' : 'fonte')])")
     n0 = c.js("return lastOverlays.length")
     s0 = c.js("return lastOverlays.filter(o => !o.kind && !isTapKey(o.file)).map(o => o.id)")
@@ -715,16 +715,72 @@ def t6_mais_fontes_no_mixer(c):
         _f1_lista(c, _f1_rot(c, mid), '+ entrada', mouse=k == 1)
         _f1_pal(c, _f1_rot(c, nid if k == 1 else s0[0]))
         assert len(nl()) == k and all(q[1] == 'fonte' for q in nl()), f'a fonte nao entrou no jack livre: {nl()}'
+    # SEM LIMITE: 38 etapas entram pelo mesmo caminho do menu "entrar no mix" (40 no total) e o servidor guarda todas, na ordem
+    c.js(f"""const r = '@' + {json.dumps(nid)}, f = lastShaderList.find(f => /atomos\\/Matiz/.test(f));
+      for (let i = 0; i < 38; i++){{ const n = newNode(r, [40, 9000 + i * 300], newModule(f)); entraNoMix(chKey(n), 0, rowById({json.dumps(mid)})); }} MAPAV.refaz(true); return 1""")
+    time.sleep(1.5)
+    assert sorted(q[0] for q in nl()) == list(range(40)), f'o mixer devia ter 40 entradas, uma por lugar: {nl()}'
+    srv = next(len(o['layers']) for o in __import__('dash_server')._state['overlays'] if o.get('id') == mid)
+    assert srv == 40, f'o servidor cortou as entradas do mixer: {srv}'
     foca(c, _f1_rot(c, mid), 0, 'lente')
-    x = c.js("return MAPAV.estado().xl")
-    foca(c, _f1_rot(c, mid), x['n0'] + [t.split(':', 1)[1] for t in x['linhas']].index('+ entrada'))
-    tecm(c, 'Enter')
-    time.sleep(0.4)
-    assert not c.js("return MAPAV.estado().pal"), 'mixer cheio ainda abre a lista de entradas'
+    _f1_lista(c, _f1_rot(c, mid), '+ entrada')
+    assert c.js("return MAPAV.estado().pal"), 'com 40 entradas o "+ entrada" devia continuar abrindo a lista'
+    tecm(c, 'Escape')
+    time.sleep(0.3)
     o = c.js(f"return {RK('chKey(outRows()[0])')}")
     _f1_lista(c, o, 'recebe de')
     _f1_pal(c, _f1_rot(c, mid))
     assert c.js("return Math.max(...outRows().map(o => (o.layers || []).length))") == 1, 'a saida devia seguir com UMA entrada'
+
+
+@v6
+def t6_cruzar_em_varias_etapas(c):
+    """/v6 (2026-12-25, pedido: "multiplos mixers em diferentes etapas, por exemplo para cruzar duas imagens cruas"): "cruzar com outra imagem" põe um
+    mixer DEPOIS da etapa (quem lia ela lê o mixer; ela fica na frente, na 1a entrada) e abre a lista; a lista traz fonte nova e não repete quem já
+    entra; um 2o mixer mais adiante lê o que veio do 1o; o mapa desenha os dois sem nada em cima de nada; 2 Ctrl+Z desfazem cada um"""
+    import dash_server
+    T_ = "JSON.stringify(lastOverlays.map(o => [o.id, o.kind || '', o.kind ? (o.layers || []).map(L => [L.from, L.slot]) : isTapKey(o.file) ? o.file : '-']))"
+    le = lambda: json.loads(c.js(f"return {T_}"))
+    mixes = lambda: c.js("return lastOverlays.filter(o => o.kind === 'mix').map(o => o.id)")
+    c.js("""for (const m of lastOverlays.filter(o => o.kind === 'mix')) if (!lastOverlays.some(x => x.file === '@' + m.id || (x.layers || []).some(L => L.from === '@' + m.id))) lastOverlays = lastOverlays.filter(x => x !== m);
+      const f = lastShaderList.find(f => /Matiz/.test(f)), o = newBox(srcItems()[1][0], [40, 5000]), s = lastOverlays[lastOverlays.length - 1]; window.SID = ensureRowId(s);
+      window.EID = newNode('@' + SID, [700, 5000], newModule(f)).id; newMix('out', '@' + EID, [1400, 5000]); MAPAV.refaz(true); return 1""")
+    time.sleep(0.8)
+    sid, eid = c.js("return [SID, EID]")
+    ini, m0 = le(), mixes()
+    # 1) duas imagens CRUAS: pelo direito na fonte, e a 2a é uma fonte nova
+    r = _f1_rot(c, sid)
+    c.js(f"menuOf({json.dumps(c.js(f'return chKey(rowById({json.dumps(sid)}))'))}, -1); const b = [...document.querySelectorAll('.nmenu .nm-it')].find(x => x.textContent.startsWith('cruzar com outra imagem')); b.click(); return 1")
+    time.sleep(0.6)
+    m1 = [m for m in mixes() if m not in m0]
+    assert len(m1) == 1, f'"cruzar" devia criar 1 mixer: {m1}'
+    m1 = m1[0]
+    its = _f1_itens(c)
+    assert any('fonte nova' in i for i in its) and not any(i.startswith('recebe de') and (' ' + _f1_rot(c, sid) + ' ') in i for i in its), f'a lista devia trazer fonte nova e não a que já entra: {its[:8]}'
+    _f1_pal(c, 'fonte nova')
+    d = {x[0]: x for x in le()}
+    assert len(d[m1][2]) == 2 and d[m1][2][-1] == ['@' + sid, 0] and d[m1][2][0][1] == 1, f'o mixer devia ter as 2 fontes, a da etapa na frente: {d[m1]}'
+    assert d[eid][2] == '@' + m1, f'o efeito que lia a fonte devia ler o mixer: {d[eid]}'
+    # 2) outro mixer, mais adiante: depois do efeito, com a fonte crua de novo
+    foca(c, _f1_rot(c, eid))
+    tecm(c, 'k', mods=2); time.sleep(0.4)
+    _f1_pal(c, 'cruzar com outra')
+    _f1_pal(c, 'recebe de ' + _f1_rot(c, sid))
+    m2 = [m for m in mixes() if m not in m0 + [m1]][0]
+    d = {x[0]: x for x in le()}
+    assert d[m2][2] == [['@' + sid, 1], ['@' + eid, 0]], f'o 2o mixer devia cruzar o efeito com a fonte crua: {d[m2]}'
+    assert any(x[1] == 'out' and x[2] and x[2][0][0] == '@' + m2 for x in d.values()), 'a saída que lia o efeito devia ler o 2o mixer'
+    srv = {o['id']: o for o in dash_server._state['overlays'] if o.get('kind') == 'mix'}
+    assert len(srv[m1]['layers']) == 2 and len(srv[m2]['layers']) == 2, f'o servidor não guardou os 2 mixers: {srv}'
+    col = lambda i: c.js(f"return MAPAV.dados().L.caixas[{json.dumps(_f1_rot(c, i))}].x")
+    assert col(sid) < col(m1) < col(eid) < col(m2), 'no mapa as etapas deviam andar da esquerda pra direita'
+    ruim = c.js("return " + _F3_CONFERE)
+    assert not ruim, ruim[:8]
+    if os.environ.get('GESTOS_FOTO'):
+        open(os.environ['GESTOS_FOTO'], 'wb').write(__import__('base64').b64decode(c.send('Page.captureScreenshot', format='png')['data']))
+    for _ in range(4):
+        c.js("undo(); return 1"); time.sleep(0.4)
+    assert le() == ini, f'4 Ctrl+Z (2 por mixer) deviam voltar tudo: {ini} -> {le()}'
 
 
 def _f1_bloco(c, chave):   # o bloco do Q pela chave (c:<id> alterador · ev:<evento>), com a lente dele aberta
@@ -2423,8 +2479,8 @@ def t6_mapa_menu(c):
         item('abrir na lente')
         assert est()['painel'] == 'lente' and est()['foco']['id'] == cont, f'"abrir na lente" devia abrir a lente do Contornar: {est()}'
         tecm(c, 'z'); time.sleep(0.3)
-        # entrar no mix (um mixer com entrada livre)
-        mx = c.js("""const m = lastOverlays.find(o => o.kind === 'mix'); if (!m) return null; if (m.jacks && freeSlot(m) < 0){ unplug({ key: chKey(m), port: 'L', idx: 0 }); }
+        # entrar no mix 
+        mx = c.js("""const m = lastOverlays.find(o => o.kind === 'mix'); if (!m) return null;
           return [chKey(m), mixName(m)]""")
         assert mx, 'a cena devia ter um mixer'
         time.sleep(0.4)
@@ -4017,12 +4073,12 @@ _F3_CONFERE = r"""(() => { const sh = MAPAV.sh, M = sh.getElementById('main'), r
 @v6
 def t6_dentro_do_relevo(c):
     """/v6 (rodada 6, item 4): NADA invade — (rodada 5: vira CONFERÊNCIA do mapa, o confere() do clicável) com TODO átomo da biblioteca,
-    mixer 2/4/8 e alteradores com 0, 1 e 3 ligações na mesa: nenhum texto sai da caixa dele, nenhum texto < 10 px, nenhuma caixa em cima
+    mixer e alteradores com 0, 1 e 3 ligações na mesa: nenhum texto sai da caixa dele, nenhum texto < 10 px, nenhuma caixa em cima
     de outra nem fora do mapa; toda etapa tem caixa (ou está dobrada/solta); o Q mostra os blocos com 0, 1 e 3 alvos"""
     r = c.js("""const src = lastOverlays.find(o => !isTapKey(o.file) && !o.kind), ref = '@' + ensureRowId(src);
       const files = lastShaderList.filter(f => /presets\\/atomos\\//.test(f)); let i = 0, made = [];
       for (const f of files){ const o = newNode(ref, [40 + (i % 6) * 700, 900 + Math.floor(i / 6) * 420], newModule(f)); made.push(o); i++; }
-      const m2 = newMix('mix', ref, [40, 9000], 2), m8 = newMix('mix', ref, [800, 9000], 8), m4 = newMix('mix', ref, [1600, 9000], 4);
+      const m2 = newMix('mix', ref, [40, 9000]); newMix('mix', ref, [800, 9000]); newMix('mix', ref, [1600, 9000]);
       const kn = o => knobsOf(stackOf(chKey(o))[0].file);
       const mz = made.find(o => kn(o).length >= 3) || made[0], ks = kn(mz);
       applyPreset(chKey(mz), 0, ks[0], 'respira');   // alterador com 1 ligacao
@@ -6459,7 +6515,7 @@ def t6_novo_nasce_onde_cliquei(c):
     XY = "JSON.stringify(Object.fromEntries(lastOverlays.map(o => [o.id, o.xy])))"
     t0 = json.loads(c.js(f"return {XY}"))
     tecm(c, 'k', mods=2); time.sleep(0.3)
-    c.send('Input.insertText', text='mixer de 2'); time.sleep(0.3)
+    c.send('Input.insertText', text='novo mixer'); time.sleep(0.3)
     tecm(c, 'Enter'); time.sleep(0.7)
     t1 = json.loads(c.js(f"return {XY}"))
     novo = [k for k in t1 if k not in t0]
@@ -6492,7 +6548,7 @@ def t6_out_com_cabo_ate_um_in(c):
     cabo antigo fica. (rodada 5) no mapa (sem cabo): a lente do efeito "recebe de" o Matiz; o Matiz "entrar no mix" (menu da etapa); o cabo
     antigo (Matiz -> saída) fica; um Ctrl+Z desfaz cada um"""
     c.js("""const f = lastShaderList.find(f => /Lente/.test(f)), src = lastOverlays.find(o => !o.kind && !isTapKey(o.file));
-      window.LID = looseNode([400, 3000], prepItems([{ file: f }]), '@' + ensureRowId(src)).id; window.MID = newMix('mix', null, [1300, 3000], 4).id; return 1""")
+      window.LID = looseNode([400, 3000], prepItems([{ file: f }]), '@' + ensureRowId(src)).id; window.MID = newMix('mix', null, [1300, 3000]).id; return 1""")
     time.sleep(0.7)
     le = lambda: json.loads(c.js(f"return {LIDOS}"))
     mat, lid, mix = c.js(f"return [rowOf({KX('Matiz')}).id, LID, MID]")

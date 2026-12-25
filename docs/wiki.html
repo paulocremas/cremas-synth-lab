@@ -555,17 +555,21 @@
 <article id="mixer" data-g="Imagem" data-t="Mixer" data-k="camada entrada opacidade blend mistura modo normal soma tela multiplicar diferença ligada desligada mais entrada entrar no mix">
   <div class="crumb">Imagem</div>
   <h1>Mixer</h1>
-  <p class="um">Junta 2, 4 ou 8 imagens em <b>camadas</b>. Mora na coluna 3 do mapa; cada entrada é uma linha com a opacidade, o botão
+  <p class="um">Junta quantas imagens você quiser em <b>camadas</b> (sem limite de entradas). Mora na coluna 3 do mapa; cada entrada é uma linha com a opacidade, o botão
   <b>ligada/desligada</b>, a <b>mistura</b> e de onde ela vem. A de cima fica na frente.</p>
   <h2>Duas fontes ou mais: um mixer antes dos efeitos</h2>
   <p>Uma <a href="#fontes">fonte</a> é um arquivo só. Para usar mais de uma, ponha cada uma numa entrada do mixer; a corrente de efeitos sai do
   mixer e vale para todas: <b>fonte + fonte → mixer → efeitos → saída</b>.</p>
   <ol class="passos">
-    <li><kbd>Ctrl</kbd>+<kbd>K</kbd> › <b>mixer de 2, 4 ou 8 entradas</b>.</li>
-    <li>Na lente do mixer (<kbd>Z</kbd>), a última linha, <b>+ entrada</b>, escolhe o que entra numa entrada livre. Ou, numa fonte: clique direito ›
+    <li><kbd>Ctrl</kbd>+<kbd>K</kbd> › <b>mixer</b>.</li>
+    <li>Na lente do mixer (<kbd>Z</kbd>), a última linha, <b>+ entrada</b>, escolhe o que entra; repita para cada imagem. Ou, numa fonte: clique direito ›
       <b>entrar no mix</b>.</li>
     <li>Com o mixer em foco, <kbd>Enter</kbd> liga um efeito depois dele. Efeito só de uma fonte? Ponha entre ela e o mixer (<kbd>Enter</kbd> na fonte).</li>
   </ol>
+  <h2>Cruzar duas imagens, em qualquer etapa</h2>
+  <p>Clique direito numa fonte ou num efeito › <b>cruzar com outra imagem</b> (também no <kbd>Ctrl</kbd>+<kbd>K</kbd>). Nasce um mixer logo depois dela, já no
+  caminho, e a lista pergunta o que entra junto: outra etapa ou uma fonte nova. Nada muda no telão até você abaixar a opacidade da entrada de cima. Pode haver
+  vários mixers na cena, um depois do outro.</p>
   <h2>Os modos de mistura</h2>
   <div class="tw"><table>
     <tr><th>modo</th><th>o que faz</th><th>quando usar</th></tr>
