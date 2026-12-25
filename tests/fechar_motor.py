@@ -8,6 +8,7 @@ so' dorme, com os argumentos). Nada encosta no dash de verdade. Confere:
      abriu e uma instancia que JA estava aberta com o mesmo perfil (antes ficava: o fechar so' alcancava o processo que ele abriu)
   2. SIGTERM (o mesmo fim do /quit) logo depois de uma acao da GRADE: o que a grade mudou vai pro tuning.py ao fechar
      (antes so' o /quit gravava; a gravacao da grade espera 1,5 s)
+  3. (25/12/2026, A10) o SDL nao abre saida de som: a placa ocupada por outra sessao travava o fechar
 Roda: .venv/bin/python tests/fechar_motor.py      (~40 s; entra no tests/tudo.sh --lento)"""
 import json
 import os
@@ -99,6 +100,8 @@ def run(case, fails):
                PRISMA_CHECK='1')   # (fase 3) o servidor confere as invariantes
     env.setdefault('XAUTHORITY', os.path.join(os.path.expanduser('~'), '.Xauthority'))   # o X continua achando a chave
     env.pop('PRISMA_NO_BROWSER', None)
+    som = os.path.join(tmp, 'som.raw')
+    env.update(SDL_AUDIODRIVER='disk', SDL_DISKAUDIOFILE=som)   # (A10) se o motor abrir uma saida de som, o SDL cria este arquivo (nao depende da placa do PC)
     if case == 'esc':
         env['T_ESC'] = '1'
     log = open(os.path.join(tmp, 'native.log'), 'w')
@@ -112,6 +115,7 @@ def run(case, fails):
             raise RuntimeError('o motor nao subiu — ' + open(os.path.join(tmp, 'native.log')).read()[-1500:])
         time.sleep(1.0)
         check(len(alive(prof)) >= 2, f'o motor abriu o dash (de mentira) com o perfil da copia ({len(alive(prof))} com o perfil)')
+        check(not os.path.exists(som), 'o SDL nao abriu saida de som')
         if case == 'esc':
             vals = sse_esc(ESC_AT + 8)
             tq = time.time()   # o SSE caiu = o motor esta' fechando

@@ -703,7 +703,7 @@ def pick_region():
          '-i', os.environ.get('DISPLAY', ':0'), '-frames:v', '1', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
         stdout=subprocess.PIPE, check=True,
     ).stdout
-    pygame.init()
+    pygame.display.init()   # so' a janela: o pygame.init() abre tambem uma saida de som que ninguem usa, e com a placa presa por outra sessao o pygame.quit() nunca voltava (A10)
     os.environ['SDL_VIDEO_WINDOW_POS'] = '0,0'
     pygame.display.set_mode((sw, sh), pygame.NOFRAME)
     pygame.display.set_caption('arrasta um retangulo e solta pra escolher a regiao — ESC cancela')
@@ -5059,7 +5059,7 @@ def main():
         if not volta:
             print('saida: o monitor guardado nao esta ligado, abrindo numa janela:', tuning.SAIDA)
 
-    pygame.init()
+    pygame.display.init()   # so' a janela: o pygame.init() abre tambem uma saida de som que ninguem usa, e com a placa presa por outra sessao o pygame.quit() nunca voltava (A10)
     (WIN_W, WIN_H, out_pos, out_mode, vbo, tex, tex_prev,
      sim_vel, sim_density, sim_pressure, sim_vort, sim_div, sim_fbo, fumaca_tex) = open_window(out_cfg)
     state['output_req'] = dict(out_cfg)  # o que o dash pode reescrever; comeca igual ao que abriu
