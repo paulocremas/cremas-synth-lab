@@ -130,6 +130,7 @@ programa de VJ do usuário: fontes de imagem → módulos GLSL que respondem ao 
   Q = `blocos()` (um por FONTE: alterador, botão, ADSR, MIDI, evento por `acao` = `evLigas`, MÃO; escolhido por `qmCh`; `MAPAV.abreBloco('c:<id>')`) → lente do bloco = painel `qml`
   (`linhasQ`: o objeto da mesa se busca NA HORA, o SSE troca os objetos); `L` = `itensPal('mexe')` (+ eventos, entrada do mix). Testes `t6_mapa_q_blocos`, `t6_mapa_l_eventos`.
   Lente da etapa = controles + EXTRAS (`extras(id)` → `XL`, foco.ci depois dos controles; recebe de = `saidasPara` + `plug`; entrada do mix = `entradaPal`; vídeo/fundo/fonte).
+  LIGAR na caixa (12-25): `+` da borda (`data-jk`) = clique `mandaPra` (lista) | arrasto (`largaFio`) → `ligaEm` (aceita o que o `saidasPara` aceita); `data-abre` = "+ entrada" do mixer / "← …" da saída.
   O foco acha a caixa também pela FILEIRA (`focoDe`, `foco.rid`: `renameRowKey` muda a chave). Direito = `moduleMenu` (sem `t.lente` = abre a lente pela chave); soltos religam (`religa` → `poeDepois`).
   Testes: os ajudantes do mapa em `tests/dash_gestos.py` (`KX`/`RX`/`RK`/`SRCK`/`OUTK`, `mx`/`caixa`/`foca`/`linha`/`ci_de`, `_mapa_monta`/`_mapa_aj`); `GESTOS_SLOT=k` = portas próprias.
 - **Equipamento** (gaveta `#eq`): partes = `EQ_LIN`, nomes velhos = `EQ_GROUP`, luzes = `EQ_LUZ` (lê só o stream + `telaPoll`, 5 s com a gaveta aberta:

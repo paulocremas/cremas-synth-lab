@@ -1715,3 +1715,10 @@ caixa livre + soltar no fio (6b), toda caixa com as linhas com barra, cabeçalho
 - **Mixer em qualquer etapa** (pedido: "múltiplos mixers em diferentes etapas, por exemplo para cruzar duas imagens cruas"): "cruzar com outra imagem" no menu da etapa
   e no `Ctrl+K` (`cruza` → `poeDepois`) põe um mixer DEPOIS dela; ela é a entrada de cima, então a imagem não muda até abaixar a opacidade. "+ entrada" também
   traz fonte nova (nasce ligada) e não mostra quem já entra.
+
+## 2026-12-25 — ligar imagem na própria caixa (pedido: "não consigo selecionar fontes para o mixer", "adicionar mix logo depois das fontes", "a saída está difícil")
+- O caminho existia, mas só na lente, no menu do direito e no `Ctrl+K`: a caixa do mixer vazio era um quadro preto sem nada pra clicar (ele criou três, todos vazios).
+- **`+` na borda direita** de fonte, efeito e mixer: clique = "manda pra…" (**mixer aqui** em 1º, efeito, mixers, saídas, efeitos); arrastar = o fio até a caixa, que
+  acende. No mixer soma uma entrada; na saída e no efeito troca o que chega; fonte não recebe; `Esc` desiste. Revê a decisão da rodada 5 ("o cabo virou a lente"): a lente fica.
+- **Mixer**: "+ entrada ▾" embaixo da caixa (vazio: "+ escolher imagem ▾"); o nome de uma entrada abre a lista dela. Mixer criado pelo `Ctrl+K` já pergunta o que entra.
+- **Saída**: "← A3 Contornar ▾" embaixo da caixa diz quem está no ar e troca; a lista ganhou fonte nova. Teste `t6_ligar_na_caixa`.

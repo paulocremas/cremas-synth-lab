@@ -505,8 +505,9 @@
 <article id="cabos" data-g="Imagem" data-t="Fios e corrente" data-k="cabo ligar fio recebe de entrada in B másc corrente um sobre o outro laço feedback paralelo enter solto soltar da corrente lente marca">
   <div class="crumb">Imagem</div>
   <h1>Fios e corrente</h1>
-  <p class="um">As setas do mapa são os fios da imagem. Ninguém puxa fio: o que entra numa etapa se escolhe <b>na lente dela</b>
-  (<b>recebe de</b>), e <kbd>Enter</kbd> põe um efeito novo já no meio do fio. Uma entrada recebe uma imagem; uma saída alimenta quantas quiser.</p>
+  <p class="um">As setas do mapa são os fios da imagem. O <b>+</b> na borda direita de cada caixa manda a imagem dela para outra:
+  <b>clique</b> abre a lista (mixer novo aqui, efeito aqui, os mixers, as saídas, os efeitos), <b>arrastar</b> leva o fio até a caixa. O que entra
+  também se escolhe no destino (<b>+ entrada</b> no mixer, <b>← …</b> na saída, <b>recebe de</b> na lente), e <kbd>Enter</kbd> põe um efeito novo já no meio do fio. Uma entrada recebe uma imagem; uma saída alimenta quantas quiser.</p>
   <h2>As entradas de imagem</h2>
   <ul>
     <li><b>in</b> — a imagem que o módulo transforma. Lente (<kbd>Z</kbd>) › <b>recebe de</b>: a lista com toda caixa que manda imagem (também as
@@ -538,13 +539,13 @@
   <h2>Dúvidas</h2>
   <details><summary>Como tiro um fio?</summary><p>Na lente da etapa, <b>recebe de</b> › <b>nada</b>. Numa entrada do mix: <kbd>Enter</kbd> nela ›
   <b>tirar esta entrada do mix</b>.</p></details>
-  <details><summary>Cadê os cabos que se puxavam?</summary><p>Saíram com o canvas (dez/2026). O fio de imagem virou o <b>recebe de</b> da lente;
+  <details><summary>Cadê os cabos que se puxavam?</summary><p>O fio de imagem se puxa pelo <b>+</b> na borda da caixa (<kbd>Esc</kbd> desiste);
   sinais e eventos não têm mais fio: <kbd>L</kbd> no controle liga eles.</p></details>
   <details><summary>O efeito em paralelo não aparece.</summary><p>Ninguém lê ele ainda. Clique direito nele › <b>entrar no mix</b> ou <b>mandar
   pra uma saída</b>.</p></details>
   <details class="dentro"><summary>Por dentro</summary><ul>
     <li>Ligar/desligar no dash: <code>plug</code>/<code>unplug</code> (atenção: <code>connect()</code> é o SSE, não fio). No mapa: <code>saidasPara</code> +
-      <code>recebeA</code>/<code>recebeOut</code> (o "recebe de"), <code>liga_</code> e <code>poeDepois</code> (o <code>Enter</code> e o solto),
+      <code>recebeA</code>/<code>recebeOut</code> (o "recebe de"), <code>mandaPra</code>/<code>ligaEm</code> (o <b>+</b>), <code>liga_</code> e <code>poeDepois</code> (o <code>Enter</code> e o solto),
       <code>soltaDaCorrente</code>, <code>maskNode</code>.</li>
     <li>Um átomo lendo outro age só na <b>marca</b> dele (<code>mark_tex</code>); fonte crua no meio da corrente = a raiz (<code>_track_root</code>).</li>
     <li>Laço: <code>graph_order</code> detecta e usa o quadro anterior; no dash, <code>abaixo()</code> marca o que é laço na lista.</li>
@@ -561,9 +562,8 @@
   <p>Uma <a href="#fontes">fonte</a> é um arquivo só. Para usar mais de uma, ponha cada uma numa entrada do mixer; a corrente de efeitos sai do
   mixer e vale para todas: <b>fonte + fonte → mixer → efeitos → saída</b>.</p>
   <ol class="passos">
-    <li><kbd>Ctrl</kbd>+<kbd>K</kbd> › <b>mixer</b>.</li>
-    <li>Na lente do mixer (<kbd>Z</kbd>), a última linha, <b>+ entrada</b>, escolhe o que entra; repita para cada imagem. Ou, numa fonte: clique direito ›
-      <b>entrar no mix</b>.</li>
+    <li>Na fonte, clique no <b>+</b> da borda › <b>mixer aqui</b>. A lista já pergunta a outra imagem. (Mixer solto: <kbd>Ctrl</kbd>+<kbd>K</kbd> › <b>mixer</b>.)</li>
+    <li>Mais imagens: <b>+ entrada</b>, embaixo da caixa do mixer, ou arraste o <b>+</b> de outra caixa até ele.</li>
     <li>Com o mixer em foco, <kbd>Enter</kbd> liga um efeito depois dele. Efeito só de uma fonte? Ponha entre ela e o mixer (<kbd>Enter</kbd> na fonte).</li>
   </ol>
   <h2>Cruzar duas imagens, em qualquer etapa</h2>
@@ -580,7 +580,7 @@
     <tr><td><b>diferença</b></td><td>mostra onde as duas diferem</td><td>psicodélico</td></tr>
   </table></div>
   <h2>Dúvidas</h2>
-  <details><summary>Como ligo, desligo, troco ou tiro uma entrada?</summary><p>Na lente, os botões da linha da entrada (<b>ligada</b>,
+  <details><summary>Como ligo, desligo, troco ou tiro uma entrada?</summary><p>Clique no nome dela, na caixa do mixer. Ou, na lente, os botões da linha da entrada (<b>ligada</b>,
   <b>mistura ▾</b>, <b>recebe de ▾</b>), ou <kbd>Enter</kbd> nela: a lista com desligar, as 5 misturas, de onde vem e tirar. <kbd>0</kbd> numa entrada
   liga e desliga <b>só ela</b>.</p></details>
   <details><summary>Como faço uma camada entrar e sair na batida?</summary><p><kbd>L</kbd> na entrada › um <a href="#eventos">evento</a>
@@ -597,7 +597,7 @@
   <p class="um">A saída é a ponta final do mapa (a coluna 5), <b>uma por tela do palco</b>. Depois dela a imagem ainda passa por algumas etapas
   fixas, sempre na mesma ordem.</p>
   <p>Saída nova: <kbd>Ctrl</kbd>+<kbd>K</kbd> › <b>saída nova</b>, ou clique direito numa caixa › <b>mandar pra uma saída</b> (já lendo ela). O que
-  vai pra saída: lente › <b>recebe de</b>. Cena sem saída = nada vai pro ar.</p>
+  vai pra saída está escrito embaixo da caixa dela (<b>← A3 Contornar ▾</b>): clique para trocar, por outra caixa ou por uma fonte nova. Cena sem saída = nada vai pro ar.</p>
   <h2>A ordem depois da saída</h2>
   <ol class="passos">
     <li><b>Cor da cena</b> — o ajuste de cor só desta cena.</li>

@@ -696,6 +696,8 @@ def t6_mais_fontes_no_mixer(c):
     _f1_pal(c, 'novo mixer')
     mid = c.js(f"const o = lastOverlays.find(o => o.kind === 'mix' && !{json.dumps(m0)}.includes(o.id)); return o ? o.id : null")
     assert mid and c.js(f"return rowById({json.dumps(mid)}).jacks"), 'Ctrl+K › mixer nao criou o mixer'
+    assert _f1_itens(c), 'o mixer novo devia abrir ja a lista do que entra nele'
+    tecm(c, 'Escape'); time.sleep(0.3)
     nl = lambda: c.js(f"return (rowById({json.dumps(mid)}).layers || []).map(L => [L.slot, (rowOf(nodeKeyOfRef(L.from)) || {{}}).kind || (isTapKey((rowOf(nodeKeyOfRef(L.from)) || {{}}).file) ? 'no' : 'fonte')])")
     n0 = c.js("return lastOverlays.length")
     s0 = c.js("return lastOverlays.filter(o => !o.kind && !isTapKey(o.file)).map(o => o.id)")
@@ -781,6 +783,84 @@ def t6_cruzar_em_varias_etapas(c):
     for _ in range(4):
         c.js("undo(); return 1"); time.sleep(0.4)
     assert le() == ini, f'4 Ctrl+Z (2 por mixer) deviam voltar tudo: {ini} -> {le()}'
+
+
+@v6
+def t6_ligar_na_caixa(c):
+    """/v6 (2026-12-25, pedido: "não consigo selecionar fontes para o mixer… quero adicionar mix logo depois das fontes… na saída está difícil colocar a
+    fonte que eu desejo"): tudo na própria caixa, sem a lente. O + da borda: clique = a lista (mixer novo aqui em 1º), arrastar = o fio até a caixa;
+    "+ entrada" no mixer; "← …" na saída; o nome da entrada abre a lista dela. Fonte não recebe; Esc desiste; 1 Ctrl+Z por ligação"""
+    le = lambda i: json.loads(c.js(f"const o = rowById({json.dumps(i)}); return JSON.stringify(o.kind ? (o.layers || []).map(L => L.from) : [o.file])"))
+    rot = lambda i: _f1_rot(c, i)
+    pal = lambda: c.js("return !!MAPAV.sh.querySelector('.pal')")
+    def clica(sel):
+        p = mx(c, sel); assert p, f'nao achei {sel}'
+        c.click(*p); time.sleep(0.5)
+    def puxa(a, b, **k):   # o + da caixa a até o meio da caixa b (os dois à vista: zoom menor)
+        p, q = mx(c, f'[data-jk="{rot(a)}"]'), c.js(f"const b = MAPAV.sh.querySelector('.bx[data-id=\"{rot(b)}\"] .th').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]")
+        c.drag([p, [p[0] + 14, p[1] + 5], [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], q, q], **k); time.sleep(0.6)
+    sid, out = c.js(f"return [ensureRowId(rowOf({SRCK})), rowOf({OUTK()}).id]")
+    aid, mid_ = c.js(f"return [rowOf({KX('Contornar')}).id, rowOf({KX('Matiz')}).id]")
+    m0 = c.js("return lastOverlays.filter(o => o.kind === 'mix').map(o => o.id)")   # (a cena fixa já tem um)
+    # 1) MIXER LOGO DEPOIS DA FONTE: o + da fonte › o 1º item; a lista do que entra abre sozinha; a fonte segue na frente e os efeitos leem o mixer
+    clica(f'[data-jk="{rot(sid)}"]')
+    its = _f1_itens(c)
+    assert its and 'mixer aqui' in its[0], f'o + da fonte devia abrir a lista com o mixer em 1º: {its[:4]}'
+    assert any('vai pra saída' in i for i in its) and any('entra no efeito' in i for i in its), f'a lista devia ter as saídas e os efeitos: {its}'
+    tecm(c, 'Enter'); time.sleep(0.6)
+    m1 = c.js(f"const m = lastOverlays.filter(o => o.kind === 'mix' && !{json.dumps(m0)}.includes(o.id)); return m.length === 1 ? m[0].id : null")
+    assert m1 and pal() and le(m1) == ['@' + sid] and le(aid) == ['@' + m1], f'o mixer devia nascer entre a fonte e o efeito: {m1}'
+    _f1_pal(c, 'fonte nova')
+    assert len(le(m1)) == 2 and le(m1)[1] == '@' + sid, f'a fonte nova devia entrar atras: {le(m1)}'
+    # 2) "+ entrada" na caixa do mixer, e o nome de uma entrada abre a lista dela
+    clica(f'.bx[data-id="{rot(m1)}"] [data-abre]')
+    assert pal() and c.js("return MAPAV.estado().painel") != 'lente', 'o "+ entrada" devia abrir a lista sem a lente'
+    _f1_pal(c, 'fonte nova')
+    assert len(le(m1)) == 3, f'devia ter 3 entradas: {le(m1)}'
+    clica(f'.bx[data-id="{rot(m1)}"] [data-en]')
+    assert any('tirar esta entrada' in i for i in _f1_itens(c)), 'o nome da entrada devia abrir a lista dela'
+    _f1_pal(c, 'tirar esta entrada')
+    assert len(le(m1)) == 2, 'a entrada devia sair'
+    # 3) a SAÍDA: o botão diz quem está ligado e troca; também por uma fonte nova
+    b = f'.bx[data-id="{rot(out)}"] [data-abre]'
+    txt = lambda: c.js(f"return MAPAV.sh.querySelector({json.dumps(b)}).textContent")
+    assert txt().startswith('← ' + rot(le(out)[0][1:]) + ' '), f'a saída devia dizer quem chega: {txt()}'
+    clica(b); _f1_pal(c, 'recebe de ' + rot(aid) + ' ')
+    assert le(out) == ['@' + aid] and txt().startswith('← ' + rot(aid) + ' '), f'a saída devia ler o Contornar: {le(out)} {txt()}'
+    clica(b); _f1_pal(c, 'fonte nova')
+    assert le(out)[0][1:] not in (aid, sid, m1) and len(le(out)) == 1, f'a saída devia ler a fonte nova: {le(out)}'
+    # 4) ARRASTAR o +: na saída troca, no mixer soma, no efeito troca; na fonte não liga; Esc desiste; Ctrl+Z desfaz
+    try:
+        c.send('Emulation.setDeviceMetricsOverride', width=1366, height=1500, deviceScaleFactor=1, mobile=False); time.sleep(0.4)   # (as duas pontas à vista)
+        c.js("MAPAV.sh.querySelector('.rola').scrollTo(0, 0); return 1")
+        for _ in range(6):
+            c.js("const r = MAPAV.sh.querySelector('.rola').getBoundingClientRect(); MAPAV.sh.querySelector('.mapa').dispatchEvent(new WheelEvent('wheel', {deltaY: 60, ctrlKey: true, bubbles: true, cancelable: true, composed: true, clientX: r.x, clientY: r.y})); return 1")
+        time.sleep(0.3)
+        antes = le(out)
+        puxa(mid_, out)
+        assert le(out) == ['@' + mid_], f'arrastar até a saída devia trocar: {le(out)}'
+        c.key('z', 2); time.sleep(0.6)
+        assert le(out) == antes, f'1 Ctrl+Z devia voltar a saída: {le(out)}'
+        n = le(m1)
+        if os.environ.get('GESTOS_FOTO'):
+            puxa(aid, m1, check=lambda i: open(os.environ['GESTOS_FOTO'], 'wb').write(base64.b64decode(c.send('Page.captureScreenshot', format='png')['data'])))
+        else:
+            puxa(aid, m1)
+        assert set(le(m1)) == set(n) | {'@' + aid} and len(le(m1)) == 3, f'arrastar até o mixer devia somar: {le(m1)}'
+        puxa(sid, mid_)
+        assert le(mid_) == ['@' + sid], f'arrastar até o efeito devia trocar o que chega nele: {le(mid_)}'
+        g0 = graph(c)
+        puxa(mid_, sid)
+        assert graph(c) == g0, 'uma fonte não recebe imagem'
+        # Esc no meio do arrasto: nada liga
+        p = mx(c, f'[data-jk="{rot(aid)}"]')
+        c.drag([p, [p[0] + 14, p[1] + 5], [p[0] + 60, p[1] + 60]], cancel=True); time.sleep(0.4)
+        assert graph(c) == g0, 'Esc devia desistir do fio'
+        assert not c.js("return !!MAPAV.sh.querySelector('.puxa, .cai')") and not pal(), 'sobrou fio, caixa acesa ou lista aberta'
+        ruim = c.js("return " + _F3_CONFERE)
+        assert not ruim, ruim[:8]
+    finally:
+        c.send('Emulation.clearDeviceMetricsOverride')
 
 
 def _f1_bloco(c, chave):   # o bloco do Q pela chave (c:<id> alterador · ev:<evento>), com a lente dele aberta
